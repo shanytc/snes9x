@@ -837,6 +837,8 @@
 #define ID_DEBUG_SHOW_BG4               40221
 #define ID_DEBUG_SHOW_SPRITES           40222
 #define ID_DEBUG_CLIPWINDOWS            40223
+#define ID_EMULATION_DEBUGGER_SNES      40209
+#define ID_EMULATION_DEBUGGER_GB        40210
 
 #define IDC_VRAMV_CANVAS                3120
 #define IDC_VRAMV_PALETTE               3121

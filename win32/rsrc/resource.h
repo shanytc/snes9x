@@ -840,6 +840,10 @@
 #define ID_EMULATION_DEBUGGER_SNES      40209
 #define ID_EMULATION_DEBUGGER_GB        40210
 
+#define IDD_DBG_INPUT                   183
+#define IDC_DBG_INPUT_PROMPT            5000
+#define IDC_DBG_INPUT_EDIT              5001
+
 #define IDC_VRAMV_CANVAS                3120
 #define IDC_VRAMV_PALETTE               3121
 #define IDC_VRAMV_BPP_2                 3122

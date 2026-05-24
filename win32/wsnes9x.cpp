@@ -47,6 +47,7 @@
 #include "CGBSpriteViewerDlg.h"
 #include "debug_viewer_export.h"   // ViewerCopyMessage, ViewerSaveMessage
 #include "CDebugger.h"
+#include "CDebuggerDlg.h"
 #include "debug_viewer_common.h"
 #include "win32_webcam.h"
 #include "wbarcodebattler.h"
@@ -6403,10 +6404,18 @@ int WINAPI WinMain(
             if (WinViewerTakesHotkey (msg))
                 continue;
 
-            if (!TranslateAccelerator (GUI.hWnd, GUI.Accelerators, &msg))
             {
-                TranslateMessage (&msg);
-                DispatchMessage (&msg);
+                HWND   dbg_wnd = GetForegroundWindow();
+                HACCEL dbg_acc = S9xDebuggerGetAcceleratorsForWindow(dbg_wnd);
+                if (dbg_acc && TranslateAccelerator(dbg_wnd, dbg_acc, &msg))
+                {
+                    // handled by debugger accelerator
+                }
+                else if (!TranslateAccelerator(GUI.hWnd, GUI.Accelerators, &msg))
+                {
+                    TranslateMessage(&msg);
+                    DispatchMessage(&msg);
+                }
             }
 
 			S9xSetSoundMute(GUI.Mute || Settings.ForcedPause || (Settings.Paused && !Settings.Rewinding && (!Settings.FrameAdvance || GUI.FAMute)));

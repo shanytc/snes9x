@@ -15,6 +15,10 @@
 #include "gb_mbc.h"
 #include "sgb.h"
 
+#ifdef __WIN32__
+#include "../win32/debugger_hook.h"
+#endif
+
 #include <cstring>
 
 namespace SGB {
@@ -624,6 +628,9 @@ void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 
 uint8_t MemRead(Memory &m, uint16_t addr)
 {
+#ifdef __WIN32__
+	if (g_debugger_check_rw) S9xDebuggerOnGbMemAccess(addr, 0, false);
+#endif
 	// OAM DMA bus conflict: a CPU read on the transfer's bus sees the OAM
 	// byte being written (OAM itself reads $FF, handled below).
 	if (DmaConflict(m, addr))
@@ -711,6 +718,9 @@ uint8_t MemRead(Memory &m, uint16_t addr)
 
 void MemWrite(Memory &m, uint16_t addr, uint8_t value)
 {
+#ifdef __WIN32__
+	if (g_debugger_check_rw) S9xDebuggerOnGbMemAccess(addr, value, true);
+#endif
 	// OAM DMA bus conflict: a CPU write on the transfer's bus lands in the
 	// OAM byte being written instead of at its address.
 	if (DmaConflict(m, addr))

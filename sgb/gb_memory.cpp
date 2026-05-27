@@ -629,7 +629,7 @@ void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 uint8_t MemRead(Memory &m, uint16_t addr)
 {
 #ifdef __WIN32__
-	if (g_debugger_check_rw) S9xDebuggerOnGbMemAccess(addr, 0, false);
+	if (g_debugger_check_rw | g_debugger_heatmap_active) S9xDebuggerOnGbMemAccess(addr, 0, false);
 #endif
 	// OAM DMA bus conflict: a CPU read on the transfer's bus sees the OAM
 	// byte being written (OAM itself reads $FF, handled below).
@@ -719,7 +719,7 @@ uint8_t MemRead(Memory &m, uint16_t addr)
 void MemWrite(Memory &m, uint16_t addr, uint8_t value)
 {
 #ifdef __WIN32__
-	if (g_debugger_check_rw) S9xDebuggerOnGbMemAccess(addr, value, true);
+	if (g_debugger_check_rw | g_debugger_heatmap_active) S9xDebuggerOnGbMemAccess(addr, value, true);
 #endif
 	// OAM DMA bus conflict: a CPU write on the transfer's bus lands in the
 	// OAM byte being written instead of at its address.

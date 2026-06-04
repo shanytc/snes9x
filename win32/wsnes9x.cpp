@@ -7352,6 +7352,17 @@ static void CheckMenuStates ()
 		SetMenuItemInfo(GUI.hMenu, ID_EMULATION_DEBUGGER_SNES, FALSE, &mii);
 		mii.fState = gb_running ? MFS_ENABLED : MFS_DISABLED;
 		SetMenuItemInfo(GUI.hMenu, ID_EMULATION_DEBUGGER_GB, FALSE, &mii);
+
+		// The Debugger submenu itself greys while no ROM is loaded.
+		HMENU dbg = NULL, emu = NULL;
+		int   pos = 0;
+		if (FindMenuItemParentPos(GUI.hMenu, ID_EMULATION_DEBUGGER_SNES, &dbg, &pos) &&
+		    FindMenuItemParentPos(GUI.hMenu, ID_EMULATION_HACKS, &emu, &pos))
+		{
+			for (int i = GetMenuItemCount(emu) - 1; i >= 0; i--)
+				if (GetSubMenu(emu, i) == dbg)
+					EnableMenuItem(emu, i, MF_BYPOSITION | (Settings.StopEmulation ? MF_GRAYED : MF_ENABLED));
+		}
 	}
 
     mii.fState = MFS_UNCHECKED;

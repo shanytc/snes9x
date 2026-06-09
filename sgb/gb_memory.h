@@ -204,6 +204,10 @@ bool MemLcdcPartial(Memory &m, uint8_t value, uint8_t *partial);
 // counts as entering HBlank, so one pending block fires (SameBoy GB_lcd_off).
 void MemHdmaLcdOff(Memory &m);
 
+// Side-effect-free IO read for the debugger ($FF00-$FF7F): same dispatch the
+// CPU's read path uses — every branch of it is a pure register composition.
+uint8_t MemPeekIO(Memory &m, uint16_t addr);
+
 void SetSerialCallback(Memory &m, SerialByteCallback cb, void *user = nullptr);
 
 } // namespace SGB

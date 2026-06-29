@@ -7955,7 +7955,10 @@ static bool ReloadLoadedGame ()
 	RestoreGUIDisplay();
 	const bool ok = LoadROM(wa, b.empty() ? NULL : wb);
 	if (ok)
+	{
 		S9xReset();
+		gDebugger.OnEmulatorReset();
+	}
 	RestoreSNESDisplay();
 	return ok;
 }

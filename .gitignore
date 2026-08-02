@@ -525,6 +525,7 @@ gtk/build-appimage-x86/
 *.app/
 *.dmg
 Roms/
+*/Roms/
 Bios/
 tools/
 external/libco/

@@ -1971,8 +1971,6 @@ static void AutoStartGBLink(void)
 
 static void EmitSGBLoadBanner(const char *gb_path, uint8 bios_mode)
 {
-    AutoStartGBLink();
-
     const std::string name = S9xNoCartPolicy(gb_path) >= 0 ? "No Cartridge" : GBGameNameFromPath(gb_path);
     const char *region = Settings.PAL ? "PAL" : "NTSC";
     const bool sgbc = (bios_mode == 2) && S9xSGBSgbcActive();

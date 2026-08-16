@@ -2157,8 +2157,7 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 	{
 	case PpuMode::OamScan:
 		// Pulse over: let the line fall so a later source can edge again.
-		// With the source off the line cannot change here.
-		if (p.mode_clock == OAM_IRQ_DOTS && (p.stat & 0x20)) RecomputeStatLine(p, mem, true);
+		if (p.mode_clock == OAM_IRQ_DOTS) RecomputeStatLine(p, mem, true);
 		// The WY comparator runs continuously while the window is enabled,
 		// so a brief mode-2 enable pulse still arms it (m2_win_en_toggle).
 		if (WyFixedPoints(p))

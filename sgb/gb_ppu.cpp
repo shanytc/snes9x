@@ -95,6 +95,15 @@ constexpr int32_t MODE3_DOTS        = 172;
 constexpr int32_t MODE0_DOTS        = 204;
 constexpr int32_t MODE3_SETUP_DOTS  = GB_MODE3_SETUP_DOTS;
 constexpr int32_t SPRITE_STALL_DOTS = 6;
+
+// The mode-2 STAT source is a pulse at the scanline boundary, not a level
+// held across all 80 OAM-scan dots: SameBoy asserts its mode_for_interrupt
+// = 2 around the LY increment and drops it to "no source" a T-cycle later
+// (Core/display.c, "The OAM STAT interrupt occurs 1 T-cycle before STAT
+// actually changes"). Holding it for the whole mode makes any STAT write
+// landing in OAM scan look like an active source, and the DMG STAT-write
+// quirk then fires an interrupt real hardware never would.
+constexpr int32_t OAM_IRQ_DOTS = 4;
 constexpr int32_t LINE_DOTS  = MODE2_DOTS + MODE3_DOTS + MODE0_DOTS;  // 456
 constexpr int32_t VISIBLE_LINES = 144;
 constexpr int32_t TOTAL_LINES   = 154;
@@ -262,6 +271,12 @@ static void CgbStatIrqView(Ppu &p, Memory &mem)
 	p.irqv_line_b = lineb;
 }
 
+// The mode-2 STAT source, live only for the pulse at the top of the line.
+inline bool OamIrqActive(const Ppu &p)
+{
+	return p.mode == PpuMode::OamScan && p.mode_clock < OAM_IRQ_DOTS;
+}
+
 void RecomputeStatLine(Ppu &p, Memory &mem, bool defer_irq = false)
 {
 	// Rebuild the low 3 bits of STAT (mode + LYC coincidence). With the LCD
@@ -298,8 +313,7 @@ void RecomputeStatLine(Ppu &p, Memory &mem, bool defer_irq = false)
 	if (p.lcdc & 0x80)
 	{
 		if ((p.stat & 0x40) && lyc_match)                       line_high = true;
-		if ((p.stat & 0x20) && p.mode == PpuMode::OamScan && !p.lcdon_first)
-		                                                         line_high = true;
+		if ((p.stat & 0x20) && OamIrqActive(p) && !p.lcdon_first) line_high = true;
 		if ((p.stat & 0x10) && p.mode == PpuMode::VBlank)        line_high = true;
 		if ((p.stat & 0x08) && p.mode == PpuMode::HBlank)        line_high = true;
 	}
@@ -338,7 +352,7 @@ void RecomputeStatLine(Ppu &p, Memory &mem, bool defer_irq = false)
 			// dot before the mode-2 source (daid ppu_scanline_bgp's
 			// halt-wake grid is anchored to it, unquantized).
 			const bool lyc_driven = (p.stat & 0x40) && lyc_match &&
-				!(((p.stat & 0x20) && p.mode == PpuMode::OamScan && !p.lcdon_first) ||
+				!(((p.stat & 0x20) && OamIrqActive(p) && !p.lcdon_first) ||
 				  ((p.stat & 0x10) && p.mode == PpuMode::VBlank) ||
 				  ((p.stat & 0x08) && p.mode == PpuMode::HBlank));
 			// The CGB enable line's pipeline ends a few dots early (see M3XL).
@@ -2158,6 +2172,8 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 	switch (p.mode)
 	{
 	case PpuMode::OamScan:
+		// Pulse over: let the line fall so a later source can edge again.
+		if (p.mode_clock == OAM_IRQ_DOTS) RecomputeStatLine(p, mem, true);
 		// The WY comparator runs continuously while the window is enabled,
 		// so a brief mode-2 enable pulse still arms it (m2_win_en_toggle).
 		if (WyFixedPoints(p))
@@ -3345,7 +3361,7 @@ void PpuWriteReg(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
 				const bool any_source_active =
 					p.mode == PpuMode::HBlank ||
 					p.mode == PpuMode::VBlank ||
-					p.mode == PpuMode::OamScan ||
+					OamIrqActive(p) ||
 					p.ly == p.lyc;
 				if (any_source_active)
 					mem.if_ = static_cast<uint8_t>(mem.if_ | IRQ_LCDSTAT);

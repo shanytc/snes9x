@@ -590,6 +590,12 @@ struct SCustomKeys {
 	SCustomKey SFCBoxMountEject[2];
 	SCustomKey SFCBoxPowerOff;       // keyswitch position 4 (added last: layout)
 	SCustomKey CopyScreenShot;       // screenshot to the clipboard
+	SCustomKey Link2P;               // GB link cable session shapes
+	SCustomKey Link3P;
+	SCustomKey Link4P;
+	SCustomKey LinkOtherGame;
+	SCustomKey LinkSplitToggle;
+	SCustomKey LinkEnd;
 	SCustomKey BarcodeConnect;       // Input -> Barcodes
 	SCustomKey BarcodeScan;
 	SCustomKey BarcodeRescan;
@@ -672,6 +678,12 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra SFCBoxMountEject[2];
 	SCustomKeyExtra SFCBoxPowerOff;
 	SCustomKeyExtra CopyScreenShot;
+	SCustomKeyExtra Link2P;
+	SCustomKeyExtra Link3P;
+	SCustomKeyExtra Link4P;
+	SCustomKeyExtra LinkOtherGame;
+	SCustomKeyExtra LinkSplitToggle;
+	SCustomKeyExtra LinkEnd;
 	SCustomKeyExtra BarcodeConnect;
 	SCustomKeyExtra BarcodeScan;
 	SCustomKeyExtra BarcodeRescan;

@@ -904,7 +904,7 @@ void FinalizeScanline(Ppu &p)
 
 	std::memcpy(&p.raw_framebuffer[p.ly * GB_SCREEN_WIDTH],
 	            p.scanline_raw, GB_SCREEN_WIDTH);
-	S9xSGBCaptureScanline(line);
+	if (p.icd_feed) S9xSGBCaptureScanline(line);
 }
 
 // ===================================================================
@@ -2308,7 +2308,7 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 			p.ly_change_t = p.t_cycles;
 			p.ly_change_dot = p.dot_time;
 			++p.ly;
-			S9xSGBOnPpuHBlank();
+			if (p.icd_feed) S9xSGBOnPpuHBlank();
 			if (p.ly == VISIBLE_LINES)
 			{
 				p.mode          = PpuMode::VBlank;
@@ -2331,7 +2331,7 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 					static ACID_CONST SpeedKnob vbc = CgbKnob("ACID_VBC", -1000);
 					p.vblank_irq_at = p.t_cycles + ((Grid(p) && vbc.at(p) > -1000) ? vbc.at(p) : GB_VBLANK_IRQ_OFFSET);
 				}
-				S9xSGBOnPpuVBlank();
+				if (p.icd_feed) S9xSGBOnPpuVBlank();
 			}
 			else
 			{
@@ -3454,7 +3454,7 @@ void PpuWriteReg(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
 						// this band yet — trailing raster writes arrive
 						// within ~35 dots of HBlank entry. Idempotent memcpy;
 						// no-op in BIOS-less mode and in the harness.
-						if (x_end == GB_SCREEN_WIDTH)
+						if (x_end == GB_SCREEN_WIDTH && p.icd_feed)
 							S9xSGBCaptureScanline(line);
 					}
 				}

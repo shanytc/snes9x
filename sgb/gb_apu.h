@@ -221,6 +221,12 @@ struct Apu
 #ifdef SGB_PPU_VERIFY
 	bool      steps_only = false;   // the reference twin: no batching
 #endif
+
+	// A split seat's audio is thrown away — only the primary is heard — so
+	// the mixer and the sample ring are skipped for it. Everything a game
+	// can read back (channel enables, the frame sequencer, wave position,
+	// the LFSR) still steps exactly as it would with the mixer running.
+	bool      discard_output = false;
 };
 
 void ApuReset(Apu &a, bool cgb, bool post_boot = false);

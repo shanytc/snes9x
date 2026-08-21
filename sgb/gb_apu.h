@@ -201,6 +201,12 @@ struct Apu
 	// CPU CGB C / D picked at power-on (Emulator::Reset).
 	uint8_t rev_cgb_c = 0;
 	uint8_t rev_cgb_d = 0;
+
+	// A split seat's audio is thrown away — only the primary is heard — so
+	// the mixer and the sample ring are skipped for it. Everything a game
+	// can read back (channel enables, the frame sequencer, wave position,
+	// the LFSR) still steps exactly as it would with the mixer running.
+	bool      discard_output = false;
 };
 
 void ApuReset(Apu &a, bool cgb, bool post_boot = false);

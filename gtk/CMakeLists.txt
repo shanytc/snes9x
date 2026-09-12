@@ -424,6 +424,7 @@ list(APPEND SOURCES
     ../sgb/gb_timer.cpp
     ../sgb/gb_serial.cpp
     ../sgb/gb_link.cpp
+    ../sgb/gb_viewer.cpp
     ../sgb/gb_joypad.cpp
     ../sgb/gb_cart.cpp
     # Tools > Tests: the Acid / Gambatte runner. acid.cpp reads PNGs through ../external/stb.

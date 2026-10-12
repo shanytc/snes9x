@@ -340,9 +340,9 @@ void refresh_card(int slot, Card &c)
 {
     // Validate against the live text, not the stored path, so typing shows up.
     const std::string text    = c.entry->get_text();
-    // A chip reads its file only in Firmware mode; otherwise the path waits greyed out.
+    // A chip reads its file in Firmware mode (and Native, for one that needs it); otherwise the path waits greyed out.
     const int         mode    = chip_mode(c);
-    const bool        file_on = mode < 0 || mode == S9X_CHIP_FIRMWARE;
+    const bool        file_on = mode < 0 || S9xChipModeUsesFile(slot, mode);
     c.entry->set_sensitive(file_on);
     c.browse->set_sensitive(file_on);
     c.clear->set_sensitive(file_on && !text.empty());   // nothing to clear on a blank card
@@ -354,7 +354,7 @@ void refresh_card(int slot, Card &c)
         const char *own = S9xBiosChipModeNote(slot, mode);
         says = own                       ? _(own)
              : (mode == S9X_CHIP_HLE)    ? _("Fastest (less accurate)")
-             : (mode == S9X_CHIP_NATIVE) ? _("Fast (chip accurate)")
+             : (mode == S9X_CHIP_NATIVE) ? (file_on ? _("Nothing selected: Fast (chip accurate)") : _("Fast (chip accurate)"))
                                          : _("Nothing selected: Slow (chip accurate)");
         look = file_on ? Bad : Plain;
     }
@@ -372,14 +372,16 @@ void refresh_card(int slot, Card &c)
         snprintf(saved, sizeof saved, "%s", S9xGetBiosPath(slot));
         S9xSetBiosPath(slot, text.c_str());
         std::string why;
-        const S9xBiosPathStatus st = S9xCheckBiosPath(slot, &why);
+        const S9xBiosPathStatus st = (mode >= 0) ? S9xCheckChipPath(slot, mode, &why) : S9xCheckBiosPath(slot, &why);
         S9xSetBiosPath(slot, saved);
 
         // The reason is the useful half: which size the slot wanted, or what the
         // file turned out to be. Falls back to the status when there is none.
         if (st == S9X_BIOS_PATH_OK)
         {
-            says = (mode >= 0) ? std::string(_("Slow (chip accurate)")) : why.empty() ? std::string(_("OK")) : std::string(_("OK")) + " - " + why;
+            says = (mode == S9X_CHIP_NATIVE) ? std::string(_("Fast (chip accurate)"))
+                 : (mode >= 0)               ? std::string(_("Slow (chip accurate)"))
+                 : why.empty()               ? std::string(_("OK")) : std::string(_("OK")) + " - " + why;
             look = Good;
         }
         else
@@ -671,7 +673,38 @@ void S9xGtkBiosManagerDialog(Gtk::Window *parent)
     sidebar->get_selection()->select(store->children().begin());
     show_pick();
 
-    const int response = dialog.run();
+    // a chip that can't run without its file keeps the dialog open until it has one
+    int response;
+    for (;;)
+    {
+        response = dialog.run();
+        if (response != Gtk::RESPONSE_OK)
+            break;
+        std::string errors;
+        for (int slot = 0; slot < S9X_NUM_BIOS_SLOTS; slot++)
+        {
+            const int mode = chip_mode(cards[slot]);
+            if (mode < 0 || !S9xBiosSlotNativeNeedsFile(slot) || !S9xChipModeUsesFile(slot, mode))
+                continue;
+            const std::string text = cards[slot].entry->get_text();
+            S9xBiosPathStatus st = S9X_BIOS_PATH_UNSET;
+            if (!text.empty())
+            {
+                char saved[S9X_BIOS_PATH_MAX];
+                snprintf(saved, sizeof saved, "%s", S9xGetBiosPath(slot));
+                S9xSetBiosPath(slot, text.c_str());
+                st = S9xCheckChipPath(slot, mode);
+                S9xSetBiosPath(slot, saved);
+            }
+            const std::string why = S9xChipModeSaveError(slot, mode, st);
+            if (!why.empty())
+                errors += (errors.empty() ? "" : "\n") + why;
+        }
+        if (errors.empty())
+            break;
+        Gtk::MessageDialog msg(dialog, errors, false, Gtk::MESSAGE_WARNING, Gtk::BUTTONS_OK, true);
+        msg.run();
+    }
     Gtk::StyleContext::remove_provider_for_screen(dialog.get_screen(), css);
     if (response != Gtk::RESPONSE_OK)
         return;

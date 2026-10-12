@@ -132,10 +132,12 @@ bool8 S9xST018Load (const uint8 *image, uint32 size)
 	return (TRUE);
 }
 
-bool8 S9xST018LoadNative (void)
+bool8 S9xST018LoadNative (const uint8 *image, uint32 size)
 {
-	loaded = native = TRUE;
-	S9xST018NativeAttach(&s.b, ram);
+	if (!S9xST018Load(image, size))
+		return (FALSE);
+	native = TRUE;
+	S9xST018NativeAttach(&s.b, ram, prog, drom);
 	S9xST018Reset();
 	return (TRUE);
 }

@@ -367,7 +367,7 @@ struct retro_core_option_definition option_defs_us[] = {
    {
       "snes9x_chip_st011",
       "ST011 Emulation",
-      "How the Seta ST011 chip runs (Hayazashi Nidan Morita Shougi). 'Native (LLE)' is the chip itself, exact, with no file needed. 'Legacy (HLE)' is the old high-level code: it has no shogi AI, so the computer can't move. 'Firmware' runs the chip from its firmware, st011.rom or 'ST011 (Japan) (Enhancement Chip).zip' in the system folder: exact but slower, and without the file the native chip runs. Applies on the next load (Restart Content).",
+      "How the Seta ST011 chip runs (Hayazashi Nidan Morita Shougi). 'Native (LLE)' is the chip itself, exact and fast, and needs the chip's firmware, st011.rom or 'ST011 (Japan) (Enhancement Chip).zip' in the system folder. 'Firmware' runs that same file plainly: exact but slower. 'Legacy (HLE)' is the old high-level code: it has no shogi AI, so the computer can't move, and it runs whenever the file is missing. Applies on the next load (Restart Content).",
       {
          { "native",   "Native (LLE)" },
          { "legacy",   "Legacy (HLE)" },
@@ -379,7 +379,7 @@ struct retro_core_option_definition option_defs_us[] = {
    {
       "snes9x_chip_st018",
       "ST018 Emulation",
-      "How the Seta ST018 chip runs (Hayazashi Nidan Morita Shougi 2). 'Native (LLE)' is the chip itself, exact, with no file needed. 'Legacy (HLE)' is the old high-level code: it has no shogi AI, so the computer can't move. 'Firmware' runs the chip from its firmware, st018.rom or 'ST018 (Japan) (Enhancement Chip).zip' in the system folder: exact but slower, and without the file the native chip runs. Applies on the next load (Restart Content).",
+      "How the Seta ST018 chip runs (Hayazashi Nidan Morita Shougi 2). 'Native (LLE)' is the chip itself, exact and fast, and needs the chip's firmware, st018.rom or 'ST018 (Japan) (Enhancement Chip).zip' in the system folder. 'Firmware' runs that same file plainly: exact but slower. 'Legacy (HLE)' is the old high-level code: it has no shogi AI, so the computer can't move, and it runs whenever the file is missing. Applies on the next load (Restart Content).",
       {
          { "native",   "Native (LLE)" },
          { "legacy",   "Legacy (HLE)" },

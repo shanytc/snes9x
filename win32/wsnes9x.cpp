@@ -10973,7 +10973,8 @@ static const TCHAR *BiosManagerChipNote(int slot, int mode)
 	switch (mode)
 	{
 	case S9X_CHIP_HLE:    return _L(TEXT("Fastest (less accurate)"));
-	case S9X_CHIP_NATIVE: return _L(TEXT("Fast (chip accurate)"));
+	case S9X_CHIP_NATIVE: return S9xChipModeUsesFile(slot, mode) ? _L(TEXT("Nothing selected: Fast (chip accurate)"))
+	                                                             : _L(TEXT("Fast (chip accurate)"));
 	default:              return _L(TEXT("Nothing selected: Slow (chip accurate)"));
 	}
 }
@@ -10982,9 +10983,9 @@ static void BiosManagerRefreshStatus(HWND hDlg, int slot)
 {
 	TCHAR wtext[S9X_BIOS_PATH_MAX];
 	GetWindowText(BiosRowItem(IDC_BIOSMGR_EDIT0, slot), wtext, S9X_BIOS_PATH_MAX);
-	// A chip reads its file only in Firmware mode; otherwise the path waits greyed out.
+	// A chip reads its file in Firmware mode (and Native, for one that needs it); otherwise the path waits greyed out.
 	const int  mode    = BiosManagerChipMode(hDlg, slot);
-	const bool file_on = mode < 0 || mode == S9X_CHIP_FIRMWARE;
+	const bool file_on = mode < 0 || S9xChipModeUsesFile(slot, mode);
 	EnableWindow(BiosRowItem(IDC_BIOSMGR_EDIT0, slot), file_on);
 	EnableWindow(BiosRowItem(IDC_BIOSMGR_BROWSE0, slot), file_on);
 	// Nothing to clear on a blank row.
@@ -11012,7 +11013,7 @@ static void BiosManagerRefreshStatus(HWND hDlg, int slot)
 	saved[S9X_BIOS_PATH_MAX - 1] = '\0';
 	S9xSetBiosPath(slot, WideToUtf8(wtext));
 	std::string why;
-	const S9xBiosPathStatus st = S9xCheckBiosPath(slot, &why);
+	const S9xBiosPathStatus st = (mode >= 0) ? S9xCheckChipPath(slot, mode, &why) : S9xCheckBiosPath(slot, &why);
 	s_bios_status[slot] = st;
 	S9xSetBiosPath(slot, saved);
 
@@ -11023,7 +11024,7 @@ static void BiosManagerRefreshStatus(HWND hDlg, int slot)
 	std::wstring text;
 	if (!exists || st == S9X_BIOS_PATH_MISSING) text = TEXT("not found");
 	else if (st == S9X_BIOS_PATH_OK && mode >= 0)
-		text = _L(TEXT("Slow (chip accurate)"));
+		text = (mode == S9X_CHIP_NATIVE) ? _L(TEXT("Fast (chip accurate)")) : _L(TEXT("Slow (chip accurate)"));
 	else if (st == S9X_BIOS_PATH_OK)
 	{
 		text = TEXT("OK");
@@ -12815,6 +12816,19 @@ INT_PTR CALLBACK DlgBiosManagerProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
 		{
 		case IDOK:
 		{
+			// a chip that can't run without its file keeps the dialog open until it has one
+			std::string errors;
+			for (int slot = 0; slot < S9X_NUM_BIOS_SLOTS; slot++)
+			{
+				const std::string why = S9xChipModeSaveError(slot, BiosManagerChipMode(hDlg, slot), s_bios_status[slot]);
+				if (!why.empty())
+					errors += why + "\n";
+			}
+			if (!errors.empty())
+			{
+				MessageBox(hDlg, Utf8ToWide(errors.c_str()), _L(TEXT("BIOS Manager")), MB_OK | MB_ICONWARNING);
+				return true;
+			}
 			for (int slot = 0; slot < S9X_NUM_BIOS_SLOTS; slot++)
 			{
 				TCHAR wtext[S9X_BIOS_PATH_MAX];

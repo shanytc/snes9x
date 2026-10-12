@@ -71,8 +71,7 @@ void        S9xSetBiosPath (int slot, const char *path);
 char *S9xGetBiosPathBuffer (int slot);
 
 // How a chip with firmware in its slot runs: the old high-level emulation, the native chip (exact,
-// no file), or the slot's firmware. AUTO until one is picked: native, or for a chip without one
-// the firmware when the slot has a usable file, else the HLE.
+// and most need no file), or the slot's firmware. AUTO until one is picked: see S9xChipModeInEffect.
 enum S9xChipMode
 {
 	S9X_CHIP_AUTO = 0,
@@ -85,9 +84,14 @@ enum S9xChipMode
 bool8   S9xBiosSlotHasChipMode (int slot);
 // Whether the chip has a native version; without one, Native is not offered.
 bool8   S9xBiosSlotHasNative (int slot);
+// Whether its native version runs on the slot's dump too (ST011, ST018), so needs it like Firmware.
+bool8   S9xBiosSlotNativeNeedsFile (int slot);
+// Whether `mode` reads the slot's file: Firmware, or Native on a chip that needs it.
+bool8   S9xChipModeUsesFile (int slot, int mode);
 int     S9xGetChipMode (int slot);
 void    S9xSetChipMode (int slot, int mode);
-// The mode a load uses: the one picked, or what AUTO comes to.
+// The mode a load uses: the one picked, or what AUTO comes to (the HLE when a native chip needs a file
+// the slot doesn't have).
 int     S9xChipModeInEffect (int slot);
 // A chip row's status for a mode when the slot needs its own words for it; NULL for the usual note.
 const char *S9xBiosChipModeNote (int slot, int mode);
@@ -155,6 +159,15 @@ enum S9xBiosPathStatus
 // used. `detail` (optional) comes back with a short phrase for the dialog:
 // on failure why, and on success which revision, where that is worth saying.
 S9xBiosPathStatus S9xCheckBiosPath (int slot, std::string *detail = NULL);
+
+// S9xCheckBiosPath for a chip slot in `mode`: in Native, a chip written for one dump (the ST011's)
+// takes only that one.
+S9xBiosPathStatus S9xCheckChipPath (int slot, int mode, std::string *detail = NULL);
+// Whether `image` is the dump the slot's native chip is written for (any, for most).
+bool8 S9xBiosNativeDumpOK (int slot, const uint8 *image, uint32 size);
+// Why the BIOS Manager can't save `mode` for a slot whose file checks as `status`: a chip that has
+// no way to run without its file. Empty when it can.
+std::string S9xChipModeSaveError (int slot, int mode, S9xBiosPathStatus status);
 
 // Shorthand for S9xCheckBiosPath(slot) == S9X_BIOS_PATH_OK. Loaders read the
 // path themselves and run without a BIOS when it fails, so a bad file is a

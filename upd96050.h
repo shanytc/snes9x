@@ -27,8 +27,9 @@ bool8	S9xUPD96050IsFirmware (const uint8 *image, uint32 size);
 
 // Starts running `image`; FALSE (and off) if it isn't a firmware dump.
 bool8	S9xUPD96050Load (const uint8 *image, uint32 size, int chip);
-// No dump: the chip runs natively (upd96050n.h); FALSE for one that has no native version.
-bool8	S9xUPD96050LoadNative (int chip);
+// The native chip (upd96050n.h), on the dump when it needs one (the ST011's; NULL for none); FALSE if
+// there is no native version, or it needs a dump this isn't.
+bool8	S9xUPD96050LoadNative (int chip, const uint8 *image, uint32 size);
 void	S9xUPD96050Unload (void);
 // Whether the loaded chip is the native one rather than a firmware dump.
 bool8	S9xUPD96050IsNative (void);

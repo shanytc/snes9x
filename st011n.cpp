@@ -5,7 +5,7 @@
 \*****************************************************************************/
 
 // Native ST011 (Hayazashi Nidan Morita Shougi): the shogi chip's commands on its own
-// clock, with no dump. The CPU sees the chip only through DR and SR while a command
+// clock, its data ROM and piece programs read from the firmware dump. The CPU sees the chip only through DR and SR while a command
 // runs (the game reads and writes the shared RAM only between commands), so every
 // DR and SR change happens at the instruction the firmware makes it, while the RAM
 // work in between is done as it comes, its instructions owed in one go.
@@ -14,7 +14,6 @@
 #include <string.h>
 #include "snes9x.h"
 #include "upd96050n.h"
-#include "st011n_rom.h"
 
 namespace {
 
@@ -449,7 +448,8 @@ inline void AddPromo (void)
 // $F1's test word: the address's low byte, its complement above it
 inline uint16 TestWord (uint16 a) { return ((uint16) (((~a & 0xff) << 8) | (a & 0xff))); }
 
-inline uint16 Rom (uint32 i) { i &= 0x7ff; return (i < sizeof(kDataRom) / sizeof(kDataRom[0]) ? kDataRom[i] : 0); }
+uint16	drom[0x800];	// the dump's data ROM
+inline uint16 Rom (uint32 i) { return (drom[i & 0x7ff]); }
 
 inline bool Blocked (void) { return ((RdW(s.a) & 0xa0) != 0); }	// our own piece or the edge ($A0)
 
@@ -608,47 +608,10 @@ void GKing (void)
 	c += 1;
 }
 
-// The generator's piece programs (data ROM $786: 16 piece types for each of the 5 pin marks)
-const Op	gPawn[] = { { G_PAWN, 10 }, { 0, 0 } };
-const Op	gGold[] = { { G_STEP, 11 }, { G_STEP, 10 }, { G_STEP, 9 }, { G_STEP, 1 }, { G_STEP, -1 }, { G_STEP, -10 }, { 0, 0 } };
-const Op	gLance[] = { { G_LANCE, 10 }, { 0, 0 } };
-const Op	gKnight[] = { { G_KNIGHT, 21 }, { G_KNIGHT, 19 }, { 0, 0 } };
-const Op	gSilver[] = { { G_STEPZ, 11 }, { G_STEPZ, 10 }, { G_STEPZ, 9 }, { G_STEPB, -9 }, { G_STEPB, -11 }, { 0, 0 } };
-const Op	gBishop[] = { { G_FWD, 11 }, { G_FWD, 9 }, { G_BACK, -9 }, { G_BACK, -11 }, { 0, 0 } };
-const Op	gHorse[] = { { G_FREE, 11 }, { G_FREE, 9 }, { G_FREE, -9 }, { G_FREE, -11 },
-					 { G_STEP, 10 }, { G_STEP, 1 }, { G_STEP, -1 }, { G_STEP, -10 }, { 0, 0 } };
-const Op	gRook[] = { { G_FWD, 10 }, { G_BACK, 1 }, { G_BACK, -1 }, { G_BACK, -10 }, { 0, 0 } };
-const Op	gDragon[] = { { G_FREE, 10 }, { G_FREE, 1 }, { G_FREE, -1 }, { G_FREE, -10 },
-					  { G_STEP, 11 }, { G_STEP, 9 }, { G_STEP, -9 }, { G_STEP, -11 }, { 0, 0 } };
-// pinned on the 11 diagonal, the file, the 9 diagonal, the rank
-const Op	gGold1[] = { { G_STEP, 11 }, { 0, 0 } };
-const Op	gSilver1[] = { { G_STEPZ, 11 }, { G_STEPB, -11 }, { 0, 0 } };
-const Op	gBishop1[] = { { G_FWD, 11 }, { G_BACK, -11 }, { 0, 0 } };
-const Op	gFree1[] = { { G_FREE, 11 }, { G_FREE, -11 }, { 0, 0 } };
-const Op	gStep1[] = { { G_STEP, 11 }, { G_STEP, -11 }, { 0, 0 } };
-const Op	gStep2[] = { { G_STEP, 10 }, { G_STEP, -10 }, { 0, 0 } };
-const Op	gSilver2[] = { { G_STEPZ, 10 }, { 0, 0 } };
-const Op	gRook2[] = { { G_FWD, 10 }, { G_BACK, -10 }, { 0, 0 } };
-const Op	gFree2[] = { { G_FREE, 10 }, { G_FREE, -10 }, { 0, 0 } };
-const Op	gGold3[] = { { G_STEP, 9 }, { 0, 0 } };
-const Op	gSilver3[] = { { G_STEPZ, 9 }, { G_STEPB, -9 }, { 0, 0 } };
-const Op	gBishop3[] = { { G_FWD, 9 }, { G_BACK, -9 }, { 0, 0 } };
-const Op	gFree3[] = { { G_FREE, 9 }, { G_FREE, -9 }, { 0, 0 } };
-const Op	gStep3[] = { { G_STEP, 9 }, { G_STEP, -9 }, { 0, 0 } };
-const Op	gStep4[] = { { G_STEP, 1 }, { G_STEP, -1 }, { 0, 0 } };
-const Op	gRook4[] = { { G_BACK, 1 }, { G_BACK, -1 }, { 0, 0 } };
-const Op	gFree4[] = { { G_FREE, 1 }, { G_FREE, -1 }, { 0, 0 } };
+// The generator's piece programs (data ROM $786: 16 piece types for each of the 5 pin marks), read from the dump
 const Op	gKingMark[] = { { 0, 0 } };		// stands for the king's own code
 const Op	gToWait[] = { { 0, 0 } };		// stands for a jump to the command wait (types 9 and 15)
-
-const Op	*const kGen[5][16] =
-{
-	{ gPawn, gGold, gLance, gGold, gKnight, gGold, gSilver, gGold, gGold, gToWait, gBishop, gHorse, gRook, gDragon, gKingMark, gToWait },
-	{ NULL, gGold1, NULL, gGold1, NULL, gGold1, gSilver1, gGold1, gGold1, gToWait, gBishop1, gFree1, NULL, gStep1, NULL, gToWait },
-	{ gPawn, gStep2, gLance, gStep2, NULL, gStep2, gSilver2, gStep2, gStep2, gToWait, NULL, gStep2, gRook2, gFree2, NULL, gToWait },
-	{ NULL, gGold3, NULL, gGold3, NULL, gGold3, gSilver3, gGold3, gGold3, gToWait, gBishop3, gFree3, NULL, gStep3, NULL, gToWait },
-	{ NULL, gStep4, NULL, gStep4, NULL, gStep4, NULL, gStep4, gStep4, gToWait, NULL, gStep4, gRook4, gFree4, NULL, gToWait },
-};
+const Op	*kGen[5][16];
 
 // One white piece's moves (TRB = its square). FALSE: the chip went back to its command wait.
 bool GenPiece (const Op *p)
@@ -823,25 +786,11 @@ void Capture (int how)
 
 // One piece's captures of a single checking piece (data ROM $7D6); its first capture ends it
 struct Cap { uint8 ray; int8 arg; uint8 how; };
-const Cap	cPawn[] = { { 0, 10, E_PAWN }, { 0, 0, 0 } };
-const Cap	cGold[] = { { 0, 11, E_PLAIN }, { 0, 10, E_PLAIN }, { 0, 9, E_PLAIN }, { 0, 1, E_PLAIN }, { 0, -1, E_PLAIN }, { 0, -10, E_PLAIN }, { 0, 0, 0 } };
-const Cap	cLance[] = { { 1, 10, E_PAWN }, { 0, 0, 0 } };
-const Cap	cKnight[] = { { 0, 21, E_KNIGHT }, { 0, 19, E_KNIGHT }, { 0, 0, 0 } };
-const Cap	cSilver[] = { { 0, 11, E_ZONE }, { 0, 10, E_ZONE }, { 0, 9, E_ZONE }, { 0, -9, E_ZONEB }, { 0, -11, E_ZONEB }, { 0, 0, 0 } };
-const Cap	cBishop[] = { { 1, 11, E_ZONE }, { 1, 9, E_ZONE }, { 1, -9, E_ZONEB }, { 1, -11, E_ZONEB }, { 0, 0, 0 } };
-const Cap	cHorse[] = { { 1, 11, E_PLAIN }, { 1, 9, E_PLAIN }, { 1, -9, E_PLAIN }, { 1, -11, E_PLAIN },
-					 { 0, 10, E_PLAIN }, { 0, 1, E_PLAIN }, { 0, -1, E_PLAIN }, { 0, -10, E_PLAIN }, { 0, 0, 0 } };
-const Cap	cRook[] = { { 1, 10, E_ZONE }, { 1, 1, E_ZONEB }, { 1, -1, E_ZONEB }, { 1, -10, E_ZONEB }, { 0, 0, 0 } };
-const Cap	cDragon[] = { { 1, 10, E_PLAIN }, { 1, 1, E_PLAIN }, { 1, -1, E_PLAIN }, { 1, -10, E_PLAIN },
-					  { 0, 11, E_PLAIN }, { 0, 9, E_PLAIN }, { 0, -9, E_PLAIN }, { 0, -11, E_PLAIN }, { 0, 0, 0 } };
 const Cap	cNone[] = { { 0, 0, 0 } };		// the king: straight on
 const Cap	cToWait[] = { { 0, 0, 0 } };
 const Cap	cSlider[] = { { 0, 0, 0 } };	// type 15 lands on the pawn's code of the other table, in the other loop
 
-const Cap	*const kCap[16] =
-{
-	cPawn, cGold, cLance, cGold, cKnight, cGold, cSilver, cGold, cGold, cToWait, cBishop, cHorse, cRook, cDragon, cNone, cSlider
-};
+const Cap	*kCap[16];		// read from the dump
 
 enum { B_STEP = 1, B_STEPZ, B_STEPB, B_PAWN, B_KNIGHT, B_FREE, B_FWD, B_BACK, B_LANCE };
 
@@ -922,23 +871,10 @@ void BLance (void)
 }
 
 // One piece's captures and blocks of a ranging check (data ROM $7E5)
-const Op	bPawn[] = { { B_PAWN, 10 }, { 0, 0 } };
-const Op	bGold[] = { { B_STEP, 11 }, { B_STEP, 10 }, { B_STEP, 9 }, { B_STEP, 1 }, { B_STEP, -1 }, { B_STEP, -10 }, { 0, 0 } };
-const Op	bKnight[] = { { B_KNIGHT, 21 }, { B_KNIGHT, 19 }, { 0, 0 } };
-const Op	bSilver[] = { { B_STEPZ, 11 }, { B_STEPZ, 10 }, { B_STEPZ, 9 }, { B_STEPB, -9 }, { B_STEPB, -11 }, { 0, 0 } };
-const Op	bBishop[] = { { B_FWD, 11 }, { B_FWD, 9 }, { B_BACK, -9 }, { B_BACK, -11 }, { 0, 0 } };
-const Op	bHorse[] = { { B_FREE, 11 }, { B_FREE, 9 }, { B_FREE, -9 }, { B_FREE, -11 },
-					 { B_STEP, 10 }, { B_STEP, 1 }, { B_STEP, -1 }, { B_STEP, -10 }, { 0, 0 } };
-const Op	bRook[] = { { B_FWD, 10 }, { B_BACK, 1 }, { B_BACK, -1 }, { B_BACK, -10 }, { 0, 0 } };
-const Op	bDragon[] = { { B_FREE, 10 }, { B_FREE, 1 }, { B_FREE, -1 }, { B_FREE, -10 },
-					  { B_STEP, 11 }, { B_STEP, 9 }, { B_STEP, -9 }, { B_STEP, -11 }, { 0, 0 } };
 const Op	bLance[] = { { B_LANCE, 0 }, { 0, 0 } };
 const Op	bNone[] = { { 0, 0 } };
 
-const Op	*const kBlock[16] =
-{
-	bPawn, bGold, bLance, bGold, bKnight, bGold, bSilver, bGold, bGold, gToWait, bBishop, bHorse, bRook, bDragon, bNone, gToWait
-};
+const Op	*kBlock[16];		// read from the dump
 
 // One white piece's answers to a ranging check. FALSE: the chip went back to its command wait.
 bool BlockPiece (const Op *p)
@@ -1174,23 +1110,11 @@ void MoveGen (void)
 // free square, or a piece (not pinned) takes a single checking piece; else 0.
 
 struct Hit { uint8 ray; int8 arg; };	// ray 2 ends a program
-const Hit	mPawn[] = { { 0, 10 }, { 2, 0 } };
-const Hit	mGold[] = { { 0, 11 }, { 0, 9 }, { 0, 1 }, { 0, -1 }, { 0, -10 }, { 0, 10 }, { 2, 0 } };
-const Hit	mLance[] = { { 1, 10 }, { 2, 0 } };
-const Hit	mKnight[] = { { 0, 21 }, { 0, 19 }, { 2, 0 } };
-const Hit	mSilver[] = { { 0, 11 }, { 0, 10 }, { 0, 9 }, { 0, -9 }, { 0, -11 }, { 2, 0 } };
-const Hit	mBishop[] = { { 1, 11 }, { 1, 9 }, { 1, -9 }, { 1, -11 }, { 2, 0 } };
-const Hit	mHorse[] = { { 0, 10 }, { 0, 1 }, { 0, -1 }, { 0, -10 }, { 1, 11 }, { 1, 9 }, { 1, -9 }, { 1, -11 }, { 2, 0 } };
-const Hit	mRook[] = { { 1, 1 }, { 1, -1 }, { 1, -10 }, { 1, 10 }, { 2, 0 } };
-const Hit	mDragon[] = { { 0, 11 }, { 0, 9 }, { 0, -9 }, { 0, -11 }, { 1, 1 }, { 1, -1 }, { 1, -10 }, { 1, 10 }, { 2, 0 } };
 const Hit	mNone[] = { { 2, 0 } };
 const Hit	mToWait[] = { { 2, 0 } };
 const Hit	mOther[] = { { 2, 0 } };		// type 15 lands in $0B's code
 
-const Hit	*const kHit[16] =		// data ROM $6BB
-{
-	mPawn, mGold, mLance, mGold, mKnight, mGold, mSilver, mGold, mGold, mToWait, mBishop, mHorse, mRook, mDragon, mNone, mOther
-};
+const Hit	*kHit[16];		// data ROM $6BB, read from the dump
 
 // 1907: can a white piece (not pinned) take the checking piece on square K? 0: no, 1: yes, 2: back to the wait.
 int TakesCheck (void)
@@ -1611,44 +1535,9 @@ void BLanceK (void)
 	c += 1;
 }
 
-const KOp	kbPawn[] = { { K_PAWN, -10, 0 }, { 0, 0, 0 } };
-const KOp	kbGold[] = { { K_STEP, -11, 0 }, { K_STEP, 10, 0 }, { K_STEP, -10, 0 }, { K_STEP, -9, 0 }, { K_STEP, -1, 0 }, { K_STEP, 1, 0 }, { 0, 0, 0 } };
-const KOp	kbLance[] = { { K_LANCE, 0, 0 }, { 0, 0, 0 } };
-const KOp	kbKnight[] = { { K_KNIGHT, -21, 0 }, { K_KNIGHT, -19, 0 }, { 0, 0, 0 } };
-const KOp	kbSilver[] = { { K_STEPZ, -11, 0 }, { K_STEPZ, 11, 0 }, { K_STEPZ, -10, 0 }, { K_STEPZ, -9, 0 }, { K_STEPZ, 9, 0 }, { 0, 0, 0 } };
-const KOp	kbBishop[] = { { K_FWD, -11, 0 }, { K_BACK, 11, 0 }, { K_FWD, -9, 0 }, { K_BACK, 9, 0 }, { 0, 0, 0 } };
-const KOp	kbHorse[] = { { K_STEP, -10, 0 }, { K_STEP, -1, 0 }, { K_STEP, 1, 0 }, { K_STEP, 10, 0 },
-						  { K_FREE, -11, 0 }, { K_FREE, 11, 0 }, { K_FREE, -9, 0 }, { K_FREE, 9, 0 }, { 0, 0, 0 } };
-const KOp	kbRook[] = { { K_FWD, -10, 0 }, { K_BACK, 10, 0 }, { K_BACK, -1, 0 }, { K_BACK, 1, 0 }, { 0, 0, 0 } };
-const KOp	kbDragon[] = { { K_STEP, -11, 0 }, { K_STEP, -9, 0 }, { K_STEP, 9, 0 }, { K_STEP, 11, 0 },
-						   { K_FREE, -10, 0 }, { K_FREE, 10, 0 }, { K_FREE, -1, 0 }, { K_FREE, 1, 0 }, { 0, 0, 0 } };
-const KOp	kbGold1[] = { { K_STEP, -11, 0 }, { 0, 0, 0 } };
-const KOp	kbSilver1[] = { { K_STEPZ, -11, 0 }, { K_STEPZ, 11, 0 }, { 0, 0, 0 } };
-const KOp	kbBishop1[] = { { K_FWD, -11, 0 }, { K_BACK, 11, 0 }, { 0, 0, 0 } };
-const KOp	kbFree1[] = { { K_FREE, -11, 0 }, { K_FREE, 11, 0 }, { 0, 0, 0 } };
-const KOp	kbStep1[] = { { K_STEP, -11, 0 }, { K_STEP, 11, 0 }, { 0, 0, 0 } };
-const KOp	kbStep2[] = { { K_STEP, -10, 0 }, { K_STEP, 10, 0 }, { 0, 0, 0 } };
-const KOp	kbSilver2[] = { { K_STEPZ, -10, 0 }, { 0, 0, 0 } };
-const KOp	kbRook2[] = { { K_FWD, -10, 0 }, { K_BACK, 10, 0 }, { 0, 0, 0 } };
-const KOp	kbFree2[] = { { K_FREE, -10, 0 }, { K_FREE, 10, 0 }, { 0, 0, 0 } };
-const KOp	kbGold3[] = { { K_STEP, -9, 0 }, { 0, 0, 0 } };
-const KOp	kbSilver3[] = { { K_STEPZ, -9, 0 }, { K_STEPZ, 9, 0 }, { 0, 0, 0 } };
-const KOp	kbBishop3[] = { { K_FWD, -9, 0 }, { K_BACK, 9, 0 }, { 0, 0, 0 } };
-const KOp	kbFree3[] = { { K_FREE, -9, 0 }, { K_FREE, 9, 0 }, { 0, 0, 0 } };
-const KOp	kbStep3[] = { { K_STEP, -9, 0 }, { K_STEP, 9, 0 }, { 0, 0, 0 } };
-const KOp	kbStep4[] = { { K_STEP, -1, 0 }, { K_STEP, 1, 0 }, { 0, 0, 0 } };
-const KOp	kbRook4[] = { { K_BACK, -1, 0 }, { K_BACK, 1, 0 }, { 0, 0, 0 } };
-const KOp	kbFree4[] = { { K_FREE, -1, 0 }, { K_FREE, 1, 0 }, { 0, 0, 0 } };
 const KOp	kToWait[] = { { 0, 0, 0 } };
 
-const KOp	*const kChkB[5][16] =
-{
-	{ kbPawn, kbGold, kbLance, kbGold, kbKnight, kbGold, kbSilver, kbGold, kbGold, kToWait, kbBishop, kbHorse, kbRook, kbDragon, NULL, kToWait },
-	{ NULL, kbGold1, NULL, kbGold1, NULL, kbGold1, kbSilver1, kbGold1, kbGold1, kToWait, kbBishop1, kbFree1, NULL, kbStep1, NULL, kToWait },
-	{ kbPawn, kbStep2, kbLance, kbStep2, NULL, kbStep2, kbSilver2, kbStep2, kbStep2, kToWait, NULL, kbStep2, kbRook2, kbFree2, NULL, kToWait },
-	{ NULL, kbGold3, NULL, kbGold3, NULL, kbGold3, kbSilver3, kbGold3, kbGold3, kToWait, kbBishop3, kbFree3, NULL, kbStep3, NULL, kToWait },
-	{ NULL, kbStep4, NULL, kbStep4, NULL, kbStep4, NULL, kbStep4, kbStep4, kToWait, NULL, kbStep4, kbRook4, kbFree4, NULL, kToWait },
-};
+const KOp	*kChkB[5][16];	// read from the dump
 
 // $0C's programs (data ROM $736): the same moves, each also added when the piece stands in a discovery line
 // (word $7D1 = its mark there) and leaves it (a step's own line mark differs, `mark`)
@@ -2024,44 +1913,8 @@ void CKingK (void)
 	c += 1;
 }
 
-const KOp	kcPawn[] = { { K_PAWN, -10, 0x40 }, { 0, 0, 0 } };
-const KOp	kcGold[] = { { K_STEP, -11, 0x20 }, { K_STEP, 10, 0x40 }, { K_STEP, -10, 0x40 }, { K_STEP, -9, 0x60 }, { K_STEP, -1, 0x80 }, { K_STEP, 1, 0x80 }, { 0, 0, 0 } };
-const KOp	kcLance[] = { { K_LANCE, -10, 0 }, { 0, 0, 0 } };
-const KOp	kcKnight[] = { { K_KNIGHT, -21, 0 }, { K_KNIGHT, -19, 0 }, { 0, 0, 0 } };
-const KOp	kcSilver[] = { { K_STEPZ, -11, 0x20 }, { K_STEPZ, 11, 0x20 }, { K_STEPZ, -10, 0x40 }, { K_STEPZ, -9, 0x60 }, { K_STEPZ, 9, 0x60 }, { 0, 0, 0 } };
-const KOp	kcBishop[] = { { K_FWD, -11, 0 }, { K_BACK, 11, 0 }, { K_FWD, -9, 0 }, { K_BACK, 9, 0 }, { 0, 0, 0 } };
-const KOp	kcHorse[] = { { K_STEP, -10, 0x40 }, { K_STEP, -1, 0x80 }, { K_STEP, 1, 0x80 }, { K_STEP, 10, 0x40 },
-						  { K_FREE, -11, 0 }, { K_FREE, 11, 0 }, { K_FREE, -9, 0 }, { K_FREE, 9, 0 }, { 0, 0, 0 } };
-const KOp	kcRook[] = { { K_FWD, -10, 0 }, { K_BACK, 10, 0 }, { K_BACK, -1, 0 }, { K_BACK, 1, 0 }, { 0, 0, 0 } };
-const KOp	kcDragon[] = { { K_STEP, -11, 0x20 }, { K_STEP, -9, 0x60 }, { K_STEP, 9, 0x60 }, { K_STEP, 11, 0x20 },
-						   { K_FREE, -10, 0 }, { K_FREE, 10, 0 }, { K_FREE, -1, 0 }, { K_FREE, 1, 0 }, { 0, 0, 0 } };
-const KOp	kcKing[] = { { K_KING, 0, 0 }, { 0, 0, 0 } };
-const KOp	kcGold1[] = { { K_STEP, -11, 0x20 }, { 0, 0, 0 } };
-const KOp	kcSilver1[] = { { K_STEPZ, -11, 0x20 }, { K_STEPZ, 11, 0x20 }, { 0, 0, 0 } };
-const KOp	kcBishop1[] = { { K_FWD, -11, 0 }, { K_BACK, 11, 0 }, { 0, 0, 0 } };
-const KOp	kcFree1[] = { { K_FREE, -11, 0 }, { K_FREE, 11, 0 }, { 0, 0, 0 } };
-const KOp	kcStep1[] = { { K_STEP, -11, 0x20 }, { K_STEP, 11, 0x20 }, { 0, 0, 0 } };
-const KOp	kcStep2[] = { { K_STEP, -10, 0x40 }, { K_STEP, 10, 0x40 }, { 0, 0, 0 } };
-const KOp	kcSilver2[] = { { K_STEPZ, -10, 0x40 }, { 0, 0, 0 } };
-const KOp	kcRook2[] = { { K_FWD, -10, 0 }, { K_BACK, 10, 0 }, { 0, 0, 0 } };
-const KOp	kcFree2[] = { { K_FREE, -10, 0 }, { K_FREE, 10, 0 }, { 0, 0, 0 } };
-const KOp	kcGold3[] = { { K_STEP, -9, 0x60 }, { 0, 0, 0 } };
-const KOp	kcSilver3[] = { { K_STEPZ, -9, 0x60 }, { K_STEPZ, 9, 0x60 }, { 0, 0, 0 } };
-const KOp	kcBishop3[] = { { K_FWD, -9, 0 }, { K_BACK, 9, 0 }, { 0, 0, 0 } };
-const KOp	kcFree3[] = { { K_FREE, -9, 0 }, { K_FREE, 9, 0 }, { 0, 0, 0 } };
-const KOp	kcStep3[] = { { K_STEP, -9, 0x60 }, { K_STEP, 9, 0x60 }, { 0, 0, 0 } };
-const KOp	kcStep4[] = { { K_STEP, -1, 0x80 }, { K_STEP, 1, 0x80 }, { 0, 0, 0 } };
-const KOp	kcRook4[] = { { K_BACK, -1, 0 }, { K_BACK, 1, 0 }, { 0, 0, 0 } };
-const KOp	kcFree4[] = { { K_FREE, -1, 0 }, { K_FREE, 1, 0 }, { 0, 0, 0 } };
 
-const KOp	*const kChkC[5][16] =
-{
-	{ kcPawn, kcGold, kcLance, kcGold, kcKnight, kcGold, kcSilver, kcGold, kcGold, kToWait, kcBishop, kcHorse, kcRook, kcDragon, kcKing, kToWait },
-	{ NULL, kcGold1, NULL, kcGold1, NULL, kcGold1, kcSilver1, kcGold1, kcGold1, kToWait, kcBishop1, kcFree1, NULL, kcStep1, NULL, kToWait },
-	{ kcPawn, kcStep2, kcLance, kcStep2, NULL, kcStep2, kcSilver2, kcStep2, kcStep2, kToWait, NULL, kcStep2, kcRook2, kcFree2, NULL, kToWait },
-	{ NULL, kcGold3, NULL, kcGold3, NULL, kcGold3, kcSilver3, kcGold3, kcGold3, kToWait, kcBishop3, kcFree3, NULL, kcStep3, NULL, kToWait },
-	{ NULL, kcStep4, NULL, kcStep4, NULL, kcStep4, NULL, kcStep4, kcStep4, kToWait, NULL, kcStep4, kcRook4, kcFree4, NULL, kToWait },
-};
+const KOp	*kChkC[5][16];	// read from the dump
 
 // One black piece's checking moves. FALSE: the chip went back to its command wait.
 bool CheckPiece (const KOp *p, bool all)
@@ -2499,11 +2352,19 @@ bool Main (void)
 	NT_END
 }
 
-void Attach (uint16 *d, uint16 *st, uint8 *r)
+#include "st011n_tables.h"
+
+bool8 Attach (uint16 *d, uint16 *st, uint8 *r, const uint8 *image)
 {
+	if (!image)
+		return (FALSE);
 	dr = d;
 	sr = st;
 	ram = r;
+	// the data ROM follows the 16K-word program, low byte first
+	for (uint32 i = 0; i < 0x800; i++)
+		drom[i] = (uint16) (image[0xc000 + i * 2] | (image[0xc000 + i * 2 + 1] << 8));
+	return (BuildTables(image) ? TRUE : FALSE);
 }
 
 void Reset (void)

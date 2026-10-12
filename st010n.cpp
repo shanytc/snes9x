@@ -597,11 +597,12 @@ done:
 	return (true);
 }
 
-void Attach (uint16 *d, uint16 *st, uint8 *r)
+bool8 Attach (uint16 *d, uint16 *st, uint8 *r, const uint8 *)
 {
 	dr = d;
 	sr = st;
 	ram = r;
+	return (TRUE);
 }
 
 void Reset (void)

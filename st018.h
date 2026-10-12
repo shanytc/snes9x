@@ -39,8 +39,9 @@ uint32	S9xST018StateSize (void);
 void	S9xST018StateSave (uint8 *buf);
 bool8	S9xST018StateLoad (const uint8 *buf, uint32 size);	// resumes the chip
 
-// The native chip (st018n.cpp): the program translated to C, the ROMs built in.
-bool8	S9xST018LoadNative (void);
+// The native chip (st018n.cpp) on the same dump: its program decoded once, run ahead of the CPU between
+// bridge accesses, its idle loop skipped. FALSE (and off) if `image` isn't a firmware dump.
+bool8	S9xST018LoadNative (const uint8 *image, uint32 size);
 bool8	S9xST018IsNative (void);
 
 // What the bridge holds, shared by the CPU's side and the ARM's.
@@ -60,7 +61,7 @@ struct S9xST018Arm
 	uint64	clocks;
 };
 
-void	S9xST018NativeAttach (S9xST018Bus *bus, uint8 *ram);
+void	S9xST018NativeAttach (S9xST018Bus *bus, uint8 *ram, const uint8 *prog, const uint8 *drom);
 void	S9xST018NativeSetArm (const S9xST018Arm *arm);
 void	S9xST018NativeGetArm (S9xST018Arm *arm);
 // Runs the ARM so every bridge access before clock `target` has happened. Returns the clock of its next

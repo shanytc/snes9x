@@ -260,39 +260,9 @@ void AttackRay (uint16 dir, bool white)
 	s.a = s.trb;
 }
 
-const AOp	abPawn[] = { { A_MARK, -10 }, { 0, 0 } };
-const AOp	abGold[] = { { A_MARK, -11 }, { A_MARK, -10 }, { A_MARK, -9 }, { A_MARK, -1 }, { A_MARK, 1 }, { A_MARK, 10 }, { 0, 0 } };
-const AOp	abLance[] = { { A_RAY, -10 }, { 0, 0 } };
-const AOp	abKnight[] = { { A_MARK, -21 }, { A_MARK, -19 }, { 0, 0 } };
-const AOp	abSilver[] = { { A_MARK, -11 }, { A_MARK, -10 }, { A_MARK, -9 }, { A_MARK, 9 }, { A_MARK, 11 }, { 0, 0 } };
-const AOp	abBishop[] = { { A_RAY, -11 }, { A_RAY, -9 }, { A_RAY, 9 }, { A_RAY, 11 }, { 0, 0 } };
-const AOp	abHorse[] = { { A_MARK, -10 }, { A_MARK, -1 }, { A_MARK, 1 }, { A_MARK, 10 },
-						  { A_RAY, -11 }, { A_RAY, -9 }, { A_RAY, 9 }, { A_RAY, 11 }, { 0, 0 } };
-const AOp	abRook[] = { { A_RAY, -10 }, { A_RAY, -1 }, { A_RAY, 1 }, { A_RAY, 10 }, { 0, 0 } };
-const AOp	abDragon[] = { { A_MARK, -11 }, { A_MARK, -9 }, { A_MARK, 9 }, { A_MARK, 11 },
-						   { A_RAY, -10 }, { A_RAY, -1 }, { A_RAY, 1 }, { A_RAY, 10 }, { 0, 0 } };
-const AOp	abKing[] = { { A_MARK, -11 }, { A_MARK, -10 }, { A_MARK, -9 }, { A_MARK, -1 }, { A_MARK, 1 }, { A_MARK, 9 },
-						 { A_MARK, 10 }, { A_MARK, 11 }, { 0, 0 } };
-const AOp	awPawn[] = { { A_MARK, 10 }, { 0, 0 } };
-const AOp	awGold[] = { { A_MARK, 11 }, { A_MARK, 10 }, { A_MARK, 9 }, { A_MARK, 1 }, { A_MARK, -1 }, { A_MARK, -10 }, { 0, 0 } };
-const AOp	awLance[] = { { A_RAY, 10 }, { 0, 0 } };
-const AOp	awKnight[] = { { A_MARK, 21 }, { A_MARK, 19 }, { 0, 0 } };
-const AOp	awSilver[] = { { A_MARK, 11 }, { A_MARK, 10 }, { A_MARK, 9 }, { A_MARK, -9 }, { A_MARK, -11 }, { 0, 0 } };
-const AOp	awBishop[] = { { A_RAY, 11 }, { A_RAY, 9 }, { A_RAY, -9 }, { A_RAY, -11 }, { 0, 0 } };
-const AOp	awHorse[] = { { A_MARK, 10 }, { A_MARK, 1 }, { A_MARK, -1 }, { A_MARK, -10 },
-						  { A_RAY, 11 }, { A_RAY, 9 }, { A_RAY, -9 }, { A_RAY, -11 }, { 0, 0 } };
-const AOp	awRook[] = { { A_RAY, 10 }, { A_RAY, 1 }, { A_RAY, -1 }, { A_RAY, -10 }, { 0, 0 } };
-const AOp	awDragon[] = { { A_MARK, 11 }, { A_MARK, 9 }, { A_MARK, -9 }, { A_MARK, -11 },
-						   { A_RAY, 10 }, { A_RAY, 1 }, { A_RAY, -1 }, { A_RAY, -10 }, { 0, 0 } };
-const AOp	awKing[] = { { A_MARK, 11 }, { A_MARK, 10 }, { A_MARK, 9 }, { A_MARK, 1 }, { A_MARK, -1 }, { A_MARK, -9 },
-						 { A_MARK, -10 }, { A_MARK, -11 }, { 0, 0 } };
 const AOp	aToWait[] = { { 0, 0 } };
 
-const AOp	*const kAttack[32] =	// data ROM $191: black's 16 types, then white's
-{
-	abPawn, abGold, abLance, abGold, abKnight, abGold, abSilver, abGold, abGold, aToWait, abBishop, abHorse, abRook, abDragon, abKing, aToWait,
-	awPawn, awGold, awLance, awGold, awKnight, awGold, awSilver, awGold, awGold, aToWait, awBishop, awHorse, awRook, awDragon, awKing, aToWait
-};
+const AOp	*kAttack[32];	// data ROM $191: black's 16 types, then white's, read from the dump
 
 // FALSE: the chip went back to its command wait
 bool AttackMaps (void)
@@ -400,92 +370,8 @@ enum { S_CALLMARK = 1, S_COND, S_MARK, S_COUNT, S_XRAY };
 struct SOp { uint8 op; int8 off; uint16 tab; };
 const SOp	kSupToWait[] = { { 0, 0, 0 } };
 
-const SOp	kSupB092B[] = { { S_CALLMARK, -10, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB0954[] = { { S_CALLMARK, -11, 0x000 }, { S_CALLMARK, -10, 0x000 }, { S_CALLMARK, 10, 0x000 }, { S_CALLMARK, -9, 0x000 }, { S_CALLMARK, -1, 0x000 }, { S_CALLMARK, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB092D[] = { { S_XRAY, -10, 0x216 }, { 0, 0, 0 } };
-const SOp	kSupB0931[] = { { S_MARK, -21, 0x000 }, { S_MARK, -19, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB094E[] = { { S_CALLMARK, -11, 0x000 }, { S_CALLMARK, 11, 0x000 }, { S_CALLMARK, -10, 0x000 }, { S_CALLMARK, -9, 0x000 }, { S_CALLMARK, 9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB095F[] = { { S_XRAY, -11, 0x246 }, { S_XRAY, 11, 0x256 }, { S_XRAY, -9, 0x246 }, { S_XRAY, 9, 0x256 }, { 0, 0, 0 } };
-const SOp	kSupB095B[] = { { S_CALLMARK, -10, 0x000 }, { S_CALLMARK, 10, 0x000 }, { S_CALLMARK, -1, 0x000 }, { S_CALLMARK, 1, 0x000 }, { S_XRAY, -11, 0x246 }, { S_XRAY, 11, 0x256 }, { S_XRAY, -9, 0x246 }, { S_XRAY, 9, 0x256 }, { 0, 0, 0 } };
-const SOp	kSupB0970[] = { { S_XRAY, -10, 0x216 }, { S_XRAY, 10, 0x226 }, { S_XRAY, -1, 0x276 }, { S_XRAY, 1, 0x276 }, { 0, 0, 0 } };
-const SOp	kSupB096C[] = { { S_CALLMARK, -11, 0x000 }, { S_CALLMARK, 11, 0x000 }, { S_CALLMARK, -9, 0x000 }, { S_CALLMARK, 9, 0x000 }, { S_XRAY, -10, 0x216 }, { S_XRAY, 10, 0x226 }, { S_XRAY, -1, 0x276 }, { S_XRAY, 1, 0x276 }, { 0, 0, 0 } };
-const SOp	kSupB097D[] = { { S_COUNT, -11, 0x000 }, { S_COUNT, -10, 0x000 }, { S_COUNT, -9, 0x000 }, { S_COUNT, -1, 0x000 }, { S_COUNT, 1, 0x000 }, { S_COUNT, 9, 0x000 }, { S_COUNT, 10, 0x000 }, { S_COUNT, 11, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09AE[] = { { S_COND, -10, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09C9[] = { { S_CALLMARK, -11, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09B0[] = { { S_COND, -10, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09B2[] = { { S_CALLMARK, -11, 0x000 }, { S_CALLMARK, 11, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09E5[] = { { S_XRAY, -11, 0x246 }, { S_XRAY, 11, 0x256 }, { S_COND, -9, 0x000 }, { S_COND, 9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09FC[] = { { S_XRAY, -11, 0x246 }, { S_XRAY, 11, 0x256 }, { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB0A28[] = { { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB0A3F[] = { { S_CALLMARK, -11, 0x000 }, { S_CALLMARK, 11, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09D0[] = { { S_COND, -11, 0x000 }, { S_CALLMARK, -10, 0x000 }, { S_CALLMARK, 10, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09B8[] = { { S_COND, -11, 0x000 }, { S_COND, 11, 0x000 }, { S_CALLMARK, -10, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09EE[] = { { S_COND, -11, 0x000 }, { S_COND, 11, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB0A09[] = { { S_COND, -11, 0x000 }, { S_COND, 11, 0x000 }, { S_CALLMARK, -10, 0x000 }, { S_CALLMARK, 10, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB0A2D[] = { { S_XRAY, -10, 0x216 }, { S_XRAY, 10, 0x226 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB0A48[] = { { S_COND, -11, 0x000 }, { S_COND, 11, 0x000 }, { S_XRAY, -10, 0x216 }, { S_XRAY, 10, 0x226 }, { S_COND, -9, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09D7[] = { { S_COND, -11, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_CALLMARK, -9, 0x000 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09BE[] = { { S_COND, -11, 0x000 }, { S_COND, 11, 0x000 }, { S_COND, -10, 0x000 }, { S_CALLMARK, -9, 0x000 }, { S_CALLMARK, 9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09F3[] = { { S_COND, -11, 0x000 }, { S_COND, 11, 0x000 }, { S_XRAY, -9, 0x246 }, { S_XRAY, 9, 0x256 }, { 0, 0, 0 } };
-const SOp	kSupB0A12[] = { { S_COND, -11, 0x000 }, { S_COND, 11, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_XRAY, -9, 0x246 }, { S_XRAY, 9, 0x256 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB0A55[] = { { S_COND, -11, 0x000 }, { S_COND, 11, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_CALLMARK, -9, 0x000 }, { S_CALLMARK, 9, 0x000 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09DE[] = { { S_COND, -11, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -9, 0x000 }, { S_CALLMARK, -1, 0x000 }, { S_CALLMARK, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB09C4[] = { { S_COND, -11, 0x000 }, { S_COND, 11, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 9, 0x000 }, { S_CALLMARK, -11, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, -1, 0x000 }, { S_COND, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB0A1F[] = { { S_COND, -11, 0x000 }, { S_COND, 11, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 9, 0x000 }, { S_CALLMARK, -1, 0x000 }, { S_CALLMARK, 1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupB0A36[] = { { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_XRAY, -1, 0x276 }, { S_XRAY, 1, 0x276 }, { 0, 0, 0 } };
-const SOp	kSupB0A5E[] = { { S_COND, -11, 0x000 }, { S_COND, 11, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 9, 0x000 }, { S_XRAY, -1, 0x276 }, { S_XRAY, 1, 0x276 }, { 0, 0, 0 } };
-const SOp	kSupW0B9F[] = { { S_CALLMARK, 10, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0BC8[] = { { S_CALLMARK, 11, 0x000 }, { S_CALLMARK, 10, 0x000 }, { S_CALLMARK, -10, 0x000 }, { S_CALLMARK, 9, 0x000 }, { S_CALLMARK, 1, 0x000 }, { S_CALLMARK, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0BA1[] = { { S_XRAY, 10, 0x226 }, { 0, 0, 0 } };
-const SOp	kSupW0BA5[] = { { S_MARK, 21, 0x000 }, { S_MARK, 19, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0BC2[] = { { S_CALLMARK, 11, 0x000 }, { S_CALLMARK, -11, 0x000 }, { S_CALLMARK, 10, 0x000 }, { S_CALLMARK, 9, 0x000 }, { S_CALLMARK, -9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0BD3[] = { { S_XRAY, 11, 0x256 }, { S_XRAY, -11, 0x246 }, { S_XRAY, 9, 0x256 }, { S_XRAY, -9, 0x246 }, { 0, 0, 0 } };
-const SOp	kSupW0BCF[] = { { S_CALLMARK, 10, 0x000 }, { S_CALLMARK, -10, 0x000 }, { S_CALLMARK, 1, 0x000 }, { S_CALLMARK, -1, 0x000 }, { S_XRAY, 11, 0x256 }, { S_XRAY, -11, 0x246 }, { S_XRAY, 9, 0x256 }, { S_XRAY, -9, 0x246 }, { 0, 0, 0 } };
-const SOp	kSupW0BE4[] = { { S_XRAY, 10, 0x226 }, { S_XRAY, -10, 0x216 }, { S_XRAY, 1, 0x276 }, { S_XRAY, -1, 0x276 }, { 0, 0, 0 } };
-const SOp	kSupW0BE0[] = { { S_CALLMARK, 11, 0x000 }, { S_CALLMARK, -11, 0x000 }, { S_CALLMARK, 9, 0x000 }, { S_CALLMARK, -9, 0x000 }, { S_XRAY, 10, 0x226 }, { S_XRAY, -10, 0x216 }, { S_XRAY, 1, 0x276 }, { S_XRAY, -1, 0x276 }, { 0, 0, 0 } };
-const SOp	kSupW0BF1[] = { { S_COUNT, 11, 0x000 }, { S_COUNT, 10, 0x000 }, { S_COUNT, 9, 0x000 }, { S_COUNT, 1, 0x000 }, { S_COUNT, -1, 0x000 }, { S_COUNT, -9, 0x000 }, { S_COUNT, -10, 0x000 }, { S_COUNT, -11, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C22[] = { { S_COND, 10, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C3D[] = { { S_CALLMARK, 11, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C24[] = { { S_COND, 10, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C26[] = { { S_CALLMARK, 11, 0x000 }, { S_CALLMARK, -11, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C59[] = { { S_XRAY, 11, 0x256 }, { S_XRAY, -11, 0x246 }, { S_COND, 9, 0x000 }, { S_COND, -9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C70[] = { { S_XRAY, 11, 0x256 }, { S_XRAY, -11, 0x246 }, { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C9C[] = { { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0CB3[] = { { S_CALLMARK, 11, 0x000 }, { S_CALLMARK, -11, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C44[] = { { S_COND, 11, 0x000 }, { S_CALLMARK, 10, 0x000 }, { S_CALLMARK, -10, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C2C[] = { { S_COND, 11, 0x000 }, { S_COND, -11, 0x000 }, { S_CALLMARK, 10, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C62[] = { { S_COND, 11, 0x000 }, { S_COND, -11, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C7D[] = { { S_COND, 11, 0x000 }, { S_COND, -11, 0x000 }, { S_CALLMARK, 10, 0x000 }, { S_CALLMARK, -10, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0CA1[] = { { S_XRAY, 10, 0x226 }, { S_XRAY, -10, 0x216 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0CBC[] = { { S_COND, 11, 0x000 }, { S_COND, -11, 0x000 }, { S_XRAY, 10, 0x226 }, { S_XRAY, -10, 0x216 }, { S_COND, 9, 0x000 }, { S_COND, -9, 0x000 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C4B[] = { { S_COND, 11, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_CALLMARK, 9, 0x000 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C32[] = { { S_COND, 11, 0x000 }, { S_COND, -11, 0x000 }, { S_COND, 10, 0x000 }, { S_CALLMARK, 9, 0x000 }, { S_CALLMARK, -9, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C67[] = { { S_COND, 11, 0x000 }, { S_COND, -11, 0x000 }, { S_XRAY, 9, 0x256 }, { S_XRAY, -9, 0x246 }, { 0, 0, 0 } };
-const SOp	kSupW0C86[] = { { S_COND, 11, 0x000 }, { S_COND, -11, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_XRAY, 9, 0x256 }, { S_XRAY, -9, 0x246 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0CC9[] = { { S_COND, 11, 0x000 }, { S_COND, -11, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_CALLMARK, 9, 0x000 }, { S_CALLMARK, -9, 0x000 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C52[] = { { S_COND, 11, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 9, 0x000 }, { S_CALLMARK, 1, 0x000 }, { S_CALLMARK, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C38[] = { { S_COND, 11, 0x000 }, { S_COND, -11, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -9, 0x000 }, { S_CALLMARK, 11, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, 1, 0x000 }, { S_COND, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0C93[] = { { S_COND, 11, 0x000 }, { S_COND, -11, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -9, 0x000 }, { S_CALLMARK, 1, 0x000 }, { S_CALLMARK, -1, 0x000 }, { 0, 0, 0 } };
-const SOp	kSupW0CAA[] = { { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_XRAY, 1, 0x276 }, { S_XRAY, -1, 0x276 }, { 0, 0, 0 } };
-const SOp	kSupW0CD2[] = { { S_COND, 11, 0x000 }, { S_COND, -11, 0x000 }, { S_COND, 10, 0x000 }, { S_COND, -10, 0x000 }, { S_COND, 9, 0x000 }, { S_COND, -9, 0x000 }, { S_XRAY, 1, 0x276 }, { S_XRAY, -1, 0x276 }, { 0, 0, 0 } };
 
-const SOp	*const kSupport[2][80] =	// data ROM $1C6 (black) and $29B (white): pin mark / 2 + type
-{
-	{
-		kSupB092B, kSupB0954, kSupB092D, kSupB0954, kSupB0931, kSupB0954, kSupB094E, kSupB0954, kSupB0954, kSupToWait, kSupB095F, kSupB095B, kSupB0970, kSupB096C, kSupB097D, kSupToWait,
-		kSupB09AE, kSupB09C9, kSupB09B0, kSupB09C9, NULL, kSupB09C9, kSupB09B2, kSupB09C9, kSupB09C9, kSupToWait, kSupB09E5, kSupB09FC, kSupB0A28, kSupB0A3F, NULL, kSupToWait,
-		kSupB092B, kSupB09D0, kSupB092D, kSupB09D0, NULL, kSupB09D0, kSupB09B8, kSupB09D0, kSupB09D0, kSupToWait, kSupB09EE, kSupB0A09, kSupB0A2D, kSupB0A48, NULL, kSupToWait,
-		kSupB09AE, kSupB09D7, kSupB09B0, kSupB09D7, NULL, kSupB09D7, kSupB09BE, kSupB09D7, kSupB09D7, kSupToWait, kSupB09F3, kSupB0A12, kSupB0A28, kSupB0A55, NULL, kSupToWait,
-		kSupB09AE, kSupB09DE, kSupB09B0, kSupB09DE, NULL, kSupB09DE, kSupB09C4, kSupB09DE, kSupB09DE, kSupToWait, kSupB09EE, kSupB0A1F, kSupB0A36, kSupB0A5E, NULL, kSupToWait,
-	},
-	{
-		kSupW0B9F, kSupW0BC8, kSupW0BA1, kSupW0BC8, kSupW0BA5, kSupW0BC8, kSupW0BC2, kSupW0BC8, kSupW0BC8, kSupToWait, kSupW0BD3, kSupW0BCF, kSupW0BE4, kSupW0BE0, kSupW0BF1, kSupToWait,
-		kSupW0C22, kSupW0C3D, kSupW0C24, kSupW0C3D, NULL, kSupW0C3D, kSupW0C26, kSupW0C3D, kSupW0C3D, kSupToWait, kSupW0C59, kSupW0C70, kSupW0C9C, kSupW0CB3, NULL, kSupToWait,
-		kSupW0B9F, kSupW0C44, kSupW0BA1, kSupW0C44, NULL, kSupW0C44, kSupW0C2C, kSupW0C44, kSupW0C44, kSupToWait, kSupW0C62, kSupW0C7D, kSupW0CA1, kSupW0CBC, NULL, kSupToWait,
-		kSupW0C22, kSupW0C4B, kSupW0C24, kSupW0C4B, NULL, kSupW0C4B, kSupW0C32, kSupW0C4B, kSupW0C4B, kSupToWait, kSupW0C67, kSupW0C86, kSupW0C9C, kSupW0CC9, NULL, kSupToWait,
-		kSupW0C22, kSupW0C52, kSupW0C24, kSupW0C52, NULL, kSupW0C52, kSupW0C38, kSupW0C52, kSupW0C52, kSupToWait, kSupW0C62, kSupW0C93, kSupW0CAA, kSupW0CD2, NULL, kSupToWait,
-	},
-};
+const SOp	*kSupport[2][80];	// data ROM $1C6 (black) and $29B (white): pin mark / 2 + type, read from the dump
 
 // the square A + off: its two cheapest attackers and its count (14 words; the count's write closes them)
 inline void SupMark (int off, bool white)
@@ -708,96 +594,8 @@ enum { M_STEP = 1, M_STEPR, M_RAY, M_RAYR };
 struct MOp { int8 op; int8 off; };
 const MOp	kMobToWait[] = { { 0, 0 } };
 
-const MOp	kMobB0DE0[] = { { M_STEP, -10 }, { 0, 0 } };
-const MOp	kMobB0DF6[] = { { M_STEP, -11 }, { M_STEP, -10 }, { M_STEP, -9 }, { M_STEP, -1 }, { M_STEP, 1 }, { M_STEP, 10 }, { 0, 0 } };
-const MOp	kMobB0DE3[] = { { M_RAY, -10 }, { 0, 0 } };
-const MOp	kMobB0DE6[] = { { M_STEP, -21 }, { M_STEP, -19 }, { 0, 0 } };
-const MOp	kMobB0DEB[] = { { M_STEP, -11 }, { M_STEP, -10 }, { M_STEP, -9 }, { M_STEP, 9 }, { M_STEP, 11 }, { 0, 0 } };
-const MOp	kMobB0E0B[] = { { M_RAY, -11 }, { M_RAY, -9 }, { M_RAY, 9 }, { M_RAY, 11 }, { 0, 0 } };
-const MOp	kMobB0E03[] = { { M_STEP, -10 }, { M_STEP, -1 }, { M_STEP, 1 }, { M_STEP, 10 }, { M_RAY, -11 }, { M_RAY, -9 }, { M_RAY, 9 }, { M_RAY, 11 }, { 0, 0 } };
-const MOp	kMobB0E1C[] = { { M_RAY, -10 }, { M_RAY, -1 }, { M_RAY, 1 }, { M_RAY, 10 }, { 0, 0 } };
-const MOp	kMobB0E14[] = { { M_STEP, -11 }, { M_STEP, -9 }, { M_STEP, 9 }, { M_STEP, 11 }, { M_RAY, -10 }, { M_RAY, -1 }, { M_RAY, 1 }, { M_RAY, 10 }, { 0, 0 } };
-const MOp	kMobB0E25[] = { { 0, 0 } };
-const MOp	kMobB0E26[] = { { M_STEPR, -10 }, { 0, 0 } };
-const MOp	kMobB0E5D[] = { { M_STEP, -11 }, { M_STEPR, -10 }, { M_STEPR, -9 }, { M_STEPR, -1 }, { M_STEPR, 1 }, { M_STEPR, 10 }, { 0, 0 } };
-const MOp	kMobB0E29[] = { { M_RAYR, -10 }, { 0, 0 } };
-const MOp	kMobB0E2C[] = { { M_STEPR, -21 }, { M_STEPR, -19 }, { 0, 0 } };
-const MOp	kMobB0E31[] = { { M_STEP, -11 }, { M_STEPR, -10 }, { M_STEPR, -9 }, { M_STEPR, 9 }, { M_STEP, 11 }, { 0, 0 } };
-const MOp	kMobB0E99[] = { { M_RAY, -11 }, { M_RAYR, -9 }, { M_RAYR, 9 }, { M_RAY, 11 }, { 0, 0 } };
-const MOp	kMobB0E91[] = { { M_STEPR, -10 }, { M_STEPR, -1 }, { M_STEPR, 1 }, { M_STEPR, 10 }, { M_RAY, -11 }, { M_RAYR, -9 }, { M_RAYR, 9 }, { M_RAY, 11 }, { 0, 0 } };
-const MOp	kMobB0EDD[] = { { M_RAYR, -10 }, { M_RAYR, -1 }, { M_RAYR, 1 }, { M_RAYR, 10 }, { 0, 0 } };
-const MOp	kMobB0ED5[] = { { M_STEP, -11 }, { M_STEPR, -9 }, { M_STEPR, 9 }, { M_STEP, 11 }, { M_RAYR, -10 }, { M_RAYR, -1 }, { M_RAYR, 1 }, { M_RAYR, 10 }, { 0, 0 } };
-const MOp	kMobB0E6A[] = { { M_STEPR, -11 }, { M_STEP, -10 }, { M_STEPR, -9 }, { M_STEPR, -1 }, { M_STEPR, 1 }, { M_STEP, 10 }, { 0, 0 } };
-const MOp	kMobB0E3C[] = { { M_STEPR, -11 }, { M_STEP, -10 }, { M_STEPR, -9 }, { M_STEPR, 9 }, { M_STEPR, 11 }, { 0, 0 } };
-const MOp	kMobB0EAA[] = { { M_RAYR, -11 }, { M_RAYR, -9 }, { M_RAYR, 9 }, { M_RAYR, 11 }, { 0, 0 } };
-const MOp	kMobB0EA2[] = { { M_STEP, -10 }, { M_STEPR, -1 }, { M_STEPR, 1 }, { M_STEP, 10 }, { M_RAYR, -11 }, { M_RAYR, -9 }, { M_RAYR, 9 }, { M_RAYR, 11 }, { 0, 0 } };
-const MOp	kMobB0EEE[] = { { M_RAY, -10 }, { M_RAYR, -1 }, { M_RAYR, 1 }, { M_RAY, 10 }, { 0, 0 } };
-const MOp	kMobB0EE6[] = { { M_STEPR, -11 }, { M_STEPR, -9 }, { M_STEPR, 9 }, { M_STEPR, 11 }, { M_RAY, -10 }, { M_RAYR, -1 }, { M_RAYR, 1 }, { M_RAY, 10 }, { 0, 0 } };
-const MOp	kMobB0E77[] = { { M_STEPR, -11 }, { M_STEPR, -10 }, { M_STEP, -9 }, { M_STEPR, -1 }, { M_STEPR, 1 }, { M_STEPR, 10 }, { 0, 0 } };
-const MOp	kMobB0E47[] = { { M_STEPR, -11 }, { M_STEPR, -10 }, { M_STEP, -9 }, { M_STEP, 9 }, { M_STEPR, 11 }, { 0, 0 } };
-const MOp	kMobB0EBB[] = { { M_RAYR, -11 }, { M_RAY, -9 }, { M_RAY, 9 }, { M_RAYR, 11 }, { 0, 0 } };
-const MOp	kMobB0EB3[] = { { M_STEPR, -10 }, { M_STEPR, -1 }, { M_STEPR, 1 }, { M_STEPR, 10 }, { M_RAYR, -11 }, { M_RAY, -9 }, { M_RAY, 9 }, { M_RAYR, 11 }, { 0, 0 } };
-const MOp	kMobB0EFF[] = { { M_RAYR, -10 }, { M_RAYR, -1 }, { M_RAYR, 1 }, { M_RAYR, 10 }, { 0, 0 } };
-const MOp	kMobB0EF7[] = { { M_STEPR, -11 }, { M_STEP, -9 }, { M_STEP, 9 }, { M_STEPR, 11 }, { M_RAYR, -10 }, { M_RAYR, -1 }, { M_RAYR, 1 }, { M_RAYR, 10 }, { 0, 0 } };
-const MOp	kMobB0E84[] = { { M_STEPR, -11 }, { M_STEPR, -10 }, { M_STEPR, -9 }, { M_STEP, -1 }, { M_STEP, 1 }, { M_STEPR, 10 }, { 0, 0 } };
-const MOp	kMobB0E52[] = { { M_STEPR, -11 }, { M_STEPR, -10 }, { M_STEPR, -9 }, { M_STEPR, 9 }, { M_STEPR, 11 }, { 0, 0 } };
-const MOp	kMobB0ECC[] = { { M_RAYR, -11 }, { M_RAYR, -9 }, { M_RAYR, 9 }, { M_RAYR, 11 }, { 0, 0 } };
-const MOp	kMobB0EC4[] = { { M_STEPR, -10 }, { M_STEP, -1 }, { M_STEP, 1 }, { M_STEPR, 10 }, { M_RAYR, -11 }, { M_RAYR, -9 }, { M_RAYR, 9 }, { M_RAYR, 11 }, { 0, 0 } };
-const MOp	kMobB0F10[] = { { M_RAYR, -10 }, { M_RAY, -1 }, { M_RAY, 1 }, { M_RAYR, 10 }, { 0, 0 } };
-const MOp	kMobB0F08[] = { { M_STEPR, -11 }, { M_STEPR, -9 }, { M_STEPR, 9 }, { M_STEPR, 11 }, { M_RAYR, -10 }, { M_RAY, -1 }, { M_RAY, 1 }, { M_RAYR, 10 }, { 0, 0 } };
-const MOp	*const kMobBTable[80] =
-{
-	kMobB0DE0, kMobB0DF6, kMobB0DE3, kMobB0DF6, kMobB0DE6, kMobB0DF6, kMobB0DEB, kMobB0DF6, kMobB0DF6, kMobToWait, kMobB0E0B, kMobB0E03, kMobB0E1C, kMobB0E14, kMobB0E25, kMobToWait,
-	kMobB0E26, kMobB0E5D, kMobB0E29, kMobB0E5D, kMobB0E2C, kMobB0E5D, kMobB0E31, kMobB0E5D, kMobB0E5D, kMobToWait, kMobB0E99, kMobB0E91, kMobB0EDD, kMobB0ED5, kMobB0E25, kMobToWait,
-	kMobB0DE0, kMobB0E6A, kMobB0DE3, kMobB0E6A, kMobB0E2C, kMobB0E6A, kMobB0E3C, kMobB0E6A, kMobB0E6A, kMobToWait, kMobB0EAA, kMobB0EA2, kMobB0EEE, kMobB0EE6, kMobB0E25, kMobToWait,
-	kMobB0E26, kMobB0E77, kMobB0E29, kMobB0E77, kMobB0E2C, kMobB0E77, kMobB0E47, kMobB0E77, kMobB0E77, kMobToWait, kMobB0EBB, kMobB0EB3, kMobB0EFF, kMobB0EF7, kMobB0E25, kMobToWait,
-	kMobB0E26, kMobB0E84, kMobB0E29, kMobB0E84, kMobB0E2C, kMobB0E84, kMobB0E52, kMobB0E84, kMobB0E84, kMobToWait, kMobB0ECC, kMobB0EC4, kMobB0F10, kMobB0F08, kMobB0E25, kMobToWait,
-};
-const MOp	kMobW0FB1[] = { { M_STEP, 10 }, { 0, 0 } };
-const MOp	kMobW0FC7[] = { { M_STEP, 11 }, { M_STEP, 10 }, { M_STEP, 9 }, { M_STEP, 1 }, { M_STEP, -1 }, { M_STEP, -10 }, { 0, 0 } };
-const MOp	kMobW0FB4[] = { { M_RAY, 10 }, { 0, 0 } };
-const MOp	kMobW0FB7[] = { { M_STEP, 21 }, { M_STEP, 19 }, { 0, 0 } };
-const MOp	kMobW0FBC[] = { { M_STEP, 11 }, { M_STEP, 10 }, { M_STEP, 9 }, { M_STEP, -9 }, { M_STEP, -11 }, { 0, 0 } };
-const MOp	kMobW0FDC[] = { { M_RAY, 11 }, { M_RAY, 9 }, { M_RAY, -9 }, { M_RAY, -11 }, { 0, 0 } };
-const MOp	kMobW0FD4[] = { { M_STEP, 10 }, { M_STEP, 1 }, { M_STEP, -1 }, { M_STEP, -10 }, { M_RAY, 11 }, { M_RAY, 9 }, { M_RAY, -9 }, { M_RAY, -11 }, { 0, 0 } };
-const MOp	kMobW0FED[] = { { M_RAY, 10 }, { M_RAY, 1 }, { M_RAY, -1 }, { M_RAY, -10 }, { 0, 0 } };
-const MOp	kMobW0FE5[] = { { M_STEP, 11 }, { M_STEP, 9 }, { M_STEP, -9 }, { M_STEP, -11 }, { M_RAY, 10 }, { M_RAY, 1 }, { M_RAY, -1 }, { M_RAY, -10 }, { 0, 0 } };
-const MOp	kMobW0FF6[] = { { 0, 0 } };
-const MOp	kMobW0FF7[] = { { M_STEPR, 10 }, { 0, 0 } };
-const MOp	kMobW102E[] = { { M_STEP, 11 }, { M_STEPR, 10 }, { M_STEPR, 9 }, { M_STEPR, 1 }, { M_STEPR, -1 }, { M_STEPR, -10 }, { 0, 0 } };
-const MOp	kMobW0FFA[] = { { M_RAYR, 10 }, { 0, 0 } };
-const MOp	kMobW0FFD[] = { { M_STEPR, 21 }, { M_STEPR, 19 }, { 0, 0 } };
-const MOp	kMobW1002[] = { { M_STEP, 11 }, { M_STEPR, 10 }, { M_STEPR, 9 }, { M_STEPR, -9 }, { M_STEP, -11 }, { 0, 0 } };
-const MOp	kMobW106A[] = { { M_RAY, 11 }, { M_RAYR, 9 }, { M_RAYR, -9 }, { M_RAY, -11 }, { 0, 0 } };
-const MOp	kMobW1062[] = { { M_STEPR, 10 }, { M_STEPR, 1 }, { M_STEPR, -1 }, { M_STEPR, -10 }, { M_RAY, 11 }, { M_RAYR, 9 }, { M_RAYR, -9 }, { M_RAY, -11 }, { 0, 0 } };
-const MOp	kMobW10AE[] = { { M_RAYR, 10 }, { M_RAYR, 1 }, { M_RAYR, -1 }, { M_RAYR, -10 }, { 0, 0 } };
-const MOp	kMobW10A6[] = { { M_STEP, 11 }, { M_STEPR, 9 }, { M_STEPR, -9 }, { M_STEP, -11 }, { M_RAYR, 10 }, { M_RAYR, 1 }, { M_RAYR, -1 }, { M_RAYR, -10 }, { 0, 0 } };
-const MOp	kMobW103B[] = { { M_STEPR, 11 }, { M_STEP, 10 }, { M_STEPR, 9 }, { M_STEPR, 1 }, { M_STEPR, -1 }, { M_STEP, -10 }, { 0, 0 } };
-const MOp	kMobW100D[] = { { M_STEPR, 11 }, { M_STEP, 10 }, { M_STEPR, 9 }, { M_STEPR, -9 }, { M_STEPR, -11 }, { 0, 0 } };
-const MOp	kMobW107B[] = { { M_RAYR, 11 }, { M_RAYR, 9 }, { M_RAYR, -9 }, { M_RAYR, -11 }, { 0, 0 } };
-const MOp	kMobW1073[] = { { M_STEP, 10 }, { M_STEPR, 1 }, { M_STEPR, -1 }, { M_STEP, -10 }, { M_RAYR, 11 }, { M_RAYR, 9 }, { M_RAYR, -9 }, { M_RAYR, -11 }, { 0, 0 } };
-const MOp	kMobW10BF[] = { { M_RAY, 10 }, { M_RAYR, 1 }, { M_RAYR, -1 }, { M_RAY, -10 }, { 0, 0 } };
-const MOp	kMobW10B7[] = { { M_STEPR, 11 }, { M_STEPR, 9 }, { M_STEPR, -9 }, { M_STEPR, -11 }, { M_RAY, 10 }, { M_RAYR, 1 }, { M_RAYR, -1 }, { M_RAY, -10 }, { 0, 0 } };
-const MOp	kMobW1048[] = { { M_STEPR, 11 }, { M_STEPR, 10 }, { M_STEP, 9 }, { M_STEPR, 1 }, { M_STEPR, -1 }, { M_STEPR, -10 }, { 0, 0 } };
-const MOp	kMobW1018[] = { { M_STEPR, 11 }, { M_STEPR, 10 }, { M_STEP, 9 }, { M_STEP, -9 }, { M_STEPR, -11 }, { 0, 0 } };
-const MOp	kMobW108C[] = { { M_RAYR, 11 }, { M_RAY, 9 }, { M_RAY, -9 }, { M_RAYR, -11 }, { 0, 0 } };
-const MOp	kMobW1084[] = { { M_STEPR, 10 }, { M_STEPR, 1 }, { M_STEPR, -1 }, { M_STEPR, -10 }, { M_RAYR, 11 }, { M_RAY, 9 }, { M_RAY, -9 }, { M_RAYR, -11 }, { 0, 0 } };
-const MOp	kMobW10D0[] = { { M_RAYR, 10 }, { M_RAYR, 1 }, { M_RAYR, -1 }, { M_RAYR, -10 }, { 0, 0 } };
-const MOp	kMobW10C8[] = { { M_STEPR, 11 }, { M_STEP, 9 }, { M_STEP, -9 }, { M_STEPR, -11 }, { M_RAYR, 10 }, { M_RAYR, 1 }, { M_RAYR, -1 }, { M_RAYR, -10 }, { 0, 0 } };
-const MOp	kMobW1055[] = { { M_STEPR, 11 }, { M_STEPR, 10 }, { M_STEPR, 9 }, { M_STEP, 1 }, { M_STEP, -1 }, { M_STEPR, -10 }, { 0, 0 } };
-const MOp	kMobW1023[] = { { M_STEPR, 11 }, { M_STEPR, 10 }, { M_STEPR, 9 }, { M_STEPR, -9 }, { M_STEPR, -11 }, { 0, 0 } };
-const MOp	kMobW109D[] = { { M_RAYR, 11 }, { M_RAYR, 9 }, { M_RAYR, -9 }, { M_RAYR, -11 }, { 0, 0 } };
-const MOp	kMobW1095[] = { { M_STEPR, 10 }, { M_STEP, 1 }, { M_STEP, -1 }, { M_STEPR, -10 }, { M_RAYR, 11 }, { M_RAYR, 9 }, { M_RAYR, -9 }, { M_RAYR, -11 }, { 0, 0 } };
-const MOp	kMobW10E1[] = { { M_RAYR, 10 }, { M_RAY, 1 }, { M_RAY, -1 }, { M_RAYR, -10 }, { 0, 0 } };
-const MOp	kMobW10D9[] = { { M_STEPR, 11 }, { M_STEPR, 9 }, { M_STEPR, -9 }, { M_STEPR, -11 }, { M_RAYR, 10 }, { M_RAY, 1 }, { M_RAY, -1 }, { M_RAYR, -10 }, { 0, 0 } };
-const MOp	*const kMobWTable[80] =
-{
-	kMobW0FB1, kMobW0FC7, kMobW0FB4, kMobW0FC7, kMobW0FB7, kMobW0FC7, kMobW0FBC, kMobW0FC7, kMobW0FC7, kMobToWait, kMobW0FDC, kMobW0FD4, kMobW0FED, kMobW0FE5, kMobW0FF6, kMobToWait,
-	kMobW0FF7, kMobW102E, kMobW0FFA, kMobW102E, kMobW0FFD, kMobW102E, kMobW1002, kMobW102E, kMobW102E, kMobToWait, kMobW106A, kMobW1062, kMobW10AE, kMobW10A6, kMobW0FF6, kMobToWait,
-	kMobW0FB1, kMobW103B, kMobW0FB4, kMobW103B, kMobW0FFD, kMobW103B, kMobW100D, kMobW103B, kMobW103B, kMobToWait, kMobW107B, kMobW1073, kMobW10BF, kMobW10B7, kMobW0FF6, kMobToWait,
-	kMobW0FF7, kMobW1048, kMobW0FFA, kMobW1048, kMobW0FFD, kMobW1048, kMobW1018, kMobW1048, kMobW1048, kMobToWait, kMobW108C, kMobW1084, kMobW10D0, kMobW10C8, kMobW0FF6, kMobToWait,
-	kMobW0FF7, kMobW1055, kMobW0FFA, kMobW1055, kMobW0FFD, kMobW1055, kMobW1023, kMobW1055, kMobW1055, kMobToWait, kMobW109D, kMobW1095, kMobW10E1, kMobW10D9, kMobW0FF6, kMobToWait,
-};
+const MOp	*kMobBTable[80];	// data ROM $2F0, read from the dump
+const MOp	*kMobWTable[80];	// data ROM $340, read from the dump
 
 // the target A: worth taking (2) when the exchange there doesn't lose the piece (value L)
 inline void MobGain (bool white)
@@ -1101,138 +899,8 @@ enum { H_STEP = 1, H_KSTEP, H_BRAY, H_LANCE, H_SAVE, H_RESTORE };
 struct HOp { int8 op; int8 off; const TOp *empty, *capture; };
 const HOp	kHndToWait[] = { { 0, 0, NULL, NULL } };
 
-const TOp	kThrB2406[] = { { T_MK, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2408[] = { { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB240B[] = { { T_MK, -21, 0 }, { T_MK, -19, 0 }, { 0, 0, 0 } };
-const TOp	kThrB240E[] = { { T_MK, -11, 0 }, { T_MK, -10, 0 }, { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_MK, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2414[] = { { T_MK, -11, 0 }, { T_MK, -10, 0 }, { T_MK, -9, 0 }, { T_MK, -1, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2419[] = { { T_MK, -11, 0 }, { T_MK, -10, 0 }, { T_MK, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB241D[] = { { T_MK, -11, 0 }, { T_MK, -10, 0 }, { T_MK, -9, 0 }, { T_MK, 1, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2422[] = { { T_MK, -11, 0 }, { T_MK, -1, 0 }, { T_MK, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2426[] = { { T_MK, -9, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB242A[] = { { T_MK, -1, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB242E[] = { { T_RY, -11, 0 }, { T_SF, 0, 0 }, { T_RY, -9, 0 }, { T_RY, 9, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2430[] = { { T_SF, 0, 0 }, { T_RY, -9, 0 }, { T_RY, 9, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2436[] = { { T_RY, -9, 0 }, { T_SF, 0, 0 }, { T_RY, -11, 0 }, { T_RY, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2438[] = { { T_SF, 0, 0 }, { T_RY, -11, 0 }, { T_RY, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB243E[] = { { T_RY, 9, 0 }, { T_SF, 0, 0 }, { T_RY, -11, 0 }, { T_RY, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2440[] = { { T_SF, 0, 0 }, { T_RY, -11, 0 }, { T_RY, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2446[] = { { T_RY, 11, 0 }, { T_SF, 0, 0 }, { T_RY, -9, 0 }, { T_RY, 9, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2448[] = { { T_SF, 0, 0 }, { T_RY, -9, 0 }, { T_RY, 9, 0 }, { 0, 0, 0 } };
-const TOp	kThrB244E[] = { { T_RY, -11, 0 }, { T_SF, 0, 0 }, { T_MK, -10, 0 }, { T_MK, -1, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { T_RY, -9, 0 }, { T_RY, 9, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2450[] = { { T_SF, 0, 0 }, { T_MK, -10, 0 }, { T_MK, -1, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { T_RY, -9, 0 }, { T_RY, 9, 0 }, { 0, 0, 0 } };
-const TOp	kThrB245A[] = { { T_RY, -9, 0 }, { T_SF, 0, 0 }, { T_MK, -10, 0 }, { T_MK, -1, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { T_RY, -11, 0 }, { T_RY, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB245C[] = { { T_SF, 0, 0 }, { T_MK, -10, 0 }, { T_MK, -1, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { T_RY, -11, 0 }, { T_RY, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2466[] = { { T_RY, 9, 0 }, { T_SF, 0, 0 }, { T_MK, -10, 0 }, { T_MK, -1, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { T_RY, -11, 0 }, { T_RY, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2468[] = { { T_SF, 0, 0 }, { T_MK, -10, 0 }, { T_MK, -1, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { T_RY, -11, 0 }, { T_RY, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2472[] = { { T_RY, 11, 0 }, { T_SF, 0, 0 }, { T_MK, -10, 0 }, { T_MK, -1, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { T_RY, -9, 0 }, { T_RY, 9, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2474[] = { { T_SF, 0, 0 }, { T_MK, -10, 0 }, { T_MK, -1, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { T_RY, -9, 0 }, { T_RY, 9, 0 }, { 0, 0, 0 } };
-const TOp	kThrB247E[] = { { T_MK, -10, 0 }, { T_MK, -1, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { T_RY, -11, 0 }, { T_RY, -9, 0 }, { T_RY, 9, 0 }, { T_RY, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB248B[] = { { T_RY, -10, 0 }, { T_SF, 0, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { 0, 0, 0 } };
-const TOp	kThrB248D[] = { { T_SF, 0, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2493[] = { { T_RY, -1, 0 }, { T_SF, 0, 0 }, { T_RY, -10, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2495[] = { { T_SF, 0, 0 }, { T_RY, -10, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB249B[] = { { T_RY, 1, 0 }, { T_SF, 0, 0 }, { T_RY, -10, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB249D[] = { { T_SF, 0, 0 }, { T_RY, -10, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24A3[] = { { T_RY, 10, 0 }, { T_SF, 0, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24A5[] = { { T_SF, 0, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24AB[] = { { T_RY, -10, 0 }, { T_SF, 0, 0 }, { T_MK, -11, 0 }, { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_MK, 11, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24AD[] = { { T_SF, 0, 0 }, { T_MK, -11, 0 }, { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_MK, 11, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24B7[] = { { T_RY, -1, 0 }, { T_SF, 0, 0 }, { T_MK, -11, 0 }, { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_MK, 11, 0 }, { T_RY, -10, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24B9[] = { { T_SF, 0, 0 }, { T_MK, -11, 0 }, { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_MK, 11, 0 }, { T_RY, -10, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24C3[] = { { T_RY, 1, 0 }, { T_SF, 0, 0 }, { T_MK, -11, 0 }, { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_MK, 11, 0 }, { T_RY, -10, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24C5[] = { { T_SF, 0, 0 }, { T_MK, -11, 0 }, { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_MK, 11, 0 }, { T_RY, -10, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24CF[] = { { T_RY, 10, 0 }, { T_SF, 0, 0 }, { T_MK, -11, 0 }, { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_MK, 11, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24D1[] = { { T_SF, 0, 0 }, { T_MK, -11, 0 }, { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_MK, 11, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24DB[] = { { T_MK, -11, 0 }, { T_MK, 11, 0 }, { T_IO, -10, -9 }, { T_IO, -1, 9 }, { T_RY, -10, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB24F2[] = { { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_IO, -10, -11 }, { T_IO, 1, 11 }, { T_RY, -10, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2509[] = { { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_IO, 10, 11 }, { T_IO, -1, -11 }, { T_RY, -10, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2520[] = { { T_MK, -11, 0 }, { T_MK, 11, 0 }, { T_IO, 10, 9 }, { T_IO, 1, -9 }, { T_RY, -10, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2537[] = { { T_TF, -11, 0 }, { T_TF, -10, 0 }, { T_TF, -9, 0 }, { T_TF, -1, 0 }, { T_TF, 9, 0 }, { T_TF, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2550[] = { { T_TF, -11, 0 }, { T_TF, -10, 0 }, { T_TF, -9, 0 }, { T_TF, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrB2561[] = { { T_TF, -11, 0 }, { T_TF, -10, 0 }, { T_TF, -9, 0 }, { T_TF, -1, 0 }, { T_TF, 9, 0 }, { T_TF, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB257A[] = { { T_TF, -11, 0 }, { T_TF, -1, 0 }, { T_TF, 1, 0 }, { T_TF, 9, 0 }, { 0, 0, 0 } };
-const TOp	kThrB258B[] = { { T_TF, -9, 0 }, { T_TF, -1, 0 }, { T_TF, 1, 0 }, { T_TF, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB259C[] = { { T_TF, -11, 0 }, { T_TF, -9, 0 }, { T_TF, -1, 0 }, { T_TF, 9, 0 }, { T_TF, 10, 0 }, { T_TF, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB25B5[] = { { T_TF, -10, 0 }, { T_TF, 9, 0 }, { T_TF, 10, 0 }, { T_TF, 11, 0 }, { 0, 0, 0 } };
-const TOp	kThrB25C6[] = { { T_TF, -11, 0 }, { T_TF, -9, 0 }, { T_TF, 1, 0 }, { T_TF, 9, 0 }, { T_TF, 10, 0 }, { T_TF, 11, 0 }, { 0, 0, 0 } };
-const HOp	kHndB21B6[] = { { H_STEP, -10, kThrB2406, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndB21DF[] = { { H_STEP, -11, kThrB2414, NULL }, { H_STEP, -10, kThrB2419, NULL }, { H_STEP, -9, kThrB241D, NULL }, { H_STEP, -1, kThrB2422, NULL }, { H_STEP, 1, kThrB2426, NULL }, { H_STEP, 10, kThrB242A, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndB21BA[] = { { H_LANCE, -10, NULL, kThrB2408 }, { 0, 0, NULL, NULL } };
-const HOp	kHndB21C8[] = { { H_STEP, -21, kThrB240B, NULL }, { H_STEP, -19, kThrB240B, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndB21CF[] = { { H_STEP, -11, kThrB240E, NULL }, { H_STEP, -10, kThrB240E, NULL }, { H_STEP, -9, kThrB240E, NULL }, { H_STEP, 9, kThrB240E, NULL }, { H_STEP, 11, kThrB240E, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndB21F2[] = { { H_BRAY, -11, kThrB2430, kThrB242E }, { H_BRAY, -9, kThrB2438, kThrB2436 }, { H_BRAY, 9, kThrB2440, kThrB243E }, { H_BRAY, 11, kThrB2448, kThrB2446 }, { 0, 0, NULL, NULL } };
-const HOp	kHndB2237[] = { { H_SAVE, 0, NULL, NULL }, { H_BRAY, -11, kThrB2450, kThrB244E }, { H_BRAY, -9, kThrB245C, kThrB245A }, { H_BRAY, 9, kThrB2468, kThrB2466 }, { H_BRAY, 11, kThrB2474, kThrB2472 }, { H_STEP, -10, kThrB247E, NULL }, { H_STEP, -1, kThrB247E, NULL }, { H_STEP, 1, kThrB247E, NULL }, { H_STEP, 10, kThrB247E, NULL }, { H_RESTORE, 0, NULL, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndB22EA[] = { { H_BRAY, -10, kThrB248D, kThrB248B }, { H_BRAY, -1, kThrB2495, kThrB2493 }, { H_BRAY, 1, kThrB249D, kThrB249B }, { H_BRAY, 10, kThrB24A5, kThrB24A3 }, { 0, 0, NULL, NULL } };
-const HOp	kHndB232F[] = { { H_SAVE, 0, NULL, NULL }, { H_BRAY, -10, kThrB24AD, kThrB24AB }, { H_BRAY, -1, kThrB24B9, kThrB24B7 }, { H_BRAY, 1, kThrB24C5, kThrB24C3 }, { H_BRAY, 10, kThrB24D1, kThrB24CF }, { H_STEP, -11, kThrB24DB, NULL }, { H_STEP, -9, kThrB24F2, NULL }, { H_STEP, 9, kThrB2509, NULL }, { H_STEP, 11, kThrB2520, NULL }, { H_RESTORE, 0, NULL, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndB23E2[] = { { H_KSTEP, -11, kThrB2537, NULL }, { H_KSTEP, -10, kThrB2550, NULL }, { H_KSTEP, -9, kThrB2561, NULL }, { H_KSTEP, -1, kThrB257A, NULL }, { H_KSTEP, 1, kThrB258B, NULL }, { H_KSTEP, 9, kThrB259C, NULL }, { H_KSTEP, 10, kThrB25B5, NULL }, { H_KSTEP, 11, kThrB25C6, NULL }, { 0, 0, NULL, NULL } };
-const HOp	*const kHndB[16] = { kHndB21B6, kHndB21DF, kHndB21BA, kHndB21DF, kHndB21C8, kHndB21DF, kHndB21CF, kHndB21DF, kHndB21DF, kHndToWait, kHndB21F2, kHndB2237, kHndB22EA, kHndB232F, kHndB23E2, kHndB23E2 };
-const TOp	kThrW2AB0[] = { { T_MK, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AB2[] = { { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AB5[] = { { T_MK, 21, 0 }, { T_MK, 19, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AB8[] = { { T_MK, 11, 0 }, { T_MK, 10, 0 }, { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_MK, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2ABE[] = { { T_MK, 11, 0 }, { T_MK, 10, 0 }, { T_MK, 9, 0 }, { T_MK, 1, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AC3[] = { { T_MK, 11, 0 }, { T_MK, 10, 0 }, { T_MK, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AC7[] = { { T_MK, 11, 0 }, { T_MK, 10, 0 }, { T_MK, 9, 0 }, { T_MK, -1, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2ACC[] = { { T_MK, 11, 0 }, { T_MK, 1, 0 }, { T_MK, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AD0[] = { { T_MK, 9, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AD4[] = { { T_MK, 1, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AD8[] = { { T_RY, 11, 0 }, { T_SF, 0, 0 }, { T_RY, 9, 0 }, { T_RY, -9, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2ADA[] = { { T_SF, 0, 0 }, { T_RY, 9, 0 }, { T_RY, -9, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AE0[] = { { T_RY, 9, 0 }, { T_SF, 0, 0 }, { T_RY, 11, 0 }, { T_RY, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AE2[] = { { T_SF, 0, 0 }, { T_RY, 11, 0 }, { T_RY, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AE8[] = { { T_RY, -9, 0 }, { T_SF, 0, 0 }, { T_RY, 11, 0 }, { T_RY, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AEA[] = { { T_SF, 0, 0 }, { T_RY, 11, 0 }, { T_RY, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AF0[] = { { T_RY, -11, 0 }, { T_SF, 0, 0 }, { T_RY, 9, 0 }, { T_RY, -9, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AF2[] = { { T_SF, 0, 0 }, { T_RY, 9, 0 }, { T_RY, -9, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AF8[] = { { T_RY, 11, 0 }, { T_SF, 0, 0 }, { T_MK, 10, 0 }, { T_MK, 1, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { T_RY, 9, 0 }, { T_RY, -9, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2AFA[] = { { T_SF, 0, 0 }, { T_MK, 10, 0 }, { T_MK, 1, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { T_RY, 9, 0 }, { T_RY, -9, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B04[] = { { T_RY, 9, 0 }, { T_SF, 0, 0 }, { T_MK, 10, 0 }, { T_MK, 1, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { T_RY, 11, 0 }, { T_RY, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B06[] = { { T_SF, 0, 0 }, { T_MK, 10, 0 }, { T_MK, 1, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { T_RY, 11, 0 }, { T_RY, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B10[] = { { T_RY, -9, 0 }, { T_SF, 0, 0 }, { T_MK, 10, 0 }, { T_MK, 1, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { T_RY, 11, 0 }, { T_RY, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B12[] = { { T_SF, 0, 0 }, { T_MK, 10, 0 }, { T_MK, 1, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { T_RY, 11, 0 }, { T_RY, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B1C[] = { { T_RY, -11, 0 }, { T_SF, 0, 0 }, { T_MK, 10, 0 }, { T_MK, 1, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { T_RY, 9, 0 }, { T_RY, -9, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B1E[] = { { T_SF, 0, 0 }, { T_MK, 10, 0 }, { T_MK, 1, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { T_RY, 9, 0 }, { T_RY, -9, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B28[] = { { T_MK, 10, 0 }, { T_MK, 1, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { T_RY, 11, 0 }, { T_RY, 9, 0 }, { T_RY, -9, 0 }, { T_RY, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B35[] = { { T_RY, 10, 0 }, { T_SF, 0, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B37[] = { { T_SF, 0, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B3D[] = { { T_RY, 1, 0 }, { T_SF, 0, 0 }, { T_RY, 10, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B3F[] = { { T_SF, 0, 0 }, { T_RY, 10, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B45[] = { { T_RY, -1, 0 }, { T_SF, 0, 0 }, { T_RY, 10, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B47[] = { { T_SF, 0, 0 }, { T_RY, 10, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B4D[] = { { T_RY, -10, 0 }, { T_SF, 0, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B4F[] = { { T_SF, 0, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B55[] = { { T_RY, 10, 0 }, { T_SF, 0, 0 }, { T_MK, 11, 0 }, { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_MK, -11, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B57[] = { { T_SF, 0, 0 }, { T_MK, 11, 0 }, { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_MK, -11, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B61[] = { { T_RY, 1, 0 }, { T_SF, 0, 0 }, { T_MK, 11, 0 }, { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_MK, -11, 0 }, { T_RY, 10, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B63[] = { { T_SF, 0, 0 }, { T_MK, 11, 0 }, { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_MK, -11, 0 }, { T_RY, 10, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B6D[] = { { T_RY, -1, 0 }, { T_SF, 0, 0 }, { T_MK, 11, 0 }, { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_MK, -11, 0 }, { T_RY, 10, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B6F[] = { { T_SF, 0, 0 }, { T_MK, 11, 0 }, { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_MK, -11, 0 }, { T_RY, 10, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B79[] = { { T_RY, -10, 0 }, { T_SF, 0, 0 }, { T_MK, 11, 0 }, { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_MK, -11, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B7B[] = { { T_SF, 0, 0 }, { T_MK, 11, 0 }, { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_MK, -11, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B85[] = { { T_MK, 11, 0 }, { T_MK, -11, 0 }, { T_IO, 10, 9 }, { T_IO, 1, -9 }, { T_RY, 10, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2B9C[] = { { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_IO, 10, 11 }, { T_IO, -1, -11 }, { T_RY, 10, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2BB3[] = { { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_IO, -10, -11 }, { T_IO, 1, 11 }, { T_RY, 10, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2BCA[] = { { T_MK, 11, 0 }, { T_MK, -11, 0 }, { T_IO, -10, -9 }, { T_IO, -1, 9 }, { T_RY, 10, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2BE1[] = { { T_TF, 11, 0 }, { T_TF, 10, 0 }, { T_TF, 9, 0 }, { T_TF, 1, 0 }, { T_TF, -9, 0 }, { T_TF, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2C06[] = { { T_TF, 11, 0 }, { T_TF, 10, 0 }, { T_TF, 9, 0 }, { T_TF, -10, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2C1F[] = { { T_TF, 11, 0 }, { T_TF, 10, 0 }, { T_TF, 9, 0 }, { T_TF, 1, 0 }, { T_TF, -9, 0 }, { T_TF, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2C44[] = { { T_TF, 11, 0 }, { T_TF, 1, 0 }, { T_TF, -1, 0 }, { T_TF, -9, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2C5D[] = { { T_TF, 9, 0 }, { T_TF, 1, 0 }, { T_TF, -1, 0 }, { T_TF, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2C76[] = { { T_TF, 11, 0 }, { T_TF, 9, 0 }, { T_TF, 1, 0 }, { T_TF, -9, 0 }, { T_TF, -10, 0 }, { T_TF, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2C9B[] = { { T_TF, 10, 0 }, { T_TF, -9, 0 }, { T_TF, -10, 0 }, { T_TF, -11, 0 }, { 0, 0, 0 } };
-const TOp	kThrW2CB4[] = { { T_TF, 11, 0 }, { T_TF, 9, 0 }, { T_TF, -1, 0 }, { T_TF, -9, 0 }, { T_TF, -10, 0 }, { T_TF, -11, 0 }, { 0, 0, 0 } };
-const HOp	kHndW285C[] = { { H_STEP, 10, kThrW2AB0, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndW2885[] = { { H_STEP, 11, kThrW2ABE, NULL }, { H_STEP, 10, kThrW2AC3, NULL }, { H_STEP, 9, kThrW2AC7, NULL }, { H_STEP, 1, kThrW2ACC, NULL }, { H_STEP, -1, kThrW2AD0, NULL }, { H_STEP, -10, kThrW2AD4, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndW2860[] = { { H_LANCE, 10, NULL, kThrW2AB2 }, { 0, 0, NULL, NULL } };
-const HOp	kHndW286E[] = { { H_STEP, 21, kThrW2AB5, NULL }, { H_STEP, 19, kThrW2AB5, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndW2875[] = { { H_STEP, 11, kThrW2AB8, NULL }, { H_STEP, 10, kThrW2AB8, NULL }, { H_STEP, 9, kThrW2AB8, NULL }, { H_STEP, -9, kThrW2AB8, NULL }, { H_STEP, -11, kThrW2AB8, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndW2898[] = { { H_BRAY, 11, kThrW2ADA, kThrW2AD8 }, { H_BRAY, 9, kThrW2AE2, kThrW2AE0 }, { H_BRAY, -9, kThrW2AEA, kThrW2AE8 }, { H_BRAY, -11, kThrW2AF2, kThrW2AF0 }, { 0, 0, NULL, NULL } };
-const HOp	kHndW28DD[] = { { H_SAVE, 0, NULL, NULL }, { H_BRAY, 11, kThrW2AFA, kThrW2AF8 }, { H_BRAY, 9, kThrW2B06, kThrW2B04 }, { H_BRAY, -9, kThrW2B12, kThrW2B10 }, { H_BRAY, -11, kThrW2B1E, kThrW2B1C }, { H_STEP, 10, kThrW2B28, NULL }, { H_STEP, 1, kThrW2B28, NULL }, { H_STEP, -1, kThrW2B28, NULL }, { H_STEP, -10, kThrW2B28, NULL }, { H_RESTORE, 0, NULL, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndW2990[] = { { H_BRAY, 10, kThrW2B37, kThrW2B35 }, { H_BRAY, 1, kThrW2B3F, kThrW2B3D }, { H_BRAY, -1, kThrW2B47, kThrW2B45 }, { H_BRAY, -10, kThrW2B4F, kThrW2B4D }, { 0, 0, NULL, NULL } };
-const HOp	kHndW29D5[] = { { H_SAVE, 0, NULL, NULL }, { H_BRAY, 10, kThrW2B57, kThrW2B55 }, { H_BRAY, 1, kThrW2B63, kThrW2B61 }, { H_BRAY, -1, kThrW2B6F, kThrW2B6D }, { H_BRAY, -10, kThrW2B7B, kThrW2B79 }, { H_STEP, 11, kThrW2B85, NULL }, { H_STEP, 9, kThrW2B9C, NULL }, { H_STEP, -9, kThrW2BB3, NULL }, { H_STEP, -11, kThrW2BCA, NULL }, { H_RESTORE, 0, NULL, NULL }, { 0, 0, NULL, NULL } };
-const HOp	kHndW2A88[] = { { H_KSTEP, 11, kThrW2BE1, NULL }, { H_KSTEP, 10, kThrW2C06, NULL }, { H_KSTEP, 9, kThrW2C1F, NULL }, { H_KSTEP, 1, kThrW2C44, NULL }, { H_KSTEP, -1, kThrW2C5D, NULL }, { H_KSTEP, -9, kThrW2C76, NULL }, { H_KSTEP, -10, kThrW2C9B, NULL }, { H_KSTEP, -11, kThrW2CB4, NULL }, { 0, 0, NULL, NULL } };
-const HOp	*const kHndW[16] = { kHndW285C, kHndW2885, kHndW2860, kHndW2885, kHndW286E, kHndW2885, kHndW2875, kHndW2885, kHndW2885, kHndToWait, kHndW2898, kHndW28DD, kHndW2990, kHndW29D5, kHndW2A88, kHndW2A88 };
+const HOp	*kHndB[16];		// data ROM $4F4, read from the dump
+const HOp	*kHndW[16];		// data ROM $504, read from the dump
 
 // the flag at `sq`: black writes 1 (4 words), white ORs in $100 (6)
 inline void ThrFlag (uint32 sq, bool white)
@@ -1402,33 +1070,7 @@ void ThrPiece (const HOp *p, bool white)
 
 // the drops: each hand piece onto each empty square where the other side's net doesn't beat its value
 struct TDrop { uint16 hand, value, first, end; const TOp *ops; };
-const TOp	kDropBR[] = { { T_RY, -10, 0 }, { T_RY, -1, 0 }, { T_RY, 1, 0 }, { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kDropBB[] = { { T_RY, -11, 0 }, { T_RY, -9, 0 }, { T_RY, 9, 0 }, { T_RY, 11, 0 }, { 0, 0, 0 } };
-const TOp	kDropBG[] = { { T_MK, -11, 0 }, { T_MK, -10, 0 }, { T_MK, -9, 0 }, { T_MK, -1, 0 }, { T_MK, 1, 0 }, { T_MK, 10, 0 }, { 0, 0, 0 } };
-const TOp	kDropBS[] = { { T_MK, -11, 0 }, { T_MK, -10, 0 }, { T_MK, -9, 0 }, { T_MK, 9, 0 }, { T_MK, 11, 0 }, { 0, 0, 0 } };
-const TOp	kDropBN[] = { { T_MK, -21, 0 }, { T_MK, -19, 0 }, { 0, 0, 0 } };
-const TOp	kDropBL[] = { { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kDropBP[] = { { T_MK, -10, 0 }, { 0, 0, 0 } };
-const TOp	kDropWR[] = { { T_RY, 10, 0 }, { T_RY, 1, 0 }, { T_RY, -1, 0 }, { T_RY, -10, 0 }, { 0, 0, 0 } };
-const TOp	kDropWB[] = { { T_RY, 11, 0 }, { T_RY, 9, 0 }, { T_RY, -9, 0 }, { T_RY, -11, 0 }, { 0, 0, 0 } };
-const TOp	kDropWG[] = { { T_MK, 11, 0 }, { T_MK, 10, 0 }, { T_MK, 9, 0 }, { T_MK, 1, 0 }, { T_MK, -1, 0 }, { T_MK, -10, 0 }, { 0, 0, 0 } };
-const TOp	kDropWS[] = { { T_MK, 11, 0 }, { T_MK, 10, 0 }, { T_MK, 9, 0 }, { T_MK, -9, 0 }, { T_MK, -11, 0 }, { 0, 0, 0 } };
-const TOp	kDropWN[] = { { T_MK, 21, 0 }, { T_MK, 19, 0 }, { 0, 0, 0 } };
-const TOp	kDropWL[] = { { T_RY, 10, 0 }, { 0, 0, 0 } };
-const TOp	kDropWP[] = { { T_MK, 10, 0 }, { 0, 0, 0 } };
-const TDrop	kThrDrops[2][7] =
-{
-	{
-		{ 0x89, 0x56, 0x15, 0x6e, kDropBR }, { 0x88, 0x52, 0x15, 0x6e, kDropBB }, { 0x87, 0x3c, 0x15, 0x6e, kDropBG },
-		{ 0x86, 0x3a, 0x15, 0x6e, kDropBS }, { 0x85, 0x22, 0x29, 0x6e, kDropBN }, { 0x84, 0x20, 0x1f, 0x6e, kDropBL },
-		{ 0x83, 0x08, 0x1f, 0x6e, kDropBP }
-	},
-	{
-		{ 0x91, 0x56, 0x15, 0x6e, kDropWR }, { 0x90, 0x52, 0x15, 0x6e, kDropWB }, { 0x8f, 0x3c, 0x15, 0x6e, kDropWG },
-		{ 0x8e, 0x3a, 0x15, 0x6e, kDropWS }, { 0x8d, 0x22, 0x15, 0x5a, kDropWN }, { 0x8c, 0x20, 0x15, 0x64, kDropWL },
-		{ 0x8b, 0x08, 0x15, 0x64, kDropWP }
-	}
-};
+TDrop		kThrDrops[2][7];	// read from the dump
 
 // a drop routine (inline marks into the drop map, or rays), to its RT
 void ThrDrop (const TOp *p, bool white)
@@ -1766,41 +1408,7 @@ enum { C_CAP = 1, C_PROMO, C_RCAP, C_RPROMO, C_KCAP };
 struct COp { int8 op; int8 off; uint8 bonus; };
 const COp	kCapToWait[] = { { 0, 0, 0 } };
 
-const COp	kCap32C9[] = { { C_PROMO, 10, 0x12 }, { 0, 0, 0 } };
-const COp	kCap32F1[] = { { C_CAP, 11, 0x00 }, { C_CAP, 10, 0x00 }, { C_CAP, 9, 0x00 }, { C_CAP, 1, 0x00 }, { C_CAP, -1, 0x00 }, { C_CAP, -10, 0x00 }, { 0, 0, 0 } };
-const COp	kCap32CE[] = { { C_RPROMO, 10, 0x0b }, { 0, 0, 0 } };
-const COp	kCap32D3[] = { { C_PROMO, 21, 0x0a }, { C_PROMO, 19, 0x0a }, { 0, 0, 0 } };
-const COp	kCap32DC[] = { { C_PROMO, 11, 0x00 }, { C_PROMO, 10, 0x00 }, { C_PROMO, 9, 0x00 }, { C_PROMO, -9, 0x00 }, { C_PROMO, -11, 0x00 }, { 0, 0, 0 } };
-const COp	kCap32FE[] = { { C_RPROMO, 11, 0x0c }, { C_RPROMO, 9, 0x0c }, { C_RPROMO, -9, 0x0c }, { C_RPROMO, -11, 0x0c }, { 0, 0, 0 } };
-const COp	kCap330F[] = { { C_RCAP, 11, 0x00 }, { C_RCAP, 9, 0x00 }, { C_RCAP, -9, 0x00 }, { C_RCAP, -11, 0x00 }, { C_CAP, 10, 0x00 }, { C_CAP, 1, 0x00 }, { C_CAP, -1, 0x00 }, { C_CAP, -10, 0x00 }, { 0, 0, 0 } };
-const COp	kCap3320[] = { { C_RPROMO, 10, 0x0c }, { C_RPROMO, 1, 0x0c }, { C_RPROMO, -1, 0x0c }, { C_RPROMO, -10, 0x0c }, { 0, 0, 0 } };
-const COp	kCap3331[] = { { C_RCAP, 10, 0x00 }, { C_RCAP, 1, 0x00 }, { C_RCAP, -1, 0x00 }, { C_RCAP, -10, 0x00 }, { C_CAP, 11, 0x00 }, { C_CAP, 9, 0x00 }, { C_CAP, -9, 0x00 }, { C_CAP, -11, 0x00 }, { 0, 0, 0 } };
-const COp	kCap3342[] = { { C_KCAP, 11, 0x00 }, { C_KCAP, 10, 0x00 }, { C_KCAP, 9, 0x00 }, { C_KCAP, 1, 0x00 }, { C_KCAP, -1, 0x00 }, { C_KCAP, -9, 0x00 }, { C_KCAP, -10, 0x00 }, { C_KCAP, -11, 0x00 }, { 0, 0, 0 } };
-const COp	kCap339A[] = { { C_CAP, 11, 0x00 }, { 0, 0, 0 } };
-const COp	kCap3383[] = { { C_PROMO, 11, 0x00 }, { C_PROMO, -11, 0x00 }, { 0, 0, 0 } };
-const COp	kCap33AA[] = { { C_RPROMO, 11, 0x0c }, { C_RPROMO, -11, 0x0c }, { 0, 0, 0 } };
-const COp	kCap33BC[] = { { C_RCAP, 11, 0x00 }, { C_RCAP, -11, 0x00 }, { 0, 0, 0 } };
-const COp	kCap33D8[] = { { C_CAP, 11, 0x00 }, { C_CAP, -11, 0x00 }, { 0, 0, 0 } };
-const COp	kCap339D[] = { { C_CAP, 10, 0x00 }, { C_CAP, -10, 0x00 }, { 0, 0, 0 } };
-const COp	kCap338C[] = { { C_PROMO, 10, 0x00 }, { 0, 0, 0 } };
-const COp	kCap33C6[] = { { C_RPROMO, 10, 0x0c }, { C_RPROMO, -10, 0x0c }, { 0, 0, 0 } };
-const COp	kCap33DD[] = { { C_RCAP, 10, 0x00 }, { C_RCAP, -10, 0x00 }, { 0, 0, 0 } };
-const COp	kCap33A2[] = { { C_CAP, 9, 0x00 }, { 0, 0, 0 } };
-const COp	kCap3391[] = { { C_PROMO, 9, 0x00 }, { C_PROMO, -9, 0x00 }, { 0, 0, 0 } };
-const COp	kCap33B3[] = { { C_RPROMO, 9, 0x0c }, { C_RPROMO, -9, 0x0c }, { 0, 0, 0 } };
-const COp	kCap33C1[] = { { C_RCAP, 9, 0x00 }, { C_RCAP, -9, 0x00 }, { 0, 0, 0 } };
-const COp	kCap33E2[] = { { C_CAP, 9, 0x00 }, { C_CAP, -9, 0x00 }, { 0, 0, 0 } };
-const COp	kCap33A5[] = { { C_CAP, 1, 0x00 }, { C_CAP, -1, 0x00 }, { 0, 0, 0 } };
-const COp	kCap33CF[] = { { C_RPROMO, 1, 0x0c }, { C_RPROMO, -1, 0x0c }, { 0, 0, 0 } };
-const COp	kCap33E7[] = { { C_RCAP, 1, 0x00 }, { C_RCAP, -1, 0x00 }, { 0, 0, 0 } };
-const COp	*const kCapTable[80] =	// data ROM $56E
-{
-	kCap32C9, kCap32F1, kCap32CE, kCap32F1, kCap32D3, kCap32F1, kCap32DC, kCap32F1, kCap32F1, kCapToWait, kCap32FE, kCap330F, kCap3320, kCap3331, kCap3342, kCapToWait,
-	NULL, kCap339A, NULL, kCap339A, NULL, kCap339A, kCap3383, kCap339A, kCap339A, kCapToWait, kCap33AA, kCap33BC, NULL, kCap33D8, NULL, kCapToWait,
-	kCap32C9, kCap339D, kCap32CE, kCap339D, NULL, kCap339D, kCap338C, kCap339D, kCap339D, kCapToWait, NULL, kCap339D, kCap33C6, kCap33DD, NULL, kCapToWait,
-	NULL, kCap33A2, NULL, kCap33A2, NULL, kCap33A2, kCap3391, kCap33A2, kCap33A2, kCapToWait, kCap33B3, kCap33C1, NULL, kCap33E2, NULL, kCapToWait,
-	NULL, kCap33A5, NULL, kCap33A5, NULL, kCap33A5, NULL, kCap33A5, kCap33A5, kCapToWait, NULL, kCap33A5, kCap33CF, kCap33E7, NULL, kCapToWait,
-};
+const COp	*kCapTable[80];	// data ROM $56E, read from the dump
 
 // a record's 5 words copied one place down (4 words each)
 inline void CapShift (uint32 from, uint32 to)
@@ -2145,41 +1753,7 @@ enum { BM_PSTEP = 1, BM_PRAY, BM_STEP, BM_RAY, BM_KSTEP };
 struct BOp { int8 op; int8 off; uint8 bonus; };
 const BOp	kBMToWait[] = { { 0, 0, 0 } };
 
-const BOp	kBM35C0[] = { { BM_PSTEP, -10, 0x12 }, { 0, 0, 0 } };
-const BOp	kBM35E9[] = { { BM_STEP, -11, 0x00 }, { BM_STEP, -10, 0x00 }, { BM_STEP, -9, 0x00 }, { BM_STEP, -1, 0x00 }, { BM_STEP, 1, 0x00 }, { BM_STEP, 10, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM35C5[] = { { BM_PRAY, -10, 0x0b }, { 0, 0, 0 } };
-const BOp	kBM35CB[] = { { BM_PSTEP, -21, 0x0a }, { BM_PSTEP, -19, 0x0a }, { 0, 0, 0 } };
-const BOp	kBM35D4[] = { { BM_PSTEP, -11, 0x00 }, { BM_PSTEP, -10, 0x00 }, { BM_PSTEP, -9, 0x00 }, { BM_PSTEP, 9, 0x00 }, { BM_PSTEP, 11, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM3614[] = { { BM_PRAY, -11, 0x0c }, { BM_PRAY, -9, 0x0c }, { BM_PRAY, 9, 0x0c }, { BM_PRAY, 11, 0x0c }, { 0, 0, 0 } };
-const BOp	kBM3629[] = { { BM_RAY, -11, 0x00 }, { BM_RAY, -9, 0x00 }, { BM_RAY, 9, 0x00 }, { BM_RAY, 11, 0x00 }, { BM_STEP, -10, 0x00 }, { BM_STEP, -1, 0x00 }, { BM_STEP, 1, 0x00 }, { BM_STEP, 10, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM3652[] = { { BM_PRAY, -10, 0x0c }, { BM_PRAY, -1, 0x0c }, { BM_PRAY, 1, 0x0c }, { BM_PRAY, 10, 0x0c }, { 0, 0, 0 } };
-const BOp	kBM3667[] = { { BM_RAY, -10, 0x00 }, { BM_RAY, -1, 0x00 }, { BM_RAY, 1, 0x00 }, { BM_RAY, 10, 0x00 }, { BM_STEP, -11, 0x00 }, { BM_STEP, -9, 0x00 }, { BM_STEP, 9, 0x00 }, { BM_STEP, 11, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM3690[] = { { BM_KSTEP, -11, 0x00 }, { BM_KSTEP, -10, 0x00 }, { BM_KSTEP, -9, 0x00 }, { BM_KSTEP, -1, 0x00 }, { BM_KSTEP, 1, 0x00 }, { BM_KSTEP, 9, 0x00 }, { BM_KSTEP, 10, 0x00 }, { BM_KSTEP, 11, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM3710[] = { { BM_STEP, -11, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM36F9[] = { { BM_PSTEP, -11, 0x00 }, { BM_PSTEP, 11, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM373E[] = { { BM_PRAY, -11, 0x0c }, { BM_PRAY, 11, 0x0c }, { 0, 0, 0 } };
-const BOp	kBM3754[] = { { BM_RAY, -11, 0x00 }, { BM_RAY, 11, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM3778[] = { { BM_STEP, -11, 0x00 }, { BM_STEP, 11, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM3718[] = { { BM_STEP, -10, 0x00 }, { BM_STEP, 10, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM3702[] = { { BM_PSTEP, -10, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM3762[] = { { BM_PRAY, -10, 0x0c }, { BM_PRAY, 10, 0x0c }, { 0, 0, 0 } };
-const BOp	kBM3787[] = { { BM_RAY, -10, 0x00 }, { BM_RAY, 10, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM3727[] = { { BM_STEP, -9, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM3707[] = { { BM_PSTEP, -9, 0x00 }, { BM_PSTEP, 9, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM3749[] = { { BM_PRAY, -9, 0x0c }, { BM_PRAY, 9, 0x0c }, { 0, 0, 0 } };
-const BOp	kBM375B[] = { { BM_RAY, -9, 0x00 }, { BM_RAY, 9, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM378E[] = { { BM_STEP, -9, 0x00 }, { BM_STEP, 9, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM372F[] = { { BM_STEP, -1, 0x00 }, { BM_STEP, 1, 0x00 }, { 0, 0, 0 } };
-const BOp	kBM376D[] = { { BM_PRAY, -1, 0x0c }, { BM_PRAY, 1, 0x0c }, { 0, 0, 0 } };
-const BOp	kBM379D[] = { { BM_RAY, -1, 0x00 }, { BM_RAY, 1, 0x00 }, { 0, 0, 0 } };
-const BOp	*const kBMTable[80] =	// data ROM $5BE
-{
-	kBM35C0, kBM35E9, kBM35C5, kBM35E9, kBM35CB, kBM35E9, kBM35D4, kBM35E9, kBM35E9, kBMToWait, kBM3614, kBM3629, kBM3652, kBM3667, kBM3690, kBMToWait,
-	NULL, kBM3710, NULL, kBM3710, NULL, kBM3710, kBM36F9, kBM3710, kBM3710, kBMToWait, kBM373E, kBM3754, NULL, kBM3778, NULL, kBMToWait,
-	kBM35C0, kBM3718, kBM35C5, kBM3718, NULL, kBM3718, kBM3702, kBM3718, kBM3718, kBMToWait, NULL, kBM3718, kBM3762, kBM3787, NULL, kBMToWait,
-	NULL, kBM3727, NULL, kBM3727, NULL, kBM3727, kBM3707, kBM3727, kBM3727, kBMToWait, kBM3749, kBM375B, NULL, kBM378E, NULL, kBMToWait,
-	NULL, kBM372F, NULL, kBM372F, NULL, kBM372F, NULL, kBM372F, kBM372F, kBMToWait, NULL, kBM372F, kBM376D, kBM379D, NULL, kBMToWait,
-};
+const BOp	*kBMTable[80];	// data ROM $5BE, read from the dump
 
 // n words copied up a record (4 instructions each)
 inline void BmCopy (uint32 from, uint32 to, uint32 n)
@@ -2556,38 +2130,7 @@ enum { U_STEP = 1, U_RAY };
 struct UOp { int8 op; int8 off; uint16 tbl; };
 const UOp	kUnToWait[] = { { 0, 0, 0 } };
 
-const UOp	kUn3878[] = { { U_STEP, 10, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn388F[] = { { U_STEP, 11, 0x000 }, { U_STEP, 10, 0x000 }, { U_STEP, -10, 0x000 }, { U_STEP, 9, 0x000 }, { U_STEP, 1, 0x000 }, { U_STEP, -1, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn387B[] = { { U_RAY, 10, 0x226 }, { 0, 0, 0 } };
-const UOp	kUn387F[] = { { U_STEP, 21, 0x000 }, { U_STEP, 19, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn3884[] = { { U_STEP, 11, 0x000 }, { U_STEP, -11, 0x000 }, { U_STEP, 10, 0x000 }, { U_STEP, 9, 0x000 }, { U_STEP, -9, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn38A4[] = { { U_RAY, 11, 0x256 }, { U_RAY, -11, 0x246 }, { U_RAY, 9, 0x256 }, { U_RAY, -9, 0x246 }, { 0, 0, 0 } };
-const UOp	kUn389C[] = { { U_STEP, 10, 0x000 }, { U_STEP, -10, 0x000 }, { U_STEP, 1, 0x000 }, { U_STEP, -1, 0x000 }, { U_RAY, 11, 0x256 }, { U_RAY, -11, 0x246 }, { U_RAY, 9, 0x256 }, { U_RAY, -9, 0x246 }, { 0, 0, 0 } };
-const UOp	kUn38B9[] = { { U_RAY, 10, 0x226 }, { U_RAY, -10, 0x216 }, { U_RAY, 1, 0x276 }, { U_RAY, -1, 0x276 }, { 0, 0, 0 } };
-const UOp	kUn38B1[] = { { U_STEP, 11, 0x000 }, { U_STEP, -11, 0x000 }, { U_STEP, 9, 0x000 }, { U_STEP, -9, 0x000 }, { U_RAY, 10, 0x226 }, { U_RAY, -10, 0x216 }, { U_RAY, 1, 0x276 }, { U_RAY, -1, 0x276 }, { 0, 0, 0 } };
-const UOp	kUn38CE[] = { { U_STEP, 11, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn38C6[] = { { U_STEP, 11, 0x000 }, { U_STEP, -11, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn38D9[] = { { U_RAY, 11, 0x256 }, { U_RAY, -11, 0x246 }, { 0, 0, 0 } };
-const UOp	kUn38F1[] = { { U_STEP, 11, 0x000 }, { U_STEP, -11, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn38D1[] = { { U_STEP, 10, 0x000 }, { U_STEP, -10, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn38CB[] = { { U_STEP, 10, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn38E0[] = { { U_STEP, 10, 0x000 }, { U_STEP, -10, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn38EA[] = { { U_RAY, 10, 0x226 }, { U_RAY, -10, 0x216 }, { 0, 0, 0 } };
-const UOp	kUn38D6[] = { { U_STEP, 9, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn388A[] = { { U_STEP, 9, 0x000 }, { U_STEP, -9, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn38AA[] = { { U_RAY, 9, 0x256 }, { U_RAY, -9, 0x246 }, { 0, 0, 0 } };
-const UOp	kUn38F6[] = { { U_STEP, 9, 0x000 }, { U_STEP, -9, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn3897[] = { { U_STEP, 1, 0x000 }, { U_STEP, -1, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn38E5[] = { { U_STEP, 1, 0x000 }, { U_STEP, -1, 0x000 }, { 0, 0, 0 } };
-const UOp	kUn38BF[] = { { U_RAY, 1, 0x276 }, { U_RAY, -1, 0x276 }, { 0, 0, 0 } };
-const UOp	*const kUnTable[80] =	// data ROM $60E
-{
-	kUn3878, kUn388F, kUn387B, kUn388F, kUn387F, kUn388F, kUn3884, kUn388F, kUn388F, kUnToWait, kUn38A4, kUn389C, kUn38B9, kUn38B1, NULL, kUnToWait,
-	NULL, kUn38CE, NULL, kUn38CE, NULL, kUn38CE, kUn38C6, kUn38CE, kUn38CE, kUnToWait, kUn38D9, kUn38D9, NULL, kUn38F1, NULL, kUnToWait,
-	kUn3878, kUn38D1, kUn387B, kUn38D1, NULL, kUn38D1, kUn38CB, kUn38D1, kUn38D1, kUnToWait, NULL, kUn38E0, kUn38EA, kUn38EA, NULL, kUnToWait,
-	NULL, kUn38D6, NULL, kUn38D6, NULL, kUn38D6, kUn388A, kUn38D6, kUn38D6, kUnToWait, kUn38AA, kUn38AA, NULL, kUn38F6, NULL, kUnToWait,
-	NULL, kUn3897, NULL, kUn3897, NULL, kUn3897, NULL, kUn3897, kUn3897, kUnToWait, NULL, kUn38E5, kUn38BF, kUn38BF, NULL, kUnToWait,
-};
+const UOp	*kUnTable[80];	// data ROM $60E, read from the dump
 
 // 38FB: n words from `from` copied to from + delta (7 instructions each), with the caller's 4
 inline void Move (uint32 from, int32 delta, uint32 n)
@@ -3007,11 +2550,7 @@ bool BlackChoice (void)
 // enemy's) to $7F3 / $7F4, and room ($7F5 / $7F6, from 4 in check or 14) if it's neither own nor attacked.
 
 struct KBlock { int8 d; uint16 tbl; uint8 inc; };
-const KBlock	kShelter[2][8] =
-{
-	{ { -11, 0x65e, 7 }, { -10, 0x65e, 7 }, { -9, 0x65e, 7 }, { -1, 0x673, 5 }, { 1, 0x673, 5 }, { 9, 0x688, 3 }, { 10, 0x688, 3 }, { 11, 0x688, 3 } },
-	{ { 11, 0x65e, 7 }, { 10, 0x65e, 7 }, { 9, 0x65e, 7 }, { 1, 0x673, 5 }, { -1, 0x673, 5 }, { -9, 0x688, 3 }, { -10, 0x688, 3 }, { -11, 0x688, 3 } },
-};
+KBlock		kShelter[2][8];	// read from the dump
 
 void Shelter (bool white)
 {

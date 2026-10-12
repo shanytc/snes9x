@@ -192,17 +192,23 @@ bool8 S9xUPD96050Load (const uint8 *image, uint32 size, int which)
 	return (TRUE);
 }
 
-bool8 S9xUPD96050LoadNative (int which)
+bool8 S9xUPD96050LoadNative (int which, const uint8 *image, uint32 size)
 {
 	loaded = active = FALSE;
 	native = (which == UPD96050_ST010) ? &S9xST010Native : (which == UPD96050_ST011) ? &S9xST011Native : NULL;
+	if (image && !S9xUPD96050IsFirmware(image, size))
+		image = NULL;
 	if (!native || !Memory.SRAM)
 		return (FALSE);
 
 	chip = which;
 	hz = (which == UPD96050_ST010) ? UPD96050_ST010_HZ : UPD96050_ST011_HZ;
 	ram = Memory.SRAM;
-	native->attach(&r.dr, &r.sr, ram);
+	if (!native->attach(&r.dr, &r.sr, ram, image))
+	{
+		native = NULL;
+		return (FALSE);
+	}
 	loaded = TRUE;
 	S9xUPD96050Reset();
 	return (TRUE);

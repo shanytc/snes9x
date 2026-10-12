@@ -122,9 +122,11 @@ static const char kInfoCX4[] = "Supports the following Cx4 data ROM dumps (Mega 
                                "cx4.bin — 3072 bytes — B6E76A6A";
 static const char kInfoST010[] = "Supports the following ST010 firmware dumps (F1 ROC II, Exhaust Heat II):\n"
                                  "st010.rom — 53248 bytes, program then data ROM — 8FC29D4C";
-static const char kInfoST011[] = "Supports the following ST011 firmware dumps (Hayazashi Nidan Morita Shougi):\n"
+static const char kInfoST011[] = "Supports the following ST011 firmware dumps (Hayazashi Nidan Morita Shougi). "
+                                 "The native chip runs on it too:\n"
                                  "st011.rom — 53248 bytes, program then data ROM — 84AAB2AE";
-static const char kInfoST018[] = "Supports the following ST018 firmware dumps (Hayazashi Nidan Morita Shougi 2):\n"
+static const char kInfoST018[] = "Supports the following ST018 firmware dumps (Hayazashi Nidan Morita Shougi 2). "
+                                 "The native chip runs on it too:\n"
                                  "st018.rom — 163840 bytes, program then data ROM — 5C403CC5";
 
 // No-Intro dumps each slot accepts, all passing its size and signature checks.
@@ -191,8 +193,8 @@ static const S9xBiosSlotInfo kSlots[S9X_NUM_BIOS_SLOTS] =
 	{ "DSP4",         "DSP-4",                          kNamesDSP4,      UPD7725_FIRMWARE_SIZE, "Optional, built-in native chip",         kInfoDSP4,      kNoIntroDSP4 },
 	{ "CX4",          "Cx4",                            kNamesCX4,       HG51B_DATAROM_SIZE,    "Optional, built-in native chip",         kInfoCX4,       kNoIntroCX4 },
 	{ "ST010",        "ST010",                          kNamesST010,     UPD96050_FIRMWARE_SIZE, "Optional, built-in native chip", kInfoST010,     kNoIntroST010 },
-	{ "ST011",        "ST011",                          kNamesST011,     UPD96050_FIRMWARE_SIZE, "Optional, built-in native chip", kInfoST011,     kNoIntroST011 },
-	{ "ST018",        "ST018",                          kNamesST018,     ST018_FIRMWARE_SIZE,   "Optional, built-in native chip", kInfoST018,     kNoIntroST018 },
+	{ "ST011",        "ST011",                          kNamesST011,     UPD96050_FIRMWARE_SIZE, "Needed for Native and Firmware", kInfoST011,     kNoIntroST011 },
+	{ "ST018",        "ST018",                          kNamesST018,     ST018_FIRMWARE_SIZE,   "Needed for Native and Firmware", kInfoST018,     kNoIntroST018 },
 };
 
 static char g_paths[S9X_NUM_BIOS_SLOTS][S9X_BIOS_PATH_MAX];
@@ -257,11 +259,24 @@ void S9xSetChipMode (int slot, int mode)
 		g_modes[slot] = (uint32) mode;
 }
 
+bool8 S9xBiosSlotNativeNeedsFile (int slot)
+{
+	return slot == S9X_BIOS_ST011 || slot == S9X_BIOS_ST018;
+}
+
+bool8 S9xChipModeUsesFile (int slot, int mode)
+{
+	return mode == S9X_CHIP_FIRMWARE || (mode == S9X_CHIP_NATIVE && S9xBiosSlotNativeNeedsFile(slot));
+}
+
 int S9xChipModeInEffect (int slot)
 {
 	const int mode = S9xGetChipMode(slot);
+	if (S9xBiosSlotHasNative(slot) && mode != S9X_CHIP_AUTO)
+		return (mode);
+	// AUTO: the native chip, unless it needs a file the slot doesn't have
 	if (S9xBiosSlotHasNative(slot))
-		return (mode != S9X_CHIP_AUTO) ? mode : S9X_CHIP_NATIVE;
+		return (S9xBiosSlotNativeNeedsFile(slot) && !S9xBiosPathUsable(slot)) ? S9X_CHIP_HLE : S9X_CHIP_NATIVE;
 	// no native chip: AUTO (or a Native pick from elsewhere) is the firmware if there is one
 	if (mode == S9X_CHIP_HLE || mode == S9X_CHIP_FIRMWARE)
 		return (mode);
@@ -274,6 +289,60 @@ const char *S9xBiosChipModeNote (int slot, int mode)
 	if (mode == S9X_CHIP_HLE && (slot == S9X_BIOS_ST011 || slot == S9X_BIOS_ST018))
 		return ("No shogi AI: the computer can't move");
 	return (NULL);
+}
+
+// The one dump a native chip is written for (the ST011's follows its firmware step by step); 0: any.
+static uint32 NativeDumpCRC (int slot)
+{
+	return (slot == S9X_BIOS_ST011) ? 0x84AAB2AEu : 0;
+}
+
+static uint32 CRC32 (const uint8 *data, uint32 size)
+{
+	uint32 crc = 0xffffffffu;
+	for (uint32 i = 0; i < size; i++)
+	{
+		crc ^= data[i];
+		for (int k = 0; k < 8; k++)
+			crc = (crc >> 1) ^ (0xedb88320u & (0u - (crc & 1)));
+	}
+	return (~crc);
+}
+
+bool8 S9xBiosNativeDumpOK (int slot, const uint8 *image, uint32 size)
+{
+	const uint32 want = NativeDumpCRC(slot);
+	return (!want || (image && CRC32(image, size) == want)) ? TRUE : FALSE;
+}
+
+S9xBiosPathStatus S9xCheckChipPath (int slot, int mode, std::string *detail)
+{
+	const S9xBiosPathStatus st = S9xCheckBiosPath(slot, detail);
+	if (st != S9X_BIOS_PATH_OK || mode != S9X_CHIP_NATIVE || !NativeDumpCRC(slot))
+		return (st);
+	std::vector<uint8>     image;
+	const S9xBiosSlotInfo *info = S9xGetBiosSlotInfo(slot);
+	if (S9xReadBiosImage(S9xGetBiosPath(slot), image, info->size) && image.size() == info->size &&
+	    S9xBiosNativeDumpOK(slot, image.data(), (uint32) image.size()))
+		return (st);
+	if (detail)
+	{
+		char crc[16];
+		snprintf(crc, sizeof(crc), "%08X", NativeDumpCRC(slot));
+		*detail = std::string("Native needs the ") + info->label + " dump with CRC32 " + crc;
+	}
+	return (S9X_BIOS_PATH_BAD_IMAGE);
+}
+
+std::string S9xChipModeSaveError (int slot, int mode, S9xBiosPathStatus status)
+{
+	if (!S9xBiosSlotNativeNeedsFile(slot) || !S9xChipModeUsesFile(slot, mode) || status == S9X_BIOS_PATH_OK)
+		return (std::string());
+	const char *label = S9xGetBiosSlotInfo(slot)->label;
+	const char *how   = (mode == S9X_CHIP_NATIVE) ? "Native (LLE)" : "Firmware";
+	if (status == S9X_BIOS_PATH_UNSET || status == S9X_BIOS_PATH_MISSING)
+		return (std::string(label) + ": " + how + " needs the chip's firmware. Choose its file, or pick Legacy (HLE).");
+	return (std::string(label) + ": the file can't be used for " + how + " (its status says why). Choose another, or pick Legacy (HLE).");
 }
 
 uint32 *S9xGetChipModeBuffer (int slot)
@@ -346,13 +415,13 @@ static const S9xBiosBenchScene kBench[] =
 	{ S9X_BIOS_CX4,   "Mega Man X3 attract",    { 0.655f, 0.675f, 0.702f }, {   7,  55,  455 } },
 	{ S9X_BIOS_CX4,   "Mega Man X3 gameplay",   { 0.884f, 0.877f, 0.963f }, {  37, 173, 2166 } },
 	// tscseta.sh: the ST010's command wait polls RAM and the ST018's ARM its bridge, so their firmware never idles
-	{ S9X_BIOS_ST010, "F1 ROC II race",         { 0.769f, 0.799f, 2.175f }, {  49, 382, 33909 } },
-	{ S9X_BIOS_ST010, "Exhaust Heat II race",   { 0.767f, 0.794f, 2.167f }, {  49, 378, 33867 } },
-	{ S9X_BIOS_ST011, "Morita Shougi attract",  { 0.597f, 0.598f, 0.599f }, {   0,  10,    21 } },
-	{ S9X_BIOS_ST011, "Morita Shougi game",     { 0.604f, 0.608f, 0.610f }, {   0,   8,    13 } },
-	{ S9X_BIOS_ST011, "Morita Shougi think",    { 0.593f, 0.609f, 0.623f }, {   0,  31,   389 } },
-	{ S9X_BIOS_ST018, "Morita Shougi 2 attract",{ 0.589f, 0.579f, 2.018f }, {   9,  45, 29177 } },
-	{ S9X_BIOS_ST018, "Morita Shougi 2 think",  { 0.593f, 0.633f, 2.071f }, {  26, 210, 77652 } },
+	{ S9X_BIOS_ST010, "F1 ROC II race",         { 0.769f, 0.802f, 2.175f }, {  47, 387, 33936 } },
+	{ S9X_BIOS_ST010, "Exhaust Heat II race",   { 0.767f, 0.796f, 2.167f }, {  45, 384, 33828 } },
+	{ S9X_BIOS_ST011, "Morita Shougi attract",  { 0.593f, 0.594f, 0.596f }, {   0,  10,    21 } },
+	{ S9X_BIOS_ST011, "Morita Shougi game",     { 0.606f, 0.606f, 0.611f }, {   0,   8,    14 } },
+	{ S9X_BIOS_ST011, "Morita Shougi think",    { 0.594f, 0.612f, 0.624f }, {   0,  32,   397 } },
+	{ S9X_BIOS_ST018, "Morita Shougi 2 attract",{ 0.590f, 0.582f, 2.075f }, {  12, 107, 30294 } },
+	{ S9X_BIOS_ST018, "Morita Shougi 2 think",  { 0.594f, 0.639f, 2.116f }, {  36, 408, 80097 } },
 };
 
 const S9xBiosBenchScene *S9xGetBiosBench (int *count)

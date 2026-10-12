@@ -3916,32 +3916,55 @@ static bool AcceptSetaFirmware (const uint8 *data, uint32 size, uint32 full_size
 	return (full_size == UPD96050_FIRMWARE_SIZE && S9xUPD96050IsFirmware(data, size));
 }
 
-// The ST010/ST011 as the slot's mode picks it: its firmware, or the native chip; otherwise, or
-// if neither loads, the HLE runs. A firmware that won't load is said.
+// A Seta chip's file that wasn't used, and what runs instead: the native chip, or (for one whose native
+// chip needs the file too) the HLE, which has no shogi AI.
+static void SetaFileNotice (int slot, const char *why, bool native)
+{
+#ifdef __LIBRETRO__
+	const std::string	where = std::string("Put ") + S9xGetBiosSlotInfo(slot)->names[0] + " in the system folder.";
+#else
+	const std::string	where = "Check it in File -> BIOS Manager.";
+#endif
+	if (!S9xBiosNoticePending())
+		S9xSetBiosNotice((std::string(S9xGetBiosSlotInfo(slot)->label) + why +
+						  (native ? ": running the native chip. " : ": running Legacy (HLE), so the computer can't move. ") +
+						  where).c_str(), FALSE);
+}
+
+// The ST010/ST011 as the slot's mode picks it: its firmware, or the native chip (the ST011's runs on the
+// firmware too); otherwise, or if neither loads, the HLE runs. A file that can't be used is said.
 static void LoadSetaFirmware (int slot, int chip)
 {
 	const int	mode = S9xChipModeInEffect(slot);
 	if (mode == S9X_CHIP_HLE)
+	{
+		// left to choose, without the file its native chip needs
+		if (S9xGetChipMode(slot) == S9X_CHIP_AUTO)
+			SetaFileNotice(slot, S9xGetBiosPath(slot)[0] ? " firmware can't be used" : " firmware isn't set", false);
 		return;
+	}
 
-	if (mode == S9X_CHIP_FIRMWARE)
+	if (S9xChipModeUsesFile(slot, mode))
 	{
 		std::vector<uint8>	image;
-		if (S9xBiosPathUsable(slot) &&
-			S9xReadBiosImage(S9xResolveBiosPath(slot).c_str(), image, UPD96050_FIRMWARE_SIZE, AcceptSetaFirmware) &&
-			S9xUPD96050Load(image.data(), (uint32) image.size(), chip))
+		const bool			read = S9xBiosPathUsable(slot) &&
+			S9xReadBiosImage(S9xResolveBiosPath(slot).c_str(), image, UPD96050_FIRMWARE_SIZE, AcceptSetaFirmware);
+		const uint32		size = (uint32) image.size();
+		if (read && mode == S9X_CHIP_FIRMWARE && S9xUPD96050Load(image.data(), size, chip))
 			return;
-
-#ifdef __LIBRETRO__
-		const std::string	where = std::string("Put ") + S9xGetBiosSlotInfo(slot)->names[0] + " in the system folder.";
-#else
-		const std::string	where = "Check it in File -> BIOS Manager.";
-#endif
-		if (!S9xBiosNoticePending())
-			S9xSetBiosNotice((std::string(S9xGetBiosSlotInfo(slot)->label) + " firmware can't be used: running " +
-							  (S9xBiosSlotHasNative(slot) ? "the native chip. " : "Legacy (HLE). ") + where).c_str(), FALSE);
+		if (read && mode == S9X_CHIP_NATIVE && !S9xBiosNativeDumpOK(slot, image.data(), size))
+		{
+			SetaFileNotice(slot, " firmware isn't the dump the native chip needs", false);
+			return;
+		}
+		if (read && mode == S9X_CHIP_NATIVE && S9xUPD96050LoadNative(chip, image.data(), size))
+			return;
+		const bool			native = !S9xBiosSlotNativeNeedsFile(slot);
+		SetaFileNotice(slot, " firmware can't be used", native);
+		if (!native)
+			return;
 	}
-	S9xUPD96050LoadNative(chip);
+	S9xUPD96050LoadNative(chip, NULL, 0);
 }
 
 static bool AcceptST018Firmware (const uint8 *data, uint32 size, uint32 full_size, void *ctx)
@@ -3950,30 +3973,25 @@ static bool AcceptST018Firmware (const uint8 *data, uint32 size, uint32 full_siz
 	return (full_size == ST018_FIRMWARE_SIZE && S9xST018IsFirmware(data, size));
 }
 
-// The ST018 as the slot's mode picks it: its firmware, or the native chip; the HLE only when picked.
+// The ST018 as the slot's mode picks it: its firmware, run plainly or by the native chip; the HLE when
+// picked, or when the file can't be used.
 static void LoadST018Firmware (void)
 {
-	const int	mode = S9xChipModeInEffect(S9X_BIOS_ST018);
+	const int			mode = S9xChipModeInEffect(S9X_BIOS_ST018);
 	if (mode == S9X_CHIP_HLE)
-		return;
-
-	if (mode == S9X_CHIP_FIRMWARE)
 	{
-		std::vector<uint8>	image;
-		if (S9xBiosPathUsable(S9X_BIOS_ST018) &&
-			S9xReadBiosImage(S9xResolveBiosPath(S9X_BIOS_ST018).c_str(), image, ST018_FIRMWARE_SIZE, AcceptST018Firmware) &&
-			S9xST018Load(image.data(), (uint32) image.size()))
-			return;
-
-#ifdef __LIBRETRO__
-		const std::string	where = std::string("Put ") + S9xGetBiosSlotInfo(S9X_BIOS_ST018)->names[0] + " in the system folder.";
-#else
-		const std::string	where = "Check it in File -> BIOS Manager.";
-#endif
-		if (!S9xBiosNoticePending())
-			S9xSetBiosNotice(("ST018 firmware can't be used: running the native chip. " + where).c_str(), FALSE);
+		if (S9xGetChipMode(S9X_BIOS_ST018) == S9X_CHIP_AUTO)
+			SetaFileNotice(S9X_BIOS_ST018, S9xGetBiosPath(S9X_BIOS_ST018)[0] ? " firmware can't be used" : " firmware isn't set", false);
+		return;
 	}
-	S9xST018LoadNative();
+
+	std::vector<uint8>	image;
+	if (S9xBiosPathUsable(S9X_BIOS_ST018) &&
+		S9xReadBiosImage(S9xResolveBiosPath(S9X_BIOS_ST018).c_str(), image, ST018_FIRMWARE_SIZE, AcceptST018Firmware) &&
+		((mode == S9X_CHIP_NATIVE) ? S9xST018LoadNative(image.data(), (uint32) image.size())
+								   : S9xST018Load(image.data(), (uint32) image.size())))
+		return;
+	SetaFileNotice(S9X_BIOS_ST018, " firmware can't be used", false);
 }
 
 // The chip as the slot's mode picks it: FALSE leaves the cart to the HLE.

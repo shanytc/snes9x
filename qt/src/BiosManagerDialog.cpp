@@ -535,9 +535,9 @@ void BiosManagerDialog::refreshCard(int slot)
     // Validate against the live text, not the stored path, so typing shows up.
     Card         &c       = cards[slot];
     const QString text    = c.edit->text();
-    // A chip reads its file only in Firmware mode; otherwise the path waits greyed out.
+    // A chip reads its file in Firmware mode (and Native, for one that needs it); otherwise the path waits greyed out.
     const int     mode    = chipMode(slot);
-    const bool    file_on = mode < 0 || mode == S9X_CHIP_FIRMWARE;
+    const bool    file_on = mode < 0 || S9xChipModeUsesFile(slot, mode);
     c.edit->setEnabled(file_on);
     c.browse->setEnabled(file_on);
     c.clear->setEnabled(file_on && !text.isEmpty());   // nothing to clear on a blank card
@@ -549,7 +549,7 @@ void BiosManagerDialog::refreshCard(int slot)
         const char *own = S9xBiosChipModeNote(slot, mode);
         says = own                         ? tr(own)
              : (mode == S9X_CHIP_HLE)      ? tr("Fastest (less accurate)")
-             : (mode == S9X_CHIP_NATIVE)   ? tr("Fast (chip accurate)")
+             : (mode == S9X_CHIP_NATIVE)   ? (file_on ? tr("Nothing selected: Fast (chip accurate)") : tr("Fast (chip accurate)"))
                                            : tr("Nothing selected: Slow (chip accurate)");
         look = file_on ? Bad : Plain;
     }
@@ -571,7 +571,7 @@ void BiosManagerDialog::refreshCard(int slot)
         const std::string keep(saved ? saved : "");
         S9xSetBiosPath(slot, text.toUtf8().constData());
         std::string why;
-        const S9xBiosPathStatus st = S9xCheckBiosPath(slot, &why);
+        const S9xBiosPathStatus st = (mode >= 0) ? S9xCheckChipPath(slot, mode, &why) : S9xCheckBiosPath(slot, &why);
         S9xSetBiosPath(slot, keep.c_str());
 
         // The reason is the useful half: which size the slot wanted, or what the
@@ -579,7 +579,9 @@ void BiosManagerDialog::refreshCard(int slot)
         const QString detail = QString::fromStdString(why);
         if (st == S9X_BIOS_PATH_OK)
         {
-            says = (mode >= 0) ? tr("Slow (chip accurate)") : why.empty() ? tr("OK") : tr("OK") + " - " + detail;
+            says = (mode == S9X_CHIP_NATIVE) ? tr("Fast (chip accurate)")
+                 : (mode >= 0)               ? tr("Slow (chip accurate)")
+                 : why.empty()               ? tr("OK") : tr("OK") + " - " + detail;
             look = Good;
         }
         else
@@ -605,6 +607,33 @@ void BiosManagerDialog::refreshCard(int slot)
 
 void BiosManagerDialog::applyAndClose()
 {
+    // a chip that can't run without its file keeps the dialog open until it has one
+    QString errors;
+    for (int slot = 0; slot < S9X_NUM_BIOS_SLOTS; slot++)
+    {
+        const int mode = chipMode(slot);
+        if (mode < 0 || !S9xBiosSlotNativeNeedsFile(slot) || !S9xChipModeUsesFile(slot, mode))
+            continue;
+        const QString           text = cards[slot].edit->text();
+        S9xBiosPathStatus       st   = S9X_BIOS_PATH_UNSET;
+        if (!text.isEmpty())
+        {
+            const char       *saved = S9xGetBiosPath(slot);
+            const std::string keep(saved ? saved : "");
+            S9xSetBiosPath(slot, text.toUtf8().constData());
+            st = S9xCheckChipPath(slot, mode);
+            S9xSetBiosPath(slot, keep.c_str());
+        }
+        const std::string why = S9xChipModeSaveError(slot, mode, st);
+        if (!why.empty())
+            errors += QString::fromStdString(why) + "\n";
+    }
+    if (!errors.isEmpty())
+    {
+        QMessageBox::warning(this, tr("BIOS Manager"), errors.trimmed());
+        return;
+    }
+
     for (int slot = 0; slot < S9X_NUM_BIOS_SLOTS; slot++)
     {
         const std::string path = cards[slot].edit->text().toStdString();

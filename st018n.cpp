@@ -4,19 +4,16 @@
    For further information, consult the LICENSE file in the root directory.
 \*****************************************************************************/
 
-// Native ST018 (Hayazashi Nidan Morita Shougi 2): the ARM's program translated to C, clock
-// for clock as st018.cpp runs it (st018n_code.h, from s9x-harness/chipbench/st018/armc.py),
-// with its ROMs built in. The ARM's RAM is its own, so it runs ahead of the CPU between
-// bridge accesses and stops before any the CPU could see that the clock hasn't reached.
-// Its idle loop, polling the status register, repeats exactly: whole turns of it are skipped.
+// Native ST018 (Hayazashi Nidan Morita Shougi 2): the dump's program decoded once into a handler
+// per word, each clock for clock as st018.cpp runs it. The ARM's RAM is its own, so it runs ahead
+// of the CPU between bridge accesses and stops before any the CPU could see that the clock hasn't
+// reached. Its idle loop, polling the status register, repeats exactly: whole turns are skipped.
 
 #include <string.h>
 #include "snes9x.h"
 #include "st018.h"
 
 namespace {
-
-#include "st018n_rom.h"
 
 enum { M_USR = 0x10, M_FIQ = 0x11, M_IRQ = 0x12, M_SVC = 0x13, M_ABT = 0x17, M_UND = 0x1b };
 enum { F_N = 0x80000000u, F_Z = 0x40000000u, F_C = 0x20000000u, F_V = 0x10000000u, F_I = 0x80 };
@@ -27,19 +24,30 @@ struct Idle
 	S9xST018Arm		arm;
 	S9xST018Bus		bus;
 	uint64			period;
-	uint8			idle, at_poll, pad[6];
+	uint8			idle, at_poll, fresh, pad[5];	// fresh: just set (a state loaded), not run yet
+};
+
+// A program word, decoded: its handler and condition. Handlers return 1 when they stopped before a bridge access.
+typedef int (*Handler) (uint32 op, uint32 cur);
+struct Dec
+{
+	Handler	fn;
+	uint32	op, cond;
 };
 
 S9xST018Arm		a;
 Idle			idle;
 S9xST018Bus		*bus = NULL;
 uint8			*ram = NULL;
+const uint8		*drom = NULL;
+uint32			words[ST018_PROGRAM_SIZE / 4];		// the dump's program, as words
+Dec				dec[ST018_PROGRAM_SIZE / 4];
 uint64			target, limit;
 bool			ramdirty;			// a RAM byte changed since the idle snapshot
 uint32			sync_addr, sync_load;	// the bridge access the run stopped before
 #ifdef ST018_LAB
 }
-uint64	S9xST018NativeFallbacks = 0;	// instructions the translation didn't have (the lab's alarm)
+uint64	S9xST018NativeFallbacks = 0;	// instructions run from outside the program ROM (the lab's alarm)
 uint64	S9xST018NativeStrays = 0;		// reads of unmapped addresses (the lab's alarm: the program never makes them)
 namespace {
 #define LAB_COUNT(x)	(x++)
@@ -114,8 +122,8 @@ inline uint32 Read32 (uint32 addr, uint32 op)
 	switch (addr >> 29)
 	{
 		case 7: { const uint8 *p = ram + (addr & 0x3ffc); return (p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32) p[3] << 24)); }
-		case 0: return (kProg[(addr & (ST018_PROGRAM_SIZE - 1)) >> 2]);
-		case 5: { const uint8 *p = kData + (addr & (ST018_DATA_SIZE - 4)); return (p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32) p[3] << 24)); }
+		case 0: return (words[(addr & (ST018_PROGRAM_SIZE - 1)) >> 2]);
+		case 5: { const uint8 *p = drom + (addr & (ST018_DATA_SIZE - 4)); return (p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32) p[3] << 24)); }
 		case 2: return (IoRead(addr));
 		case 3: return (0x40404001);
 	}
@@ -128,8 +136,8 @@ inline uint8 Load8 (uint32 addr, uint32 op)
 	switch (addr >> 29)
 	{
 		case 7: return (ram[addr & 0x3fff]);
-		case 0: return ((uint8) (kProg[(addr & (ST018_PROGRAM_SIZE - 1)) >> 2] >> ((addr & 3) * 8)));
-		case 5: return (kData[addr & (ST018_DATA_SIZE - 1)]);
+		case 0: return ((uint8) (words[(addr & (ST018_PROGRAM_SIZE - 1)) >> 2] >> ((addr & 3) * 8)));
+		case 5: return (drom[addr & (ST018_DATA_SIZE - 1)]);
 	}
 	return ((uint8) Read32(addr, op));
 }
@@ -459,14 +467,7 @@ void BlockTransfer (uint32 op, uint32 cur)
 	}
 }
 
-#if defined(ST018_LAB) && defined(ST018N_CODE)
-#include ST018N_CODE
-#else
-#include "st018n_code.h"
-#endif
-
-// ---- st018.cpp's interpreter, for a word the translation doesn't have (outside the command layer, so never at
-// the bridge)
+// ---- the decode: a handler per kind of instruction, as st018.cpp's interpreter runs it
 
 inline bool Cond (uint32 c)
 {
@@ -491,12 +492,21 @@ inline bool Cond (uint32 c)
 	return (false);
 }
 
-void DataProcessing (uint32 op, uint32 cur)
+// Stops before the instruction at `cur`: its fetch undone, to run when the clock reaches it.
+inline int Suspend (uint32 cur)
 {
-	const uint32	opc = (op >> 21) & 15, rn = (op >> 16) & 15, rd = (op >> 12) & 15;
-	const bool		setflags = (op >> 20) & 1;
+	a.clocks -= 1;
+	a.r[15] = cur;
+	return (1);
+}
+
+// K: the second operand is 0 an immediate, 1 a register shifted by an immediate, 2 one shifted by a register.
+template <int OPC, bool S, int K>
+int DataProcessing (uint32 op, uint32 cur)
+{
+	const uint32	rn = (op >> 16) & 15, rd = (op >> 12) & 15;
 	uint32			carry = FC, op2, x;
-	if (op & (1u << 25))
+	if (K == 0)
 	{
 		const uint32	rot = ((op >> 8) & 15) * 2;
 		op2 = op & 0xff;
@@ -507,7 +517,7 @@ void DataProcessing (uint32 op, uint32 cur)
 		}
 		x = (rn == 15) ? cur + 8 : a.r[rn];
 	}
-	else if (op & 0x10)
+	else if (K == 2)
 	{
 		const uint32	rm = op & 15;
 		op2 = ShiftReg((rm == 15) ? cur + 12 : a.r[rm], (op >> 5) & 3, a.r[(op >> 8) & 15] & 0xff, carry);
@@ -520,29 +530,9 @@ void DataProcessing (uint32 op, uint32 cur)
 		op2 = ShiftImm((rm == 15) ? cur + 8 : a.r[rm], (op >> 5) & 3, (op >> 7) & 31, carry);
 		x = (rn == 15) ? cur + 8 : a.r[rn];
 	}
-	const bool	writes = opc < 8 || opc > 11;
-	uint32		res;
-	const bool	flags = setflags && !(rd == 15 && writes);
-	switch (opc)
-	{
-		case  0: res = flags ? Alu<0, true>(x, op2, carry) : Alu<0, false>(x, op2, carry); break;
-		case  1: res = flags ? Alu<1, true>(x, op2, carry) : Alu<1, false>(x, op2, carry); break;
-		case  2: res = flags ? Alu<2, true>(x, op2, carry) : Alu<2, false>(x, op2, carry); break;
-		case  3: res = flags ? Alu<3, true>(x, op2, carry) : Alu<3, false>(x, op2, carry); break;
-		case  4: res = flags ? Alu<4, true>(x, op2, carry) : Alu<4, false>(x, op2, carry); break;
-		case  5: res = flags ? Alu<5, true>(x, op2, carry) : Alu<5, false>(x, op2, carry); break;
-		case  6: res = flags ? Alu<6, true>(x, op2, carry) : Alu<6, false>(x, op2, carry); break;
-		case  7: res = flags ? Alu<7, true>(x, op2, carry) : Alu<7, false>(x, op2, carry); break;
-		case  8: res = flags ? Alu<8, true>(x, op2, carry) : Alu<8, false>(x, op2, carry); break;
-		case  9: res = flags ? Alu<9, true>(x, op2, carry) : Alu<9, false>(x, op2, carry); break;
-		case 10: res = flags ? Alu<10, true>(x, op2, carry) : Alu<10, false>(x, op2, carry); break;
-		case 11: res = flags ? Alu<11, true>(x, op2, carry) : Alu<11, false>(x, op2, carry); break;
-		case 12: res = flags ? Alu<12, true>(x, op2, carry) : Alu<12, false>(x, op2, carry); break;
-		case 13: res = flags ? Alu<13, true>(x, op2, carry) : Alu<13, false>(x, op2, carry); break;
-		case 14: res = flags ? Alu<14, true>(x, op2, carry) : Alu<14, false>(x, op2, carry); break;
-		default: res = flags ? Alu<15, true>(x, op2, carry) : Alu<15, false>(x, op2, carry); break;
-	}
-	if (setflags && rd == 15 && writes)
+	const bool		writes = OPC < 8 || OPC > 11;
+	const uint32	res = (S && !(rd == 15 && writes)) ? Alu<OPC, true>(x, op2, carry) : Alu<OPC, false>(x, op2, carry);
+	if (S && rd == 15 && writes)
 		SetCPSR(SPSR());
 	if (writes)
 	{
@@ -554,16 +544,19 @@ void DataProcessing (uint32 op, uint32 cur)
 		else
 			a.r[rd] = res;
 	}
+	return (0);
 }
 
-void SingleTransfer (uint32 op, uint32 cur)
+// F: the P, U, B, W and L bits; REG: the offset is a shifted register.
+template <uint32 F, bool REG>
+int SingleTransfer (uint32 op, uint32 cur)
 {
+	const bool		pre = (F & 16) != 0, up = (F & 8) != 0, byte = (F & 4) != 0, wb = (F & 2) != 0, load = (F & 1) != 0;
 	const uint32	rn = (op >> 16) & 15, rd = (op >> 12) & 15;
-	const bool		pre = (op >> 24) & 1, up = (op >> 23) & 1, byte = (op >> 22) & 1, wb = (op >> 21) & 1, load = (op >> 20) & 1;
 	uint32			off;
-	if (op & (1u << 25))
+	if (REG)
 	{
-		uint32	carry = FC;
+		uint32			carry = FC;
 		const uint32	rm = op & 15;
 		off = ShiftImm((rm == 15) ? cur + 8 : a.r[rm], (op >> 5) & 3, (op >> 7) & 31, carry);
 	}
@@ -572,6 +565,8 @@ void SingleTransfer (uint32 op, uint32 cur)
 	const uint32	base = (rn == 15) ? cur + 8 : a.r[rn];
 	const uint32	moved = up ? base + off : base - off;
 	const uint32	addr = pre ? moved : base;
+	if (BridgeAt(addr, load) && a.clocks - 1 >= target)
+		return (Suspend(cur));
 	if (load)
 	{
 		const uint32	v = byte ? Load8(addr, op) : LoadWord(addr, op);
@@ -597,81 +592,143 @@ void SingleTransfer (uint32 op, uint32 cur)
 			a.r[rn] = moved;
 		a.clocks += 1;
 	}
+	return (0);
 }
 
-void Interpret (void)
+int SwapOp (uint32 op, uint32 cur)
 {
-	const uint32	cur = a.r[15];
-	const uint32	op = ((cur >> 29) == 0) ? kProg[(cur & (ST018_PROGRAM_SIZE - 1)) >> 2] : Read32(cur, a.last_fetch);
-	a.last_fetch = op;
-	a.r[15] = cur + 4;
-	a.clocks++;
-	LAB_COUNT(S9xST018NativeFallbacks);
-	if (!Cond(op >> 28))
-		return;
+	const uint32	addr = a.r[(op >> 16) & 15];
+	if ((BridgeAt(addr, 1) || BridgeAt(addr, 0)) && a.clocks - 1 >= target)
+		return (Suspend(cur));
+	Swap(op);
+	return (0);
+}
+
+int BlockOp (uint32 op, uint32 cur)
+{
+	// the transfer stays within $40 bytes of the base: only near the bridge does it need a closer look
+	const uint32	base = a.r[(op >> 16) & 15];
+	if (((base - 0x40) >> 29) == 2 || ((base + 0x40) >> 29) == 2)
+	{
+		const uint32	list = op & 0xffff;
+		const bool		pre = (op >> 24) & 1, up = (op >> 23) & 1, load = (op >> 20) & 1;
+		uint32			n = 0;
+		for (uint32 i = 0; i < 16; i++)
+			n += (list >> i) & 1;
+		const uint32	span = n ? n * 4 : 0x40;
+		uint32			addr = up ? (pre ? base + 4 : base) : (pre ? base - span : base - span + 4);
+		for (uint32 i = 0; i < n; i++, addr += 4)
+			if (BridgeAt(addr, load) && a.clocks - 1 >= target)
+				return (Suspend(cur));
+	}
+	BlockTransfer(op, cur);
+	return (0);
+}
+
+int MultiplyOp (uint32 op, uint32) { Multiply(op); return (0); }
+int StatusOp (uint32 op, uint32) { StatusTransfer(op); return (0); }
+int Undefined (uint32, uint32 cur) { Exception(M_UND, 0x04, cur); return (0); }
+int SoftwareInterrupt (uint32, uint32 cur) { Exception(M_SVC, 0x08, cur); return (0); }
+
+template <bool LINK>
+int Branch (uint32 op, uint32 cur)
+{
+	if (LINK)
+		a.r[14] = cur + 4;
+	a.r[15] = cur + 8 + (uint32) (((int32) (op << 8)) >> 6);
+	a.clocks += 2;
+	return (0);
+}
+
+#define DP3(o, s)	{ DataProcessing<o, s, 0>, DataProcessing<o, s, 1>, DataProcessing<o, s, 2> }
+#define DP2(o)		{ DP3(o, false), DP3(o, true) }
+const Handler	kDataProcessing[16][2][3] =
+{
+	DP2(0), DP2(1), DP2(2), DP2(3), DP2(4), DP2(5), DP2(6), DP2(7),
+	DP2(8), DP2(9), DP2(10), DP2(11), DP2(12), DP2(13), DP2(14), DP2(15)
+};
+#undef DP2
+#undef DP3
+
+#define ST2(f)	{ SingleTransfer<f, false>, SingleTransfer<f, true> }
+const Handler	kSingleTransfer[32][2] =
+{
+	ST2(0), ST2(1), ST2(2), ST2(3), ST2(4), ST2(5), ST2(6), ST2(7), ST2(8), ST2(9), ST2(10), ST2(11), ST2(12), ST2(13), ST2(14), ST2(15),
+	ST2(16), ST2(17), ST2(18), ST2(19), ST2(20), ST2(21), ST2(22), ST2(23), ST2(24), ST2(25), ST2(26), ST2(27), ST2(28), ST2(29), ST2(30), ST2(31)
+};
+#undef ST2
+
+Handler Decode (uint32 op)
+{
 	switch ((op >> 25) & 7)
 	{
 		case 0:
 			if ((op & 0x0fc000f0) == 0x00000090)
-				Multiply(op);
-			else if ((op & 0x0fb00ff0) == 0x01000090)
-				Swap(op);
-			else if ((op & 0x90) == 0x90)
-				Exception(M_UND, 0x04, cur);
-			else if ((op & 0x01900000) == 0x01000000)
-				StatusTransfer(op);
-			else
-				DataProcessing(op, cur);
-			break;
+				return (MultiplyOp);
+			if ((op & 0x0fb00ff0) == 0x01000090)
+				return (SwapOp);
+			if ((op & 0x90) == 0x90)
+				return (Undefined);
+			if ((op & 0x01900000) == 0x01000000)
+				return (StatusOp);
+			return (kDataProcessing[(op >> 21) & 15][(op >> 20) & 1][(op & 0x10) ? 2 : 1]);
 		case 1:
 			if ((op & 0x01900000) == 0x01000000)
-				StatusTransfer(op);
-			else
-				DataProcessing(op, cur);
-			break;
+				return (StatusOp);
+			return (kDataProcessing[(op >> 21) & 15][(op >> 20) & 1][0]);
 		case 2:
-			SingleTransfer(op, cur);
-			break;
+			return (kSingleTransfer[(op >> 20) & 31][0]);
 		case 3:
-			if (op & 0x10)
-				Exception(M_UND, 0x04, cur);
-			else
-				SingleTransfer(op, cur);
-			break;
+			return ((op & 0x10) ? Undefined : kSingleTransfer[(op >> 20) & 31][1]);
 		case 4:
-			BlockTransfer(op, cur);
-			break;
+			return (BlockOp);
 		case 5:
-			if (op & (1u << 24))
-				a.r[14] = cur + 4;
-			a.r[15] = cur + 8 + (uint32) (((int32) (op << 8)) >> 6);
-			a.clocks += 2;
-			break;
+			return ((op & (1u << 24)) ? Branch<true> : Branch<false>);
 		case 6:
-			Exception(M_UND, 0x04, cur);
-			break;
-		default:
-			Exception((op & (1u << 24)) ? M_SVC : M_UND, (op & (1u << 24)) ? 0x08 : 0x04, cur);
-			break;
+			return (Undefined);
 	}
+	return ((op & (1u << 24)) ? SoftwareInterrupt : Undefined);
+}
+
+// One instruction at PC. TRUE: it stopped before a bridge access instead, the clock and PC as they were.
+inline bool Step (void)
+{
+	const uint32	cur = a.r[15], prev = a.last_fetch;
+	uint32			op, cond;
+	Handler			fn;
+	if ((cur >> 29) == 0)
+	{
+		const Dec	&d = dec[(cur & (ST018_PROGRAM_SIZE - 1)) >> 2];
+		op = d.op;
+		cond = d.cond;
+		fn = d.fn;
+	}
+	else
+	{
+		op = Read32(cur, prev);
+		cond = op >> 28;
+		fn = Decode(op);
+		LAB_COUNT(S9xST018NativeFallbacks);
+	}
+	a.last_fetch = op;
+	a.r[15] = cur + 4;
+	a.clocks++;
+	if (cond != 14 && !Cond(cond))
+		return (false);
+	if (!fn(op, cur))
+		return (false);
+	a.last_fetch = prev;
+	return (true);
 }
 
 // Runs from PC to the target (or past it, to the next bridge access). TRUE: stopped before a bridge access.
 bool Execute (void)
 {
-	for (;;)
-	{
-		const uint32	pc = a.r[15];
-		int				r = 2;
-		if (pc < ST018_PROGRAM_SIZE && (kTranslated[pc >> 7] >> ((pc >> 2) & 31) & 1))
-			r = kChunks[pc >> 12](pc);
-		if (r == 1)
+	do
+		if (Step())
 			return (true);
-		if (r == 2)
-			Interpret();
-		if (a.clocks >= limit)
-			return (false);
-	}
+	while (a.clocks < limit);
+	return (false);
 }
 
 inline bool SameArm (const S9xST018Arm &x, const S9xST018Arm &y)
@@ -702,16 +759,27 @@ uint64 RunTo (uint64 to)
 
 }
 
-void S9xST018NativeAttach (S9xST018Bus *b, uint8 *r)
+void S9xST018NativeAttach (S9xST018Bus *b, uint8 *r, const uint8 *prog, const uint8 *data)
 {
 	bus = b;
 	ram = r;
+	drom = data;
+	for (uint32 i = 0; i < ST018_PROGRAM_SIZE / 4; i++)
+	{
+		const uint8	*p = prog + i * 4;
+		const uint32	op = p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32) p[3] << 24);
+		words[i] = op;
+		dec[i].fn = Decode(op);
+		dec[i].op = op;
+		dec[i].cond = op >> 28;
+	}
 }
 
 void S9xST018NativeSetArm (const S9xST018Arm *arm)
 {
 	a = *arm;
 	memset(&idle, 0, sizeof(idle));
+	idle.fresh = 1;
 	ramdirty = true;
 }
 
@@ -759,6 +827,16 @@ uint64 S9xST018NativeRun (uint64 to)
 	if (a.clocks >= to)
 		return (a.clocks);
 
+	// a state just set: only up to its first bridge access, so an idle chip is caught at its first poll rather
+	// than run poll by poll up to the target (a state saved while idle carries the clock of its last sync)
+	if (idle.fresh)
+	{
+		idle.fresh = 0;
+		RunTo(a.clocks + 1);
+		if (a.clocks >= to)
+			return (a.clocks);
+	}
+
 	// stopped at a status poll: one turn, to see whether it's the idle loop
 	if (idle.at_poll)
 	{
@@ -783,15 +861,10 @@ uint64 S9xST018NativeRun (uint64 to)
 }
 
 #ifdef ST018_LAB
-// One instruction, with no target to stop at: the single-step build's chunks return after each.
+// One instruction, with no target to stop at.
 void S9xST018NativeLabStep (void)
 {
 	target = limit = ~(uint64) 0;
-	const uint32	pc = a.r[15];
-	int				r = 2;
-	if (pc < ST018_PROGRAM_SIZE && (kTranslated[pc >> 7] >> ((pc >> 2) & 31) & 1))
-		r = kChunks[pc >> 12](pc);
-	if (r == 2)
-		Interpret();
+	Step();
 }
 #endif

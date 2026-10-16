@@ -9,13 +9,39 @@
 // firmware makes it, and no dump. The CPU puts a command's inputs in that RAM, the
 // command in byte $20 and $80 in byte $21; the chip clears both when it is done.
 
+#include <math.h>
 #include <string.h>
 #include "snes9x.h"
 #include "upd96050n.h"
 
 namespace {
 
-#include "st010n_rom.h"
+// The data ROM, words $000-$5EF: $000 the Mode 7 raster scales, $0B0 a sine wave of 256 and its first quarter
+// again (cosine), $1F0 the arctangent by 32 x 32 cells. Computed; the chip's own table is one off at kRomQuirks.
+uint16	kDataRom[0x5F0];
+
+const struct { uint16 at, v; } kRomQuirks[] =
+{
+	{ 0x128, 0x18f8 }, { 0x133, 0xf695 }, { 0x143, 0xc673 }, { 0x153, 0x9f14 }, { 0x17e, 0x877d }, { 0x193, 0xac66 },
+	{ 0x197, 0xb64d }, { 0x19a, 0xbe33 }, { 0x19e, 0xc947 }, { 0x19f, 0xcc22 }, { 0x1a1, 0xd1f0 }, { 0x1a4, 0xdad9 },
+	{ 0x1a6, 0xe0e7 }, { 0x1a8, 0xe708 }, { 0x1ac, 0xf375 }, { 0x1ae, 0xf9b9 }, { 0x339, 0x2000 }, { 0x5d8, 0x3500 }
+};
+
+void BuildDataRom (void)
+{
+	const double	pi = 3.14159265358979323846;
+
+	// scale 7884.8 / (i + 8.8), sine 32767 sin, arctangent in 1/256 turns; all rounded to nearest
+	for (int i = 0; i < 0xb0; i++)
+		kDataRom[i] = (uint16) ((2 * 78848 + 10 * i + 88) / (2 * (10 * i + 88)));
+	for (int i = 0; i < 0x140; i++)
+		kDataRom[0xb0 + i] = (uint16) (int32) floor(32767.0 * sin(2.0 * pi * i / 256.0) + 0.5);
+	for (int y = 0; y < 32; y++)
+		for (int x = 0; x < 32; x++)
+			kDataRom[0x1f0 + y * 32 + x] = (uint16) ((int32) floor(atan2((double) y, (double) x) * 128.0 / pi + 0.5) << 8);
+	for (const auto &q : kRomQuirks)
+		kDataRom[q.at] = q.v;
+}
 
 // Saved as-is, so the layout is fixed.
 struct State
@@ -602,6 +628,7 @@ bool8 Attach (uint16 *d, uint16 *st, uint8 *r, const uint8 *)
 	dr = d;
 	sr = st;
 	ram = r;
+	BuildDataRom();
 	return (TRUE);
 }
 

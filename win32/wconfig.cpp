@@ -1265,6 +1265,8 @@ void WinRegisterConfigItems()
 	AddUIntC("GBDmgRevision", Settings.GBDmgRevision, 0, "Game Boy chip revision, from the next power-on: 0 (default) = automatic, 1 = DMG-CPU-08 (the unit Gambatte's hardware tests were recorded on) (Emulation -> Game Boy Revision)");
 	AddUIntC("LinkPort", Settings.GBLinkPort, 8765, "loopback port used by Emulation > Link Cable. Only worth changing if something else on this PC already owns 8765.");
 	AddBoolC("LinkSplitScreen", GBLinkSplitScreen, false, "Link Current Game runs its 2-4 players split screen in this window instead of spawning instances. BIOS-less GB mode only.");
+	AddBoolC("LinkResetOnLink", GBLinkResetOnLink, true, "true to power-cycle the game when a link session starts (Emulation -> Link Cable -> Reset on Link). The other players always boot fresh.");
+	AddBoolC("LinkResetOnUnlink", GBLinkResetOnUnlink, true, "true to power-cycle the game when a link session ends (Emulation -> Link Cable -> Reset on Unlink).");
 #undef CATEGORY
 #define	CATEGORY "Sound\\Win"
 	AddUIntC("SoundDriver", GUI.SoundDriver, 4, "4=XAudio2 (recommended), 8=WaveOut");

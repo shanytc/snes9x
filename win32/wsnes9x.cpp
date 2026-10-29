@@ -255,9 +255,8 @@ void S9xWinScanJoypads();
 #define WM_GBLINK_PAUSE (WM_APP + 3)
 
 constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS = 18;
-constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES = 9;
+constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES = 8;
 constexpr int HOTKEY_TAB_SFCBOX = 4;
-constexpr int HOTKEY_TAB_LINK   = 8;
 constexpr int HOTKEY_TAB_EMULATION  = 0;
 constexpr int HOTKEY_TAB_SAVESTATES = 1;
 constexpr int HOTKEY_TAB_TURBO      = 2;
@@ -22603,23 +22602,26 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
     // Tab 5: Game Boy. Column 1 = Emulation -> Game Boy Model, each picking the
-    // console the menu entry picks (reloading the cart on it), in menu order.
-    // Column 2 = the MBC7 tilt keys; the sensitivity slider sits in slot 13.
+    // console the menu entry picks (reloading the cart on it), in menu order,
+    // then the MBC7 tilt keys. Column 2 = Emulation -> Game Boy Link, the
+    // session controls; the tilt sensitivity slider sits in slot 16.
     {
         { &CustomKeys.GBModel[0], &CustomKeysExtra.GBModel[0], HOTKEYS_GBMODEL_GB },
         { &CustomKeys.GBModel[1], &CustomKeysExtra.GBModel[1], HOTKEYS_GBMODEL_GBC },
         { &CustomKeys.GBModel[2], &CustomKeysExtra.GBModel[2], HOTKEYS_GBMODEL_SGB },
         { &CustomKeys.GBModel[3], &CustomKeysExtra.GBModel[3], HOTKEYS_GBMODEL_SGB2 },
         { &CustomKeys.GBModel[4], &CustomKeysExtra.GBModel[4], HOTKEYS_GBMODEL_SGBC },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
-        { NULL, NULL, _T("") },
-        // Column 2
         { &CustomKeys.GBTilt[0], &CustomKeysExtra.GBTilt[0], HOTKEYS_GB_TILT_LEFT },
         { &CustomKeys.GBTilt[1], &CustomKeysExtra.GBTilt[1], HOTKEYS_GB_TILT_RIGHT },
         { &CustomKeys.GBTilt[2], &CustomKeysExtra.GBTilt[2], HOTKEYS_GB_TILT_UP },
         { &CustomKeys.GBTilt[3], &CustomKeysExtra.GBTilt[3], HOTKEYS_GB_TILT_DOWN },
+        { &CustomKeys.Link2P,         &CustomKeysExtra.Link2P,          HOTKEYS_LINK_2P },
+        { &CustomKeys.Link3P,          &CustomKeysExtra.Link3P,          HOTKEYS_LINK_3P },
+        { &CustomKeys.Link4P,          &CustomKeysExtra.Link4P,          HOTKEYS_LINK_4P },
+        { &CustomKeys.LinkSplitToggle, &CustomKeysExtra.LinkSplitToggle, HOTKEYS_LINK_SPLIT },
+        { &CustomKeys.LinkOtherGame,   &CustomKeysExtra.LinkOtherGame,   HOTKEYS_LINK_OTHER },
+        { &CustomKeys.LinkEnd,         &CustomKeysExtra.LinkEnd,         HOTKEYS_LINK_END },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
     // Tab 6: Emulation -> Nintendo Super System, the arcade front panel. The
     // slots fill a column at a time (0-8 left, 9-17 right), so the coin door
@@ -22656,19 +22658,6 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
         { NULL, NULL, _T("") },
-    },
-    // Tab 8: Game Boy Link - the menu's session controls as keys.
-    {
-        { &CustomKeys.Link2P,          &CustomKeysExtra.Link2P,          HOTKEYS_LINK_2P },
-        { &CustomKeys.Link3P,          &CustomKeysExtra.Link3P,          HOTKEYS_LINK_3P },
-        { &CustomKeys.Link4P,          &CustomKeysExtra.Link4P,          HOTKEYS_LINK_4P },
-        { &CustomKeys.LinkSplitToggle, &CustomKeysExtra.LinkSplitToggle, HOTKEYS_LINK_SPLIT },
-        { &CustomKeys.LinkOtherGame,   &CustomKeysExtra.LinkOtherGame,   HOTKEYS_LINK_OTHER },
-        { &CustomKeys.LinkEnd,         &CustomKeysExtra.LinkEnd,         HOTKEYS_LINK_END },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
 };
 
@@ -22926,8 +22915,7 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			tie.mask = TCIF_TEXT;
 			static TCHAR tabTexts[][24] = {
 				TEXT("Emulation"), TEXT("States"), TEXT("Turbo"), TEXT("Display && Tools"),
-				TEXT("SFC Box"), TEXT("Game Boy"), TEXT("Super System"), TEXT("Super Disc"),
-				TEXT("Game Boy Link")
+				TEXT("SFC Box"), TEXT("Game Boy"), TEXT("Super System"), TEXT("Super Disc")
 			};
 			for (i = 0; i < MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES; i++)
 			{

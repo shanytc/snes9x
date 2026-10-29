@@ -23462,12 +23462,12 @@ static const int g_hotkeyLabelIds[MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS] = {
 };
 
 // The slots' columns, in dialog units: snes9x.rc's, with a wider left column for the
-// SFC Box and Barcodes tabs. A label column grows when a (translated) label needs it.
+// Game Boy, SFC Box and Barcodes tabs. A label column grows when a (translated) label needs it.
 // Only x and width move; the rows keep StackHotkeyTabs' shift.
 static void LayoutHotkeyColumns(HWND hDlg, int tab)
 {
 	const int rows = MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS / 2;
-	const bool wide = (tab == HOTKEY_TAB_SFCBOX || tab == HOTKEY_TAB_BARCODES);
+	const bool wide = (tab == HOTKEY_TAB_GBMODEL || tab == HOTKEY_TAB_SFCBOX || tab == HOTKEY_TAB_BARCODES);
 	auto px = [hDlg](int units) {
 		RECT r = { units, 0, 0, 0 };
 		MapDialogRect(hDlg, &r);

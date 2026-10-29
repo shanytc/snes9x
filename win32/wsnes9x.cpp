@@ -256,13 +256,14 @@ void S9xWinScanJoypads();
 #define WM_GBLINK_PAUSE (WM_APP + 3)
 
 constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS = 18;
-constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES = 8;
+constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES = 9;
 constexpr int HOTKEY_TAB_SFCBOX = 4;
 constexpr int HOTKEY_TAB_EMULATION  = 0;
 constexpr int HOTKEY_TAB_SAVESTATES = 1;
 constexpr int HOTKEY_TAB_TURBO      = 2;
 constexpr int HOTKEY_TAB_DISPLAY    = 3;
 constexpr int HOTKEY_TAB_GBMODEL    = 5;
+constexpr int HOTKEY_TAB_BARCODES   = 8;
 
 #ifdef UNICODE
 #define S9XW_SHARD_PATH SHARD_PATHW
@@ -1933,6 +1934,21 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 				hitHotKey = true;
 				if (LinkHotkeyPressEdge (wParam))
 					WinGBLinkHotkey (linkWhat);
+			}
+		}
+		{
+			// Input -> Barcodes, through its menu items so a greyed one stays
+			// greyed for its key. Once per press: a repeat would flip Connect
+			// back, reopen the dialog or hand the card over again.
+			UINT barcodeCommand = 0;
+			if      (HKmatch(BarcodeConnect)) barcodeCommand = ID_INPUT_BARCODE_CONNECT;
+			else if (HKmatch(BarcodeScan))    barcodeCommand = ID_INPUT_BARCODE_SCAN;
+			else if (HKmatch(BarcodeRescan))  barcodeCommand = ID_INPUT_BARCODE_RESCAN;
+			if (barcodeCommand)
+			{
+				hitHotKey = true;
+				if (LinkHotkeyPressEdge (wParam))
+					PostMenuCommand (barcodeCommand);
 			}
 		}
 		for (int ksp = 0; ksp < 5; ksp++)
@@ -23323,6 +23339,17 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
         { NULL, NULL, _T("") },
     },
+    // Tab 8: Input -> Barcodes, for the reader the loaded game's system takes.
+    {
+        { &CustomKeys.BarcodeConnect,   &CustomKeysExtra.BarcodeConnect,   HOTKEYS_BARCODE_CONNECT },
+        { &CustomKeys.BarcodeScan,      &CustomKeysExtra.BarcodeScan,      HOTKEYS_BARCODE_SCAN },
+        { &CustomKeys.BarcodeRescan,    &CustomKeysExtra.BarcodeRescan,    HOTKEYS_BARCODE_RESCAN },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+    },
 };
 
 // The Tools tab: one key per tool, in Tools menu order, then the Tool Window's.
@@ -23605,7 +23632,7 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			tie.mask = TCIF_TEXT;
 			static const TCHAR *const kHotkeyTabNames[] = {
 				TEXT("Emulation"), TEXT("States"), TEXT("Turbo"), TEXT("Display && Tools"),
-				TEXT("SFC Box"), TEXT("Game Boy"), TEXT("Super System"), TEXT("Super Disc")
+				TEXT("SFC Box"), TEXT("Game Boy"), TEXT("Super System"), TEXT("Super Disc"), TEXT("Barcodes")
 			};
 			FillToolsHotkeyTab();
 			for (i = 0; i < MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES; i++)

@@ -168,20 +168,6 @@ const BindingLink b_links[] =
         { "b_sfcbox_mount_0",      "GTK_sfcbox_mount_0" },
         { "b_sfcbox_mount_1",      "GTK_sfcbox_mount_1" },
         { "b_sfcbox_power_off",    "GTK_sfcbox_power_off" },
-        { "b_barcode_connect",     "GTK_barcode_0"     },
-        { "b_barcode_scan",        "GTK_barcode_1"     },
-        { "b_barcode_rescan",      "GTK_barcode_2"     },
-        // Tools, in gtk_tool_windows.cpp's order, then the Tool Window
-        { "b_tool_cheat_editor",        "ToolCheatEditor"     },
-        { "b_tool_tile_viewer",         "ToolTileViewer"      },
-        { "b_tool_tilemap_viewer",      "ToolTilemapViewer"   },
-        { "b_tool_sprite_viewer",       "ToolSpriteViewer"    },
-        { "b_tool_gb_tile_viewer",      "ToolGBTileViewer"    },
-        { "b_tool_gb_tilemap_viewer",   "ToolGBTilemapViewer" },
-        { "b_tool_gb_sprite_viewer",    "ToolGBSpriteViewer"  },
-        { "b_tool_hex_editor",          "ToolHexEditor"       },
-        { "b_tool_lua_scripting",       "ToolLuaScripting"    },
-        { "b_tool_window",              "ToolWindow"          },
 
         { nullptr, nullptr }
 };
@@ -202,9 +188,7 @@ const int b_breaks[] =
         85, /* End of save/load states */
         94, /* End of sound buttons */
         110, /* End of miscellaneous buttons */
-        NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT - 3, /* End of arcade front panels */
-        NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT, /* End of barcodes */
-        NUM_JOYPAD_LINKS + NUM_EMU_LINKS, /* End of tools */
+        NUM_JOYPAD_LINKS + NUM_EMU_LINKS, /* End of arcade front panels */
         -1
 };
 
@@ -799,14 +783,6 @@ void S9xHandlePortCommand(s9xcommand_t cmd, int16 data1, int16 data2)
         {
             top_level->sfcbox_set_keyswitch(5);   // the menu's Power OFF entry
         }
-        else if (cmd.port[0] >= PORT_BARCODE0 && cmd.port[0] < PORT_BARCODE0 + 3)
-        {
-            top_level->barcode_shortcut(cmd.port[0] - PORT_BARCODE0);
-        }
-        else if (cmd.port[0] >= PORT_TOOL0 && cmd.port[0] < PORT_TOOL0 + TOOL_HOTKEY_COUNT)
-        {
-            S9xToolHotkey(cmd.port[0] - PORT_TOOL0);
-        }
         else if (cmd.port[0] == PORT_NSS_COIN2)
         {
             top_level->insert_coin(1);
@@ -998,10 +974,6 @@ s9xcommand_t S9xGetPortCommandT(const char *name)
     else if (!strcasecmp(name, "GTK_sfcbox_power_off"))
     {
         cmd.port[0] = PORT_SFCBOX_POWER_OFF;
-    }
-    else if (!strncasecmp(name, "GTK_barcode_", 12))
-    {
-        cmd.port[0] = PORT_BARCODE0 + (name[12] - '0');
     }
     else if (!strncasecmp(name, "GTK_sfcbox_mount_", 17))
     {

@@ -1130,6 +1130,12 @@
 #define IDC_BARCODEBOY_CAMERA_TOGGLE    3720
 #define IDC_BARCODEBOY_SEARCH           3721
 
+/* Input > Bardigun Card Reader: its dialog has the Barcode Boy's controls */
+#define ID_INPUT_BARDIGUN_CONNECT       40345
+#define ID_INPUT_BARDIGUN_SCAN          40346
+#define ID_INPUT_BARDIGUN_RESCAN        40347
+#define IDD_BARDIGUN                    204
+
 /* Nintendo Super System front panel (Emulation menu) */
 #define ID_EMULATION_NSS                44400
 #define ID_NSS_COIN1                    44401

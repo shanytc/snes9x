@@ -75,6 +75,7 @@ set(SNES9X_CORE_SOURCES
     ../st011n.cpp
     ../st018n.cpp
     ../st018.cpp
+    ../st018ai.cpp
     ../dsp1n.cpp
     ../dsp2n.cpp
     ../dsp3n.cpp

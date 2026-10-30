@@ -126,7 +126,7 @@ static const char kInfoST011[] = "Supports the following ST011 firmware dumps (H
                                  "The native chip runs on it too:\n"
                                  "st011.rom — 53248 bytes, program then data ROM — 84AAB2AE";
 static const char kInfoST018[] = "Supports the following ST018 firmware dumps (Hayazashi Nidan Morita Shougi 2). "
-                                 "The native chip runs on it too:\n"
+                                 "The native chip runs on it too, move for move; without it, Native has a built-in AI:\n"
                                  "st018.rom — 163840 bytes, program then data ROM — 5C403CC5";
 
 // No-Intro dumps each slot accepts, all passing its size and signature checks.
@@ -194,7 +194,7 @@ static const S9xBiosSlotInfo kSlots[S9X_NUM_BIOS_SLOTS] =
 	{ "CX4",          "Cx4",                            kNamesCX4,       HG51B_DATAROM_SIZE,    "Optional, built-in native chip",         kInfoCX4,       kNoIntroCX4 },
 	{ "ST010",        "ST010",                          kNamesST010,     UPD96050_FIRMWARE_SIZE, "Optional, built-in native chip", kInfoST010,     kNoIntroST010 },
 	{ "ST011",        "ST011",                          kNamesST011,     UPD96050_FIRMWARE_SIZE, "Needed for Native and Firmware", kInfoST011,     kNoIntroST011 },
-	{ "ST018",        "ST018",                          kNamesST018,     ST018_FIRMWARE_SIZE,   "Needed for Native and Firmware", kInfoST018,     kNoIntroST018 },
+	{ "ST018",        "ST018",                          kNamesST018,     ST018_FIRMWARE_SIZE,   "Optional, built-in AI for Native", kInfoST018,     kNoIntroST018 },
 };
 
 static char g_paths[S9X_NUM_BIOS_SLOTS][S9X_BIOS_PATH_MAX];
@@ -261,10 +261,20 @@ void S9xSetChipMode (int slot, int mode)
 
 bool8 S9xBiosSlotNativeNeedsFile (int slot)
 {
+	return slot == S9X_BIOS_ST011;
+}
+
+bool8 S9xBiosSlotNativeUsesFile (int slot)
+{
 	return slot == S9X_BIOS_ST011 || slot == S9X_BIOS_ST018;
 }
 
 bool8 S9xChipModeUsesFile (int slot, int mode)
+{
+	return mode == S9X_CHIP_FIRMWARE || (mode == S9X_CHIP_NATIVE && S9xBiosSlotNativeUsesFile(slot));
+}
+
+bool8 S9xChipModeNeedsFile (int slot, int mode)
 {
 	return mode == S9X_CHIP_FIRMWARE || (mode == S9X_CHIP_NATIVE && S9xBiosSlotNativeNeedsFile(slot));
 }
@@ -288,6 +298,9 @@ const char *S9xBiosChipModeNote (int slot, int mode)
 	// the shogi chips' HLE answers every command with nothing
 	if (mode == S9X_CHIP_HLE && (slot == S9X_BIOS_ST011 || slot == S9X_BIOS_ST018))
 		return ("No shogi AI: the computer can't move");
+	// without the dump, the ST018's native chip plays with its own numbers
+	if (mode == S9X_CHIP_NATIVE && slot == S9X_BIOS_ST018)
+		return ("Nothing selected: Fast, built-in AI (the chip's style, not move for move)");
 	return (NULL);
 }
 

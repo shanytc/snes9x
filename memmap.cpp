@@ -3973,17 +3973,13 @@ static bool AcceptST018Firmware (const uint8 *data, uint32 size, uint32 full_siz
 	return (full_size == ST018_FIRMWARE_SIZE && S9xST018IsFirmware(data, size));
 }
 
-// The ST018 as the slot's mode picks it: its firmware, run plainly or by the native chip; the HLE when
-// picked, or when the file can't be used.
+// The ST018 as the slot's mode picks it: its firmware, run plainly or by the native chip; without a
+// usable dump, the native chip's built-in AI. The HLE only when picked.
 static void LoadST018Firmware (void)
 {
 	const int			mode = S9xChipModeInEffect(S9X_BIOS_ST018);
 	if (mode == S9X_CHIP_HLE)
-	{
-		if (S9xGetChipMode(S9X_BIOS_ST018) == S9X_CHIP_AUTO)
-			SetaFileNotice(S9X_BIOS_ST018, S9xGetBiosPath(S9X_BIOS_ST018)[0] ? " firmware can't be used" : " firmware isn't set", false);
 		return;
-	}
 
 	std::vector<uint8>	image;
 	if (S9xBiosPathUsable(S9X_BIOS_ST018) &&
@@ -3991,7 +3987,11 @@ static void LoadST018Firmware (void)
 		((mode == S9X_CHIP_NATIVE) ? S9xST018LoadNative(image.data(), (uint32) image.size())
 								   : S9xST018Load(image.data(), (uint32) image.size())))
 		return;
-	SetaFileNotice(S9X_BIOS_ST018, " firmware can't be used", false);
+	// a file that's set but can't be used, or Firmware without one, is said
+	const bool			set = S9xGetBiosPath(S9X_BIOS_ST018)[0] != 0;
+	if (set || mode == S9X_CHIP_FIRMWARE)
+		SetaFileNotice(S9X_BIOS_ST018, set ? " firmware can't be used" : " firmware isn't set", true);
+	S9xST018LoadBuiltin();
 }
 
 // The chip as the slot's mode picks it: FALSE leaves the cart to the HLE.

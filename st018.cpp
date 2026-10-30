@@ -46,6 +46,7 @@ static uint32	cur;			// address of the instruction executing
 static bool8	loaded = FALSE;
 static bool8	active = FALSE;
 static bool8	native = FALSE;		// the native chip runs the ARM instead of the interpreter
+static bool8	builtin = FALSE;	// no firmware: the built-in AI answers the bridge
 static uint64	native_next = 0;	// master clock of its next access the CPU can see (~0: waiting on the CPU)
 
 #ifdef ST018_LAB
@@ -118,11 +119,13 @@ static void PowerArm (void)
 	s.boot_wait = 65536;		// the reset sequence's delay before the ARM starts
 	if (native)
 		ToNative();
+	if (builtin)
+		S9xST018AiReset(ram);
 }
 
 bool8 S9xST018Load (const uint8 *image, uint32 size)
 {
-	loaded = active = native = FALSE;
+	loaded = active = native = builtin = FALSE;
 	if (!S9xST018IsFirmware(image, size))
 		return (FALSE);
 	memcpy(prog, image, ST018_PROGRAM_SIZE);
@@ -142,14 +145,24 @@ bool8 S9xST018LoadNative (const uint8 *image, uint32 size)
 	return (TRUE);
 }
 
+bool8 S9xST018LoadBuiltin (void)
+{
+	loaded = active = native = builtin = FALSE;
+	if (!S9xST018AiInit())
+		return (FALSE);
+	loaded = builtin = TRUE;
+	S9xST018Reset();
+	return (TRUE);
+}
+
 bool8 S9xST018IsNative (void)
 {
-	return (native);
+	return (native || builtin);
 }
 
 void S9xST018Unload (void)
 {
-	loaded = active = native = FALSE;
+	loaded = active = native = builtin = FALSE;
 }
 
 bool8 S9xST018Loaded (void)
@@ -807,6 +820,14 @@ static void Run (void)
 			s.boot_wait = 0;
 			s.b.ready = 1;
 			continue;
+		}
+		if (builtin)
+		{
+			// past the reset delay, the built-in AI answers each byte the moment it's sent
+			if (s.b.cputoarm_ready)
+				S9xST018AiTake(&s.b, ram);
+			s.clocks = s.target;
+			break;
 		}
 		Step();
 	}

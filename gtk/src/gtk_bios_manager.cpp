@@ -356,7 +356,7 @@ void refresh_card(int slot, Card &c)
              : (mode == S9X_CHIP_HLE)    ? _("Fastest (less accurate)")
              : (mode == S9X_CHIP_NATIVE) ? (file_on ? _("Nothing selected: Fast (chip accurate)") : _("Fast (chip accurate)"))
                                          : _("Nothing selected: Slow (chip accurate)");
-        look = file_on ? Bad : Plain;
+        look = S9xChipModeNeedsFile(slot, mode) ? Bad : Plain;
     }
     else if (text.empty())
     {

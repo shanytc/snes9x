@@ -10992,7 +10992,7 @@ static void BiosManagerRefreshStatus(HWND hDlg, int slot)
 	EnableWindow(BiosRowItem(IDC_BIOSMGR_CLEAR0, slot), file_on && wtext[0] != TEXT('\0'));
 	if (mode >= 0 && (!file_on || wtext[0] == TEXT('\0')))
 	{
-		s_bios_status[slot] = file_on ? S9X_BIOS_PATH_MISSING : S9X_BIOS_PATH_UNSET;
+		s_bios_status[slot] = S9xChipModeNeedsFile(slot, mode) ? S9X_BIOS_PATH_MISSING : S9X_BIOS_PATH_UNSET;
 		BiosManagerSetStatus(hDlg, slot, BiosManagerChipNote(slot, mode));
 		return;
 	}

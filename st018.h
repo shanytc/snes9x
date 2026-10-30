@@ -42,6 +42,8 @@ bool8	S9xST018StateLoad (const uint8 *buf, uint32 size);	// resumes the chip
 // The native chip (st018n.cpp) on the same dump: its program decoded once, run ahead of the CPU between
 // bridge accesses, its idle loop skipped. FALSE (and off) if `image` isn't a firmware dump.
 bool8	S9xST018LoadNative (const uint8 *image, uint32 size);
+// The native chip without a dump: the built-in AI (st018ai.cpp) answers the bridge.
+bool8	S9xST018LoadBuiltin (void);
 bool8	S9xST018IsNative (void);
 
 // What the bridge holds, shared by the CPU's side and the ARM's.
@@ -67,5 +69,11 @@ void	S9xST018NativeGetArm (S9xST018Arm *arm);
 // Runs the ARM so every bridge access before clock `target` has happened. Returns the clock of its next
 // access the CPU can see (it may have run ahead to it), or ~0 if only the CPU's next bridge access moves it.
 uint64	S9xST018NativeRun (uint64 target);
+
+// The built-in AI (st018ai.cpp): its numbers loaded once; its protocol state kept in `ram`, the chip's
+// RAM block; the CPU's pending byte taken and answered at once.
+bool8	S9xST018AiInit (void);
+void	S9xST018AiReset (uint8 *ram);
+void	S9xST018AiTake (S9xST018Bus *b, uint8 *ram);
 
 #endif

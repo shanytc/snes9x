@@ -596,6 +596,9 @@
     <ClCompile Include="..\st018.cpp">
       <Filter>Emu</Filter>
     </ClCompile>
+    <ClCompile Include="..\st018ai.cpp">
+      <Filter>Emu</Filter>
+    </ClCompile>
     <ClCompile Include="..\dsp1n.cpp">
       <Filter>Emu</Filter>
     </ClCompile>

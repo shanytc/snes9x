@@ -551,7 +551,7 @@ void BiosManagerDialog::refreshCard(int slot)
              : (mode == S9X_CHIP_HLE)      ? tr("Fastest (less accurate)")
              : (mode == S9X_CHIP_NATIVE)   ? (file_on ? tr("Nothing selected: Fast (chip accurate)") : tr("Fast (chip accurate)"))
                                            : tr("Nothing selected: Slow (chip accurate)");
-        look = file_on ? Bad : Plain;
+        look = S9xChipModeNeedsFile(slot, mode) ? Bad : Plain;
     }
     else if (text.isEmpty())
     {

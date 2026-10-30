@@ -84,14 +84,19 @@ enum S9xChipMode
 bool8   S9xBiosSlotHasChipMode (int slot);
 // Whether the chip has a native version; without one, Native is not offered.
 bool8   S9xBiosSlotHasNative (int slot);
-// Whether its native version runs on the slot's dump too (ST011, ST018), so needs it like Firmware.
+// Whether its native version runs on the slot's dump too, so needs it like Firmware (ST011).
 bool8   S9xBiosSlotNativeNeedsFile (int slot);
-// Whether `mode` reads the slot's file: Firmware, or Native on a chip that needs it.
+// Whether its native version reads the slot's dump when there is one (ST011, and the ST018, whose
+// native chip has a built-in AI without it).
+bool8   S9xBiosSlotNativeUsesFile (int slot);
+// Whether `mode` reads the slot's file: Firmware, or Native on a chip that uses it.
 bool8   S9xChipModeUsesFile (int slot, int mode);
+// Whether `mode` can't run without the slot's file: Firmware, or Native on a chip that needs it.
+bool8   S9xChipModeNeedsFile (int slot, int mode);
 int     S9xGetChipMode (int slot);
 void    S9xSetChipMode (int slot, int mode);
 // The mode a load uses: the one picked, or what AUTO comes to (the HLE when a native chip needs a file
-// the slot doesn't have).
+// the slot doesn't have). Firmware without a file falls back to the native chip where it has no need of one.
 int     S9xChipModeInEffect (int slot);
 // A chip row's status for a mode when the slot needs its own words for it; NULL for the usual note.
 const char *S9xBiosChipModeNote (int slot, int mode);

@@ -312,6 +312,7 @@ struct EmuConfig
     int gb_rtc_huc3_format;
     int gb_cgb_revision;
     int gb_dmg_revision;
+    bool gb_cart_speaker;
 
     // BIOS Manager paths, indexed by S9xBiosSlot. Persisted under [BIOS].
     std::string bios_paths[S9X_NUM_BIOS_SLOTS];

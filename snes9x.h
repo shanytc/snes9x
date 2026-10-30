@@ -431,6 +431,7 @@ struct SSettings
 	bool8	ForcedBackdropChecker;
 	// OverclockMode 4: CPU-only scanlines added after each frame's last line
 	int		OverclockExtraScanlines;
+	bool8	GBCartSpeaker;  // play a HuC3 cartridge's own speaker (its tones) through the audio output
 };
 
 struct SSNESGameFixes

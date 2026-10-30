@@ -705,6 +705,7 @@
 #define ID_EMULATION_GB_REV_CGB_A       40350
 #define ID_EMULATION_GB_REV_CGB_B       40351
 #define ID_EMULATION_GB_REV_CGB_D       40352
+#define ID_EMULATION_GB_RTC_SPEAKER     40353
 #define IDD_GB_RTC                      203
 #define IDC_GBRTC_ON                    3722
 #define IDC_GBRTC_DATE                  3723

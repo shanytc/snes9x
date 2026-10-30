@@ -429,6 +429,7 @@ struct SSettings
 	// Toggle Backdrop's checkerboard step: hidden layers show 8x8 squares that scroll with
 	// the layer (SNES: the hidden BG). ForcedBackdrop keeps a colour, the SGB BIOS pane's marker.
 	bool8	ForcedBackdropChecker;
+	bool8	GBCartSpeaker;  // play a HuC3 cartridge's own speaker (its tones) through the audio output
 };
 
 struct SSNESGameFixes

@@ -11,7 +11,7 @@ win32/Movies
 win32/SPCs
 win32/BIOS
 win32/Profiles
-win32/battler
+win32/barcodes
 wind32/libpng/src
 .claude/
 *.smc
@@ -529,8 +529,6 @@ Bios/
 tools/
 external/libco/
 xband/
-win32/barcodeboy
-win32/bardigun
 
 # Compiled translations: the apps read i18n/*.po through common/i18n_catalog
 *.mo

@@ -530,6 +530,7 @@ tools/
 external/libco/
 xband/
 win32/barcodeboy
+win32/bardigun
 
 # Compiled translations: the apps read i18n/*.po through common/i18n_catalog
 *.mo

@@ -709,7 +709,7 @@
 #define ID_EMULATION_GB_REV_CGB_A       40350
 #define ID_EMULATION_GB_REV_CGB_B       40351
 #define ID_EMULATION_GB_REV_CGB_D       40352
-#define ID_EMULATION_GB_RTC_SPEAKER     40353
+#define ID_SOUND_CART_SPEAKER           40353
 #define IDD_GB_RTC                      203
 #define IDD_HEX_EDITOR                  204
 #define IDD_TOOL_WINDOW_MANAGER         205

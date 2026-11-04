@@ -271,7 +271,6 @@ int Snes9xConfig::load_defaults()
     Settings.GBRTCHuC3Format = 0;
     Settings.GBCgbRevision = 0;
     Settings.GBDmgRevision = 0;
-    Settings.GBCartSpeaker = true;
     Settings.NSSDipSwitches = 0x0c;
     Settings.NSSJoypadWatchdog = false;
     Settings.SFCBoxOSDBackdrop = true;
@@ -578,7 +577,6 @@ int Snes9xConfig::save_config_file()
     outint("RTCHuC3Format", Settings.GBRTCHuC3Format, "how a HuC3 cartridge's clock (Robopon, Pocket Family) is saved (Emulation -> Real Time Clock -> Settings): 0 (default) = 24 bytes (VBA-M compatible), 1 = 17 bytes (BGB, SameBoy compatible), 2 = 136 bytes (mGBA compatible). Any of them loads");
     outint("GBCgbRevision", Settings.GBCgbRevision, "Game Boy Color chip revision, from the next power-on: 0 (default) = CPU CGB E, 1 = CPU CGB C (the unit Gambatte's hardware tests were recorded on), 2 = CPU CGB D");
     outint("GBDmgRevision", Settings.GBDmgRevision, "Game Boy chip revision, from the next power-on: 0 (default) = automatic, 1 = DMG-CPU-08 (the unit Gambatte's hardware tests were recorded on)");
-    outbool("CartSpeaker", Settings.GBCartSpeaker, "true (default) to play a HuC3 cartridge's own speaker (Robopon's event beeps) through the sound output (Sound -> Cartridge Speaker)");
     outint("LinkPort", Settings.GBLinkPort, "TCP port for the link cable session; 8765 is BGB's default, so it also links against BGB / SameBoy / Emulicious");
 
     section = "Input";
@@ -948,7 +946,6 @@ int Snes9xConfig::load_config_file()
         Settings.GBCgbRevision = 0;
     if (Settings.GBDmgRevision > 1)
         Settings.GBDmgRevision = 0;
-    inbool("CartSpeaker", Settings.GBCartSpeaker);
 
     inint("LinkPort", Settings.GBLinkPort);
     if (Settings.GBLinkPort == 0)

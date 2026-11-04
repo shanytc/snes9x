@@ -707,7 +707,7 @@ inline float Biquad(float x, float b0, float b1, float b2, float a1, float a2,
 	return y;
 }
 
-void RingPush(Apu &a, int16_t l, int16_t r)
+void RingPush(Apu &a, int16_t l, int16_t r, int16_t speaker)
 {
 	const uint32_t size = APU_SAMPLE_BUF_SIZE;
 	const uint32_t next = (a.sample_head + 1) % size;
@@ -718,12 +718,13 @@ void RingPush(Apu &a, int16_t l, int16_t r)
 	}
 	a.sample_buf[a.sample_head * 2 + 0] = l;
 	a.sample_buf[a.sample_head * 2 + 1] = r;
+	a.speaker_buf[a.sample_head] = speaker;
 	a.sample_head = next;
 	a.dbg_ring_pushed++;
 }
 
 // Fast-forward: which samples reach the ring, see Apu::ff_state.
-void PushSampleFF(Apu &a, int16_t l, int16_t r)
+void PushSampleFF(Apu &a, int16_t l, int16_t r, int16_t speaker)
 {
 	const uint32_t rate  = static_cast<uint32_t>(a.output_rate);
 	const uint32_t slice = rate / 25;                 // 40 ms, plus the 10 ms fade
@@ -736,7 +737,7 @@ void PushSampleFF(Apu &a, int16_t l, int16_t r)
 	{
 		// Released with the tail half held back: it plays on uncut.
 		for (uint32_t i = 0; i < a.ff_pos; ++i)
-			RingPush(a, a.ff_tail[i * 2], a.ff_tail[i * 2 + 1]);
+			RingPush(a, a.ff_tail[i * 2], a.ff_tail[i * 2 + 1], a.ff_tail_spk[i]);
 		a.ff_state = Apu::FF_PLAY;
 	}
 	if (a.ff_state == Apu::FF_SKIP)
@@ -755,6 +756,7 @@ void PushSampleFF(Apu &a, int16_t l, int16_t r)
 	{
 		a.ff_tail[a.ff_pos * 2]     = l;
 		a.ff_tail[a.ff_pos * 2 + 1] = r;
+		a.ff_tail_spk[a.ff_pos]     = speaker;
 		if (++a.ff_pos >= fade) a.ff_state = Apu::FF_SKIP;
 		return;
 	}
@@ -766,16 +768,17 @@ void PushSampleFF(Apu &a, int16_t l, int16_t r)
 		const float fr = a.ff_tail[a.ff_pos * 2 + 1] * out + r * in;
 		l = static_cast<int16_t>(fl > 32767.f ? 32767.f : fl < -32768.f ? -32768.f : fl);
 		r = static_cast<int16_t>(fr > 32767.f ? 32767.f : fr < -32768.f ? -32768.f : fr);
+		speaker = static_cast<int16_t>(a.ff_tail_spk[a.ff_pos] * out + speaker * in);   // far below full scale
 		if (++a.ff_pos >= fade) a.ff_fading = false;
 	}
 	++a.ff_run;
-	RingPush(a, l, r);
+	RingPush(a, l, r, speaker);
 }
 
-inline void PushSample(Apu &a, int16_t l, int16_t r)
+inline void PushSample(Apu &a, int16_t l, int16_t r, int16_t speaker)
 {
-	if (a.ff_turbo || a.ff_state != Apu::FF_PLAY || a.ff_fading) PushSampleFF(a, l, r);
-	else { a.ff_run = 0; RingPush(a, l, r); }
+	if (a.ff_turbo || a.ff_state != Apu::FF_PLAY || a.ff_fading) PushSampleFF(a, l, r, speaker);
+	else { a.ff_run = 0; RingPush(a, l, r, speaker); }
 }
 
 // A cart speaker tone: beeps of a square wave, a rest, the lot repeated.
@@ -951,12 +954,7 @@ void FlushSample(Apu &a)
 		avg_l = a.sample_accum_l / static_cast<int32_t>(a.sample_accum_cnt);
 		avg_r = a.sample_accum_r / static_cast<int32_t>(a.sample_accum_cnt);
 	}
-	if (a.speaker.tone || a.speaker.pattern || a.speaker.melody)
-	{
-		const int32_t spk = SpeakerSample(a);
-		avg_l += spk;
-		avg_r += spk;
-	}
+	const int32_t spk = (a.speaker.tone || a.speaker.pattern || a.speaker.melody) ? SpeakerSample(a) : 0;
 
 	if (g_wave_capture)
 	{
@@ -999,7 +997,7 @@ void FlushSample(Apu &a)
 	int32_t fr = static_cast<int32_t>(fr_f);
 	if (fl >  32767) fl =  32767; else if (fl < -32768) fl = -32768;
 	if (fr >  32767) fr =  32767; else if (fr < -32768) fr = -32768;
-	PushSample(a, static_cast<int16_t>(fl), static_cast<int16_t>(fr));
+	PushSample(a, static_cast<int16_t>(fl), static_cast<int16_t>(fr), static_cast<int16_t>(spk));
 }
 
 // Derive the output low-pass coefficients from the current output_rate.
@@ -2346,13 +2344,15 @@ void ApuSpeakerStop(Apu &a)
 	a.speaker = ApuCartSpeaker();
 }
 
-int32_t ApuDrain(Apu &a, int16_t *out, int32_t max_samples)
+int32_t ApuDrain(Apu &a, int16_t *out, int32_t max_samples, int16_t *speaker_out)
 {
 	int32_t got = 0;
 	while (got < max_samples && a.sample_tail != a.sample_head)
 	{
 		out[got * 2 + 0] = a.sample_buf[a.sample_tail * 2 + 0];
 		out[got * 2 + 1] = a.sample_buf[a.sample_tail * 2 + 1];
+		if (speaker_out)
+			speaker_out[got * 2 + 0] = speaker_out[got * 2 + 1] = a.speaker_buf[a.sample_tail];
 		a.sample_tail    = (a.sample_tail + 1) % APU_SAMPLE_BUF_SIZE;
 		++got;
 	}

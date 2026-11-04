@@ -261,7 +261,6 @@ void Snes9xController::updateSettings(EmuConfig *config)
     Settings.GBRTCHuC3Format = (uint8)config->gb_rtc_huc3_format;
     Settings.GBCgbRevision = (uint8)config->gb_cgb_revision;
     Settings.GBDmgRevision = (uint8)config->gb_dmg_revision;
-    Settings.GBCartSpeaker = config->gb_cart_speaker;
 
     for (int i = 0; i < S9X_NUM_BIOS_SLOTS; i++)
     {

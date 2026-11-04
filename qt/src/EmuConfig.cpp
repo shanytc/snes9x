@@ -448,7 +448,6 @@ bool EmuConfig::setDefaults(int section)
         gb_rtc_off = false;
         gb_rtc_time = 0;
         gb_rtc_huc3_format = 0;
-        gb_cart_speaker = true;
         for (auto &p : bios_paths) p.clear();
         for (int &m : chip_modes) m = S9X_CHIP_AUTO;
         nss_dip_switches = 0x0c;
@@ -848,7 +847,6 @@ void EmuConfig::config(const std::string &filename, bool write)
         gb_rtc_huc3_format = 0;
     Int("GBCgbRevision", gb_cgb_revision, "Game Boy Color chip revision, from the next power-on: 0 (default) = CPU CGB E, 1 = CPU CGB C (the unit Gambatte's hardware tests were recorded on), 2 = CPU CGB D");
     Int("GBDmgRevision", gb_dmg_revision, "Game Boy chip revision, from the next power-on: 0 (default) = automatic, 1 = DMG-CPU-08 (the unit Gambatte's hardware tests were recorded on)");
-    Bool("CartSpeaker", gb_cart_speaker, "true (default) to play a HuC3 cartridge's own speaker (Robopon's event beeps) through the sound output (Sound -> Cartridge Speaker)");
     EndSection();
 
     // Explicit BIOS file paths; empty means that BIOS is unavailable.

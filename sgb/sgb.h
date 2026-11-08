@@ -48,7 +48,8 @@ public:
 	bool Init();
 	void Deinit();
 	void Reset();
-	// Power-on for an SNES-side reset / new ROM load.
+	// Power-on for an SNES-side reset / new ROM load: Reset() plus the
+	// link-cart patch state and the cart speaker.
 	void ColdReset();
 
 	// User-facing soft reset: warm Reset() that skips the staged boot-ROM

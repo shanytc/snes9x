@@ -1179,8 +1179,15 @@ void Emulator::PrimeBIOSHandshake()
 	icd.drain_ptr       = 0;
 }
 
+// MLT_REQ mode into the ICD2 rotation, with sgb_state's HandleMltReq quirks
+// (mode 2 = odd count, index bumped into the glitched slot). Idempotent.
 // Player-ID mask for an MLT_REQ player count (bsnes ICD: 1, 2 or 4; mode 2 as 4).
 static uint8_t IcdMltMask(uint8_t mlt_players)
+{
+	return mlt_players == 2 ? 1 : mlt_players >= 3 ? 3 : 0;
+}
+
+static void IcdSetMltMode(Emulator::Impl::Icd2 &icd, uint8_t mode)
 {
 	return mlt_players == 2 ? 1 : mlt_players >= 3 ? 3 : 0;
 }
@@ -1196,6 +1203,12 @@ static void IcdLatchPacket(Emulator::Impl::Icd2 &icd, const uint8_t *pkt)
 	const uint8_t byte0  = pkt[0];
 	const uint8_t cmd_id = static_cast<uint8_t>(byte0 >> 3);
 	if (byte0 == 0xF1) icd.f1_packets++;
+	if (SerialTraceEnabled())
+	{
+		char m[64];
+		snprintf(m, sizeof m, "icdpkt sf=%u %02X %02X", IPPU.TotalEmulatedFrames, byte0, pkt[1]);
+		SerialTraceMsg(m);
+	}
 
 	switch (cmd_id)
 	{
@@ -2130,12 +2143,9 @@ void Emulator::RunCycles(int32_t tcycles)
 		impl_->cart.mbc.mmm01_just_locked = false;
 		if (!impl_->boot_rom_loaded)
 		{
-			IcdPushQueue(impl_->icd2, pal01);
-			IcdPushQueue(impl_->icd2, pal23);
-			IcdPushQueue(impl_->icd2, attr_blk);
-		}
-		else
-		{
+			uint8_t pal01[16], pal23[16], attr_blk[16];
+			BuildSgbDefaultPalettePackets(pal01, pal23);
+			BuildResetAttrBlkPacket(attr_blk);
 			OnSgbCommandInternal(0x00, pal01,    16);
 			OnSgbCommandInternal(0x01, pal23,    16);
 			OnSgbCommandInternal(0x04, attr_blk, 16);
@@ -2326,7 +2336,17 @@ uint8_t Emulator::GetICD2(uint16_t addr)
 	if (a >= 0x7000 && a <= 0x700F)
 	{
 		const uint8_t b = icd.r7000_buf[a & 0x0F];
-		if (a == 0x7000) icd.queue_count = 0;
+		if (a == 0x7000 && icd.queue_count)
+		{
+			icd.queue_count = 0;
+			if (SerialTraceEnabled())
+			{
+				char m[120];
+				int  n = snprintf(m, sizeof m, "sgbpop sf=%u f=%u", IPPU.TotalEmulatedFrames, impl_->ppu.frame_no);
+				n = TraceHex(m, sizeof m, n, icd.r7000_buf, 16);
+				SerialTraceMsg(m);
+			}
+		}
 		// Trace: log into ring so OSD can see what our ICD2 actually
 		// served for the last drain attempts.
 		icd.last_r7000_vals[icd.last_r7000_idx & 0x0F] = b;
@@ -2377,49 +2397,8 @@ uint8_t Emulator::GetICD2(uint16_t addr)
 			// when a real boot ROM is running — synth_remaining stays 0).
 			if (icd.queue_count == 0 && icd.synth_remaining > 0)
 				IcdStageNextSynth(icd);
-
-			// Auto-stage cached packets if queue is empty and we have a
-			// valid cache from the first boot. Without this, the BIOS
-			// eventually enters sub_80B107 with empty queue and spins
-			// on $6002 forever (it doesn't write $6003 inside that
-			// loop, so our release-triggered replay can't fire).
-			//
-			// Cap the count so the BIOS can eventually EXIT the
-			// validate-and-reset cycle. Staging indefinitely keeps the
-			// BIOS forever re-running handshake validation, which
-			// interferes with game-display tile transfers — garbled
-			// CHR_TRN output. 50 iterations is enough for the BIOS to
-			// complete splash setup and advance $0101 to game-display
-			// mode; after that the game's own SGB commands drive the
-			// packet queue and validation is no longer needed.
-			if (icd.queue_count == 0 && impl_->cache_valid &&
-			    impl_->replays_done < 50 &&
-			    !impl_->boot_handoff_captured)
-			{
-				for (int p = 0; p < 6; ++p)
-					IcdPushQueue(icd, impl_->cached_packets[p]);
-				impl_->replays_done++;
-			}
-
-			// bsnes semantics: reading $6002 with a pending packet POPS
-			// the front packet into r7000_buf[0..15] and shifts the queue.
-			if (icd.queue_count > 0)
-			{
-				std::memcpy(icd.r7000_buf, icd.packet_queue[icd.queue_head], 16);
-				icd.queue_head = static_cast<uint8_t>((icd.queue_head + 1) & 63);
-				icd.queue_count--;
-				if (SerialTraceEnabled())
-				{
-					char m[120];
-					int  n = snprintf(m, sizeof m, "sgbpop f=%u q=%u",
-					                  impl_->ppu.frame_no, icd.queue_count);
-					n = TraceHex(m, sizeof m, n, icd.r7000_buf, 16);
-					SerialTraceMsg(m);
-				}
-				IcdStageNextSynth(icd);
-				return 0x01;
-			}
-			return 0x00;
+			// Only the flag: reading $7000 clears it (fullsnes; Mesen SuperGameboy.cpp).
+			return icd.queue_count ? 0x01 : 0x00;
 		}
 		case 0x6003: return icd.control;    // R/W — some BIOS paths verify writes
 		case 0x600F: return 0x21;           // BIOS version byte (bsnes / Mesen return $21)
@@ -2469,8 +2448,7 @@ void Emulator::SetICD2(uint8_t value, uint16_t addr)
 			{
 				char rmsg[96];
 				snprintf(rmsg, sizeof rmsg, "boot: %s t=%lld f=%u",
-				         !now_released ? "hold (reset low)"
-				         : impl_->cache_valid ? "release replay" : "release reset",
+				         !now_released ? "hold (reset low)" : "release reset",
 				         (long long)impl_->cpu.State().t_cycles,
 				         impl_->ppu.frame_no);
 				SerialTraceMsg(rmsg);
@@ -2478,36 +2456,14 @@ void Emulator::SetICD2(uint8_t value, uint16_t addr)
 
 			if (!was_released && now_released)
 			{
-				if (!impl_->cache_valid)
-				{
-					// First release: fresh GB boot. Reset() zeroes icd2,
-					// reloads the boot ROM, sets PC=$0000. The GB's boot
-					// ROM will bit-bang 6 packets, which OnJoyserWrite
-					// caches into impl_->cached_packets as they arrive.
-					Reset();
-					icd.control = value;  // re-apply after Reset wiped it
-					if (!impl_->boot_rom_loaded)
-						PrimeBIOSHandshake();
-					// Every console on the cable power-cycles, not just this one.
-					S9xSGBSplitResetSeats();
-				}
-				else if (icd.queue_count == 0)
-				{
-					// Subsequent release with an EMPTY queue — BIOS is
-					// expecting handshake packets to validate. Replay
-					// cached packets so $B119 passes and the state
-					// machine can advance $0102 through its ~41 sub-
-					// states (at which point $B0CD sets $0101=5 and
-					// $808EA0 jumps to game-mode display).
-					// Gate on queue_count==0 so we don't wipe any
-					// game-generated packets that are already queued —
-					// only replay when the BIOS actually needs packets.
-					for (int p = 0; p < 6; ++p)
-						IcdPushQueue(icd, impl_->cached_packets[p]);
-					impl_->replays_done++;
-				}
-				// Non-empty queue means game packets are pending —
-				// leave them alone and let the BIOS drain/process them.
+				// Every release power-cycles the GB, as on hardware (bsnes, Mesen):
+				// the boot ROM runs again and re-sends its header packets.
+				Reset();
+				icd.control = value;  // re-apply after Reset wiped it
+				if (!impl_->boot_rom_loaded)
+					PrimeBIOSHandshake();
+				// Every console on the cable power-cycles, not just this one.
+				S9xSGBSplitResetSeats();
 			}
 			else if (was_released && !now_released)
 			{
@@ -2520,6 +2476,12 @@ void Emulator::SetICD2(uint8_t value, uint16_t addr)
 			// mode = bits 5-4, player ID masked (bsnes icd/io.cpp). The ICD2 reads no packets.
 			icd.mlt_players = static_cast<uint8_t>(((value >> 4) & 3) + 1);
 			icd.input_index = static_cast<uint8_t>(icd.input_index & ~IcdMltMask(icd.mlt_players));
+			if ((value & 0x30) != old_mlt && SerialTraceEnabled())
+			{
+				char m[48];
+				snprintf(m, sizeof m, "mlt6003 sf=%u %02X", IPPU.TotalEmulatedFrames, value);
+				SerialTraceMsg(m);
+			}
 			return;
 		}
 		case 0x6004:
@@ -3566,7 +3528,13 @@ void Emulator::OnJoyserWrite(uint8_t value)
 	// BIOS-mode path — independent decoder that parks completed packets
 	// in the single-slot ICD2 FIFO. Harmless when no BIOS is running
 	// (nothing reads $7000-$700F).
+	const uint32_t pkts = impl_->icd2.packets_received;
 	IcdFeedJoypad(impl_->icd2, impl_->icd_joyp_lock, value);
+	// An in-process seat has no SNES BIOS to answer its MLT_REQ with a $6003 write,
+	// so it answers as that BIOS would.
+	if (impl_->icd2.packets_received != pkts && this != &Instance() &&
+	    (impl_->icd2.r7000_buf[0] >> 3) == 0x11)
+		IcdSetMltMode(impl_->icd2, static_cast<uint8_t>(impl_->icd2.r7000_buf[1] & 3));
 
 	impl_->joypad.sgb_index = impl_->icd2.input_index;
 }
@@ -3669,7 +3637,8 @@ constexpr uint32_t SGB_STATE_MAGIC   = 0x21424753u;  // 'S''G''B''!' LE
 // v17: add the Bardigun card reader's.
 // v18: add the HuC3/TAMA5 cartridge speaker's tone in progress.
 // v19: add the HuC3 melody in progress.
-constexpr uint32_t SGB_STATE_VERSION = 19;
+// v20: add the ICD2 joypad-ID lock (bsnes joypLock); older states load it at power-on 1.
+constexpr uint32_t SGB_STATE_VERSION = 20;
 
 enum class IoMode : uint8_t { Size, Save, Load };
 
@@ -4161,6 +4130,12 @@ void VisitState(Emulator::Impl &impl, IoCtx &c)
 		IoField(c, impl.apu.speaker.transpose);
 		IoField(c, impl.apu.speaker.length);
 	}
+
+	// v20: the ICD2 joypad-ID lock.
+	if (c.version >= 20)
+		IoField(c, impl.icd_joyp_lock);
+	else if (c.mode == IoMode::Load)
+		impl.icd_joyp_lock = 1;
 }
 
 // What a pre-v11 state lacks: settle it to an idle VBlank rather than keep

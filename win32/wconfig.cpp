@@ -1381,6 +1381,16 @@ void WinRegisterConfigItems()
 	AddVKey("Pachinko:" #n ":Extra3", JoypadExtra[PACHINKO_PAD].x[2], JoypadExtra[PACHINKO_PAD].x[2])
 	ADDP(Up,Stronger); ADDP(Left,Weaker); ADDP(Down,Stop);
 #undef ADDP
+	// The TV remote (Joypad[TVREMOTE_PAD]; TvRemoteBind in wsnes9x.cpp says which member is which key)
+#define ADDT(x,n) AddVKey("TvRemote:" #n, Joypad[TVREMOTE_PAD].x, Joypad[TVREMOTE_PAD].x); \
+	AddVKey("TvRemote:" #n ":Extra1", JoypadExtra[TVREMOTE_PAD].x[0], JoypadExtra[TVREMOTE_PAD].x[0]); \
+	AddVKey("TvRemote:" #n ":Extra2", JoypadExtra[TVREMOTE_PAD].x[1], JoypadExtra[TVREMOTE_PAD].x[1]); \
+	AddVKey("TvRemote:" #n ":Extra3", JoypadExtra[TVREMOTE_PAD].x[2], JoypadExtra[TVREMOTE_PAD].x[2])
+	ADDT(Up,Power); ADDT(Left,Mute); ADDT(Down,ChannelUp); ADDT(Right,ChannelDown); ADDT(Start,VolumeUp); ADDT(Select,VolumeDown);
+	ADDT(B,Key1); ADDT(A,Key2); ADDT(Y,Key3); ADDT(X,Key4); ADDT(L,Key5); ADDT(R,Key6);
+	ADDT(Left_Up,Key7); ADDT(Right_Up,Key8); ADDT(Right_Down,Key9); ADDT(Left_Down,Key10); ADDT(Tv11,Key11); ADDT(Tv12,Key12);
+#undef ADDT
+	AddIntC("TvRemote:Maker", GBTvRemoteVendor, -1, "the TV remote aimed at a Game Boy Color (Input -> TV Remote): -1 none, 0 Sony, 1 Panasonic, 2 Toshiba, 3 Hitachi, 4 Sharp, 5 JVC, 6 Mitsubishi, 7 Sanyo, 8 Pioneer, 9 LG, 10 Samsung, 11 Philips.");
 	AddBool2C("Input:Background", GUI.BackgroundInput, false, "on to detect game keypresses and hotkeys while window is inactive, if PauseWhenInactive = FALSE.");
 	AddBool2C("Input:EnableRumble", GUI.EnableRumble, true, "on to pass rumble-cart motor effects (LRG SNES releases, Game Boy rumble carts) to the port-1 gamepad.");
 	AddBool2C("Input:SwapRumbleMotors", GUI.SwapRumbleMotors, false, "on to swap the left and right rumble motors, for gamepads wired the other way round.");
@@ -1432,9 +1442,9 @@ void WinRegisterConfigItems()
 	ADD(BarcodeConnect); ADD(BarcodeScan); ADD(BarcodeRescan);
 	ADDN(GBTilt[0],GBTiltLeft);      ADDN(GBTilt[1],GBTiltRight);
 	ADDN(GBTilt[2],GBTiltUp);        ADDN(GBTilt[3],GBTiltDown);
-	ADD(GBTiltFlip);
-	ADDN(GBTiltSens[0],GBTiltSensUp); ADDN(GBTiltSens[1],GBTiltSensDown);
-	ADD(GBTiltMode);
+	ADDN(TvRemote[0],TvRemotePower); ADDN(TvRemote[1],TvRemoteMute); ADDN(TvRemote[2],TvRemoteKey1); ADDN(TvRemote[3],TvRemoteKey2); ADDN(TvRemote[4],TvRemoteKey3); ADDN(TvRemote[5],TvRemoteKey4);
+	ADDN(TvRemote[6],TvRemoteKey5); ADDN(TvRemote[7],TvRemoteKey6); ADDN(TvRemote[8],TvRemoteKey7); ADDN(TvRemote[9],TvRemoteKey8); ADDN(TvRemote[10],TvRemoteKey9); ADDN(TvRemote[11],TvRemoteKey10);
+	ADDN(TvRemote[12],TvRemoteKey11); ADDN(TvRemote[13],TvRemoteKey12); ADDN(TvRemote[14],TvRemoteChannelUp); ADDN(TvRemote[15],TvRemoteChannelDown); ADDN(TvRemote[16],TvRemoteVolumeUp); ADDN(TvRemote[17],TvRemoteVolumeDown);
 #undef ADD
 #undef ADDN
 
@@ -1484,9 +1494,9 @@ void WinRegisterConfigItems()
 	ADDXALL(BarcodeConnect); ADDXALL(BarcodeScan); ADDXALL(BarcodeRescan);
 	ADDXALLN(GBTilt[0],GBTiltLeft);      ADDXALLN(GBTilt[1],GBTiltRight);
 	ADDXALLN(GBTilt[2],GBTiltUp);        ADDXALLN(GBTilt[3],GBTiltDown);
-	ADDXALL(GBTiltFlip);
-	ADDXALLN(GBTiltSens[0],GBTiltSensUp); ADDXALLN(GBTiltSens[1],GBTiltSensDown);
-	ADDXALL(GBTiltMode);
+	ADDXALLN(TvRemote[0],TvRemotePower); ADDXALLN(TvRemote[1],TvRemoteMute); ADDXALLN(TvRemote[2],TvRemoteKey1); ADDXALLN(TvRemote[3],TvRemoteKey2); ADDXALLN(TvRemote[4],TvRemoteKey3); ADDXALLN(TvRemote[5],TvRemoteKey4);
+	ADDXALLN(TvRemote[6],TvRemoteKey5); ADDXALLN(TvRemote[7],TvRemoteKey6); ADDXALLN(TvRemote[8],TvRemoteKey7); ADDXALLN(TvRemote[9],TvRemoteKey8); ADDXALLN(TvRemote[10],TvRemoteKey9); ADDXALLN(TvRemote[11],TvRemoteKey10);
+	ADDXALLN(TvRemote[12],TvRemoteKey11); ADDXALLN(TvRemote[13],TvRemoteKey12); ADDXALLN(TvRemote[14],TvRemoteChannelUp); ADDXALLN(TvRemote[15],TvRemoteChannelDown); ADDXALLN(TvRemote[16],TvRemoteVolumeUp); ADDXALLN(TvRemote[17],TvRemoteVolumeDown);
 #undef ADDX
 #undef ADDXN
 #undef ADDXALL

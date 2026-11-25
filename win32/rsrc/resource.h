@@ -32,6 +32,7 @@
 #define IDB_PAD_SFC                     199
 #define IDB_PAD_EUR                     200
 #define IDB_PACHINKO                    202
+#define IDB_TVREMOTE                    205
 #define IDD_OPENMOVIE                   134
 #define IDD_CREATEMOVIE                 135
 #define IDD_KEYCUSTOM                   136
@@ -1057,6 +1058,12 @@
 #define IDC_PAUSE_EMULATION             3351
 #define IDC_INPUT_PICTURE               3702
 #define IDC_PACHINKO_NOTE               3730
+#define IDC_TV11                        3738
+#define IDC_TV12                        3739
+#define IDC_LABEL_TV11                  3740
+#define IDC_LABEL_TV12                  3741
+#define IDC_TVVENDOR                    3742
+#define IDC_LABEL_TVVENDOR              3743
 #define IDC_FF_SPEED                    3731
 #define IDC_FF_SPEED_TEXT               3732
 #define IDC_LABEL_FFSPEED               3733
@@ -1204,6 +1211,8 @@
 #define ID_TOOLS_OPEN_LAST              44559
 #define ID_TOOLS_TAB_FIRST              44560
 #define ID_TOOLS_TAB_LAST               44579
+#define ID_INPUT_TVREMOTE_OFF           44469
+#define ID_INPUT_TVREMOTE_VENDOR0       44470	// + the maker, up to 44489
 #define IDC_STATIC                      -1
 
 // Next default values for new objects

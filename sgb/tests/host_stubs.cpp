@@ -15,8 +15,8 @@
 
 uint8 mul_brightness[16][32] = {};
 
-// sgb.cpp reads the SNES screen for transparent screenshots; there is none here.
-struct SGFX GFX;
+// The link save-state preview in sgb.cpp reads the SNES screen; there is none here.
+S9X_MACHINE struct SGFX GFX;
 
 void S9xApplyColorAdjustments (uint8 &, uint8 &, uint8 &, int) {}
 void S9xApplyImageAdjustments (uint8 &, uint8 &, uint8 &, int) {}

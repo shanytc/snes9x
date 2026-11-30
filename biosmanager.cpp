@@ -300,7 +300,7 @@ const char *S9xBiosChipModeNote (int slot, int mode)
 		return ("No shogi AI: the computer can't move");
 	// without the dump, the ST018's native chip plays with its own numbers
 	if (mode == S9X_CHIP_NATIVE && slot == S9X_BIOS_ST018)
-		return ("Nothing selected: Fast, built-in AI (the chip's style, not move for move)");
+		return ("Fast, built-in AI (our own). Select the firmware for the chip's original AI");
 	return (NULL);
 }
 

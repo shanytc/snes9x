@@ -267,6 +267,14 @@ inline uint32_t WramBankBase(const Memory &m)
 	return 0x1000u;
 }
 
+// HDMA1-4 are the transfer's live address counters: a write while a block is
+// armed moves that block (SameBoy; F1 Championship Season 2000's track).
+inline void HdmaSyncAddr(Memory &m)
+{
+	m.hdma_src = static_cast<uint16_t>(((m.hdma1 << 8) | m.hdma2) & 0xFFF0);
+	m.hdma_dst = static_cast<uint16_t>(((m.hdma3 << 8) | m.hdma4) & 0x1FF0);
+}
+
 inline void CgbWritePalette(uint8_t *pal, uint8_t &idx, uint8_t value, bool store)
 {
 	if (store) pal[idx & 0x3F] = value;
@@ -692,10 +700,10 @@ static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 		case 0xFF4F:
 			if (m.ppu && m.ppu->cgb) m.ppu->vbk = value & 0x01;
 			return;
-		case 0xFF51: if (m.ppu && m.ppu->cgb) m.hdma1 = value; return;
-		case 0xFF52: if (m.ppu && m.ppu->cgb) m.hdma2 = value; return;
-		case 0xFF53: if (m.ppu && m.ppu->cgb) m.hdma3 = value; return;
-		case 0xFF54: if (m.ppu && m.ppu->cgb) m.hdma4 = value; return;
+		case 0xFF51: if (m.ppu && m.ppu->cgb) { m.hdma1 = value; HdmaSyncAddr(m); } return;
+		case 0xFF52: if (m.ppu && m.ppu->cgb) { m.hdma2 = value; HdmaSyncAddr(m); } return;
+		case 0xFF53: if (m.ppu && m.ppu->cgb) { m.hdma3 = value; HdmaSyncAddr(m); } return;
+		case 0xFF54: if (m.ppu && m.ppu->cgb) { m.hdma4 = value; HdmaSyncAddr(m); } return;
 		case 0xFF55: if (m.ppu && m.ppu->cgb) HdmaTrigger(m, value); return;
 		case 0xFF68: if (m.ppu && m.ppu->cgb) m.ppu->bcps = value; return;
 		case 0xFF69: if (m.ppu && m.ppu->cgb) { CgbWritePalette(m.ppu->bg_pal, m.ppu->bcps, value, !CramBlocked(m)); m.ppu->cgb_pal_written = true; } return;

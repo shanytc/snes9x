@@ -2062,9 +2062,11 @@ uint8_t PpuReadReg(const Ppu &p, uint16_t addr)
 					v = static_cast<uint8_t>(v & ~0x03);
 				// The CPU-visible mode runs a few dots ahead of the render
 				// machine (mooneye lcdon_timing pins the absolute grid).
+				// On CGB, line 0 out of VBlank goes straight from mode 1 to 2
+				// with no mode-0 gap (SameBoy; Bust-A-Move Millennium's title).
 				else if (p.cgb && p.mode == PpuMode::OamScan && mskc >= 0 &&
 				         p.mode_clock <= mskc)
-					v = static_cast<uint8_t>(v & ~0x03);
+					v = static_cast<uint8_t>((v & ~0x03) | (p.ly == 0 && !p.lcdon_first ? 0x01 : 0x00));
 				else if (p.cgb && p.mode == PpuMode::OamScan && v3c > 0 &&
 				         p.mode_clock >= MODE2_DOTS + 7 - v3c)
 					v = static_cast<uint8_t>((v & ~0x03) | 0x03);

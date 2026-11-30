@@ -204,6 +204,13 @@ namespace SGB {
 				{ 0x3CBFF3, 3, { 0x00, 0x00, 0x00 }, { 0x69, 0xFB, 0xC9 } },   // ei / ret
 				{ 0x3CBFF6, 3, { 0x00, 0x00, 0x00 }, { 0xF3, 0xCD, 0x59 } },   // di / call $6859
 				{ 0x3CBFF9, 3, { 0x00, 0x00, 0x00 }, { 0x68, 0xFB, 0xC9 } } } }, // ei / ret
+			// Lemmings VS trades initials over infrared only in LY 149-90 of every other frame (01:$46A5 / $4722); if the
+			// two consoles' windows miss, it waits on clock drift: keep trying with IRQs off until done or B, as its handshake does.
+			{ 0x14D9, "VS.REMMINGSALEJ\300", "infrared trade retried until done or B", 4,
+			  { { 0x0046B4, 2, { 0x38, 0xF0 }, { 0x00, 0x00 } },             // receive first: no LY gate, B check per try
+				{ 0x0046C0, 2, { 0xFB, 0xC9 }, { 0x18, 0xE4 } },             // jr $46A6, not ei / ret
+				{ 0x004731, 2, { 0x38, 0xF0 }, { 0x00, 0x00 } },             // send first
+				{ 0x00473D, 2, { 0xFB, 0xC9 }, { 0x18, 0xE4 } } } },         // jr $4723
 		};
 
 		bool TitleMatches(const uint8_t *rom, const char *title)

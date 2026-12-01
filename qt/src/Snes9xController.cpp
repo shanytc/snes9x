@@ -353,6 +353,7 @@ void Snes9xController::updateSettings(EmuConfig *config)
     doFolder(config->patch_location, patch_folder, config->patch_folder, "patch");
     doFolder(config->export_location, export_folder, config->export_folder, "export");
     doFolder(config->bios_location, bios_folder, config->bios_folder, "bios");
+    doFolder(config->profile_location, profile_folder, config->profile_folder, "profiles");
 }
 
 bool Snes9xController::openFile(const std::string &filename)
@@ -720,6 +721,10 @@ std::string S9xGetDirectory(s9x_getdirtype dirtype)
 
     case BIOS_DIR:
         dirname = c->bios_folder;
+        break;
+
+    case PROFILE_DIR:
+        dirname = c->profile_folder;
         break;
 
     default:

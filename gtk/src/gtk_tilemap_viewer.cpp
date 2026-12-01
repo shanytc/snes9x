@@ -5,7 +5,12 @@
 \*****************************************************************************/
 
 #include "gtk_ppu_viewer.h"
+#include "gtk_layer_stack_list.h"
 #include "gtk_s9x.h"
+
+#include "snes9x.h"
+#include "memmap.h"
+#include "ppu.h"
 
 #include <memory>
 
@@ -19,6 +24,15 @@ std::string hex16(uint32_t value)
     char buffer[16];
     snprintf(buffer, sizeof(buffer), "0x%04X", value & 0xFFFF);
     return buffer;
+}
+
+/* The grid over the layer stack, the same grey ppuviewer draws. */
+void draw_grid(pv::Image &image, int cell)
+{
+    for (int y = 0; y < image.height; y++)
+        for (int x = 0; x < image.width; x++)
+            if (!(x % cell) || !(y % cell))
+                image.row(y)[x] = 0x80808080u;
 }
 
 /* Emulation > S-PPU > Tilemap Viewer, as win32's CTilemapViewerDlg offers
@@ -36,6 +50,8 @@ class Snes9xTilemapViewer : public PPUViewerWindow
     void apply_enabled_state();
     void seed_automatic_fields(const pv::TilemapInfo &info);
     void read_override_fields();
+    int current_mode() const;
+    int render_stack(pv::Image &out, bool for_export);
     void rerender();
     void export_tilemap();
     void show_canvas_menu(GdkEventButton *event);
@@ -43,6 +59,9 @@ class Snes9xTilemapViewer : public PPUViewerWindow
     pv::TilemapViewerState state;
     pv::Image picture;
     bool syncing = false;
+    bool stack = false; // Layer stack: every layer, in `order`
+    layerstack::Order order{ layerstack::kSnesRowCount };
+    layerstack::Canvas stack_canvas;
 
     Gtk::Box outer{ Gtk::ORIENTATION_HORIZONTAL, 8 };
     Gtk::Box side{ Gtk::ORIENTATION_VERTICAL, 6 };
@@ -60,6 +79,10 @@ class Snes9xTilemapViewer : public PPUViewerWindow
     Gtk::ComboBoxText tile_size_combo;
     Gtk::Entry map_address_entry;
     Gtk::Entry tile_address_entry;
+    Gtk::CheckButton low_check{ _("Low") };
+    Gtk::CheckButton high_check{ _("High") };
+    Gtk::CheckButton stack_check{ _("Layer stack (drag to reorder)") };
+    PPULayerStackList stack_list{ order, layerstack::kProfileSnes };
     Gtk::Label info_label;
     PPUImageArea canvas;
     Gtk::ScrolledWindow scroller;
@@ -208,6 +231,30 @@ Snes9xTilemapViewer::Snes9xTilemapViewer()
 
     side.pack_start(*form, Gtk::PACK_SHRINK);
 
+    auto priority_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+    priority_row->pack_start(*Gtk::manage(new Gtk::Label(_("Priority:"))), Gtk::PACK_SHRINK);
+    low_check.set_active(state.show_low);
+    high_check.set_active(state.show_high);
+    auto on_priority_changed = [this] {
+        state.show_low = low_check.get_active();
+        state.show_high = high_check.get_active();
+        rerender();
+    };
+    low_check.signal_toggled().connect(on_priority_changed);
+    high_check.signal_toggled().connect(on_priority_changed);
+    priority_row->pack_start(low_check, Gtk::PACK_SHRINK);
+    priority_row->pack_start(high_check, Gtk::PACK_SHRINK);
+    side.pack_start(*priority_row, Gtk::PACK_SHRINK);
+
+    stack_check.signal_toggled().connect([this] {
+        stack = stack_check.get_active();
+        apply_enabled_state();
+        rerender();
+    });
+    side.pack_start(stack_check, Gtk::PACK_SHRINK);
+    stack_list.signal_changed.connect([this] { rerender(); });
+    side.pack_start(stack_list, Gtk::PACK_SHRINK);
+
     info_label.set_xalign(0.0f);
     info_label.set_yalign(0.0f);
     info_label.set_selectable(true);
@@ -250,7 +297,13 @@ void Snes9xTilemapViewer::apply_enabled_state()
                                  (Gtk::Widget *)&map_address_entry,
                                  (Gtk::Widget *)&tile_size_combo,
                                  (Gtk::Widget *)&tile_address_entry })
-        widget->set_sensitive(state.override_tilemap);
+        widget->set_sensitive(state.override_tilemap && !stack);
+
+    // The stack draws every layer from the registers: no override or filter.
+    override_check.set_sensitive(!stack);
+    low_check.set_sensitive(!stack);
+    high_check.set_sensitive(!stack);
+    stack_list.set_sensitive(stack);
 }
 
 void Snes9xTilemapViewer::read_override_fields()
@@ -286,8 +339,54 @@ void Snes9xTilemapViewer::seed_automatic_fields(const pv::TilemapInfo &info)
     syncing = false;
 }
 
+int Snes9xTilemapViewer::current_mode() const
+{
+    return state.custom_screen_mode ? (state.custom_mode & 7) : (PPU.BGMode & 7);
+}
+
+/* Every layer in the user's order, in the selected BG's map space; returns
+ * the BG whose map it used. */
+int Snes9xTilemapViewer::render_stack(pv::Image &out, bool for_export)
+{
+    pv::Pixel palette[256];
+    pv::snapshot_palette(palette);
+
+    layerstack::SnesParams params;
+    params.mode = current_mode();
+    params.base_bg = state.bg;
+    params.palette = palette;
+    params.background = pv::tilemap_background_color(state.background, palette, for_export);
+    const int base = layerstack::render_snes(params, order, stack_canvas);
+
+    out.width = stack_canvas.width;
+    out.height = stack_canvas.height;
+    out.pixels.swap(stack_canvas.pixels);
+    return base;
+}
+
 void Snes9xTilemapViewer::rerender()
 {
+    const int mode = current_mode();
+    stack_list.sync(layerstack::snes_hardware_rows(mode), layerstack::snes_row_name, mode);
+    if (stack)
+    {
+        const int base = render_stack(picture, false);
+        if (state.show_grid)
+            draw_grid(picture, (mode == 7 || !PPU.BG[base].BGSize) ? 8 : 16);
+        canvas.set_image(picture);
+        seed_automatic_fields(pv::resolve_tilemap(state));
+
+        if (mode == 7)
+            info_label.set_text(Glib::ustring::compose(_("Layer stack  Mode 7\n%1x%2 px"),
+                                                       picture.width, picture.height));
+        else
+            info_label.set_text(Glib::ustring::compose(
+                _("Layer stack  Mode %1\nBG%2 map  %3x%4 px\nScroll %5,%6"), mode, base + 1,
+                picture.width, picture.height, PPU.BG[base].HOffset & 0x3FF,
+                PPU.BG[base].VOffset & 0x3FF));
+        return;
+    }
+
     pv::TilemapInfo info;
     pv::render_tilemap(state, picture, &info);
 
@@ -322,6 +421,12 @@ void Snes9xTilemapViewer::export_tilemap()
     /* As in the Tile Viewer, the grid overlay stays out of the file, and a
      * Transparent background exports as alpha 0. */
     pv::Image exported;
+    if (stack)
+    {
+        render_stack(exported, true);
+        export_image(exported, "tilemap.png");
+        return;
+    }
     pv::TilemapViewerState without_grid = state;
     without_grid.show_grid = false;
     pv::render_tilemap(without_grid, exported, nullptr, true);

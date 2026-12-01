@@ -2,10 +2,13 @@
 // (bsnes/ui-qt/debugger/ppu/tilemap-renderer.cpp) for correctness.
 
 #include <windows.h>
+#include <commctrl.h>
 #include <tchar.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "CTilemapViewerDlg.h"
+#include "CLayerStackList.h"
 #include "debug_viewer_common.h"
 #include "debug_viewer_export.h"
 #include "wsnes9x.h"
@@ -40,10 +43,16 @@ struct TMVState {
     uint32 overrideTileAddr;
 
     int  viewX, viewY;        // pan offset in source pixels
+    bool showLow, showHigh;   // tiles by priority bit (single layer)
+    bool stack;               // Layer stack: every layer, in st->order
 
     HBITMAP bmp;
     uint32 *bits;
     int curSrcW, curSrcH;
+
+    layerstack::Order order{layerstack::kSnesRowCount};
+    layerstack::Canvas canvas;
+    LayerStackList stackList;
 };
 
 TMVState *GetState(HWND hDlg) {
@@ -188,9 +197,10 @@ void Draw8x8TileBGRA(const Resolved *r, uint32 charAddr, unsigned palOffset,
 
 // Draw a single map cell (one tile entry in VRAM) covering 8x8 or 16x16 px.
 void DrawCell(const Resolved *r, uint32 mapEntryAddr, int dstX, int dstY,
-              const uint32 pal[256], uint32 *dstBGRA) {
+              const uint32 pal[256], uint32 *dstBGRA, unsigned priorities) {
     const uint8 *vram = Memory.VRAM;
     uint16 entry = vram[mapEntryAddr] | (vram[(mapEntryAddr + 1) & 0xFFFF] << 8);
+    if (!((priorities >> ((entry >> 13) & 1)) & 1)) return; // Priority checkboxes
 
     unsigned c     = entry & 0x03FF;
     unsigned pal07 = (entry >> 10) & 7;
@@ -238,7 +248,7 @@ void DrawCell(const Resolved *r, uint32 mapEntryAddr, int dstX, int dstY,
 // bsnes drawMap: iterate 32x32 cells at this screen; subsequent screens are
 // adjacent in VRAM at +0x800 bytes.
 void DrawScreen32x32(const Resolved *r, uint32 mapAddr, int startX, int startY,
-                     const uint32 pal[256], uint32 *dstBGRA) {
+                     const uint32 pal[256], uint32 *dstBGRA, unsigned priorities) {
     int ts = r->tileSizePx;
     for (int ty = 0; ty < 32; ++ty) {
         for (int tx = 0; tx < 32; ++tx) {
@@ -246,7 +256,7 @@ void DrawScreen32x32(const Resolved *r, uint32 mapAddr, int startX, int startY,
             DrawCell(r, entryAddr,
                      startX + tx * ts,
                      startY + ty * ts,
-                     pal, dstBGRA);
+                     pal, dstBGRA, priorities);
         }
     }
 }
@@ -286,6 +296,38 @@ uint32 BackgroundColor(const TMVState *st, const uint32 pal[256], bool forExport
     return ViewerBgBGRA(st->bgType - 1, forExport);
 }
 
+int CurrentMode(const TMVState *st) {
+    return st->customScreenMode ? (st->customMode & 7) : (PPU.BGMode & 7);
+}
+
+// Every layer in the user's order, in the selected BG's map space.
+void RenderStack(HWND hDlg, TMVState *st, const uint32 pal[256], uint32 bg) {
+    layerstack::SnesParams p;
+    p.mode = CurrentMode(st);
+    p.base_bg = st->selectedBG;
+    p.palette = pal;
+    p.background = bg;
+    int base = layerstack::render_snes(p, st->order, st->canvas);
+
+    const layerstack::Canvas &c = st->canvas;
+    st->curSrcW = c.width;
+    st->curSrcH = c.height;
+    for (int y = 0; y < c.height; ++y)
+        memcpy(st->bits + y * kSrcMax, c.pixels.data() + (size_t)y * c.width, c.width * 4);
+    if (st->showGrid)
+        DrawGrid(st->bits, c.width, c.height, (p.mode == 7 || !PPU.BG[base].BGSize) ? 8 : 16);
+
+    TCHAR info[256];
+    if (p.mode == 7)
+        _sntprintf(info, 256, _T("Layer stack  Mode 7\n%dx%d px"), c.width, c.height);
+    else
+        _sntprintf(info, 256, _T("Layer stack  Mode %d\nBG%d map  %dx%d px\nScroll %d,%d"),
+                   p.mode, base + 1, c.width, c.height,
+                   PPU.BG[base].HOffset & 0x3FF, PPU.BG[base].VOffset & 0x3FF);
+    SetDlgItemText(hDlg, IDC_TMV_INFO, info);
+    InvalidateRect(GetDlgItem(hDlg, IDC_TMV_CANVAS), NULL, FALSE);
+}
+
 void Render(HWND hDlg, bool forExport = false) {
     TMVState *st = GetState(hDlg);
     if (!st) return;
@@ -301,6 +343,13 @@ void Render(HWND hDlg, bool forExport = false) {
     // Fill with the backdrop (palette[0], as bsnes does) or the chosen key colour.
     uint32 bg = BackgroundColor(st, pal, forExport);
     for (int i = 0; i < kSrcMax * kSrcMax; ++i) st->bits[i] = bg;
+
+    int mode = CurrentMode(st);
+    st->stackList.Sync(layerstack::snes_hardware_rows(mode), layerstack::snes_row_name, mode);
+    if (st->stack) {
+        RenderStack(hDlg, st, pal, bg);
+        return;
+    }
 
     if (r.bpp == 0) {
         st->curSrcW = 8;
@@ -329,10 +378,11 @@ void Render(HWND hDlg, bool forExport = false) {
 
     // One 32x32-cell screen = 0x800 bytes; multi-screen layouts pack them
     // sequentially in VRAM (bsnes uses the same order).
+    unsigned priorities = (st->showLow ? 1u : 0u) | (st->showHigh ? 2u : 0u);
     uint32 addr = r.mapAddr;
     for (int y = 0; y < pxH; y += 32 * r.tileSizePx) {
         for (int x = 0; x < pxW; x += 32 * r.tileSizePx) {
-            DrawScreen32x32(&r, addr, x, y, pal, st->bits);
+            DrawScreen32x32(&r, addr, x, y, pal, st->bits, priorities);
             addr = (addr + 0x800) & 0xFFFF;
         }
     }
@@ -417,8 +467,22 @@ void FillBgCombo(HWND hCombo) {
 
 void ApplyControlEnableState(HWND hDlg, TMVState *st) {
     BOOL csm = st->customScreenMode ? TRUE : FALSE;
-    BOOL ot  = st->overrideTilemap  ? TRUE : FALSE;
+    BOOL stack = st->stack ? TRUE : FALSE;
+    BOOL ot  = (st->overrideTilemap && !st->stack) ? TRUE : FALSE;
     EnableWindow(GetDlgItem(hDlg, IDC_TMV_MODE), csm);
+
+    // The stack draws every layer from the registers: no override or filter.
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_OVERRIDE_TILEMAP), !stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_PRI_LOW),  !stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_PRI_HIGH), !stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_STACK_LIST),  stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_STACK_UP),    stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_STACK_DOWN),  stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_STACK_RESET), stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_PROFILE),        stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_PROFILE_SAVE),   stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_PROFILE_LOAD),   stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_PROFILE_DELETE), stack);
 
     EnableWindow(GetDlgItem(hDlg, IDC_TMV_BITDEPTH), ot);
     EnableWindow(GetDlgItem(hDlg, IDC_TMV_MAPSIZE),  ot);
@@ -547,6 +611,8 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         st->overrideTileSize = 0;
         st->overrideMapAddr = 0;
         st->overrideTileAddr = 0;
+        st->showLow = st->showHigh = true;
+        st->stack = false;
         st->bmp = CreateBGRADib(kSrcMax, kSrcMax, &st->bits);
         st->curSrcW = 256;
         st->curSrcH = 256;
@@ -560,6 +626,10 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
 
         CheckRadioButton(hDlg, IDC_TMV_BG_1, IDC_TMV_BG_4, IDC_TMV_BG_1);
         CheckDlgButton(hDlg, IDC_TMV_AUTOUPDATE, BST_CHECKED);
+        CheckDlgButton(hDlg, IDC_TMV_PRI_LOW, BST_CHECKED);
+        CheckDlgButton(hDlg, IDC_TMV_PRI_HIGH, BST_CHECKED);
+        st->stackList.Attach(GetDlgItem(hDlg, IDC_TMV_STACK_LIST), &st->order);
+        st->stackList.AttachProfiles(GetDlgItem(hDlg, IDC_TMV_PROFILE), layerstack::kProfileSnes);
         SetDlgItemText(hDlg, IDC_TMV_MODE,     _T("1"));
         SetDlgItemText(hDlg, IDC_TMV_MAPADDR,  _T("0x0000"));
         SetDlgItemText(hDlg, IDC_TMV_TILEADDR, _T("0x0000"));
@@ -585,6 +655,16 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         if (st) SeedAutoFields(hDlg, st);
         Render(hDlg);
         return TRUE;
+    }
+
+    case WM_USER_LAYERSTACK_CHANGED:
+        Render(hDlg);
+        return TRUE;
+
+    case WM_NOTIFY: {
+        TMVState *st = GetState(hDlg);
+        if (st && st->stackList.OnNotify((NMHDR *)lParam)) return TRUE;
+        break;
     }
 
     case WM_CONTEXTMENU: {
@@ -698,6 +778,28 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
             Render(hDlg);
             return TRUE;
 
+        case IDC_TMV_PRI_LOW:
+        case IDC_TMV_PRI_HIGH:
+            st->showLow  = (IsDlgButtonChecked(hDlg, IDC_TMV_PRI_LOW)  == BST_CHECKED);
+            st->showHigh = (IsDlgButtonChecked(hDlg, IDC_TMV_PRI_HIGH) == BST_CHECKED);
+            Render(hDlg);
+            return TRUE;
+
+        case IDC_TMV_STACK:
+            st->stack = (IsDlgButtonChecked(hDlg, IDC_TMV_STACK) == BST_CHECKED);
+            st->viewX = st->viewY = 0;
+            ApplyControlEnableState(hDlg, st);
+            Render(hDlg);
+            return TRUE;
+
+        case IDC_TMV_STACK_UP:    st->stackList.Step(-1); return TRUE;
+        case IDC_TMV_STACK_DOWN:  st->stackList.Step(+1); return TRUE;
+        case IDC_TMV_STACK_RESET: st->stackList.Reset();  return TRUE;
+        case IDC_TMV_PROFILE:        st->stackList.OnProfileCombo(code); return TRUE;
+        case IDC_TMV_PROFILE_SAVE:   st->stackList.SaveProfile();   return TRUE;
+        case IDC_TMV_PROFILE_LOAD:   st->stackList.LoadProfile();   return TRUE;
+        case IDC_TMV_PROFILE_DELETE: st->stackList.DeleteProfile(); return TRUE;
+
         case IDC_TMV_AUTOUPDATE:
             st->autoUpdate =
                 (IsDlgButtonChecked(hDlg, IDC_TMV_AUTOUPDATE) == BST_CHECKED);
@@ -729,6 +831,7 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         UninstallDragPan(GetDlgItem(hDlg, IDC_TMV_CANVAS));
         DebugViewers_Unregister(hDlg);
         if (st) {
+            st->stackList.Detach();
             if (st->bmp) DeleteObject(st->bmp);
             delete st;
             SetWindowLongPtr(hDlg, DWLP_USER, 0);

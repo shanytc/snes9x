@@ -1,7 +1,10 @@
 #pragma once
 #include "PPUViewerWindow.hpp"
 #include "common/video/gb_ppu_viewer.hpp"
+#include "common/video/layer_stack.hpp"
 
+class LayerStackListWidget;
+class QComboBox;
 class QLabel;
 
 /* Emulation > GB-PPU > GB Tile Viewer, as win32's CGBTileViewerDlg offers it:
@@ -43,11 +46,21 @@ class GBTilemapViewerWindow : public PPUViewerWindow
   private:
     void showCellInfo(const gbviewer::TilemapCell &cell);
     void exportMap();
+    /* The map, or the Layer stack in BG map space; `overlays` adds the grid
+     * and viewport. Core thread. */
+    void renderMap(ppuviewer::Image &out, bool for_export, bool overlays);
+    /* The state with the map the canvas shows: the stack is always the BG's. */
+    gbviewer::TilemapViewerState shownState() const;
 
     gbviewer::TilemapViewerState state;
     ppuviewer::Image picture;
     int cell_x = -1, cell_y = -1; // source pixel of the picked cell
+    bool stack = false;
+    layerstack::Order order{ layerstack::kGbRowCount };
+    layerstack::Canvas stack_canvas;
 
+    QComboBox *map_combo = nullptr;
+    LayerStackListWidget *stack_list = nullptr;
     QLabel *cell_info = nullptr;
     PPUImageView *canvas = nullptr;
 };

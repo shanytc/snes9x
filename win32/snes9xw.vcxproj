@@ -516,6 +516,8 @@
     <ClInclude Include="CGBTileViewerDlg.h" />
     <ClInclude Include="AcidTestsDlg.h" />
     <ClInclude Include="CGBTilemapViewerDlg.h" />
+    <ClInclude Include="CLayerStackList.h" />
+    <ClInclude Include="..\common\video\layer_stack.hpp" />
     <ClInclude Include="CGBSpriteViewerDlg.h" />
     <ClInclude Include="wbarcodebattler.h" />
     <ClInclude Include="gb_viewer_common.h" />
@@ -799,6 +801,8 @@
     <ClCompile Include="CSpriteViewerDlg.cpp" />
     <ClCompile Include="CGBTileViewerDlg.cpp" />
     <ClCompile Include="CGBTilemapViewerDlg.cpp" />
+    <ClCompile Include="CLayerStackList.cpp" />
+    <ClCompile Include="..\common\video\layer_stack.cpp" />
     <ClCompile Include="CGBSpriteViewerDlg.cpp" />
     <ClCompile Include="wbarcodebattler.cpp" />
     <ClCompile Include="AcidTestsDlg.cpp" />

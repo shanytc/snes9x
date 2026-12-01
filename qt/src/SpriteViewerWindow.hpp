@@ -33,6 +33,8 @@ class SpriteViewerWindow : public PPUViewerWindow
     ppuviewer::Image screen_picture;
     ppuviewer::Image preview_picture;
     bool visible[128] = {};
+    unsigned priorities = 0x0F;     // a bit per OBJ priority drawn in the Screen view
+    int8_t draw_order[128] = {};    // +1 brought to front, -1 sent to back
     int selected = 0;
     int background = ppuviewer::kBackgroundTransparent;
     bool show_outline = true;

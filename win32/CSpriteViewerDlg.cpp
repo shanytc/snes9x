@@ -61,6 +61,8 @@ struct SPVState {
     bool showOutline;
     int  bgType;
     bool visible[128];      // per-sprite enable from the listview checkbox
+    unsigned priorities;    // bit per OBJ priority drawn in the Screen view
+    int8 drawOrder[128];    // +1 brought to front, -1 sent to back
 
     // Preview canvas DIB (shows selected sprite alone)
     HBITMAP previewBmp;
@@ -225,6 +227,28 @@ void RenderSpriteRGBA(const LocalSprite &obj, int sizeBase,
     DrawSpriteAt(obj, sizeBase, 0, 0, pixels.data(), outH, outW, pal);
 }
 
+// Every shown sprite back to front: the rotation from FirstSprite reversed,
+// with sprites sent to the back first and those brought to the front last.
+void DrawScreenSprites(const SPVState *st, uint32 *dst, const uint32 pal[256]) {
+    int fs = st->firstSprite;
+    for (int pass = -1; pass <= 1; ++pass) {
+        for (int i = 127; i >= 0; --i) {
+            int id = (fs + i) & 127;
+            if (!st->visible[id] || st->drawOrder[id] != pass) continue;
+            const LocalSprite &obj = st->sprites[id];
+            if (!((st->priorities >> obj.priority) & 1)) continue;
+            int w, h;
+            SpriteDims(st->sizeBase, obj.size, &w, &h);
+            int cx = obj.hpos + 256;
+            int cy = obj.vpos;
+            DrawSpriteAt(obj, st->sizeBase, cx, cy, dst, kScreenH, kScreenW, pal);
+            // Y-wrap: sprites with y >= 240 wrap back through 0.
+            if (cy + h > kScreenH)
+                DrawSpriteAt(obj, st->sizeBase, cx, cy - kScreenH, dst, kScreenH, kScreenW, pal);
+        }
+    }
+}
+
 // Render the Screen composition (no outline, respects BG combo + visibility)
 // into a freshly allocated BGRA buffer. Used for PNG export.
 void RenderScreenForExport(SPVState *st, std::vector<uint32> &out) {
@@ -250,21 +274,7 @@ void RenderScreenForExport(SPVState *st, std::vector<uint32> &out) {
         for (int i = 0; i < kScreenW * kScreenH; ++i) out[i] = bg;
     }
 
-    int fs = st->firstSprite;
-    for (int i = 127; i >= 0; --i) {
-        int id = (fs + i) & 127;
-        if (!st->visible[id]) continue;
-        const LocalSprite &obj = st->sprites[id];
-        int w, h;
-        SpriteDims(st->sizeBase, obj.size, &w, &h);
-        int cx = obj.hpos + 256;
-        int cy = obj.vpos;
-        DrawSpriteAt(obj, st->sizeBase, cx, cy, out.data(), kScreenH, kScreenW, pal);
-        if (cy + h > kScreenH) {
-            DrawSpriteAt(obj, st->sizeBase, cx, cy - kScreenH,
-                         out.data(), kScreenH, kScreenW, pal);
-        }
-    }
+    DrawScreenSprites(st, out.data(), pal);
     // Intentionally no screen outline in the exported image.
 }
 
@@ -292,27 +302,7 @@ void DrawScreen(HWND hDlg) {
 
     for (int i = 0; i < kScreenW * kScreenH; ++i) st->screenBits[i] = bg;
 
-    // Lowest-priority first so highest-priority sprite ends up on top.
-    // Iteration order per SNES priority rotation: start at FirstSprite, go
-    // forward (wrapping); earlier in iteration = higher priority.
-    int fs = st->firstSprite;
-    for (int i = 127; i >= 0; --i) {
-        int id = (fs + i) & 127;
-        if (!st->visible[id]) continue;
-        const LocalSprite &obj = st->sprites[id];
-        int w, h;
-        SpriteDims(st->sizeBase, obj.size, &w, &h);
-        int cx = obj.hpos + 256;
-        int cy = obj.vpos;
-
-        DrawSpriteAt(obj, st->sizeBase, cx, cy,
-                     st->screenBits, kScreenH, kScreenW, pal);
-        // Y-wrap: sprites with y >= 240 wrap back through 0.
-        if (cy + h > kScreenH) {
-            DrawSpriteAt(obj, st->sizeBase, cx, cy - kScreenH,
-                         st->screenBits, kScreenH, kScreenW, pal);
-        }
-    }
+    DrawScreenSprites(st, st->screenBits, pal);
 
     // Screen outline: visible SNES screen is 256x224, centered at x=256.
     if (st->showOutline) {
@@ -417,6 +407,8 @@ void UpdateListValues(HWND hList, const SPVState *st) {
                    obj.hflip ? _T("H") : _T("-"),
                    obj.vflip ? _T("V") : _T("-"));
         ListView_SetItemText(hList, i, 7, col);
+        ListView_SetItemText(hList, i, 8, (LPTSTR)(st->drawOrder[i] > 0 ? _L(_T("front"))
+                                                 : st->drawOrder[i] < 0 ? _L(_T("back")) : _T("")));
     }
     SendMessage(hList, WM_SETREDRAW, TRUE, 0);
     RedrawWindow(hList, NULL, NULL, RDW_INVALIDATE | RDW_NOERASE);
@@ -518,6 +510,7 @@ void SetupListColumns(HWND hList) {
         { _T("Pri"),   30 },
         { _T("Pal"),   30 },
         { _T("Flags"), 48 },
+        { _T("Order"), 44 },
     };
     for (int i = 0; i < (int)(sizeof(cols) / sizeof(cols[0])); ++i) {
         LVCOLUMN col = {};
@@ -676,6 +669,8 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         st->showOutline = true;
         st->bgType = BG_TRANSPARENT;
         for (int i = 0; i < 128; ++i) st->visible[i] = true;
+        st->priorities = 0x0F;
+        for (int i = 0; i < 128; ++i) st->drawOrder[i] = 0;
         st->previewBmp = CreateBGRADib(kPreviewSrc, kPreviewSrc, &st->previewBits);
         st->screenBmp  = CreateBGRADib(kScreenW, kScreenH, &st->screenBits);
         st->screenViewX = 0;
@@ -694,6 +689,7 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
         CheckDlgButton(hDlg, IDC_SPV_AUTOUPDATE, BST_CHECKED);
         CheckDlgButton(hDlg, IDC_SPV_SHOW_OUTLINE, BST_CHECKED);
+        for (int p = 0; p < 4; ++p) CheckDlgButton(hDlg, IDC_SPV_PRI_0 + p, BST_CHECKED);
         {
             HWND hList = GetDlgItem(hDlg, IDC_SPV_LIST);
             SetupListColumns(hList);
@@ -781,18 +777,35 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
         if (hSrc == hList) {
             adjustKeyboardPos(hList);
-            enum { CTX_TOGGLE = 1, CTX_ONLY = 2, CTX_ALL = 3, CTX_EXPORT = 4 };
+            enum { CTX_TOGGLE = 1, CTX_ONLY = 2, CTX_ALL = 3, CTX_EXPORT = 4,
+                   CTX_FRONT = 5, CTX_BACK = 6, CTX_NORMAL = 7 };
             HMENU hMenu = CreatePopupMenu();
             AppendMenu(hMenu, MF_STRING, CTX_TOGGLE, _L(_T("Toggle Visibility")));
             AppendMenu(hMenu, MF_STRING, CTX_ONLY,   _L(_T("Show Only Selected Objects")));
             AppendMenu(hMenu, MF_STRING, CTX_ALL,    _L(_T("Show All Objects")));
+            AppendMenu(hMenu, MF_SEPARATOR, 0, NULL);
+            AppendMenu(hMenu, MF_STRING, CTX_FRONT,  _L(_T("Bring to Front")));
+            AppendMenu(hMenu, MF_STRING, CTX_BACK,   _L(_T("Send to Back")));
+            AppendMenu(hMenu, MF_STRING, CTX_NORMAL, _L(_T("Normal Draw Order")));
             AppendMenu(hMenu, MF_SEPARATOR, 0, NULL);
             AppendMenu(hMenu, MF_STRING, CTX_EXPORT, _L(_T("Export Selected to PNG...")));
             int cmd = TrackPopupMenu(hMenu,
                                      TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
                                      x, y, 0, hDlg, NULL);
             DestroyMenu(hMenu);
-            if (cmd < 1 || cmd > 4) return TRUE;
+            if (cmd < 1 || cmd > 7) return TRUE;
+
+            if (cmd >= CTX_FRONT) {
+                int8 order = cmd == CTX_FRONT ? 1 : cmd == CTX_BACK ? -1 : 0;
+                int i = -1;
+                while ((i = (int)SendMessage(hList, LVM_GETNEXTITEM, i,
+                                              MAKELPARAM(LVNI_SELECTED, 0))) != -1) {
+                    if (i >= 0 && i < 128) st->drawOrder[i] = order;
+                }
+                UpdateListValues(hList, st);
+                DrawScreen(hDlg);
+                return TRUE;
+            }
 
             if (cmd == CTX_EXPORT) {
                 std::vector<int> ids;
@@ -877,6 +890,14 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             return TRUE;
         case IDC_SPV_SHOW_OUTLINE:
             st->showOutline = (IsDlgButtonChecked(hDlg, IDC_SPV_SHOW_OUTLINE) == BST_CHECKED);
+            DrawScreen(hDlg);
+            return TRUE;
+        case IDC_SPV_PRI_0: case IDC_SPV_PRI_1:
+        case IDC_SPV_PRI_2: case IDC_SPV_PRI_3:
+            st->priorities = 0;
+            for (int p = 0; p < 4; ++p)
+                if (IsDlgButtonChecked(hDlg, IDC_SPV_PRI_0 + p) == BST_CHECKED)
+                    st->priorities |= 1u << p;
             DrawScreen(hDlg);
             return TRUE;
         case IDC_SPV_ZOOM:

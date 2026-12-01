@@ -376,12 +376,16 @@ list(APPEND QT_GUI_SOURCES
     src/SpriteViewerWindow.hpp
     src/GBViewerWindows.cpp
     src/GBViewerWindows.hpp
+    src/LayerStackListWidget.cpp
+    src/LayerStackListWidget.hpp
     src/LuaScriptWindow.cpp
     src/LuaScriptWindow.hpp
     ../common/video/ppu_viewer.cpp
     ../common/video/ppu_viewer.hpp
     ../common/video/gb_ppu_viewer.cpp
     ../common/video/gb_ppu_viewer.hpp
+    ../common/video/layer_stack.cpp
+    ../common/video/layer_stack.hpp
     ../common/recording/avi_writer.cpp
     ../common/recording/avi_writer.hpp
     ../common/recording/avi_recorder.cpp

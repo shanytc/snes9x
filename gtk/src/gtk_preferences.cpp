@@ -23,6 +23,8 @@
 #include <cstring>
 
 #define SAME_AS_GAME gettext("Same location as current game")
+// Profiles are not per game: an empty Profiles folder is one in the config folder.
+#define IN_CONFIG_FOLDER gettext("In the config folder")
 
 static Snes9xPreferences *preferences = nullptr;
 
@@ -437,7 +439,7 @@ void Snes9xPreferences::connect_signals()
         config->sgb_mix_gain_gb = (int)get_slider("sgb_mix_gain_gb");
     });
 
-    std::array<std::string, 6> browse_buttons = { "sram", "savestate", "cheat", "patch", "export", "bios" };
+    std::array<std::string, 7> browse_buttons = { "sram", "savestate", "cheat", "patch", "export", "bios", "profile" };
     for (auto &name : browse_buttons)
     {
         get_object<Gtk::Button>((name + "_browse").c_str())->signal_clicked().connect([&, name] {
@@ -447,7 +449,8 @@ void Snes9xPreferences::connect_signals()
         auto entry = get_object<Gtk::Entry>((name + "_directory").c_str());
         entry->set_icon_activatable(true, Gtk::ENTRY_ICON_SECONDARY);
         entry->signal_icon_release().connect([&, name](Gtk::EntryIconPosition pos, const GdkEventButton *) {
-            get_object<Gtk::Entry>((name + "_directory").c_str())->set_text(SAME_AS_GAME);
+            get_object<Gtk::Entry>((name + "_directory").c_str())
+                ->set_text(name == "profile" ? IN_CONFIG_FOLDER : SAME_AS_GAME);
         });
     }
 
@@ -582,7 +585,7 @@ void Snes9xPreferences::game_data_browse(const std::string &folder)
     if (!config->last_directory.empty())
         dialog.set_current_folder(config->last_directory);
 
-    if (entry->get_text().compare(SAME_AS_GAME) != 0)
+    if (entry->get_text().compare(SAME_AS_GAME) != 0 && entry->get_text().compare(IN_CONFIG_FOLDER) != 0)
         dialog.set_filename(entry->get_text());
 
     auto result = dialog.run();
@@ -817,6 +820,10 @@ void Snes9xPreferences::move_settings_to_dialog()
         set_entry_text("bios_directory", SAME_AS_GAME);
     else
         set_entry_text("bios_directory", config->bios_directory.c_str());
+    if (config->profile_directory.empty())
+        set_entry_text("profile_directory", IN_CONFIG_FOLDER);
+    else
+        set_entry_text("profile_directory", config->profile_directory.c_str());
 
     set_combo("resolution_combo",          config->xrr_index);
     set_combo("scale_method_combo",        config->scale_method);
@@ -1140,6 +1147,9 @@ void Snes9xPreferences::get_settings_from_dialog()
     config->cheat_directory = get_entry_text("cheat_directory");
     config->export_directory = get_entry_text("export_directory");
     config->bios_directory = get_entry_text("bios_directory");
+    config->profile_directory = get_entry_text("profile_directory");
+    if (config->profile_directory == IN_CONFIG_FOLDER)
+        config->profile_directory.clear();
 
     for (auto &i : { &new_sram_directory,
                      &config->savestate_directory,

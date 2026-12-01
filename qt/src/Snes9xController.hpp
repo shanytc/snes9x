@@ -82,6 +82,7 @@ class Snes9xController
     std::string patch_folder;
     std::string export_folder;
     std::string bios_folder;
+    std::string profile_folder;
     int16_t mouse_x, mouse_y;
     int high_resolution_effect;
     bool blend_hires = true;

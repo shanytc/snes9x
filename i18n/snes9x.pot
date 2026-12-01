@@ -9185,3 +9185,179 @@ msgstr ""
 #: win32/rsrc/snes9x.rc
 msgid "Fast-forward (Game Boy):"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/rsrc/snes9x.rc
+msgid "Above BG"
+msgstr ""
+
+#: win32/CSpriteViewerDlg.cpp
+msgid "back"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Behind BG"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG priority tiles"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG1"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG1 high"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG1 low"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG2 high"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG2 high (EXTBG)"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG2 low"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG2 low (EXTBG)"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG3 high"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG3 low"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG4 high"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "BG4 low"
+msgstr ""
+
+#: win32/CSpriteViewerDlg.cpp
+msgid "Bring to Front"
+msgstr ""
+
+#: win32/CSpriteViewerDlg.cpp
+msgid "front"
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Layer stack  Mode %1\nBG%2 map  %3x%4 px\nScroll %5,%6"
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Layer stack  Mode 7\n%1x%2 px"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Layer stack (drag to reorder)"
+msgstr ""
+
+#: win32/CSpriteViewerDlg.cpp
+msgid "Normal Draw Order"
+msgstr ""
+
+#: qt/src/SpriteViewerWindow.cpp
+msgid "Order"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Priority:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Selected sprite on top"
+msgstr ""
+
+#: win32/CSpriteViewerDlg.cpp
+msgid "Send to Back"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "Sprites above BG"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "Sprites behind BG"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "Sprites priority 0"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "Sprites priority 1"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "Sprites priority 2"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "Sprites priority 3"
+msgstr ""
+
+#: common/video/layer_stack.cpp
+msgid "Window priority tiles"
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: qt/src/FoldersPanel.ui
+msgid "<html><head/><body><p>Determines where saved profiles go, such as the tilemap viewers' layer stack orders. They are not tied to a game.</p><p><span style=\" font-style:italic;\">ROM Folder</span> uses the folder of the loaded ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> uses a \"profiles\" subfolder of the config folder.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
+msgstr ""
+
+#: win32/CLayerStackList.cpp
+msgid "Could not write the profile to the Profiles folder."
+msgstr ""
+
+#: qt/src/LayerStackListWidget.cpp
+msgid "Delete the profile \"%1\"?"
+msgstr ""
+
+#: win32/CLayerStackList.cpp
+msgid "Delete the profile \"%s\"?"
+msgstr ""
+
+#: win32/CLayerStackList.cpp
+msgid "Layer stack"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Load"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Profile:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Profiles"
+msgstr ""
+
+#: win32/CLayerStackList.cpp
+msgid "Type a name for the profile first."
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "In the config folder"
+msgstr ""
+
+#: gtk/src/snes9x.ui
+msgid "Profiles:"
+msgstr ""

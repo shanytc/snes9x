@@ -100,6 +100,7 @@ class Snes9xConfig
     std::string sram_directory;
     std::string savestate_directory;
     std::string cheat_directory;
+    std::string profile_directory; // empty: get_config_dir()/profiles
     std::string patch_directory;
     std::string export_directory;
     std::string bios_directory;

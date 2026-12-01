@@ -881,6 +881,15 @@
 #define IDC_GBMV_VIEWPORT               3287
 #define IDC_GBMV_TILEINFO               3288
 #define IDC_GBMV_BGCOLOR                3289
+#define IDC_GBMV_STACK                  3290
+#define IDC_GBMV_STACK_LIST             3291
+#define IDC_GBMV_STACK_UP               3292
+#define IDC_GBMV_STACK_DOWN             3293
+#define IDC_GBMV_STACK_RESET            3294
+#define IDC_GBMV_PROFILE                3295
+#define IDC_GBMV_PROFILE_SAVE           3296
+#define IDC_GBMV_PROFILE_LOAD           3297
+#define IDC_GBMV_PROFILE_DELETE         3298
 
 #define IDC_GBSV_CANVAS                 3300
 #define IDC_GBSV_ZOOM                   3301
@@ -891,6 +900,9 @@
 #define IDC_GBSV_SPRITEINFO             3306
 #define IDC_GBSV_VIEWPORT               3307
 #define IDC_GBSV_BGCOLOR                3308
+#define IDC_GBSV_SHOW_ABOVE             3309
+#define IDC_GBSV_SHOW_BEHIND            3310
+#define IDC_GBSV_SELECTED_TOP           3311
 
 #define IDC_TMV_CANVAS                  3150
 #define IDC_TMV_AUTOUPDATE              3151
@@ -911,6 +923,17 @@
 #define IDC_TMV_SHOWGRID                3166
 #define IDC_TMV_OVERRIDE_TILEMAP        3167
 #define IDC_TMV_BGCOLOR                 3168
+#define IDC_TMV_PRI_LOW                 3182
+#define IDC_TMV_PRI_HIGH                3183
+#define IDC_TMV_STACK                   3184
+#define IDC_TMV_STACK_LIST              3185
+#define IDC_TMV_STACK_UP                3186
+#define IDC_TMV_STACK_DOWN              3187
+#define IDC_TMV_STACK_RESET             3188
+#define IDC_TMV_PROFILE                 3193
+#define IDC_TMV_PROFILE_SAVE            3194
+#define IDC_TMV_PROFILE_LOAD            3195
+#define IDC_TMV_PROFILE_DELETE          3196
 
 #define IDC_SPV_LIST                    3170
 #define IDC_SPV_PREVIEW                 3171
@@ -923,6 +946,10 @@
 #define IDC_SPV_BG                      3178
 #define IDC_SPV_FIRST_SPRITE            3179
 #define IDC_SPV_RATE                    3180
+#define IDC_SPV_PRI_0                   3189
+#define IDC_SPV_PRI_1                   3190
+#define IDC_SPV_PRI_2                   3191
+#define IDC_SPV_PRI_3                   3192
 #define IDC_USEDIRECTINPUT              3181
 
 // Hotkey dialog (tabbed)

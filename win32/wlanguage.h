@@ -483,6 +483,7 @@ Nintendo is a trademark.")
 #define SETTINGS_OPTION_DIRECTORY_CHEATS TEXT("Cheat")
 #define SETTINGS_OPTION_DIRECTORY_BIOS TEXT("BIOS files")
 #define SETTINGS_OPTION_DIRECTORY_SATDATA TEXT("Satellaview")
+#define SETTINGS_OPTION_DIRECTORY_PROFILES TEXT("Profiles")
 
 // Misc.
 

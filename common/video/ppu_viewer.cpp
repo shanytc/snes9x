@@ -375,9 +375,11 @@ void draw_map_tile(const TilemapInfo &info, uint32_t char_address, unsigned pale
 
 /* One map entry, covering an 8x8 or a 16x16 cell. */
 void draw_cell(const TilemapInfo &info, uint32_t entry_address, int x, int y,
-               const Pixel palette[256], Image &image)
+               const Pixel palette[256], Image &image, unsigned priorities)
 {
     const uint16_t entry = (uint16_t)(vram_byte(entry_address) | (vram_byte(entry_address + 1) << 8));
+    if (!((priorities >> ((entry >> 13) & 1)) & 1))
+        return; // filtered out by the Priority checkboxes
 
     const unsigned character = entry & 0x03FF;
     const unsigned palette_index = (entry >> 10) & 7;
@@ -426,7 +428,7 @@ void draw_cell(const TilemapInfo &info, uint32_t entry_address, int x, int y,
 /* One 32x32-cell screen. Wider or taller layouts pack their screens
  * sequentially in VRAM, 0x800 bytes apart. */
 void draw_screen(const TilemapInfo &info, uint32_t map_address, int x0, int y0,
-                 const Pixel palette[256], Image &image)
+                 const Pixel palette[256], Image &image, unsigned priorities)
 {
     for (int ty = 0; ty < 32; ty++)
     {
@@ -434,7 +436,7 @@ void draw_screen(const TilemapInfo &info, uint32_t map_address, int x0, int y0,
         {
             const uint32_t entry = (map_address + (ty * 32 + tx) * 2) & 0xFFFF;
             draw_cell(info, entry, x0 + tx * info.tile_size, y0 + ty * info.tile_size,
-                      palette, image);
+                      palette, image, priorities);
         }
     }
 }
@@ -1019,13 +1021,14 @@ void render_tilemap(const TilemapViewerState &state, Image &out, TilemapInfo *ou
     out.resize(width, height);
     out.fill(background);
 
+    const unsigned priorities = (state.show_low ? 1u : 0u) | (state.show_high ? 2u : 0u);
     uint32_t address = info.map_address;
     const int screen_px = 32 * info.tile_size;
     for (int y = 0; y < height; y += screen_px)
     {
         for (int x = 0; x < width; x += screen_px)
         {
-            draw_screen(info, address, x, y, palette, out);
+            draw_screen(info, address, x, y, palette, out, priorities);
             address = (address + 0x800) & 0xFFFF;
         }
     }
@@ -1133,7 +1136,8 @@ void render_sprite(const OAMSnapshot &oam, int index, Image &out, int background
 }
 
 void render_sprite_screen(const OAMSnapshot &oam, const bool visible[128], int background,
-                          bool outline, bool transparent, Image &out)
+                          bool outline, bool transparent, Image &out, unsigned priorities,
+                          const int8_t *draw_order)
 {
     Pixel palette[256];
     snapshot_palette(palette);
@@ -1144,11 +1148,17 @@ void render_sprite_screen(const OAMSnapshot &oam, const bool visible[128], int b
                  : sprite_background_color(background, palette));
 
     /* Back to front: the priority rotation starts at FirstSprite and runs
-     * forward, earlier meaning higher priority, so draw it in reverse. */
+     * forward, earlier meaning higher priority, so draw it in reverse. Objects
+     * sent to the back go first and those brought to the front last. */
+    for (int pass = -1; pass <= 1; pass++)
     for (int i = 127; i >= 0; i--)
     {
         const int id = (oam.first_sprite + i) & 127;
         if (visible && !visible[id])
+            continue;
+        if ((draw_order ? draw_order[id] : 0) != pass)
+            continue;
+        if (!((priorities >> oam.sprites[id].priority) & 1))
             continue;
 
         const Sprite &sprite = oam.sprites[id];

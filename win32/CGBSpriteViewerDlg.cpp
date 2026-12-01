@@ -29,6 +29,9 @@ struct GBSVState {
     bool showViewport;
     int  bgType;     // ViewerBgColor
     int  selected;   // 0..39
+    bool showAbove;      // OAM flag bit 7 clear
+    bool showBehind;     // bit 7 set: behind BG colours 1-3
+    bool selectedOnTop;  // draw the selected sprite over the rest
     int  viewX, viewY;
     HBITMAP tileBmp;
     uint32 *tileBits;
@@ -81,7 +84,15 @@ void RedrawSprites(HWND hDlg, bool forExport = false) {
     if (st->showViewport) DrawRectOutline(st->tileBits, 8, 16, 160, 144, 0xFF404060u);
 
     if (vram && oam) {
-        for (int i = 39; i >= 0; --i) {
+        // Back to front; with "on top" the selected sprite goes last.
+        for (int n = 39; n >= -1; --n) {
+            int i = n;
+            if (st->selectedOnTop && i == st->selected) continue;
+            if (i < 0) {
+                if (!st->selectedOnTop) break;
+                i = st->selected;
+            }
+            if (!((oam[i * 4 + 3] & 0x80) ? st->showBehind : st->showAbove)) continue;
             int oy    = oam[i * 4 + 0];
             int ox    = oam[i * 4 + 1];
             int tile  = oam[i * 4 + 2];
@@ -214,6 +225,8 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         st->showViewport = true;
         st->bgType = VBG_TRANSPARENT;
         st->selected = 0;
+        st->showAbove = st->showBehind = true;
+        st->selectedOnTop = false;
         st->viewX = st->viewY = 0;
         st->tileBmp = CreateBGRADib(kSrcMax, kSrcMax, &st->tileBits);
         st->curSrcW = st->curSrcH = 256;
@@ -223,6 +236,8 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         PopulateBg(GetDlgItem(hDlg, IDC_GBSV_BGCOLOR));
         CheckDlgButton(hDlg, IDC_GBSV_AUTOUPDATE, BST_CHECKED);
         CheckDlgButton(hDlg, IDC_GBSV_VIEWPORT, BST_CHECKED);
+        CheckDlgButton(hDlg, IDC_GBSV_SHOW_ABOVE, BST_CHECKED);
+        CheckDlgButton(hDlg, IDC_GBSV_SHOW_BEHIND, BST_CHECKED);
         SetDlgItemInt(hDlg, IDC_GBSV_INDEX, st->selected, FALSE);
         SendDlgItemMessage(hDlg, IDC_GBSV_INDEX_SPIN, UDM_SETRANGE, 0, MAKELPARAM(39, 0));
         SendDlgItemMessage(hDlg, IDC_GBSV_INDEX_SPIN, UDM_SETPOS, 0, MAKELPARAM(st->selected, 0));
@@ -284,6 +299,14 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
             return TRUE;
         case IDC_GBSV_VIEWPORT:
             st->showViewport = (IsDlgButtonChecked(hDlg, IDC_GBSV_VIEWPORT) == BST_CHECKED);
+            RedrawSprites(hDlg);
+            return TRUE;
+        case IDC_GBSV_SHOW_ABOVE:
+        case IDC_GBSV_SHOW_BEHIND:
+        case IDC_GBSV_SELECTED_TOP:
+            st->showAbove     = (IsDlgButtonChecked(hDlg, IDC_GBSV_SHOW_ABOVE)    == BST_CHECKED);
+            st->showBehind    = (IsDlgButtonChecked(hDlg, IDC_GBSV_SHOW_BEHIND)   == BST_CHECKED);
+            st->selectedOnTop = (IsDlgButtonChecked(hDlg, IDC_GBSV_SELECTED_TOP) == BST_CHECKED);
             RedrawSprites(hDlg);
             return TRUE;
         case IDC_GBSV_REFRESH:

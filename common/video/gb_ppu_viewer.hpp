@@ -96,6 +96,9 @@ struct SpriteViewerState
     int selected = 0; // 0..39, outlined in yellow
     int background = ppuviewer::kViewerBgTransparent;
     bool show_viewport = true; // the visible screen, at OAM +8,+16
+    bool show_above = true;    // OAM flag bit 7 clear
+    bool show_behind = true;   // bit 7 set: behind BG colours 1-3
+    bool selected_on_top = false; // draw the selected sprite over the rest
 };
 
 void render_sprites(const SpriteViewerState &state, Image &out, bool for_export = false);

@@ -1,6 +1,7 @@
 #include "TilemapViewerWindow.hpp"
 #include "EmuApplication.hpp"
 #include "EmuMainWindow.hpp"
+#include "LayerStackListWidget.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -16,6 +17,10 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+// Last, so snes9x.h's macros don't leak into the Qt headers above.
+#include "snes9x.h"
+#include "ppu.h"
+
 namespace pv = ppuviewer;
 
 namespace
@@ -27,13 +32,22 @@ QString hex16(uint32_t value)
            QString::number(value & 0xFFFF, 16).toUpper().rightJustified(4, QLatin1Char('0'));
 }
 
+/* The grid over the Layer stack, in the viewers' grid colour. */
+void draw_grid(pv::Image &image, int cell)
+{
+    for (int y = 0; y < image.height; y++)
+        for (int x = 0; x < image.width; x++)
+            if (x % cell == 0 || y % cell == 0)
+                image.row(y)[x] = 0x80808080u;
+}
+
 } // namespace
 
 TilemapViewerWindow::TilemapViewerWindow(EmuMainWindow *parent, EmuApplication *app_)
     : PPUViewerWindow(parent, app_, tr("Tilemap Viewer"))
 {
     createWidgets();
-    resize(940, 680);
+    resize(940, 780);
     refresh();
 }
 
@@ -131,7 +145,7 @@ void TilemapViewerWindow::createWidgets()
     bg_row->addStretch();
     side->addLayout(bg_row);
 
-    auto override_check = new QCheckBox(tr("Override Tilemap"));
+    override_check = new QCheckBox(tr("Override Tilemap"));
     connect(override_check, &QCheckBox::toggled, this, [this](bool checked) {
         state.override_tilemap = checked;
         if (checked)
@@ -186,6 +200,37 @@ void TilemapViewerWindow::createWidgets()
 
     side->addLayout(form);
 
+    auto priority_row = new QHBoxLayout;
+    priority_row->addWidget(new QLabel(tr("Priority:")));
+    low_check = new QCheckBox(tr("Low"));
+    low_check->setChecked(state.show_low);
+    high_check = new QCheckBox(tr("High"));
+    high_check->setChecked(state.show_high);
+    connect(low_check, &QCheckBox::toggled, this, [this](bool checked) {
+        state.show_low = checked;
+        rerender();
+    });
+    connect(high_check, &QCheckBox::toggled, this, [this](bool checked) {
+        state.show_high = checked;
+        rerender();
+    });
+    priority_row->addWidget(low_check);
+    priority_row->addWidget(high_check);
+    priority_row->addStretch();
+    side->addLayout(priority_row);
+
+    // Every layer at once, front to back in an order the user rearranges.
+    auto stack_check = new QCheckBox(tr("Layer stack (drag to reorder)"));
+    connect(stack_check, &QCheckBox::toggled, this, [this](bool checked) {
+        stack = checked;
+        applyEnabledState();
+        rerender();
+    });
+    side->addWidget(stack_check);
+    stack_list = new LayerStackListWidget(&order, layerstack::snes_row_name, layerstack::kProfileSnes);
+    connect(stack_list, &LayerStackListWidget::changed, this, [this] { rerender(); });
+    side->addWidget(stack_list);
+
     info_label = new QLabel;
     info_label->setTextInteractionFlags(Qt::TextSelectableByMouse);
     info_label->setAlignment(Qt::AlignTop | Qt::AlignLeft);
@@ -223,7 +268,13 @@ void TilemapViewerWindow::applyEnabledState()
     for (auto *widget : { (QWidget *)bit_depth_combo, (QWidget *)map_size_combo,
                           (QWidget *)map_address_edit, (QWidget *)tile_size_combo,
                           (QWidget *)tile_address_edit })
-        widget->setEnabled(state.override_tilemap);
+        widget->setEnabled(state.override_tilemap && !stack);
+
+    // The stack draws every layer from the registers: no override or filter.
+    override_check->setEnabled(!stack);
+    low_check->setEnabled(!stack);
+    high_check->setEnabled(!stack);
+    stack_list->setEnabled(stack);
 }
 
 void TilemapViewerWindow::readOverrideFields()
@@ -266,13 +317,65 @@ void TilemapViewerWindow::seedAutomaticFields(const pv::TilemapInfo &info)
     tile_address_edit->setText(hex16(info.tile_address));
 }
 
+TilemapViewerWindow::StackInfo TilemapViewerWindow::renderStack(pv::Image &out, bool for_export)
+{
+    StackInfo s;
+    s.mode = state.custom_screen_mode ? (state.custom_mode & 7) : (PPU.BGMode & 7);
+
+    pv::Pixel palette[256];
+    pv::snapshot_palette(palette);
+    layerstack::SnesParams params;
+    params.mode = s.mode;
+    params.base_bg = state.bg;
+    params.palette = palette;
+    params.background = pv::tilemap_background_color(state.background, palette, for_export);
+    s.base = layerstack::render_snes(params, order, stack_canvas);
+    s.tile = (s.mode == 7 || !PPU.BG[s.base].BGSize) ? 8 : 16;
+    s.hofs = PPU.BG[s.base].HOffset & 0x3FF;
+    s.vofs = PPU.BG[s.base].VOffset & 0x3FF;
+
+    out.pixels = stack_canvas.pixels;
+    out.width = stack_canvas.width;
+    out.height = stack_canvas.height;
+    if (state.show_grid && !for_export)
+        draw_grid(out, s.tile);
+    return s;
+}
+
 void TilemapViewerWindow::rerender()
 {
     pv::TilemapInfo info;
-    runOnCore([&] { pv::render_tilemap(state, picture, &info); });
+    StackInfo stacked;
+    std::vector<int> hardware;
+    runOnCore([&] {
+        if (stack)
+        {
+            info = pv::resolve_tilemap(state);
+            stacked = renderStack(picture, false);
+        }
+        else
+            pv::render_tilemap(state, picture, &info);
+        hardware = layerstack::snes_hardware_rows(info.mode);
+    });
 
+    stack_list->sync(hardware, info.mode);
     canvas->setImage(picture);
     seedAutomaticFields(info);
+
+    if (stack)
+    {
+        if (stacked.mode == 7)
+            info_label->setText(tr("Layer stack  Mode 7\n%1x%2 px").arg(picture.width).arg(picture.height));
+        else
+            info_label->setText(tr("Layer stack  Mode %1\nBG%2 map  %3x%4 px\nScroll %5,%6")
+                                    .arg(stacked.mode)
+                                    .arg(stacked.base + 1)
+                                    .arg(picture.width)
+                                    .arg(picture.height)
+                                    .arg(stacked.hofs)
+                                    .arg(stacked.vofs));
+        return;
+    }
 
     if (!info.valid)
     {
@@ -308,6 +411,11 @@ void TilemapViewerWindow::exportTilemap()
     pv::Image exported;
     pv::TilemapViewerState without_grid = state;
     without_grid.show_grid = false;
-    runOnCore([&] { pv::render_tilemap(without_grid, exported, nullptr, true); });
+    runOnCore([&] {
+        if (stack)
+            renderStack(exported, true);
+        else
+            pv::render_tilemap(without_grid, exported, nullptr, true);
+    });
     exportImage(exported, QStringLiteral("tilemap.png"));
 }

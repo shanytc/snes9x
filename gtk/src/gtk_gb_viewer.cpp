@@ -5,8 +5,10 @@
 \*****************************************************************************/
 
 #include "gtk_ppu_viewer.h"
+#include "gtk_layer_stack_list.h"
 #include "gtk_s9x.h"
 #include "common/video/gb_ppu_viewer.hpp"
+#include "sgb/sgb.h"
 
 #include <memory>
 
@@ -88,6 +90,38 @@ void setup_info_label(Gtk::Label &label)
     label.set_xalign(0.0f);
     label.set_yalign(0.0f);
     label.set_selectable(true);
+}
+
+/* The Layer stack's overlays, as gb_ppu_viewer draws them on a single map:
+ * an 8-pixel grid and the 160x144 screen at SCX,SCY, wrapping. */
+void draw_map_grid(pv::Image &out)
+{
+    for (int y = 0; y < out.height; y++)
+        for (int x = 0; x < out.width; x++)
+            if (!(x & 7) || !(y & 7))
+                out.row(y)[x] = 0x80808080u;
+}
+
+void outline_screen(pv::Image &out, int scx, int scy)
+{
+    const pv::Pixel color = 0xFFFF3030u;
+    for (int i = 0; i < 160; i++)
+    {
+        const int x = (scx + i) & 255;
+        out.row(scy & 255)[x] = color;
+        out.row((scy + 143) & 255)[x] = color;
+    }
+    for (int i = 0; i < 144; i++)
+    {
+        const int y = (scy + i) & 255;
+        out.row(y)[scx & 255] = color;
+        out.row(y)[(scx + 159) & 255] = color;
+    }
+}
+
+const char *stack_row_name(int id, int)
+{
+    return layerstack::gb_row_name(id);
 }
 
 /* ---- GB Tile Viewer ------------------------------------------------------ */
@@ -259,11 +293,15 @@ class Snes9xGBTilemapViewer : public PPUViewerWindow
 
   private:
     void show_cell_info();
+    void render_stack(pv::Image &out, bool for_export);
     void export_map();
 
     gv::TilemapViewerState state;
     pv::Image picture;
     int cell_x = -1, cell_y = -1; // source pixel of the picked cell
+    bool stack = false; // Layer stack: BG, window and sprites in `order`
+    layerstack::Order order{ layerstack::kGbRowCount };
+    layerstack::Canvas stack_canvas;
 
     Gtk::Box outer{ Gtk::ORIENTATION_HORIZONTAL, 8 };
     Gtk::Box side{ Gtk::ORIENTATION_VERTICAL, 6 };
@@ -276,6 +314,8 @@ class Snes9xGBTilemapViewer : public PPUViewerWindow
     Gtk::CheckButton viewport_check{ _("Show viewport") };
     Gtk::ComboBoxText background_combo;
     Gtk::Label cell_info;
+    Gtk::CheckButton stack_check{ _("Layer stack (drag to reorder)") };
+    PPULayerStackList stack_list{ order, layerstack::gb_profile_system() };
     PPUImageArea canvas;
     Gtk::ScrolledWindow scroller;
     Gtk::Menu canvas_menu;
@@ -350,6 +390,17 @@ Snes9xGBTilemapViewer::Snes9xGBTilemapViewer()
     setup_info_label(cell_info);
     side.pack_start(cell_info, Gtk::PACK_SHRINK);
 
+    stack_check.signal_toggled().connect([this] {
+        stack = stack_check.get_active();
+        map_combo.set_sensitive(!stack);
+        stack_list.set_sensitive(stack);
+        refresh();
+    });
+    side.pack_start(stack_check, Gtk::PACK_SHRINK);
+    stack_list.signal_changed.connect([this] { refresh(); });
+    stack_list.set_sensitive(false);
+    side.pack_start(stack_list, Gtk::PACK_SHRINK);
+
     side.set_size_request(240, -1);
     outer.set_border_width(6);
     outer.pack_start(side, Gtk::PACK_SHRINK);
@@ -380,7 +431,11 @@ void Snes9xGBTilemapViewer::show_cell_info()
         cell_info.set_text("");
         return;
     }
-    const gv::TilemapCell cell = gv::tilemap_cell(state, cell_x, cell_y);
+    // The stack is always in BG map space.
+    gv::TilemapViewerState shown = state;
+    if (stack)
+        shown.map = gv::kMapBG;
+    const gv::TilemapCell cell = gv::tilemap_cell(shown, cell_x, cell_y);
     if (cell.cgb)
         cell_info.set_text(Glib::ustring::compose(
             _("Cell %1,%2  map %3\nTile %4  attr %5 (pal %6 bank %7)"), cell.x, cell.y,
@@ -391,9 +446,39 @@ void Snes9xGBTilemapViewer::show_cell_info()
                                                   hex(cell.map_address, 4), (int)cell.tile));
 }
 
+/* BG, window and sprites in the user's order, in BG map space. */
+void Snes9xGBTilemapViewer::render_stack(pv::Image &out, bool for_export)
+{
+    layerstack::GbParams params;
+    params.tile_data = state.tile_data;
+    params.key_color0 = state.background != gv::kMapBackgroundPalette;
+    params.background = pv::viewer_bg_color(
+        params.key_color0 ? state.background - 1 : pv::kViewerBgTransparent, for_export);
+    layerstack::render_gb(params, order, stack_canvas);
+
+    out.width = stack_canvas.width;
+    out.height = stack_canvas.height;
+    out.pixels.swap(stack_canvas.pixels);
+}
+
 void Snes9xGBTilemapViewer::refresh()
 {
-    gv::render_tilemap(state, picture);
+    stack_list.sync(layerstack::gb_hardware_rows(), stack_row_name, 0);
+    stack_list.set_profile_system(layerstack::gb_profile_system());
+    if (stack)
+    {
+        render_stack(picture, false);
+        if (state.show_grid)
+            draw_map_grid(picture);
+        if (state.show_viewport)
+        {
+            SgbPpuRegs r;
+            S9xSGBGetPpuRegs(&r);
+            outline_screen(picture, r.scx, r.scy);
+        }
+    }
+    else
+        gv::render_tilemap(state, picture);
     canvas.set_image(picture);
     show_cell_info();
 }
@@ -402,6 +487,12 @@ void Snes9xGBTilemapViewer::export_map()
 {
     // Grid and viewport are reading aids, not part of the map.
     pv::Image exported;
+    if (stack)
+    {
+        render_stack(exported, true);
+        export_image(exported, "gb_tilemap.png");
+        return;
+    }
     gv::TilemapViewerState plain = state;
     plain.show_grid = false;
     plain.show_viewport = false;
@@ -438,6 +529,9 @@ class Snes9xGBSpriteViewer : public PPUViewerWindow
     Gtk::SpinButton sprite_spin;
     Gtk::ComboBoxText background_combo;
     Gtk::Label sprite_info;
+    Gtk::CheckButton above_check{ _("Above BG") };
+    Gtk::CheckButton behind_check{ _("Behind BG") };
+    Gtk::CheckButton on_top_check{ _("Selected sprite on top") };
     PPUImageArea canvas;
     Gtk::ScrolledWindow scroller;
     Gtk::Menu canvas_menu;
@@ -486,6 +580,24 @@ Snes9xGBSpriteViewer::Snes9xGBSpriteViewer()
 
     setup_info_label(sprite_info);
     side.pack_start(sprite_info, Gtk::PACK_SHRINK);
+
+    above_check.set_active(state.show_above);
+    behind_check.set_active(state.show_behind);
+    on_top_check.set_active(state.selected_on_top);
+    auto on_filter_changed = [this] {
+        state.show_above = above_check.get_active();
+        state.show_behind = behind_check.get_active();
+        state.selected_on_top = on_top_check.get_active();
+        refresh();
+    };
+    above_check.signal_toggled().connect(on_filter_changed);
+    behind_check.signal_toggled().connect(on_filter_changed);
+    on_top_check.signal_toggled().connect(on_filter_changed);
+    auto filter_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+    filter_row->pack_start(above_check, Gtk::PACK_SHRINK);
+    filter_row->pack_start(behind_check, Gtk::PACK_SHRINK);
+    side.pack_start(*filter_row, Gtk::PACK_SHRINK);
+    side.pack_start(on_top_check, Gtk::PACK_SHRINK);
 
     side.set_size_request(240, -1);
     outer.set_border_width(6);

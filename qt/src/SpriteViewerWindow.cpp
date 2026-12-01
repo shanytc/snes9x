@@ -92,7 +92,7 @@ void SpriteViewerWindow::createWidgets()
     list->setUniformRowHeights(true);
     list->setContextMenuPolicy(Qt::CustomContextMenu);
     list->setHeaderLabels({ tr("#"), tr("Size"), tr("X"), tr("Y"), tr("Char"), tr("Pri"),
-                            tr("Pal"), tr("Flags") });
+                            tr("Pal"), tr("Flags"), tr("Order") });
     for (int i = 0; i < 128; i++)
     {
         auto item = new QTreeWidgetItem(list);
@@ -212,6 +212,24 @@ void SpriteViewerWindow::createWidgets()
     first_sprite_row->addStretch();
     side->addLayout(first_sprite_row);
 
+    auto priority_row = new QHBoxLayout;
+    priority_row->addWidget(new QLabel(tr("Priority:")));
+    for (int p = 0; p < 4; p++)
+    {
+        auto check = new QCheckBox(QString::number(p));
+        check->setChecked(true);
+        connect(check, &QCheckBox::toggled, this, [this, p](bool checked) {
+            if (checked)
+                priorities |= 1u << p;
+            else
+                priorities &= ~(1u << p);
+            drawScreen();
+        });
+        priority_row->addWidget(check);
+    }
+    priority_row->addStretch();
+    side->addLayout(priority_row);
+
     details_label = new QLabel;
     details_label->setAlignment(Qt::AlignTop | Qt::AlignLeft);
     details_label->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -258,6 +276,9 @@ void SpriteViewerWindow::updateList()
         item->setText(7, QStringLiteral("%1%2")
                              .arg(sprite.hflip ? QStringLiteral("H") : QStringLiteral("-"))
                              .arg(sprite.vflip ? QStringLiteral("V") : QStringLiteral("-")));
+        item->setText(8, draw_order[i] > 0   ? tr("front")
+                         : draw_order[i] < 0 ? tr("back")
+                                             : QString());
     }
     list->setUpdatesEnabled(true);
     updating_list = false;
@@ -267,7 +288,8 @@ void SpriteViewerWindow::drawScreen()
 {
     pv::Pixel color;
     runOnCore([&] {
-        pv::render_sprite_screen(oam, visible, background, show_outline, false, screen_picture);
+        pv::render_sprite_screen(oam, visible, background, show_outline, false, screen_picture,
+                                 priorities, draw_order);
         pv::Pixel palette[256];
         pv::snapshot_palette(palette);
         color = pv::sprite_background_color(background, palette);
@@ -338,6 +360,10 @@ void SpriteViewerWindow::showListMenu(const QPoint &global_position)
     auto only_action = menu.addAction(tr("Show Only Selected Objects"));
     auto all_action = menu.addAction(tr("Show All Objects"));
     menu.addSeparator();
+    auto front_action = menu.addAction(tr("Bring to Front"));
+    auto back_action = menu.addAction(tr("Send to Back"));
+    auto normal_action = menu.addAction(tr("Normal Draw Order"));
+    menu.addSeparator();
     auto export_action = menu.addAction(tr("Export Selected to PNG..."));
 
     QAction *chosen = menu.exec(global_position);
@@ -351,6 +377,16 @@ void SpriteViewerWindow::showListMenu(const QPoint &global_position)
     }
 
     const std::vector<int> indices = selectedSprites();
+
+    if (chosen == front_action || chosen == back_action || chosen == normal_action)
+    {
+        const int8_t order = chosen == front_action ? 1 : chosen == back_action ? -1 : 0;
+        for (int index : indices)
+            draw_order[index] = order;
+        updateList();
+        drawScreen();
+        return;
+    }
 
     updating_list = true;
     if (chosen == toggle_action)
@@ -425,7 +461,8 @@ void SpriteViewerWindow::exportScreen()
      * transparent rather than becoming the viewer's gray. */
     pv::Image exported;
     runOnCore([&] {
-        pv::render_sprite_screen(oam, visible, background, false, true, exported);
+        pv::render_sprite_screen(oam, visible, background, false, true, exported, priorities,
+                                 draw_order);
     });
     exportImage(exported, QStringLiteral("sprite_screen.png"));
 }

@@ -9356,10 +9356,6 @@ msgstr ""
 msgid "Load"
 msgstr ""
 
-#: win32/rsrc/snes9x.rc
-msgid "Profile:"
-msgstr ""
-
 #: win32/wlanguage.h
 msgid "Profiles"
 msgstr ""
@@ -9374,4 +9370,10 @@ msgstr ""
 
 #: gtk/src/snes9x.ui
 msgid "Profiles:"
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/rsrc/snes9x.rc
+msgid "Layer Stack Profile:"
 msgstr ""

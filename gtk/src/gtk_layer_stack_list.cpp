@@ -66,7 +66,9 @@ PPULayerStackList::PPULayerStackList(layerstack::Order &order, int profile_syste
             return;
         load_named(profile_combo.get_active_text().raw());
     });
-    profile_row.pack_start(*Gtk::manage(new Gtk::Label(_("Profile:"))), Gtk::PACK_SHRINK);
+    auto profile_label = Gtk::manage(new Gtk::Label(_("Layer Stack Profile:")));
+    profile_label->set_halign(Gtk::ALIGN_START);
+    pack_start(*profile_label, Gtk::PACK_SHRINK);
     profile_row.pack_start(profile_combo, Gtk::PACK_EXPAND_WIDGET);
     pack_start(profile_row, Gtk::PACK_SHRINK);
 

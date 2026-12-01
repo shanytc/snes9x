@@ -85,6 +85,7 @@ bool ParseHex(const TCHAR *text, uint32 *out);
 // caller's viewX/viewY offsets (in source pixels). `scale` is read each
 // mouse move to scale the mouse delta. `maxX`/`maxY` set the clamp upper
 // bounds (exclusive). All four pointers must outlive the control.
+// Scrollbars and the mouse wheel appear on any axis the zoomed source overflows.
 void InstallDragPan(HWND canvas,
                     int *viewX, int *viewY,
                     int *scale, int *maxX, int *maxY);

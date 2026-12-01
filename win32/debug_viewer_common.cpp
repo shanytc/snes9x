@@ -238,14 +238,125 @@ struct DragPanState {
     int *maxX;
     int *maxY;
     WNDPROC origProc;
+    int  barSrc[2], barVis[2], barPos[2];   // last values given to SB_HORZ / SB_VERT
+    bool syncing;
 };
+
+const int kScrollLine = 8;   // one tile, in source pixels
+
+int PanScale(const DragPanState *ps) {
+    return (ps->scale && *ps->scale > 0) ? *ps->scale : 1;
+}
+
+// Clamps the view to the source and shows a bar on each axis that doesn't fit.
+void SyncScrollBars(HWND hWnd, DragPanState *ps) {
+    if (ps->syncing) return;
+    ps->syncing = true;
+    int sc = PanScale(ps);
+    // A bar that appears shrinks the client, which can call for the other one.
+    for (int pass = 0; pass < 3; ++pass) {
+        RECT rc; GetClientRect(hWnd, &rc);
+        for (int bar = 0; bar < 2; ++bar) {
+            int *pos = bar == 0 ? ps->viewX : ps->viewY;
+            int *max = bar == 0 ? ps->maxX : ps->maxY;
+            int src = max && *max > 0 ? *max : 0;
+            int vis = (bar == 0 ? rc.right : rc.bottom) / sc;
+            if (vis < 1) vis = 1;
+            int top = src > vis ? src - vis : 0;
+            if (*pos > top) *pos = top;
+            if (*pos < 0) *pos = 0;
+            if (src == ps->barSrc[bar] && vis == ps->barVis[bar] && *pos == ps->barPos[bar])
+                continue;
+            ps->barSrc[bar] = src;
+            ps->barVis[bar] = vis;
+            ps->barPos[bar] = *pos;
+            SCROLLINFO si = { sizeof(si), SIF_RANGE | SIF_PAGE | SIF_POS };
+            si.nMin = 0;
+            si.nMax = src > 0 ? src - 1 : 0;
+            si.nPage = (UINT)vis;   // a page that covers the range hides the bar
+            si.nPos = *pos;
+            SetScrollInfo(hWnd, bar == 0 ? SB_HORZ : SB_VERT, &si, TRUE);
+        }
+        RECT after; GetClientRect(hWnd, &after);
+        if (after.right == rc.right && after.bottom == rc.bottom) break;
+    }
+    ps->syncing = false;
+}
+
+void ScrollViewTo(HWND hWnd, DragPanState *ps, int bar, int pos) {
+    int *view = bar == 0 ? ps->viewX : ps->viewY;
+    if (pos == *view) return;
+    *view = pos;
+    SyncScrollBars(hWnd, ps);   // clamps
+    InvalidateRect(hWnd, NULL, FALSE);
+}
 
 LRESULT CALLBACK DragPanWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     DragPanState *ps = (DragPanState *)GetWindowLongPtr(hWnd, GWLP_USERDATA);
     if (!ps) return DefWindowProc(hWnd, msg, wParam, lParam);
 
     switch (msg) {
-    case WM_LBUTTONDOWN:
+    // A SS_NOTIFY static answers HTCLIENT over its scrollbars and turns a
+    // press on them into STN_CLICKED, so the bars need the default handling.
+    case WM_NCHITTEST: {
+        LRESULT hit = DefWindowProc(hWnd, msg, wParam, lParam);
+        if (hit == HTHSCROLL || hit == HTVSCROLL) return hit;
+        break;
+    }
+    case WM_NCLBUTTONDOWN:
+    case WM_NCLBUTTONDBLCLK:
+        if (wParam == HTHSCROLL || wParam == HTVSCROLL)
+            return DefWindowProc(hWnd, msg, wParam, lParam);
+        break;
+    case WM_SYSCOMMAND:
+        if ((wParam & 0xFFF0) == SC_HSCROLL || (wParam & 0xFFF0) == SC_VSCROLL)
+            return DefWindowProc(hWnd, msg, wParam, lParam);
+        break;
+
+    case WM_PAINT:
+        // The viewers change zoom and source size on their own; catch up here.
+        SyncScrollBars(hWnd, ps);
+        break;
+
+    case WM_HSCROLL:
+    case WM_VSCROLL: {
+        int bar = msg == WM_HSCROLL ? 0 : 1;
+        SCROLLINFO si = { sizeof(si), SIF_ALL };
+        GetScrollInfo(hWnd, bar == 0 ? SB_HORZ : SB_VERT, &si);
+        int pos = bar == 0 ? *ps->viewX : *ps->viewY;
+        switch (LOWORD(wParam)) {
+        case SB_LINEUP:        pos -= kScrollLine; break;
+        case SB_LINEDOWN:      pos += kScrollLine; break;
+        case SB_PAGEUP:        pos -= (int)si.nPage; break;
+        case SB_PAGEDOWN:      pos += (int)si.nPage; break;
+        case SB_THUMBTRACK:
+        case SB_THUMBPOSITION: pos = si.nTrackPos; break;
+        case SB_TOP:           pos = 0; break;
+        case SB_BOTTOM:        pos = si.nMax; break;
+        default:               return 0;
+        }
+        ScrollViewTo(hWnd, ps, bar, pos);
+        return 0;
+    }
+
+    case WM_MOUSEWHEEL:
+    case WM_MOUSEHWHEEL: {
+        // Wheel scrolls down, Shift+wheel or tilt scrolls across.
+        int bar = (msg == WM_MOUSEHWHEEL || (GET_KEYSTATE_WPARAM(wParam) & MK_SHIFT)) ? 0 : 1;
+        if (ps->barSrc[bar] <= ps->barVis[bar]) break;   // nothing to scroll: the dialog's
+        int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+        if (msg == WM_MOUSEWHEEL) delta = -delta;   // wheel up scrolls back
+        int step = delta * 3 * kScrollLine / WHEEL_DELTA;
+        if (step == 0) step = delta > 0 ? 1 : -1;
+        ScrollViewTo(hWnd, ps, bar, (bar == 0 ? *ps->viewX : *ps->viewY) + step);
+        return 0;
+    }
+
+    case WM_LBUTTONDOWN: {
+        // Not from the corner square between the two scrollbars.
+        RECT rc; GetClientRect(hWnd, &rc);
+        POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+        if (!PtInRect(&rc, pt)) return 0;
         ps->dragging = true;
         ps->dragStartX = (short)LOWORD(lParam);
         ps->dragStartY = (short)HIWORD(lParam);
@@ -254,6 +365,7 @@ LRESULT CALLBACK DragPanWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
         SetCapture(hWnd);
         SetCursor(LoadCursor(NULL, IDC_SIZEALL));
         return 0;
+    }
 
     case WM_MOUSEMOVE:
         if (ps->dragging) {
@@ -312,6 +424,9 @@ void InstallDragPan(HWND canvas, int *viewX, int *viewY,
     ps->scale = scale;
     ps->maxX = maxX;
     ps->maxY = maxY;
+    for (int bar = 0; bar < 2; ++bar)
+        ps->barSrc[bar] = ps->barVis[bar] = ps->barPos[bar] = -1;
+    ps->syncing = false;
     ps->origProc = (WNDPROC)GetWindowLongPtr(canvas, GWLP_WNDPROC);
     SetWindowLongPtr(canvas, GWLP_USERDATA, (LONG_PTR)ps);
     SetWindowLongPtr(canvas, GWLP_WNDPROC, (LONG_PTR)DragPanWndProc);

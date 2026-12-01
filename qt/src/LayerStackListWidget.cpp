@@ -90,8 +90,8 @@ LayerStackListWidget::LayerStackListWidget(layerstack::Order *order_, NameFn nam
     buttons->addWidget(reset_button);
     layout->addLayout(buttons);
 
+    layout->addWidget(new QLabel(tr("Layer Stack Profile:")));
     auto profile_row = new QHBoxLayout;
-    profile_row->addWidget(new QLabel(tr("Profile:")));
     auto combo = new ProfileCombo;
     combo->setEditable(true);
     combo->setInsertPolicy(QComboBox::NoInsert);

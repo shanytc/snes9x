@@ -165,6 +165,10 @@ const TCHAR *S9xGetDirectoryT (enum s9x_getdirtype dirtype)
 		  rv = GUI.SatDir;
 		  break;
 
+	  case PROFILE_DIR:
+		  rv = GUI.ProfileDir;
+		  break;
+
 	  case ROMFILENAME_DIR: {
 			lstrcpy(filename, _tFromChar(Memory.ROMFilename.c_str()));
 			if(!filename[0])

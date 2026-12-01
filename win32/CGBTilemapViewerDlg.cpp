@@ -5,8 +5,10 @@
 #include <commctrl.h>
 #include <tchar.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "CGBTilemapViewerDlg.h"
+#include "CLayerStackList.h"
 #include "debug_viewer_common.h"
 #include "debug_viewer_export.h"
 #include "gb_viewer_common.h"
@@ -32,10 +34,24 @@ struct GBMVState {
     int  tileData;   // 0 = auto (LCDC), 1 = 0x8000, 2 = 0x8800
     int  selectedTile;
     int  viewX, viewY;
+    bool stack;      // Layer stack: BG, window and sprites in st->order
     HBITMAP tileBmp;
     uint32 *tileBits;
     int  curSrcW, curSrcH;
+
+    layerstack::Order order{layerstack::kGbRowCount};
+    layerstack::Canvas canvas;
+    LayerStackList stackList;
 };
+
+const char *GbRowName(int id, int) {
+    return layerstack::gb_row_name(id);
+}
+
+// The stack is always in BG map space.
+int MapShown(const GBMVState *st) {
+    return st->stack ? 0 : st->mapSel;
+}
 
 GBMVState *GetState(HWND hDlg) {
     return (GBMVState *)GetWindowLongPtr(hDlg, DWLP_USER);
@@ -64,6 +80,18 @@ void RedrawMap(HWND hDlg, bool forExport = false) {
     S9xSGBGetPpuRegs(&r);
     bool cgb = S9xSGBIsCgb();
 
+    st->stackList.Sync(layerstack::gb_hardware_rows(), GbRowName, 0);
+    st->stackList.SetProfileSystem(layerstack::gb_profile_system());
+    if (st->stack) {
+        layerstack::GbParams p;
+        p.tile_data = st->tileData;
+        p.key_color0 = st->bgType != 0;
+        p.background = ViewerBgBGRA(st->bgType != 0 ? st->bgType - 1 : VBG_TRANSPARENT, forExport);
+        layerstack::render_gb(p, st->order, st->canvas);
+        st->curSrcW = st->curSrcH = 256;
+        memcpy(st->tileBits, st->canvas.pixels.data(), 256 * 256 * sizeof(uint32));
+    }
+
     uint16 mapBase = (st->mapSel == 0)
         ? ((r.lcdc & 0x08) ? 0x1C00 : 0x1800)
         : ((r.lcdc & 0x40) ? 0x1C00 : 0x1800);
@@ -91,7 +119,9 @@ void RedrawMap(HWND hDlg, bool forExport = false) {
     st->curSrcW = 256;
     st->curSrcH = 256;
 
-    if (!vram) {
+    if (st->stack) {
+        // drawn above
+    } else if (!vram) {
         for (int i = 0; i < kSrcMax * kSrcMax; ++i) st->tileBits[i] = 0xFF000000u;
     } else {
         for (int ty = 0; ty < 32; ++ty) {
@@ -119,8 +149,8 @@ void RedrawMap(HWND hDlg, bool forExport = false) {
             for (int y = 0; y < 256; ++y) st->tileBits[y * kSrcMax + x] = line;
     }
 
-    if (st->showViewport && st->mapSel == 0) DrawViewport(st, r.scx, r.scy);
-    if (st->showViewport && st->mapSel == 1) DrawViewport(st, 0, 0);
+    if (st->showViewport && MapShown(st) == 0) DrawViewport(st, r.scx, r.scy);
+    if (st->showViewport && MapShown(st) == 1) DrawViewport(st, 0, 0);
 
     InvalidateRect(GetDlgItem(hDlg, IDC_GBMV_CANVAS), NULL, FALSE);
 }
@@ -131,7 +161,7 @@ void UpdateTileInfo(HWND hDlg, GBMVState *st) {
     const uint8 *vram = S9xSGBGetVRAM();
     SgbPpuRegs r; S9xSGBGetPpuRegs(&r);
     bool cgb = S9xSGBIsCgb();
-    uint16 mapBase = (st->mapSel == 0)
+    uint16 mapBase = (MapShown(st) == 0)
         ? ((r.lcdc & 0x08) ? 0x1C00 : 0x1800)
         : ((r.lcdc & 0x40) ? 0x1C00 : 0x1800);
     int tx = st->selectedTile % 32, ty = st->selectedTile / 32;
@@ -209,6 +239,19 @@ void PopulateBg(HWND hCombo) {
     SendMessage(hCombo, CB_SETCURSEL, 0, 0);
 }
 
+void ApplyControlEnableState(HWND hDlg, GBMVState *st) {
+    BOOL stack = st->stack ? TRUE : FALSE;
+    EnableWindow(GetDlgItem(hDlg, IDC_GBMV_MAP), !stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_GBMV_STACK_LIST),  stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_GBMV_STACK_UP),    stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_GBMV_STACK_DOWN),  stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_GBMV_STACK_RESET), stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_GBMV_PROFILE),        stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_GBMV_PROFILE_SAVE),   stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_GBMV_PROFILE_LOAD),   stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_GBMV_PROFILE_DELETE), stack);
+}
+
 void ExportToPng(HWND hDlg) {
     GBMVState *st = GetState(hDlg);
     if (!st || !st->tileBits) return;
@@ -260,6 +303,7 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         st->tileData = 0;
         st->selectedTile = -1;
         st->viewX = st->viewY = 0;
+        st->stack = false;
         st->tileBmp = CreateBGRADib(kSrcMax, kSrcMax, &st->tileBits);
         st->curSrcW = st->curSrcH = 256;
         SetWindowLongPtr(hDlg, DWLP_USER, (LONG_PTR)st);
@@ -270,6 +314,9 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         PopulateBg(GetDlgItem(hDlg, IDC_GBMV_BGCOLOR));
         CheckDlgButton(hDlg, IDC_GBMV_AUTOUPDATE, BST_CHECKED);
         CheckDlgButton(hDlg, IDC_GBMV_VIEWPORT, BST_CHECKED);
+        st->stackList.Attach(GetDlgItem(hDlg, IDC_GBMV_STACK_LIST), &st->order);
+        st->stackList.AttachProfiles(GetDlgItem(hDlg, IDC_GBMV_PROFILE), layerstack::gb_profile_system());
+        ApplyControlEnableState(hDlg, st);
 
         DebugViewers_Register(hDlg, &st->autoUpdate);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBMV_CANVAS),
@@ -284,8 +331,15 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         return TRUE;
 
     case WM_USER_VIEWER_REFRESH:
+    case WM_USER_LAYERSTACK_CHANGED:
         RedrawMap(hDlg);
         return TRUE;
+
+    case WM_NOTIFY: {
+        GBMVState *st = GetState(hDlg);
+        if (st && st->stackList.OnNotify((NMHDR *)lParam)) return TRUE;
+        break;
+    }
 
     case WM_CONTEXTMENU: {
         HWND hCanvas = GetDlgItem(hDlg, IDC_GBMV_CANVAS);
@@ -306,6 +360,9 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         GBMVState *st = GetState(hDlg);
         if (!st) break;
         WORD id = LOWORD(wParam), code = HIWORD(wParam);
+        // GB or GBC list for the game running now, even with Auto Update off.
+        if (id >= IDC_GBMV_PROFILE && id <= IDC_GBMV_PROFILE_DELETE)
+            st->stackList.SetProfileSystem(layerstack::gb_profile_system());
         switch (id) {
         case IDC_GBMV_ZOOM:
             if (code == CBN_SELCHANGE) {
@@ -339,6 +396,19 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
             st->showViewport = (IsDlgButtonChecked(hDlg, IDC_GBMV_VIEWPORT) == BST_CHECKED);
             RedrawMap(hDlg);
             return TRUE;
+        case IDC_GBMV_STACK:
+            st->stack = (IsDlgButtonChecked(hDlg, IDC_GBMV_STACK) == BST_CHECKED);
+            ApplyControlEnableState(hDlg, st);
+            RedrawMap(hDlg);
+            UpdateTileInfo(hDlg, st);
+            return TRUE;
+        case IDC_GBMV_STACK_UP:    st->stackList.Step(-1); return TRUE;
+        case IDC_GBMV_STACK_DOWN:  st->stackList.Step(+1); return TRUE;
+        case IDC_GBMV_STACK_RESET: st->stackList.Reset();  return TRUE;
+        case IDC_GBMV_PROFILE:        st->stackList.OnProfileCombo(code); return TRUE;
+        case IDC_GBMV_PROFILE_SAVE:   st->stackList.SaveProfile();   return TRUE;
+        case IDC_GBMV_PROFILE_LOAD:   st->stackList.LoadProfile();   return TRUE;
+        case IDC_GBMV_PROFILE_DELETE: st->stackList.DeleteProfile(); return TRUE;
         case IDC_GBMV_AUTOUPDATE:
             st->autoUpdate = (IsDlgButtonChecked(hDlg, IDC_GBMV_AUTOUPDATE) == BST_CHECKED);
             return TRUE;
@@ -370,6 +440,7 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         UninstallDragPan(GetDlgItem(hDlg, IDC_GBMV_CANVAS));
         DebugViewers_Unregister(hDlg);
         if (st) {
+            st->stackList.Detach();
             if (st->tileBmp) DeleteObject(st->tileBmp);
             delete st;
             SetWindowLongPtr(hDlg, DWLP_USER, 0);

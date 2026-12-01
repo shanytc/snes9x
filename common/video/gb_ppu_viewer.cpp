@@ -362,9 +362,22 @@ void render_sprites(const SpriteViewerState &state, Image &out, bool for_export)
     if (!vram || !oam)
         return;
 
+    const int s = std::clamp(state.selected, 0, kSpriteCount - 1);
+
     // Back to front, so lower OAM indices end up on top as on hardware.
-    for (int i = kSpriteCount - 1; i >= 0; i--)
+    for (int n = kSpriteCount - 1; n >= -1; n--)
     {
+        int i = n;
+        if (state.selected_on_top && i == s)
+            continue;
+        if (i < 0)
+        {
+            if (!state.selected_on_top)
+                break;
+            i = s; // last, over everything
+        }
+        if (!((oam[i * 4 + 3] & 0x80) ? state.show_behind : state.show_above))
+            continue;
         const int y = oam[i * 4 + 0];
         const int x = oam[i * 4 + 1];
         const int number = oam[i * 4 + 2];
@@ -384,7 +397,6 @@ void render_sprites(const SpriteViewerState &state, Image &out, bool for_export)
         }
     }
 
-    const int s = std::clamp(state.selected, 0, kSpriteCount - 1);
     outline(out, oam[s * 4 + 1], oam[s * 4 + 0], 8, height, 0xFFFFFF00u);
 }
 

@@ -1,6 +1,7 @@
 #include "GBViewerWindows.hpp"
 #include "EmuApplication.hpp"
 #include "EmuMainWindow.hpp"
+#include "LayerStackListWidget.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -14,11 +15,44 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+#include "sgb/sgb.h"
+
 namespace gv = gbviewer;
 namespace pv = ppuviewer;
 
 namespace
 {
+
+const char *gb_row_name(int id, int)
+{
+    return layerstack::gb_row_name(id);
+}
+
+/* The Layer stack's overlays, as gbviewer::render_tilemap draws them. */
+void draw_map_grid(pv::Image &out)
+{
+    for (int y = 0; y < out.height; y++)
+        for (int x = 0; x < out.width; x++)
+            if (!(x & 7) || !(y & 7))
+                out.row(y)[x] = 0x80808080u;
+}
+
+void outline_viewport(pv::Image &out, int scx, int scy)
+{
+    const pv::Pixel color = 0xFFFF3030u;
+    for (int i = 0; i < 160; i++)
+    {
+        const int x = (scx + i) & 255;
+        out.row(scy & 255)[x] = color;
+        out.row((scy + 143) & 255)[x] = color;
+    }
+    for (int i = 0; i < 144; i++)
+    {
+        const int y = (scy + i) & 255;
+        out.row(y)[scx & 255] = color;
+        out.row(y)[(scx + 159) & 255] = color;
+    }
+}
 
 QString hex(uint32_t value, int digits)
 {
@@ -230,7 +264,7 @@ GBTilemapViewerWindow::GBTilemapViewerWindow(EmuMainWindow *parent, EmuApplicati
     int row = 0;
 
     form->addWidget(new QLabel(tr("Map:")), row, 0);
-    auto map_combo = new QComboBox;
+    map_combo = new QComboBox;
     for (int i = 0; i < gv::kMapCount; i++)
         map_combo->addItem(tr(gv::map_name(i)));
     connect(map_combo, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -268,17 +302,31 @@ GBTilemapViewerWindow::GBTilemapViewerWindow(EmuMainWindow *parent, EmuApplicati
     form->addWidget(background_combo, row++, 1);
     side->addLayout(form);
 
+    // BG, window and sprites at once, front to back in an order the user rearranges.
+    auto stack_check = new QCheckBox(tr("Layer stack (drag to reorder)"));
+    connect(stack_check, &QCheckBox::toggled, this, [this](bool checked) {
+        stack = checked;
+        map_combo->setEnabled(!stack);
+        stack_list->setEnabled(stack);
+        refresh();
+    });
+    side->addWidget(stack_check);
+    stack_list = new LayerStackListWidget(&order, gb_row_name, layerstack::kProfileGb);
+    stack_list->setEnabled(false);
+    connect(stack_list, &LayerStackListWidget::changed, this, [this] { refresh(); });
+    side->addWidget(stack_list);
+
     cell_info = addInfoLabel(side);
 
     connect(canvas, &PPUImageView::clicked, this, [this](int x, int y) {
         cell_x = x;
         cell_y = y;
         gv::TilemapCell cell;
-        runOnCore([&] { cell = gv::tilemap_cell(state, cell_x, cell_y); });
+        runOnCore([&] { cell = gv::tilemap_cell(shownState(), cell_x, cell_y); });
         showCellInfo(cell);
     });
 
-    resize(800, 600);
+    resize(800, 640);
     refresh();
 }
 
@@ -306,14 +354,64 @@ void GBTilemapViewerWindow::showCellInfo(const gv::TilemapCell &cell)
                                .arg((int)cell.tile));
 }
 
+gv::TilemapViewerState GBTilemapViewerWindow::shownState() const
+{
+    gv::TilemapViewerState shown = state;
+    if (stack)
+        shown.map = gv::kMapBG;
+    return shown;
+}
+
+void GBTilemapViewerWindow::renderMap(pv::Image &out, bool for_export, bool overlays)
+{
+    if (!stack)
+    {
+        gv::TilemapViewerState plain = state;
+        if (!overlays)
+        {
+            plain.show_grid = false;
+            plain.show_viewport = false;
+        }
+        gv::render_tilemap(plain, out, for_export);
+        return;
+    }
+
+    layerstack::GbParams params;
+    params.tile_data = state.tile_data;
+    params.key_color0 = state.background != gv::kMapBackgroundPalette;
+    params.background = pv::viewer_bg_color(
+        params.key_color0 ? state.background - 1 : pv::kViewerBgTransparent, for_export);
+    layerstack::render_gb(params, order, stack_canvas);
+    out.pixels = stack_canvas.pixels;
+    out.width = stack_canvas.width;
+    out.height = stack_canvas.height;
+
+    if (!overlays)
+        return;
+    if (state.show_grid)
+        draw_map_grid(out);
+    if (state.show_viewport)
+    {
+        SgbPpuRegs r;
+        S9xSGBGetPpuRegs(&r);
+        outline_viewport(out, r.scx, r.scy);
+    }
+}
+
 void GBTilemapViewerWindow::refresh()
 {
     gv::TilemapCell cell;
+    std::vector<int> hardware;
+    int profile_system = layerstack::kProfileGb;
     runOnCore([&] {
-        gv::render_tilemap(state, picture);
+        renderMap(picture, false, true);
+        hardware = layerstack::gb_hardware_rows();
+        profile_system = layerstack::gb_profile_system();
         if (cell_x >= 0)
-            cell = gv::tilemap_cell(state, cell_x, cell_y);
+            cell = gv::tilemap_cell(shownState(), cell_x, cell_y);
     });
+    stack_list->sync(hardware, 0);
+    stack_list->setProfileSystem(profile_system);
     canvas->setImage(picture);
     showCellInfo(cell);
 }
@@ -322,10 +420,7 @@ void GBTilemapViewerWindow::exportMap()
 {
     // Grid and viewport are reading aids, not part of the map.
     pv::Image exported;
-    gv::TilemapViewerState plain = state;
-    plain.show_grid = false;
-    plain.show_viewport = false;
-    runOnCore([&] { gv::render_tilemap(plain, exported, true); });
+    runOnCore([&] { renderMap(exported, true, false); });
     exportImage(exported, QStringLiteral("gb_tilemap.png"));
 }
 
@@ -368,6 +463,30 @@ GBSpriteViewerWindow::GBSpriteViewerWindow(EmuMainWindow *parent, EmuApplication
         refresh();
     });
     form->addWidget(background_combo, row++, 1);
+
+    // OAM flag bit 7 picks which side of the BG's colours 1-3 a sprite is on.
+    auto above_check = new QCheckBox(tr("Above BG"));
+    above_check->setChecked(state.show_above);
+    connect(above_check, &QCheckBox::toggled, this, [this](bool checked) {
+        state.show_above = checked;
+        refresh();
+    });
+    form->addWidget(above_check, row, 0);
+    auto behind_check = new QCheckBox(tr("Behind BG"));
+    behind_check->setChecked(state.show_behind);
+    connect(behind_check, &QCheckBox::toggled, this, [this](bool checked) {
+        state.show_behind = checked;
+        refresh();
+    });
+    form->addWidget(behind_check, row++, 1);
+
+    auto on_top_check = new QCheckBox(tr("Selected sprite on top"));
+    on_top_check->setChecked(state.selected_on_top);
+    connect(on_top_check, &QCheckBox::toggled, this, [this](bool checked) {
+        state.selected_on_top = checked;
+        refresh();
+    });
+    form->addWidget(on_top_check, row++, 0, 1, 2);
     side->addLayout(form);
 
     sprite_info = addInfoLabel(side);

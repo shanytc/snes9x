@@ -322,6 +322,8 @@ list(APPEND SOURCES
     src/gtk_audio_waveform.h
     src/gtk_ppu_viewer.cpp
     src/gtk_ppu_viewer.h
+    src/gtk_layer_stack_list.cpp
+    src/gtk_layer_stack_list.h
     src/gtk_tile_viewer.cpp
     src/gtk_tilemap_viewer.cpp
     src/gtk_sprite_viewer.cpp
@@ -343,6 +345,8 @@ list(APPEND SOURCES
     ../common/video/ppu_viewer.hpp
     ../common/video/gb_ppu_viewer.cpp
     ../common/video/gb_ppu_viewer.hpp
+    ../common/video/layer_stack.cpp
+    ../common/video/layer_stack.hpp
     ../common/recording/avi_writer.cpp
     ../common/recording/avi_writer.hpp
     ../common/recording/avi_recorder.cpp

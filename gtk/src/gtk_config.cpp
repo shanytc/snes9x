@@ -152,6 +152,7 @@ int Snes9xConfig::load_defaults()
     export_directory.clear();
     savestate_directory.clear();
     cheat_directory.clear();
+    profile_directory.clear();
     patch_directory.clear();
     bios_directory = "Bios";
     screensaver_needs_reset = false;
@@ -410,6 +411,7 @@ int Snes9xConfig::save_config_file()
     outstring("SRAMDirectory", sram_directory, "Where in-game battery saves (.srm) are stored");
     outstring("SaveStateDirectory", savestate_directory, "Where save states are stored");
     outstring("CheatDirectory", cheat_directory, "Where cheat files (.cht) are stored");
+    outstring("ProfileDirectory", profile_directory, "Where saved profiles (e.g. tilemap viewer layer stacks) are kept; empty uses a profiles folder in the config folder");
     outstring("PatchDirectory", patch_directory, "Where ROM patches (IPS/UPS/BPS) are looked for");
     outstring("ExportDirectory", export_directory, "Where exported files (e.g. SPC dumps) are written");
     outstring("BIOSDirectory", bios_directory, "Where the BIOS Manager's file picker starts");
@@ -712,6 +714,7 @@ int Snes9xConfig::load_config_file()
     instr("SRAMDirectory", sram_directory);
     instr("SaveStateDirectory", savestate_directory);
     instr("CheatDirectory", cheat_directory);
+    instr("ProfileDirectory", profile_directory);
     instr("PatchDirectory", patch_directory);
     instr("ExportDirectory", export_directory);
     instr("BIOSDirectory", bios_directory);

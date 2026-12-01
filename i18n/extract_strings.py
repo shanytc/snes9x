@@ -64,6 +64,8 @@ TABLES = [
      r'\bconst char \*(?:source_name|bit_depth_name|tile_layout_name|viewer_bg_name|tilemap_background_name)'
      r'\s*\([^)]*\)\s*\{.*?\n\}', C_STR),
     ("q", "lua/lua_examples.cpp", None, r'^\s*\{\s*' + C_STR + r',\s*' + C_STR + r',\s*"[^"]*\.lua"'),
+    ("wqg", "common/video/layer_stack.cpp",
+     r'\bconst char \*(?:snes_row_name|gb_row_name)\s*\([^)]*\)\s*\{.*?\n\}', C_STR),
 ]
 
 # Variable call sites whose strings TABLES, wlanguage.h or a marker (N_,
@@ -72,12 +74,15 @@ TABLES = [
 DYNAMIC_OK = {
     "win32/wlua.cpp": {"scopes", "label", "labels", "panels", "column", "field_labels"},
     "win32/wsnes9x.cpp": {"m", "kBiosChipModes", "Utf8ToWide", "item"},
+    "win32/CLayerStackList.cpp": {"text"},
     "qt/src/BiosManagerDialog.cpp": {"const", "text", "m", "S9xGetBiosFamily", "S9xBiosGroupName", "n", "note"},
     "qt/src/EmuPoTranslator.cpp": {"const"},
     "qt/src/EmuPoTranslator.hpp": {"const"},
     "qt/src/EmuMainWindow.cpp": {"sfcbox_keyswitch_names", "game_only", "display_names", "S9xGBBootPolicyName",
                                  "toggle", "gb_layer_labels"},
     "qt/src/GBViewerWindows.cpp": {"gv", "pv"},
+    "qt/src/LayerStackListWidget.cpp": {"name"},
+    "gtk/src/gtk_layer_stack_list.cpp": {"text"},
     "qt/src/LuaScriptWindow.cpp": {"example", "labels", "scopes"},
     "qt/src/SpriteViewerWindow.cpp": {"rate", "name"},
     "qt/src/TileViewerWindow.cpp": {"pv", "base_labels"},

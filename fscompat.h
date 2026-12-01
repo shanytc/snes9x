@@ -24,6 +24,7 @@ enum s9x_getdirtype
 	BIOS_DIR,
 	LOG_DIR,
 	SAT_DIR,
+	PROFILE_DIR,	// saved profiles (tilemap viewer layer stacks, ...)
 	LAST_DIR
 };
 

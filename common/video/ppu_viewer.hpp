@@ -174,6 +174,8 @@ struct TilemapViewerState
     int bg = 0; // 0..3
     bool show_grid = false;
     int background = kTilemapBackdrop; // the fill the map is drawn over
+    bool show_low = true;  // tiles with the priority bit clear
+    bool show_high = true; // and set; Mode 7 has no such bit
 
     /* Draw a layer as some other screen mode would, rather than the one the
      * game has set. */
@@ -266,10 +268,13 @@ void render_sprite(const OAMSnapshot &oam, int index, Image &out,
 
 /* All enabled objects where they sit, back to front in the PPU's priority
  * rotation. `outline` draws the visible screen's border in yellow; the PNG
- * export leaves it off. */
+ * export leaves it off. `priorities` has a bit per OBJ priority to draw;
+ * `draw_order` (optional, per object) puts +1 objects in front of the rest
+ * and -1 behind them. */
 void render_sprite_screen(const OAMSnapshot &oam, const bool visible[128],
                           int background, bool outline, bool transparent,
-                          Image &out);
+                          Image &out, unsigned priorities = 0x0F,
+                          const int8_t *draw_order = nullptr);
 
 /* ---- Text ---------------------------------------------------------------- */
 

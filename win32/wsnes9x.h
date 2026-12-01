@@ -397,6 +397,9 @@ struct sGUI {
 
 	// The same cap for Game Boy carts (GB, GBC, and under the SGB BIOS).
 	unsigned int FastForwardSpeedGB;
+
+	// Saved profiles (tilemap viewer layer stacks, ...); PROFILE_DIR.
+	TCHAR ProfileDir [_MAX_PATH];
 };
 
 // The fast-forward cap for the loaded system: SNES or Game Boy.

@@ -503,6 +503,7 @@ bool EmuConfig::setDefaults(int section)
         patch_folder = {};
         export_folder = {};
         bios_folder = "Bios";
+        profile_folder = {};
 
         sram_location = eROMDirectory;
         state_location = eROMDirectory;
@@ -510,6 +511,7 @@ bool EmuConfig::setDefaults(int section)
         patch_location = eROMDirectory;
         export_location = eROMDirectory;
         bios_location = eCustomDirectory;
+        profile_location = eConfigDirectory; // not per game
 
         sram_save_interval = 0;
     }
@@ -946,6 +948,7 @@ void EmuConfig::config(const std::string &filename, bool write)
     Enum("PatchLocation", patch_location, { "ROMDirectory", "ConfigDirectory", "Custom" }, "Where ROM patches are looked for: ROMDirectory, ConfigDirectory, or Custom");
     Enum("ExportLocation", export_location, { "ROMDirectory", "ConfigDirectory", "Custom" }, "Where exported files go: ROMDirectory, ConfigDirectory, or Custom");
     Enum("BIOSLocation", bios_location, { "ROMDirectory", "ConfigDirectory", "Custom" }, "Where BIOS images are looked for: ROMDirectory, ConfigDirectory, or Custom");
+    Enum("ProfileLocation", profile_location, { "ROMDirectory", "ConfigDirectory", "Custom" }, "Where saved profiles (layer stack orders) go: ROMDirectory, ConfigDirectory, or Custom");
 
     String("SRAMFolder", sram_folder, "Custom folder for battery saves (used when SRAMLocation is Custom)");
     String("StateFolder", state_folder, "Custom folder for save states (used when StateLocation is Custom)");
@@ -953,6 +956,7 @@ void EmuConfig::config(const std::string &filename, bool write)
     String("PatchFolder", patch_folder, "Custom folder for ROM patches (used when PatchLocation is Custom)");
     String("ExportFolder", export_folder, "Custom folder for exported files (used when ExportLocation is Custom)");
     String("BIOSFolder", bios_folder, "Custom folder for BIOS images (used when BIOSLocation is Custom)");
+    String("ProfileFolder", profile_folder, "Custom folder for saved profiles (used when ProfileLocation is Custom)");
 
     Int("SRAMSaveInterval", sram_save_interval, "Auto-write the battery save this many seconds after the game changes it (0 = only on exit/reset)");
     EndSection();

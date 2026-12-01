@@ -53,6 +53,7 @@ struct SpriteColumns : public Gtk::TreeModel::ColumnRecord
     Gtk::TreeModelColumn<int> priority;
     Gtk::TreeModelColumn<int> palette;
     Gtk::TreeModelColumn<Glib::ustring> flags;
+    Gtk::TreeModelColumn<Glib::ustring> order;
 
     SpriteColumns()
     {
@@ -65,6 +66,7 @@ struct SpriteColumns : public Gtk::TreeModel::ColumnRecord
         add(priority);
         add(palette);
         add(flags);
+        add(order);
     }
 };
 
@@ -86,6 +88,7 @@ class Snes9xSpriteViewer : public PPUViewerWindow
     std::vector<int> selected_sprites() const;
     bool on_list_button_press(GdkEventButton *event);
     void apply_visibility_to_list();
+    void set_draw_order(int8_t value);
     void export_selected();
     void export_screen();
     void export_preview();
@@ -94,6 +97,8 @@ class Snes9xSpriteViewer : public PPUViewerWindow
     pv::Image screen_picture;
     pv::Image preview_picture;
     bool visible[128] = {};
+    unsigned priorities = 0x0F; // a bit per OBJ priority drawn in the Screen view
+    int8_t draw_order[128] = {}; // +1 brought to front, -1 sent to back
     int selected = 0;
     int background = pv::kBackgroundTransparent;
     bool show_outline = true;
@@ -119,6 +124,7 @@ class Snes9xSpriteViewer : public PPUViewerWindow
     Gtk::CheckButton outline_check{ _("Show Screen Outline") };
     Gtk::ComboBoxText background_combo;
     Gtk::Label first_sprite_label;
+    Gtk::CheckButton priority_checks[4];
     Gtk::Label details_label;
     Gtk::Menu list_menu;
     Gtk::Menu image_menu;
@@ -175,6 +181,7 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
     list.append_column(_("Pri"), columns.priority);
     list.append_column(_("Pal"), columns.palette);
     list.append_column(_("Flags"), columns.flags);
+    list.append_column(_("Order"), columns.order);
 
     list.get_selection()->set_mode(Gtk::SELECTION_MULTIPLE);
     list.get_selection()->signal_changed().connect([this] {
@@ -281,6 +288,23 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
     first_sprite_row->pack_start(first_sprite_label, Gtk::PACK_SHRINK);
     side.pack_start(*first_sprite_row, Gtk::PACK_SHRINK);
 
+    auto priority_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+    priority_row->pack_start(*Gtk::manage(new Gtk::Label(_("Priority:"))), Gtk::PACK_SHRINK);
+    for (int i = 0; i < 4; i++)
+    {
+        priority_checks[i].set_label(std::to_string(i));
+        priority_checks[i].set_active(true);
+        priority_checks[i].signal_toggled().connect([this] {
+            priorities = 0;
+            for (int p = 0; p < 4; p++)
+                if (priority_checks[p].get_active())
+                    priorities |= 1u << p;
+            draw_screen();
+        });
+        priority_row->pack_start(priority_checks[i], Gtk::PACK_SHRINK);
+    }
+    side.pack_start(*priority_row, Gtk::PACK_SHRINK);
+
     details_label.set_xalign(0.0f);
     details_label.set_yalign(0.0f);
     details_label.set_selectable(true);
@@ -319,6 +343,10 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
         apply_visibility_to_list();
         draw_screen();
     });
+    list_menu.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+    add_item(list_menu, _("Bring to Front"), [this] { set_draw_order(1); });
+    add_item(list_menu, _("Send to Back"), [this] { set_draw_order(-1); });
+    add_item(list_menu, _("Normal Draw Order"), [this] { set_draw_order(0); });
     list_menu.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
     add_item(list_menu, _("Export Selected to PNG..."), [this] { export_selected(); });
     list_menu.attach_to_widget(*this);
@@ -373,6 +401,7 @@ void Snes9xSpriteViewer::update_list()
         row[columns.priority] = (int)sprite.priority;
         row[columns.palette] = (int)sprite.palette;
         row[columns.flags] = flags_text(sprite);
+        row[columns.order] = draw_order[i] > 0 ? _("front") : draw_order[i] < 0 ? _("back") : "";
         i++;
     }
     updating_list = false;
@@ -387,9 +416,19 @@ void Snes9xSpriteViewer::apply_visibility_to_list()
     updating_list = false;
 }
 
+/* The selected objects drawn over (+1) or under (-1) the rest of the Screen view. */
+void Snes9xSpriteViewer::set_draw_order(int8_t value)
+{
+    for (int index : selected_sprites())
+        draw_order[index] = value;
+    update_list();
+    draw_screen();
+}
+
 void Snes9xSpriteViewer::draw_screen()
 {
-    pv::render_sprite_screen(oam, visible, background, show_outline, false, screen_picture);
+    pv::render_sprite_screen(oam, visible, background, show_outline, false, screen_picture,
+                             priorities, draw_order);
 
     pv::Pixel palette[256];
     pv::snapshot_palette(palette);
@@ -514,7 +553,8 @@ void Snes9xSpriteViewer::export_screen()
     /* No screen outline in the file, and a transparent background stays
      * transparent rather than becoming the viewer's gray. */
     pv::Image exported;
-    pv::render_sprite_screen(oam, visible, background, false, true, exported);
+    pv::render_sprite_screen(oam, visible, background, false, true, exported, priorities,
+                             draw_order);
     export_image(exported, "sprite_screen.png");
 }
 

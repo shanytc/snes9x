@@ -492,6 +492,12 @@
     <ClInclude Include="CTilemapViewerDlg.h">
       <Filter>GUI</Filter>
     </ClInclude>
+    <ClInclude Include="CLayerStackList.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
+    <ClInclude Include="..\common\video\layer_stack.hpp">
+      <Filter>GUI</Filter>
+    </ClInclude>
     <ClInclude Include="CSpriteViewerDlg.h">
       <Filter>GUI</Filter>
     </ClInclude>
@@ -1092,6 +1098,12 @@
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="CTilemapViewerDlg.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="CLayerStackList.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="..\common\video\layer_stack.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="CSpriteViewerDlg.cpp">

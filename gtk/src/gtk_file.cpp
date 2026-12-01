@@ -68,6 +68,12 @@ std::string S9xGetDirectory(enum s9x_getdirtype dirtype)
         dirname = gui_config->cheat_directory;
         break;
 
+    case PROFILE_DIR: // not per game, so empty means the config folder's
+        dirname = gui_config->profile_directory;
+        if (dirname.empty())
+            dirname = get_config_dir() + "/profiles";
+        break;
+
     case SRAM_DIR:
         dirname = gui_config->sram_directory;
         break;

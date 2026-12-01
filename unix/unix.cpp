@@ -91,7 +91,7 @@ static const char	*s9x_base_dir        = NULL,
 
 static char		default_dir[PATH_MAX + 1];
 
-static const char	dirNames[13][32] =
+static const char	dirNames[LAST_DIR][32] =
 {
 	"",				// DEFAULT_DIR
 	"",				// HOME_DIR
@@ -105,7 +105,8 @@ static const char	dirNames[13][32] =
 	"patch",		// PATCH_DIR
 	"bios",			// BIOS_DIR
 	"log",			// LOG_DIR
-	""
+	"",				// SAT_DIR
+	"profile"		// PROFILE_DIR
 };
 
 struct SUnixSettings

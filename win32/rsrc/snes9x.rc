@@ -680,9 +680,9 @@ BEGIN
     CONTROL         "",IDC_HOTKEY18,"InputCustomHot",WS_TABSTOP,281,164,60,12
 
     // Game Boy tab only: how far a tilt key tilts the console (slot 16, under the link keys).
-    RTEXT           "Tilt Sensitivity:",IDC_LABEL_GB_TILT_SENS,205,151,72,14,SS_CENTERIMAGE
-    CONTROL         "",IDC_GB_TILT_SENS,"msctls_trackbar32",TBS_AUTOTICKS | WS_TABSTOP,279,150,94,16
-    LTEXT           "",IDC_GB_TILT_SENS_TEXT,375,151,26,14,SS_CENTERIMAGE
+    RTEXT           "Tilt Sensitivity:",IDC_LABEL_GB_TILT_SENS,210,151,80,14,SS_CENTERIMAGE
+    CONTROL         "",IDC_GB_TILT_SENS,"msctls_trackbar32",TBS_AUTOTICKS | WS_TABSTOP,292,150,84,16
+    LTEXT           "",IDC_GB_TILT_SENS_TEXT,378,151,24,14,SS_CENTERIMAGE
 
     // States tab content — same y range as the IDC_HOTKEY slots (overlap is OK,
     // set_hotkeyinfo hides one set / shows the other; InputCustomHot's own DrawEdge

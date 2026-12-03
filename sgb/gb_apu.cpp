@@ -1373,6 +1373,12 @@ void ApuStep(Apu &a, int32_t tcycles)
 			{
 				int32_t l, r, chlv[4];
 				Mix(a, l, r, g_wave_capture ? chlv : nullptr);
+				// Raw mixer activity, for tests that ask "is anything sounding?".
+				if (l != a.raw_prev_l || r != a.raw_prev_r)
+				{
+					++a.raw_changes;
+					a.raw_prev_l = l; a.raw_prev_r = r;
+				}
 				a.sample_accum_l += l * chunk;
 				a.sample_accum_r += r * chunk;
 				if (g_wave_capture)

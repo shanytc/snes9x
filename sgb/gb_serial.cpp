@@ -30,6 +30,7 @@
 #include "gb_joypad.h"
 #include "gb_cpu.h"
 #include "gb_timer.h"
+#include "gb_knob.h"
 
 #include <cstdio>
 #include <cstring>
@@ -560,9 +561,16 @@ void SerialPcHook(uint16_t pc, uint8_t, const CpuState &st)
 	}
 }
 
-inline int32_t BitPeriod(const Serial &s, uint8_t sc)
+// SC bit 1 picks the fast clock in CGB mode only: a DMG game on a Game Boy
+// Color (compatibility mode) shifts at the normal rate whatever it writes.
+inline bool FastClock(const Serial &s, const Memory &mem, uint8_t sc)
 {
-	return (s.cgb && (sc & 0x02)) ? kBitPeriodFast : kBitPeriodNormal;
+	return s.cgb && (sc & 0x02) && !(mem.ppu && mem.ppu->dmg_compat);
+}
+
+inline int32_t BitPeriod(const Serial &s, const Memory &mem, uint8_t sc)
+{
+	return FastClock(s, mem, sc) ? kBitPeriodFast : kBitPeriodNormal;
 }
 
 // The internal clock runs off DIV: the first bit lands on its next falling
@@ -808,7 +816,7 @@ void HubApplyRemoteReply(int ch, uint32_t seq, uint8_t data, bool supplied)
 void CompleteActive(Serial &s, Memory &mem)
 {
 	s.so_bit           = (mem.serial_data & 0x01) != 0;
-	if (s.cgb && (mem.serial_control & 0x02)) s.burst = kBurstWindow;
+	if (FastClock(s, mem, mem.serial_control)) s.burst = kBurstWindow;
 	mem.serial_data    = s.peer_valid ? s.peer_data : 0xFF;
 	mem.serial_control = static_cast<uint8_t>(mem.serial_control & 0x7F);
 	mem.if_            = static_cast<uint8_t>(mem.if_ | IRQ_SERIAL);
@@ -911,7 +919,7 @@ void ScannerStep(Serial &s, Memory &mem, int32_t tcycles, int32_t real)
 void CompletePassive(Serial &s, Memory &mem, uint8_t data)
 {
 	s.so_bit           = (mem.serial_data & 0x01) != 0;
-	if (s.cgb && (mem.serial_control & 0x02)) s.burst = kBurstWindow;
+	if (FastClock(s, mem, mem.serial_control)) s.burst = kBurstWindow;
 	mem.serial_data    = data;
 	mem.serial_control = static_cast<uint8_t>(mem.serial_control & 0x7F);
 	mem.if_            = static_cast<uint8_t>(mem.if_ | IRQ_SERIAL);
@@ -2091,7 +2099,7 @@ void SerialAfterStateLoad(Serial &s, Memory &mem)
 		// replaying the byte would duplicate it.
 		s.active     = true;
 		s.bits_left  = 8;
-		s.bit_period = BitPeriod(s, mem.serial_control);
+		s.bit_period = BitPeriod(s, mem, mem.serial_control);
 		s.bit_timer  = s.bit_period;
 		// The scanner's answer to that byte came back with the state.
 		if (ScannerOnPort(s))
@@ -2106,9 +2114,11 @@ void SerialAfterStateLoad(Serial &s, Memory &mem)
 
 uint8_t SerialReadSC(const Serial &s, const Memory &mem)
 {
-	// Unused bits read back as 1. Bit 1 is only a real bit on CGB, so on
-	// DMG it joins the open-bit mask.
-	const uint8_t used = s.cgb ? 0x83 : 0x81;
+	// Unused bits read back as 1. Bit 1 is only a real bit in CGB mode, so
+	// on DMG and in DMG compatibility mode it joins the open-bit mask.
+	static const int scf = AcidKnob("ACID_SCFAST", 0);
+	const bool fast_bit = scf && s.cgb && !(mem.ppu && mem.ppu->dmg_compat);
+	const uint8_t used = fast_bit ? 0x83 : 0x81;
 	return static_cast<uint8_t>((mem.serial_control & used) |
 	                            static_cast<uint8_t>(~used));
 }
@@ -2177,7 +2187,7 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 {
 	mem.serial_control = value;
 	mem.serial_bits    = 0;   // every SC write re-decides the unlinked stub below
-	if (s.cgb && (value & 0x82) == 0x82) s.burst = kBurstWindow;
+	if ((value & 0x80) && FastClock(s, mem, value)) s.burst = kBurstWindow;
 
 	if (value & 0x80)
 	{
@@ -2217,7 +2227,7 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 			s.passive       = false;
 			s.active        = true;
 			s.bits_left     = 8;
-			s.bit_period    = BitPeriod(s, value);
+			s.bit_period    = BitPeriod(s, mem, value);
 			s.bit_timer     = FirstBitDelay(mem, s.bit_period);
 			s.peer_valid    = true;
 			s.peer_data     = 0xFF;
@@ -2247,7 +2257,7 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 			if (!g_ring.shifting)
 			{
 				g_ring.shifting = true;
-				g_ring.timer    = 8 * BitPeriod(s, value);
+				g_ring.timer    = 8 * BitPeriod(s, mem, value);
 			}
 			return;
 		}
@@ -2272,7 +2282,7 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 			s.passive       = false;
 			s.active        = true;
 			s.bits_left     = 8;
-			s.bit_period    = BitPeriod(s, value);
+			s.bit_period    = BitPeriod(s, mem, value);
 			s.bit_timer     = FirstBitDelay(mem, s.bit_period);
 			s.peer_valid    = false;
 			s.peer_supplied = false;
@@ -2303,7 +2313,7 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 			if (mem.serial_cb) mem.serial_cb(mem.serial_user, mem.serial_data);
 			s.active     = true;
 			s.bits_left  = 8;
-			s.bit_period = BitPeriod(s, value);
+			s.bit_period = BitPeriod(s, mem, value);
 			s.bit_timer  = FirstBitDelay(mem, s.bit_period);
 			s.peer_data  = MobileHere(s)       ? MobileExchange(mem.serial_data)
 			             : BardigunConnected() ? BardigunExchange()
@@ -2324,7 +2334,9 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 		if ((value & 0x81) == 0x81)
 		{
 			if (mem.serial_cb) mem.serial_cb(mem.serial_user, mem.serial_data);
-			mem.serial_bits  = 8;
+			static const int s256 = AcidKnob("ACID_SER256", 0);
+			mem.serial_half  = s256 != 0;
+			mem.serial_bits  = mem.serial_half ? 16 : 8;  // clocked off DIV in TimerStep
 			mem.serial_guard = 0;
 		}
 		return;
@@ -2346,7 +2358,7 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 		s.passive       = false;
 		s.active        = true;
 		s.bits_left     = 8;
-		s.bit_period    = BitPeriod(s, value);
+		s.bit_period    = BitPeriod(s, mem, value);
 		s.bit_timer     = FirstBitDelay(mem, s.bit_period);
 		s.peer_valid    = false;
 		s.peer_supplied = false;
@@ -2357,7 +2369,7 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 			PendingAckDropOldest(0, s);
 
 		uint8_t control = 0x81;
-		if (value & 0x02)     control = static_cast<uint8_t>(control | 0x02);
+		if (FastClock(s, mem, value)) control = static_cast<uint8_t>(control | 0x02);
 		if (mem.double_speed) control = static_cast<uint8_t>(control | 0x04);
 		SendPacket(0, kCmdSync1, mem.serial_data, control, 0, Timestamp(s));
 		return;

@@ -140,7 +140,7 @@ int main(int argc, char **argv)
 	std::string save_baseline, compare_baseline;
 	std::string dmg_boot_path, cgb_boot_path;
 	bool list_tests = false, list_suites = false;
-	opts.acid_dir = "../../acid";
+	opts.acid_dir = "../../tests/acid";
 	opts.progress = &OnProgress;
 	opts.on_result = &OnResult;
 	opts.user = &ctx;
@@ -242,6 +242,9 @@ int main(int argc, char **argv)
 		fprintf(stderr, "acid: %s\n", err.c_str());
 		return 255;
 	}
+	// The Gambatte pack always runs on CPU CGB C / DMG-CPU-08; say so.
+	if (!all.empty() && !all[0].pass_images.empty() && all[0].pass_images[0].compare(0, 4, "gbt:") == 0)
+		opts.cgb_rev = opts.dmg_rev = 1;
 
 	std::vector<AcidTests::Test> tests;
 	for (const AcidTests::Test &t : all)

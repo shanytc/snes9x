@@ -3786,6 +3786,13 @@ LRESULT CALLBACK WinProc(
 				WinShowAcidTestsDialog();
 			}
 			break;
+		case ID_TESTS_GAMBATTE:
+			{
+				// Same window, Gambatte's pack, its own cores and results.
+				if (!WinGambatteTestsDialog()) RestoreGUIDisplay();
+				WinShowGambatteTestsDialog();
+			}
+			break;
 		case ID_SOUND_VOICEKUN_ATTACH:
 			{
 				if (Settings.StopEmulation || S9xVoiceKunAttached())
@@ -5174,6 +5181,8 @@ void S9xOnSNESPadRead()
 					continue;
 				if (WinAcidTestsDialog() && IsDialogMessage (WinAcidTestsDialog(), &msg))
 					continue;
+				if (WinGambatteTestsDialog() && IsDialogMessage (WinGambatteTestsDialog(), &msg))
+					continue;
 				if (WinBarcodeBattlerDialog() && IsDialogMessage (WinBarcodeBattlerDialog(), &msg))
 					continue;
 				if (WinViewerTakesHotkey (msg))
@@ -6075,6 +6084,8 @@ int WINAPI WinMain(
                 continue;
             if (WinAcidTestsDialog() && IsDialogMessage (WinAcidTestsDialog(), &msg))
                 continue;
+            if (WinGambatteTestsDialog() && IsDialogMessage (WinGambatteTestsDialog(), &msg))
+                continue;
             if (WinBarcodeBattlerDialog() && IsDialogMessage (WinBarcodeBattlerDialog(), &msg))
                 continue;
             if (WinViewerTakesHotkey (msg))
@@ -6346,10 +6357,14 @@ static void UpdateTestsMenu ()
 		if (GetSubMenu(GUI.hMenu, t) == s_tests_menu) at = t;
 
 	const bool have_acid  = WinAcidTestsAvailable();
-	// The menu only shows when the pack is near the exe.
+	const bool have_gbt   = WinGambatteTestsAvailable();
+	// The menu only shows when a pack is near the exe; each entry needs its own.
 	EnableMenuItem(s_tests_menu, ID_TESTS_ACIDTESTS,
 	               MF_BYCOMMAND | (have_acid  ? MF_ENABLED : MF_GRAYED));
-	if (have_acid && at < 0)
+	EnableMenuItem(s_tests_menu, ID_TESTS_GAMBATTE,
+	               MF_BYCOMMAND | (have_gbt   ? MF_ENABLED : MF_GRAYED));
+	const bool have_any = have_acid || have_gbt;
+	if (have_any && at < 0)
 	{
 		MENUITEMINFO ins = {};
 		ins.cbSize     = sizeof(ins);
@@ -6365,7 +6380,7 @@ static void UpdateTestsMenu ()
 		if (LocaleIsTranslated())
 			LocalizeMenu(GUI.hMenu);   // also the bar caption
 	}
-	else if (!have_acid && at >= 0)
+	else if (!have_any && at >= 0)
 	{
 		RemoveMenu(GUI.hMenu, (UINT)at, MF_BYPOSITION);
 	}

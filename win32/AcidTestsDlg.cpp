@@ -65,6 +65,7 @@ constexpr UINT WM_ACID_RUNDONE  = WM_APP + 23;
 
 // The one open dialog; it is modeless so the emulator keeps running.
 HWND s_hAcidDlg = NULL;
+HWND s_hGbtDlg  = NULL;   // the Gambatte Tests window
 
 // One scan's output. Built on the worker, adopted by the dialog thread.
 struct ScanResult
@@ -141,6 +142,8 @@ struct AcidDlgState
 	// 1 = C, 2 = D; DMG 0 = automatic, 1 = DMG-CPU-08. Per session.
 	int         cgb_rev = 0;
 	int         dmg_rev = 0;
+	// The Gambatte Tests window: its own pack, revision C/08, BIOS-less.
+	bool        gambatte = false;
 
 	// The run executes off the UI thread so the emulator keeps going.
 	std::thread       run_thread;
@@ -196,26 +199,31 @@ AcidDlgState *GetState(HWND hDlg)
 
 // The pack unpacks next to the exe; also accept one or two levels up so a
 // build tree finds the copy at the repo root. Empty when it is not there.
-std::string FindAcidDir()
+// A suite's folder: tests\<name> next to the exe, or one or two levels up
+// (a build tree). Acid also answers at its old place, <exe>\acid.
+std::string FindSuiteDir(const char *name)
 {
 	char exe[MAX_PATH];
-	if (GetModuleFileNameA(NULL, exe, MAX_PATH))
+	if (!GetModuleFileNameA(NULL, exe, MAX_PATH)) return std::string();
+	std::string dir(exe);
+	const size_t slash = dir.find_last_of("\\/");
+	if (slash == std::string::npos) return std::string();
+	dir.resize(slash);
+	const std::string n(name);
+	std::vector<std::string> cands = { "\\tests\\" + n, "\\..\\tests\\" + n, "\\..\\..\\tests\\" + n };
+	if (n == "acid")
+		cands.insert(cands.end(), { "\\acid", "\\..\\acid", "\\..\\..\\acid" });
+	for (const std::string &cand : cands)
 	{
-		std::string dir(exe);
-		size_t slash = dir.find_last_of("\\/");
-		if (slash != std::string::npos)
-		{
-			dir.resize(slash);
-			const char *cands[] = { "\\acid", "\\..\\acid", "\\..\\..\\acid" };
-			for (const char *c : cands)
-			{
-				std::string p = dir + c;
-				DWORD a = GetFileAttributesA((p + "\\manifest.txt").c_str());
-				if (a != INVALID_FILE_ATTRIBUTES) return p;
-			}
-		}
+		const std::string p = dir + cand;
+		if (GetFileAttributesA((p + "\\manifest.txt").c_str()) != INVALID_FILE_ATTRIBUTES) return p;
 	}
 	return std::string();
+}
+
+std::string FindAcidDir()
+{
+	return FindSuiteDir("acid");
 }
 
 std::string ResolveAcidDir()
@@ -243,6 +251,11 @@ void SetCtrlText(HWND ctrl, const char *text)
 // this is re-read on activation and at each run.
 void ShowNrxState(AcidDlgState *st)
 {
+	if (st->gambatte)
+	{
+		SetCtrlText(GetDlgItem(st->hDlg, IDC_ACID_NRX), "NRx2 glitches: as hardware");
+		return;
+	}
 	SetCtrlText(GetDlgItem(st->hDlg, IDC_ACID_NRX),
 	            Settings.GBSuppressNRxGlitches ? "NRx2 glitch suppression: enabled"
 	                                           : "NRx2 glitch suppression: disabled");
@@ -1100,6 +1113,12 @@ void RebuildColumns(AcidDlgState *st);
 void ScanThread(AcidDlgState *st, ScanResult *out)
 {
 	out->baselines = AcidTests::DiscoverBaselines(st->acid_dir.c_str());
+	// The Gambatte pack's baseline/default/ holds the pictures its tests
+	// check against, not a screenshot per test: no column for it.
+	if (st->gambatte)
+		out->baselines.erase(std::remove_if(out->baselines.begin(), out->baselines.end(),
+			[](const AcidTests::Baseline &b) { return b.name == AcidTests::kDefaultBaseline; }),
+			out->baselines.end());
 	const size_t n = st->tests.size(), nb = out->baselines.size();
 	out->match.assign(n, std::vector<AcidTests::Match>(nb, AcidTests::Match::None));
 	out->diff_px.assign(n, std::vector<int>(nb, 0));
@@ -1350,7 +1369,8 @@ void EnableFilterBar(AcidDlgState *st, BOOL on)
 	                    IDC_ACID_SAVEBASE, IDC_ACID_RESCAN, IDC_ACID_DIAG };
 	for (int id : ids) EnableWindow(GetDlgItem(st->hDlg, id), on);
 	// The box stays off when the BIOS Manager has no boot ROM to offer.
-	EnableWindow(GetDlgItem(st->hDlg, IDC_ACID_BOOTROMS), on && HasBootSet(st));
+	EnableWindow(GetDlgItem(st->hDlg, IDC_ACID_BOOTROMS), on && HasBootSet(st) && !st->gambatte);
+	if (st->gambatte) EnableWindow(GetDlgItem(st->hDlg, IDC_ACID_REVISION), FALSE);
 	UpdateExportButton(st);
 }
 
@@ -1391,8 +1411,8 @@ void RunSuite(AcidDlgState *st)
 
 	const int sel = (int)SendMessage(st->hThreads, CB_GETCURSEL, 0, 0);
 	st->threads = (sel == CB_ERR) ? 1 : sel + 1;
-	st->boot_on = IsDlgButtonChecked(st->hDlg, IDC_ACID_BOOTROMS) == BST_CHECKED;
-	st->nrx_on  = Settings.GBSuppressNRxGlitches != FALSE;
+	st->boot_on = IsDlgButtonChecked(st->hDlg, IDC_ACID_BOOTROMS) == BST_CHECKED && !st->gambatte;
+	st->nrx_on  = Settings.GBSuppressNRxGlitches != FALSE && !st->gambatte;
 	ShowNrxState(st);
 	st->started = GetTickCount();
 
@@ -1529,6 +1549,7 @@ INT_PTR CALLBACK AcidDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		AcidDlgState *st = new AcidDlgState;
 		SetWindowLongPtr(hDlg, DWLP_USER, (LONG_PTR)st);
 		st->hDlg  = hDlg;
+		st->gambatte = lParam == 1;
 		st->hList = GetDlgItem(hDlg, IDC_ACID_LIST);
 		st->hProg = GetDlgItem(hDlg, IDC_ACID_PROGRESS);
 		st->hStat = GetDlgItem(hDlg, IDC_ACID_STATUS);
@@ -1569,16 +1590,25 @@ INT_PTR CALLBACK AcidDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			add("CGB", cgb_path);
 			add("SGB", st->sgb1_bios);
 			add("SGB2", st->sgb2_bios);
-			const bool any = HasBootSet(st);
+			const bool any = HasBootSet(st) && !st->gambatte;
 			CheckDlgButton(hDlg, IDC_ACID_BOOTROMS, any ? BST_CHECKED : BST_UNCHECKED);
 			EnableWindow(GetDlgItem(hDlg, IDC_ACID_BOOTROMS), any);
+		}
+		if (st->gambatte)
+		{
+			// Gambatte's references come from a CPU CGB C and a DMG-CPU-08,
+			// run without a boot ROM: none of that is the user's to change.
+			SetWindowText(hDlg, TEXT("Gambatte Tests - CPU CGB C / DMG-CPU-08"));
+			st->cgb_rev = st->dmg_rev = 1;
+			UpdateRevisionButton(st);
+			EnableWindow(GetDlgItem(hDlg, IDC_ACID_REVISION), FALSE);
 		}
 		ShowNrxState(st);
 
 		ListView_SetExtendedListViewStyle(st->hList,
 			LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
 
-		st->acid_dir = ResolveAcidDir();
+		st->acid_dir = st->gambatte ? FindSuiteDir("gambatte") : ResolveAcidDir();
 		std::string err;
 		bool loaded = AcidTests::LoadManifest(st->acid_dir.c_str(), st->tests, err);
 		st->status.assign(st->tests.size(), kPending);
@@ -1901,7 +1931,8 @@ INT_PTR CALLBACK AcidDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		SetWindowLongPtr(hDlg, DWLP_USER, 0);
 		if (st) StopScan(st);   // it reads the state, so it goes first
 		delete st;
-		s_hAcidDlg = NULL;
+		if (hDlg == s_hGbtDlg) s_hGbtDlg = NULL;
+		else                   s_hAcidDlg = NULL;
 		return TRUE;
 	}
 	}
@@ -1910,9 +1941,9 @@ INT_PTR CALLBACK AcidDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
 } // anonymous
 
-bool WinAcidTestsAvailable()
+// A complete pack: manifest, ROMs under tests/, references under baseline/default/.
+static bool SuitePackAvailable(const std::string &dir)
 {
-	const std::string dir = FindAcidDir();
 	if (dir.empty()) return false;
 	// A manifest on its own is not a usable pack: the ROMs live under
 	// tests/ and the screens that decide pass and fail under
@@ -1928,6 +1959,33 @@ bool WinAcidTestsAvailable()
 			return false;
 	}
 	return true;
+}
+
+bool WinAcidTestsAvailable()
+{
+	return SuitePackAvailable(FindAcidDir());
+}
+
+bool WinGambatteTestsAvailable()
+{
+	return SuitePackAvailable(FindSuiteDir("gambatte"));
+}
+
+void WinShowGambatteTestsDialog()
+{
+	if (s_hGbtDlg)
+	{
+		ShowWindow(s_hGbtDlg, SW_RESTORE);
+		SetForegroundWindow(s_hGbtDlg);
+		return;
+	}
+	s_hGbtDlg = CreateDialogParam(g_hInst, MAKEINTRESOURCE(IDD_ACID_TESTS), GUI.hWnd, AcidDlgProc, 1);
+	if (s_hGbtDlg) ShowWindow(s_hGbtDlg, SW_SHOW);
+}
+
+HWND WinGambatteTestsDialog()
+{
+	return s_hGbtDlg;
 }
 
 void WinShowAcidTestsDialog()

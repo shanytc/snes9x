@@ -1,4 +1,4 @@
-# acid/ — GB Emulator Shootout test suite
+# tests/acid/ — GB Emulator Shootout test suite
 
 Vendored copy of the test ROMs, reference screenshots and test definitions
 from the [GB Emulator Shootout](https://tomek.rekawek.eu/GBEmulatorShootout/)
@@ -12,9 +12,9 @@ from the [GB Emulator Shootout](https://tomek.rekawek.eu/GBEmulatorShootout/)
 ROMs and screenshots share one set of relative paths but live under separate
 roots, so a second opinion is just another folder beside `default/`:
 
-    acid/tests/blargg/halt_bug.gb
-    acid/baseline/default/blargg/halt_bug.png
-    acid/baseline/supersnes9x/blargg/halt_bug.png
+    tests/acid/tests/blargg/halt_bug.gb
+    tests/acid/baseline/default/blargg/halt_bug.png
+    tests/acid/baseline/supersnes9x/blargg/halt_bug.png
 
 - `manifest.txt` — one test per line: `name|model|runtime|rom|pass_images|fail_images`.
   `rom` is relative to `tests/`, images to `baseline/<name>/`. Image lists are
@@ -112,7 +112,7 @@ its own column, `default` included, so adding one means creating a folder
 and nothing else.
 
     ./acid_test                                    # diffs against every baseline
-    ./acid_test --save-baseline ../../acid/baseline/supersnes9x
+    ./acid_test --save-baseline ../../tests/acid/baseline/supersnes9x
     ./acid_test --baseline ../../out/somewhere-else # one more, from anywhere
 
 In the dialog, Save Baseline writes the shown frames as a new one, Rescan

@@ -714,6 +714,7 @@
 #define IDC_GBRTC_HUC3                  3727
 #define IDC_GBRTC_HUC3_LABEL            3728
 #define ID_TESTS_ACIDTESTS          44349
+#define ID_TESTS_GAMBATTE           44351
 #define ID_FILE_BIOSMANAGER             44369
 #define IDD_BIOSMANAGER                 191
 /* One block of 20 per control kind, so the BIOS Manager can grow to twenty

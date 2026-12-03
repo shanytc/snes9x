@@ -1566,6 +1566,12 @@ const uint8_t *Emulator::DebugCgbObjPal() const
 	return impl_->has_rom ? impl_->ppu.obj_pal : nullptr;
 }
 
+void Emulator::SetCgbObjPaletteBytes(unsigned off, const uint8_t *data, unsigned n)
+{
+	uint8_t *ram = const_cast<uint8_t *>(DebugCgbObjPal());
+	for (unsigned k = 0; ram && k < n && off + k < 64; ++k) ram[off + k] = data[k];
+}
+
 const uint16_t *Emulator::DebugSgbActivePalettes() const
 {
 	return impl_->has_rom ? &impl_->sgb_state.active[0].colors[0] : nullptr;

@@ -152,6 +152,9 @@ public:
 	const uint8_t  *DebugOAM() const;        // 0xA0
 	const uint8_t  *DebugCgbBgPal() const;   // 64
 	const uint8_t  *DebugCgbObjPal() const;  // 64
+	// Overwrite CGB object palette RAM bytes [off, off+n) - its power-on
+	// contents vary per unit; the Gambatte suite seeds its reference unit's.
+	void SetCgbObjPaletteBytes(unsigned off, const uint8_t *data, unsigned n);
 	const uint16_t *DebugSgbActivePalettes() const;  // 16 (4 palettes x 4 colors)
 	// Border-probe events, all reset with the console: SGB commands
 	// processed, border-plane mutations (CHR/PCT commits), PCT map uploads.

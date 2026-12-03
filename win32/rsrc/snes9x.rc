@@ -1881,6 +1881,7 @@ BEGIN
     POPUP "&Tests",                         0,MFT_STRING,MFS_ENABLED
     BEGIN
         MENUITEM "&Acid Tests...",              ID_TESTS_ACIDTESTS,MFT_STRING,MFS_ENABLED
+        MENUITEM "&Gambatte Tests...",          ID_TESTS_GAMBATTE,MFT_STRING,MFS_ENABLED
     END
     POPUP "&Help",                          0,MFT_STRING,MFS_ENABLED
     BEGIN

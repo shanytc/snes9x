@@ -483,7 +483,22 @@ bool CartLoad(Cart &c, const uint8_t *data, size_t size, const char *path)
 	// instead. Sachen: bit-permuted logo at $0104-$01FF. MMM01: an
 	// additional Nintendo logo at the last 32 KiB of ROM (the boot menu).
 	c.flat_unlicensed = false;
-	if (LooksLikeSachenScrambledLogo(c.rom))
+	// HK0701/HK0819 protected carts under borrowed MBC5 headers, by CRC
+	// (cracked re-dumps differ and stay plain MBC5). Go! Go! II also carries
+	// a logo in its last 32K, so this runs before the MMM01 probe.
+	bool new_gb_hk = false;
+	if (c.rom.size() >= 0x150 && (std::memcmp(&c.rom[0x134], "THE SMURFS 3", 12) == 0 ||
+	                              std::memcmp(&c.rom[0x134], "KIRBY2", 6) == 0))
+	{
+		const uint32_t crc = Crc32(c.rom.data(), c.rom.size());
+		new_gb_hk = crc == 0x14355371u ||   // Koudai Guaishou - Dongzuo Pian (Taiwan) (En)
+		            crc == 0xB0237467u;     // Guaishou Go! Go! II (Taiwan)
+	}
+	if (new_gb_hk && DecodeCartType(h.cart_type, c.mbc.type, c.has_battery, c.has_rtc, c.has_rumble))
+	{
+		c.mbc.type = MbcType::NewGbHk;
+	}
+	else if (LooksLikeSachenScrambledLogo(c.rom))
 	{
 		c.mbc.type      = MbcType::SachenMMC1;
 		c.has_battery   = false;
@@ -665,7 +680,7 @@ bool CartLoad(Cart &c, const uint8_t *data, size_t size, const char *path)
 	if (const char *f = getenv("SGB_UNL_FORCE"))
 	{
 		const int t = atoi(f);
-		if (t > 0 && t <= (int)MbcType::Vf001) c.mbc.type = (MbcType)t;
+		if (t > 0 && t <= (int)MbcType::NewGbHk) c.mbc.type = (MbcType)t;
 	}
 	MbcReset(c.mbc);
 	MbcUnlReset(c);

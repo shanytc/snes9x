@@ -536,6 +536,32 @@ inline uint32_t Mbc1RamBank(const MbcState &s, bool multicart)
 	return s.mbc1_mode ? (s.ram_bank & 0x03) : 0;
 }
 
+// HK0701/HK0819 protection: with bank $80+ selected, $4000-$4FFF returns a
+// transform of address bits 4-11 picked by their low three bits; $5000+ reads $FF.
+inline uint8_t NewGbHkRead(uint16_t addr)
+{
+	if (addr >= 0x5000) return 0xFF;
+	const uint8_t d = static_cast<uint8_t>(addr >> 4);
+	const uint8_t ev = (d & 1) | ((d >> 1) & 2) | ((d >> 2) & 4) | ((d >> 3) & 8);         // bits 0,2,4,6
+	const uint8_t od = ((d >> 1) & 1) | ((d >> 2) & 2) | ((d >> 3) & 4) | ((d >> 4) & 8);  // bits 1,3,5,7
+	switch (d & 7)
+	{
+		case 0: return d;
+		case 1: return d ^ 0xAA;
+		case 2: return d ^ 0x55;
+		case 3: return static_cast<uint8_t>((d >> 1) | (d << 7));
+		case 4: return static_cast<uint8_t>((d << 1) | (d >> 7));
+		case 5:
+		{
+			uint8_t r = 0;
+			for (int i = 0; i < 8; ++i) r |= ((d >> i) & 1) << (7 - i);
+			return r;
+		}
+		case 6: return static_cast<uint8_t>(((ev | od) << 4) | (ev & od));
+		default: return static_cast<uint8_t>((((ev ^ od) ^ 0x0F) << 4) | (ev ^ od));
+	}
+}
+
 // 23-in-1 multicart overlay: the latched base replaces the masked bank bits.
 // mask defaults to 0, so a normal MBC5 cart passes rb through untouched.
 inline uint32_t Mbc5MultiBank(const MbcState &s, uint32_t rb)
@@ -1055,6 +1081,8 @@ uint8_t MbcRead(MbcState &s, const std::vector<uint8_t> &rom, const std::vector<
 			return static_cast<uint8_t>(ReadRom(rom,
 				(static_cast<uint32_t>(u.vf_repl_bank) << 14) + addr));
 	}
+	if (s.type == MbcType::NewGbHk && addr >= 0x4000 && addr < 0x8000 && s.rom_bank >= 0x80)
+		return NewGbHkRead(addr);
 	// Makon NT-new split mode: each 8K half of the switchable window banks
 	// independently once its register has been written.
 	if (s.type == MbcType::NtNew && unl && unl->mode &&
@@ -1141,7 +1169,8 @@ uint8_t MbcRead(MbcState &s, const std::vector<uint8_t> &rom, const std::vector<
 			case MbcType::SkobLee8:
 			case MbcType::LiCheng:
 			case MbcType::NtNew:
-			case MbcType::Vf001:  bank = s.rom_bank; break;
+			case MbcType::Vf001:
+			case MbcType::NewGbHk: bank = s.rom_bank; break;
 			case MbcType::PokeJadeDia:
 				bank = s.rom_bank ? s.rom_bank : 1;
 				break;
@@ -1247,7 +1276,7 @@ uint8_t MbcRead(MbcState &s, const std::vector<uint8_t> &rom, const std::vector<
 			return ReadSram(sram, ((s.ram_bank & 0x03) * 0x2000u) + (addr - 0xA000u));
 		}
 		// Rocket has no RAM-enable gate at all - its RAM is always wired.
-		if (!s.ram_enable && s.type != MbcType::MBC5 &&
+		if (!s.ram_enable && s.type != MbcType::MBC5 && s.type != MbcType::NewGbHk &&
 		    s.type != MbcType::Rocket) return 0xFF;
 
 		// MBC3 RTC select exposes latched RTC values in this window;
@@ -1284,7 +1313,8 @@ uint8_t MbcRead(MbcState &s, const std::vector<uint8_t> &rom, const std::vector<
 			case MbcType::SkobLee8:
 			case MbcType::LiCheng:
 			case MbcType::NtNew:
-			case MbcType::Vf001: bank = s.ram_bank & 0x0F; break;
+			case MbcType::Vf001:
+			case MbcType::NewGbHk: bank = s.ram_bank & 0x0F; break;
 			default:            bank = 0;               break;
 		}
 		return ReadSram(sram, (bank * 0x2000u) + (addr - 0xA000u));
@@ -1873,6 +1903,7 @@ void MbcWrite(Cart &c, uint16_t addr, uint8_t value)
 		}
 		break;
 
+	case MbcType::NewGbHk:   // banks as MBC5; the protection is read-only
 	case MbcType::MBC5:
 		if (addr < 0x2000)
 		{

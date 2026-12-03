@@ -1128,7 +1128,7 @@
 #define ID_EMULATION_GB_LINK_SEATMODEL0 40250
 #define ID_EMULATION_GB_LINK_SEATMODEL_LAST 40329
 /* A seat window's Unlink / Relink and Unlink All Except Me: base + player (2..15) */
-#define ID_EMULATION_GB_SEAT_LINK0      40345
+#define ID_EMULATION_GB_SEAT_LINK0      44491
 #define ID_EMULATION_GB_SEAT_ONLY0      40361
 #define ID_EMULATION_GB_SEAT_RELINK_ALL 40377
 /* A seat window's Save State / Load State, that player alone: base + player (2..15), slot in lParam */

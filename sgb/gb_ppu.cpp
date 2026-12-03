@@ -2552,6 +2552,7 @@ void PpuStep(Ppu &p, Memory &mem, int32_t tcycles)
 {
 	if (tcycles <= 0) return;
 	p.t_cycles += tcycles;
+	p.ds = mem.double_speed;
 
 	// STOP display override — keep the clock advancing (mode machinery
 	// stays live for the host frame loop) but freeze pixel output.

@@ -23831,7 +23831,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.GBTilt[1], &CustomKeysExtra.GBTilt[1], HOTKEYS_GB_TILT_RIGHT },
         { &CustomKeys.GBTilt[2], &CustomKeysExtra.GBTilt[2], HOTKEYS_GB_TILT_UP },
         { &CustomKeys.GBTilt[3], &CustomKeysExtra.GBTilt[3], HOTKEYS_GB_TILT_DOWN },
-        { &CustomKeys.Link2P,         &CustomKeysExtra.Link2P,          HOTKEYS_LINK_2P },
+        { &CustomKeys.Link2P,          &CustomKeysExtra.Link2P,          HOTKEYS_LINK_2P },
         { &CustomKeys.Link3P,          &CustomKeysExtra.Link3P,          HOTKEYS_LINK_3P },
         { &CustomKeys.Link4P,          &CustomKeysExtra.Link4P,          HOTKEYS_LINK_4P },
         { &CustomKeys.LinkSplitToggle, &CustomKeysExtra.LinkSplitToggle, HOTKEYS_LINK_SPLIT },

@@ -37,7 +37,8 @@ void    TimerWrite(Timer &t, Memory &mem, uint16_t addr, uint8_t value);
 
 // Shared DIV reset used by the $FF04 write and the STOP instruction —
 // fires the TIMA falling-edge quirk and the DIV-APU sequencer edge.
-void TimerResetDiv(Timer &t, Memory &mem);
+void TimerResetDiv(Timer &t, Memory &mem, int tima_lead = 0, bool speed_switch = false);
+uint16_t TimerApuStepDist(const Timer &t, const Memory &mem);   // T-cycles to the next DIV-APU step
 
 } // namespace SGB
 

@@ -54,29 +54,66 @@ void Dispatch(CpuState &s, Memory &mem, uint8_t op)
 		s.r.pc++;   // skip the pad byte without a bus cycle
 		if (mem.key1_armed)
 		{
+			// The switch stalls the CPU for roughly a frame while the PPU
+			// keeps scanning (daid speed_switch_timing_ly sees LY advance
+			// ~143 lines), then DIV restarts from zero. Going up, the first
+			// cycles of the stall still run at the old speed.
+			static const int stl     = AcidKnob("ACID_STL", 32770);
+			static const int stl_up  = AcidKnob("ACID_STL_UP", stl);
+			static const int stl_dn  = AcidKnob("ACID_STL_DN", stl);
+			static const int pre_up  = AcidKnob("ACID_STP_UP", 0);
+			static const int pre_dn  = AcidKnob("ACID_STP_DN", 0);
+			static const int ssd     = AcidKnob("ACID_SSD", 0);
+			static const int ssd_up  = AcidKnob("ACID_SSD_UP", ssd);
+			static const int ssd_dn  = AcidKnob("ACID_SSD_DN", ssd);
+			static const int divpre  = AcidKnob("ACID_STDIV", 0);
+			const bool up = !mem.double_speed;
+			// The stall holds HBlank DMA off just as HALT does. With a request
+			// already pending, the byte after STOP was fetched as an opcode
+			// and runs instead of being skipped (Gambatte hwtests
+			// dma/hdma_transition_speedchange_*).
+			MemHdmaHalt(mem, false);
+			static const int haltp = AcidKnob("ACID_HALTP", 0);
+			const bool hreq = haltp && mem.halt_hdma == 2;
+			if (hreq) { s.r.pc--; MemPrefetch(mem); }
+			if (divpre && mem.timer)
+			{
+				static const int stdl = AcidKnob("ACID_STDL", 0);
+				const bool fast = (mem.timer->tac & 0x07) >= 0x05;
+				TimerResetDiv(*mem.timer, mem, fast ? stdl : 0, true);
+			}
+			// OAM DMA stops with the CPU, a step or two into the switch.
+			static const int sg_up = AcidKnob("ACID_DMASG_UP", 2);
+			static const int sg_dn = AcidKnob("ACID_DMASG_DN", 2);
+			mem.dma_hold  = true;
+			mem.dma_grace = static_cast<uint8_t>(up ? sg_up : sg_dn);
+			for (int i = 0; i < (up ? pre_up : pre_dn); ++i)
+				TickM(s, mem);
 			mem.double_speed = !mem.double_speed;
 			mem.key1_armed   = false;
+			MemApuSpeedSlip(mem, up);
 			{
 				// The CPU/PPU clock-divider phase re-aligns at the switch
 				// (daid speed_switch_timing_stat samples land on it).
 				static const int dsa = AcidKnob("ACID_DSA", -2);
 				if (dsa >= 0) mem.ds_tick_rem = static_cast<uint8_t>(dsa);
 			}
-			// The switch stalls the CPU for roughly a frame while the PPU
-			// keeps scanning (daid speed_switch_timing_ly sees LY advance
-			// ~143 lines), then DIV restarts from zero.
-			{
-				static const int stl = AcidKnob("ACID_STL", 32770);
-				for (int i = 0; i < stl; ++i)
-					TickM(s, mem);
-			}
-			if (mem.timer) TimerResetDiv(*mem.timer, mem);
+			if (hreq && up) MemHdmaStopBlock(mem);
+			for (int i = 0; i < (up ? stl_up : stl_dn); ++i)
+				TickM(s, mem);
+			if (!divpre && mem.timer) TimerResetDiv(*mem.timer, mem);
 			// The display clock resumes a few dots out of step with the
 			// CPU's first post-switch cycle (daid speed_switch_timing_stat).
-			{
-				static const int ssd = AcidKnob("ACID_SSD", 0);
-				if (ssd > 0 && mem.ppu) PpuStep(*mem.ppu, mem, ssd);
-			}
+			if ((up ? ssd_up : ssd_dn) > 0 && mem.ppu)
+				PpuStep(*mem.ppu, mem, up ? ssd_up : ssd_dn);
+			// ACID_STRQ: only a request that fell due during the stall is lost;
+			// one still ahead runs (Gambatte hwtests dma/hdma_m0speedchange_*).
+			static const int strq = AcidKnob("ACID_STRQ", 0);
+			if (!strq || !mem.ppu || mem.hdma_req_at <= mem.ppu->dot_time) mem.hdma_req_at = 0;
+			mem.dma_hold = false;
+			static const int dsk = AcidKnob("ACID_DMASKIP", 1);
+			mem.dma_skip = dsk != 0;
+			MemHdmaUnhalt(mem, true);
 		}
 		else
 		{
@@ -210,7 +247,25 @@ void Dispatch(CpuState &s, Memory &mem, uint8_t op)
 		if (!s.ime && !s.ime_pending && (mem.ie & mem.if_ & IRQ_ALL))
 			s.halt_bug = true;
 		else
-			s.halted = true;
+		{
+			// An interrupt already pending with IME on: the CPU never
+			// halts and the handler returns to this HALT (Gambatte hwtests
+			// halt/ifandie_*).
+			static const int haltp = AcidKnob("ACID_HALTP", 0);
+			if (haltp && (mem.ie & mem.if_ & IRQ_ALL))
+				mem.halt_rewind = 1;
+			else
+			{
+				s.halted = true;
+				if (mem.ppu) mem.halt_dot = mem.ppu->dot_time;
+				static const int hg = AcidKnob("ACID_DMAHG", 2);
+				mem.dma_grace = static_cast<uint8_t>(hg);
+				MemHdmaHalt(mem);
+				// The DMG spends one more cycle going to sleep.
+				static const int haltx_d = AcidKnob("ACID_HALTX_D", 0);
+				if (haltx_d && !mem.cgb_hw) TickM(s, mem);
+			}
+		}
 		break;
 	case 0x77: BusWrite(s, mem, s.r.hl, s.r.a); break;                                         // LD (HL),A
 	case 0x78: s.r.a = s.r.b; break;                                                           // LD A,B

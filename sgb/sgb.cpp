@@ -4,6 +4,7 @@
    For further information, consult the LICENSE file in the root directory.
 \*****************************************************************************/
 
+#include "gb_knob.h"
 #include "sgb.h"
 
 #include "../snes9x.h"   // Settings.SGB_BIOSModeActive + S9xMessage
@@ -710,7 +711,12 @@ void Emulator::Reset()
 	TimerReset(impl_->timer);
 	// A boot ROM's first fetch trails the divider by one M-cycle (SameBoy
 	// resets DIV to 8; mooneye boot_div-dmgABCmgb measures it at handoff).
-	if (impl_->boot_rom_loaded) impl_->timer.div_counter = 4;
+	// With the CGB's cycle-start register sampling (ACID_TMC) the same
+	// instant reads one M-cycle further on, which is SameBoy's 8.
+	static const int tmc = AcidKnob("ACID_TMC", 0);
+	static const int tmc_d = AcidKnob("ACID_TMC_D", 0);
+	const uint16_t div_lead = (impl_->CgbActive() ? tmc : tmc_d) ? 4 : 0;
+	if (impl_->boot_rom_loaded) impl_->timer.div_counter = static_cast<uint16_t>(4 + div_lead);
 	JoypadReset(impl_->joypad);
 	PacketReset(impl_->sgb_pkt);
 	SgbReset(impl_->sgb_state);
@@ -788,6 +794,7 @@ void Emulator::Reset()
 	impl_->fb.pitch  = GB_SCREEN_WIDTH;
 
 	impl_->ppu.cgb = impl_->CgbActive();
+	impl_->ppu.mode_clock += PpuCgbLead(impl_->ppu, false);
 	// The boot ROM runs in full CGB mode; its KEY0 write enters compat.
 	impl_->ppu.dmg_compat = impl_->ppu.cgb && impl_->dmg_compat_cgb &&
 		!impl_->boot_rom_loaded;
@@ -838,9 +845,59 @@ void Emulator::Reset()
 	if (!impl_->boot_rom_loaded)
 	{
 		if (impl_->cgb_mode)
-			impl_->timer.div_counter = impl_->dmg_compat_cgb ? 0x2674 : 0x1E74;
+			impl_->timer.div_counter = static_cast<uint16_t>(impl_->dmg_compat_cgb
+				? 0x2674 + div_lead + AcidKnob("ACID_DIVS_C", 0)
+				: 0x1E74 + div_lead + AcidKnob("ACID_DIVS", 0));
 		else
-			impl_->timer.div_counter = 0xABC8;
+			impl_->timer.div_counter = static_cast<uint16_t>(0xABC8 + div_lead + AcidKnob("ACID_DIVS_D", 0));
+
+		// ... with the sound hardware as the boot chime leaves it: CH1's duty
+		// step and timers, and the frame sequencer's phase (measured by
+		// running the real boot ROMs on this core; Gambatte hwtests
+		// sound/ch1_init_pos_*, ch2_init_env_counter_timing_*).
+		static const int pba = AcidKnob("ACID_PBA", 0);
+		if (pba)
+		{
+			struct Seed { uint8_t idx; uint16_t cd; uint8_t vcd1, vcd24, divd, swcd, align; };
+			static const Seed kDmg    = { 2, 11, 1, 6, 17, 2, 198 };
+			static const Seed kCgb    = { 6, 73, 2, 1, 56, 0, 22 };
+			static const Seed kCompat = { 6, 79, 2, 1, 57, 0, 4 };
+			const Seed &k = !impl_->cgb_mode ? kDmg : impl_->dmg_compat_cgb ? kCompat : kCgb;
+			Apu &a = impl_->apu;
+			a.ch1.current_sample_index = k.idx;
+			a.ch1.sample_countdown     = k.cd;
+			a.ch1.volume_countdown     = k.vcd1;
+			a.ch1.did_tick             = true;
+			a.ch1.env.locked           = true;
+			a.ch1.env.should_lock      = true;
+			a.ch1.duty_latched         = 2;
+			a.ch1.nrx4                 = 0x87;
+			a.ch2.sample_countdown     = 0xFFFF;
+			a.ch2.volume_countdown     = k.vcd24;
+			a.ch4.volume_countdown     = k.vcd24;
+			a.ch4.alignment            = k.align;
+			a.div_divider              = k.divd;
+			a.square_sweep_countdown   = k.swcd;
+		}
+
+		// ... and with the display where the boot ROM leaves it: the DMG
+		// late in line 153 (LY already reads 0), the CGB early in VBlank
+		// (measured by running the real boot ROMs on this core).
+		static const int pbs = AcidKnob("ACID_PBS", 0);
+		if (pbs)
+		{
+			Ppu &p = impl_->ppu;
+			const int lead = PpuCgbLead(p, false);
+			p.mode = PpuMode::VBlank;
+			if (!impl_->cgb_mode)            { p.ly = 0;   p.ly_prev = 153; p.mode_clock = 399 + lead; }
+			else if (impl_->dmg_compat_cgb)  { p.ly = 148; p.ly_prev = 147; p.mode_clock = 355 + lead; }
+			else                             { p.ly = 144; p.ly_prev = 143; p.mode_clock = 167 + lead; }
+			p.ly_change_t   = p.t_cycles - 1000;
+			p.ly_change_dot = p.dot_time - 1000;
+			p.vly_early     = false;
+			p.boot_skew     = 0;
+			p.stat = static_cast<uint8_t>((p.stat & 0xF8) | 0x01 | (p.ly == p.lyc ? 0x04 : 0));
+		}
 	}
 
 	// A mono cart on a Color renders through the boot ROM's compatibility
@@ -1430,6 +1487,11 @@ void Emulator::SetHostBiosMode(int mode)
 void Emulator::SetSuppressNrxGlitches(int mode)
 {
 	impl_->host_nrx_glitch = (mode < 0) ? -1 : (mode ? 1 : 0);
+}
+
+uint32_t Emulator::AudioRawChanges() const
+{
+	return impl_->apu.raw_changes;
 }
 
 void Emulator::SetHostMute(int mode)
@@ -3278,7 +3340,7 @@ constexpr uint32_t SGB_STATE_MAGIC   = 0x21424753u;  // 'S''G''B''!' LE
 // v11: add the in-flight DMA, PPU pipeline and APU internals. Older states
 //      load them from fixed defaults instead of the pre-load session's.
 // v12: add ppu.blank_defer (CGB LCD-off repeat window).
-constexpr uint32_t SGB_STATE_VERSION = 12;
+constexpr uint32_t SGB_STATE_VERSION = 13;
 
 enum class IoMode : uint8_t { Size, Save, Load };
 
@@ -3609,6 +3671,103 @@ void VisitState(Emulator::Impl &impl, IoCtx &c)
 	}
 	if (c.version >= 12)
 		IoField(c, impl.ppu.blank_defer);
+	if (c.version >= 13)
+	{
+		IoBytes(c, impl.mem.oam_ext, sizeof impl.mem.oam_ext);
+		IoField(c, impl.ppu.vly_early);
+		IoField(c, impl.ppu.dot_time);
+		IoField(c, impl.ppu.ly_change_dot);
+		IoField(c, impl.ppu.tsg_count);
+		IoField(c, impl.ppu.stat_prev);
+		IoField(c, impl.ppu.lyc_prev);
+		IoField(c, impl.ppu.stat_wr_dot);
+		IoField(c, impl.ppu.lyc_wr_dot);
+		IoField(c, impl.ppu.irqv_line);
+		IoField(c, impl.ppu.irqv_line_b);
+		IoField(c, impl.mem.hdma_req);
+		IoField(c, impl.mem.hdma_req_at);
+		IoField(c, impl.mem.halt_hdma);
+		IoField(c, impl.mem.serial_half);
+		IoField(c, impl.ppu.obj_size_dot);
+		IoField(c, impl.mem.halt_rewind);
+		IoField(c, impl.mem.pf_valid);
+		IoField(c, impl.mem.pf_op);
+		IoField(c, impl.mem.hdma_busy_until);
+		IoField(c, impl.mem.dma_hold);
+		IoField(c, impl.mem.dma_grace);
+		IoField(c, impl.mem.dma_hij_left);
+		IoField(c, impl.mem.dma_hij_src);
+		IoField(c, impl.mem.dma_hij_i);
+		IoField(c, impl.mem.dma_skip);
+		IoField(c, impl.mem.dma_hij_wait);
+		IoField(c, impl.ppu.wsnap);
+		IoField(c, impl.mem.apu_phase);
+		IoField(c, impl.mem.apu_div_lag);
+		IoField(c, impl.mem.apu_div_fresh);
+		IoField(c, impl.ppu.sev);
+		IoField(c, impl.ppu.obj_wait);
+		IoField(c, impl.ppu.obj_defer_slot);
+		IoField(c, impl.ppu.obj_defer_left);
+		IoField(c, impl.ppu.obj_done_dot);
+		IoField(c, impl.ppu.td_cnt);
+		IoField(c, impl.ppu.td_on);
+		IoField(c, impl.ppu.td_val);
+		IoField(c, impl.ppu.td_glitch);
+		IoField(c, impl.mem.late_td);
+		IoField(c, impl.mem.halt_dot);
+		IoField(c, impl.ppu.scx_tm);
+		IoField(c, impl.ppu.scx_tm_pend);
+		IoField(c, impl.ppu.scx_tm_cnt);
+		IoField(c, impl.ppu.disc_dot);
+		IoField(c, impl.ppu.disc_pos);
+		IoField(c, impl.ppu.disc_fresh);
+		IoField(c, impl.ppu.disc_hit);
+		IoField(c, impl.ppu.we_up_cnt);
+		IoField(c, impl.ppu.wc_started);
+	}
+	else if (c.mode == IoMode::Load)
+	{
+		std::memset(impl.mem.oam_ext, 0, sizeof impl.mem.oam_ext);
+		impl.ppu.vly_early = false;
+		impl.ppu.dot_time = impl.ppu.ly_change_dot = 0;
+		impl.ppu.tsg_count = 0;
+		impl.ppu.stat_prev = impl.ppu.stat;
+		impl.ppu.lyc_prev  = impl.ppu.lyc;
+		impl.ppu.stat_wr_dot = impl.ppu.lyc_wr_dot = 0;
+		impl.ppu.irqv_line = impl.ppu.irqv_line_b = impl.ppu.stat_line_high;
+		impl.mem.hdma_req = impl.mem.halt_hdma = 0;
+		impl.mem.hdma_req_at = 0;
+		impl.mem.serial_half = false;
+		impl.ppu.obj_size_dot = -1000;
+		impl.mem.halt_rewind = 0;
+		impl.mem.pf_valid = false;
+		impl.mem.pf_op = 0;
+		impl.mem.hdma_busy_until = 0;
+		impl.mem.dma_hold = false;
+		impl.mem.dma_grace = 0;
+		impl.mem.dma_hij_left = 0;
+		impl.mem.dma_hij_src = 0;
+		impl.mem.dma_hij_i = 0;
+		impl.mem.dma_skip = false;
+		impl.mem.dma_hij_wait = 0;
+		impl.ppu.wsnap[0] = WinSnap{};
+		impl.ppu.wsnap[1] = WinSnap{};
+		impl.mem.apu_phase = 0;
+		impl.mem.apu_div_lag = 0;
+		impl.mem.apu_div_fresh = false;
+		impl.ppu.td_cnt = 0;
+		impl.ppu.td_on = false;
+		impl.ppu.td_glitch[0] = impl.ppu.td_glitch[1] = false;
+		impl.mem.late_td = 0;
+		impl.mem.halt_dot = 0;
+		impl.ppu.scx_tm = impl.ppu.scx; impl.ppu.scx_tm_pend = 0; impl.ppu.scx_tm_cnt = 0;
+		impl.ppu.disc_dot = -1000; impl.ppu.disc_hit = false;
+		impl.ppu.we_up_cnt = 0;
+		impl.ppu.wc_started[0] = impl.ppu.wc_started[1] = false;
+		impl.ppu.sev = StatEv{};
+		impl.ppu.sev.stat = impl.ppu.stat;
+		impl.ppu.sev.lyc  = impl.ppu.lyc;
+	}
 }
 
 // What a pre-v11 state lacks: settle it to an idle VBlank rather than keep

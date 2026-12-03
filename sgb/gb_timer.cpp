@@ -19,8 +19,10 @@
 // 4 T-cycles. During that window TIMA reads as 0. Writing TIMA during
 // the delay cancels the reload and the IRQ.
 
+#include "gb_knob.h"
 #include "gb_timer.h"
 #include "gb_memory.h"
+#include "gb_ppu.h"
 #include "gb_cpu.h"
 #include "gb_apu.h"
 
@@ -60,8 +62,51 @@ void TimerReset(Timer &t)
 	t.reload_just            = 0;
 }
 
+// The divider bit the internal serial clock runs off: bit 8 (8192 Hz), or
+// bit 3 with the CGB's fast-clock select (SC bit 1).
+static inline uint8_t SerialTap(const Memory &mem)
+{
+	static const int scf = AcidKnob("ACID_SCFAST", 0);
+	const uint8_t tap = (scf && mem.ppu && mem.ppu->cgb && !mem.ppu->dmg_compat &&
+	                     (mem.serial_control & 0x02)) ? 3 : 8;
+	// Half-clock mode: the bit clock is two ticks of the next divider bit
+	// down, so a transfer ends 16 of those after the write (Gambatte
+	// hwtests serial/nopx*).
+	return static_cast<uint8_t>(tap - (mem.serial_half ? 1 : 0));
+}
+
+static inline void SerialClockBit(Memory &mem)
+{
+	if (mem.serial_half)
+	{
+		--mem.serial_bits;
+		if (mem.serial_bits & 1) return;          // first half of a bit
+		mem.serial_data = static_cast<uint8_t>((mem.serial_data << 1) | 1);
+		if (mem.serial_bits == 0)
+		{
+			mem.if_            = static_cast<uint8_t>(mem.if_ | IRQ_SERIAL);
+			mem.serial_control = static_cast<uint8_t>(mem.serial_control & 0x7F);
+		}
+		return;
+	}
+	mem.serial_data = static_cast<uint8_t>((mem.serial_data << 1) | 1);
+	if (--mem.serial_bits == 0)
+	{
+		mem.if_            = static_cast<uint8_t>(mem.if_ | IRQ_SERIAL);
+		mem.serial_control = static_cast<uint8_t>(mem.serial_control & 0x7F);
+	}
+}
+
+static uint16_t ApuDivLag(const Memory &mem);
+
 void TimerStep(Timer &t, Memory &mem, int32_t tcycles)
 {
+	// The serial clock taps DIV one M-cycle ahead under the end-of-cycle
+	// register convention; with cycle-start sampling (ACID_TMC) the divider
+	// itself already sits there.
+	static const int tmc_c = AcidKnob("ACID_TMC", 0);
+	static const int tmc_d = AcidKnob("ACID_TMC_D", 0);
+	const uint16_t ser_lead = (mem.cgb_hw ? tmc_c : tmc_d) ? 0 : 4;
 	for (int32_t i = 0; i < tcycles; ++i)
 	{
 		if (t.reload_just > 0) --t.reload_just;
@@ -94,43 +139,92 @@ void TimerStep(Timer &t, Memory &mem, int32_t tcycles)
 		if (mem.serial_guard > 0)
 			--mem.serial_guard;
 		else if (mem.serial_bits > 0 &&
-		    DivBit(static_cast<uint16_t>(prev_div + 4), 8) &&
-		    !DivBit(static_cast<uint16_t>(t.div_counter + 4), 8))
-		{
-			mem.serial_data = static_cast<uint8_t>((mem.serial_data << 1) | 1);
-			if (--mem.serial_bits == 0)
-			{
-				mem.if_            = static_cast<uint8_t>(mem.if_ | IRQ_SERIAL);
-				mem.serial_control = static_cast<uint8_t>(mem.serial_control & 0x7F);
-			}
-		}
+		    DivBit(static_cast<uint16_t>(prev_div + ser_lead), SerialTap(mem)) &&
+		    !DivBit(static_cast<uint16_t>(t.div_counter + ser_lead), SerialTap(mem)))
+			SerialClockBit(mem);
 
 		// DIV-APU: the primary event fires on the falling edge of DIV
 		// bit 12 (13 in double speed), the secondary on the rising edge.
 		if (mem.apu)
 		{
 			const uint8_t abit = mem.double_speed ? 13 : 12;
-			const bool was = DivBit(prev_div, abit);
-			const bool now = DivBit(t.div_counter, abit);
+			const uint16_t aoff = ApuDivLag(mem);
+			// Right after a reset the lagged view is still short of zero.
+			const bool was = !(mem.apu_div_fresh && prev_div < aoff) &&
+			                 DivBit(static_cast<uint16_t>(prev_div - aoff), abit);
+			if (mem.apu_div_fresh && t.div_counter >= aoff) mem.apu_div_fresh = false;
+			const bool now = !mem.apu_div_fresh &&
+			                 DivBit(static_cast<uint16_t>(t.div_counter - aoff), abit);
 			if (was && !now)      ApuDivEvent(*mem.apu, mem.double_speed);
 			else if (!was && now) ApuDivSecondaryEvent(*mem.apu);
 		}
 	}
 }
 
+// Double speed: the frame sequencer's view of DIV trails the counter, by
+// more when the 2 MHz clock sits on the odd phase (Gambatte hwtests
+// speedchange/*_ch2_nr52_*).
+static uint16_t ApuDivLag(const Memory &mem)
+{
+	static const int advd = AcidKnob("ACID_ADVD", 0);
+	static const int advp = AcidKnob("ACID_ADVP", 0);
+	static const int advs = AcidKnob("ACID_ADVS", 0);
+	if (!mem.apu) return 0;
+	// Latched at the last DIV reset / speed-up: one tick on the odd phase.
+	return static_cast<uint16_t>((mem.double_speed ? advd : 0) +
+	                             (advp ? mem.apu_div_lag * (mem.double_speed ? 4 : advs) : 0));
+}
+
+uint16_t TimerApuStepDist(const Timer &t, const Memory &mem)
+{
+	const uint8_t  abit = mem.double_speed ? 13 : 12;
+	const uint32_t span = 1u << (abit + 1);
+	const uint32_t v = static_cast<uint16_t>(t.div_counter - ApuDivLag(mem)) & (span - 1);
+	return static_cast<uint16_t>(v ? span - v : span);
+}
+
 // DIV reset (FF04 write / STOP): both the TIMA mux and the DIV-APU see
 // any resulting falling edge.
-void TimerResetDiv(Timer &t, Memory &mem)
+void TimerResetDiv(Timer &t, Memory &mem, int tima_lead, bool speed_switch)
 {
 	const uint16_t old = t.div_counter;
 	t.div_counter = 0;
-	if ((t.tac & 0x04) && DivBit(old, TIMA_BIT[t.tac & 0x03]))
+	// tima_lead: the speed switch sees TIMA's tap a few cycles further on.
+	// ACID_STDG: at a speed switch a fast clock (TAC 5-7) first moves the
+	// TIMA phase 4 on (a tick if that wraps); the reset then ticks from
+	// 3 cycles before the half period (Gambatte Tima::speedChange/divReset).
+	static const int stdg = AcidKnob("ACID_STDG", 0);
+	if (speed_switch && stdg && (t.tac & 0x04))
+	{
+		const uint32_t period = 2u << TIMA_BIT[t.tac & 0x03];
+		const uint32_t half   = period >> 1;
+		uint32_t ph = (old & (period - 1)) + (((t.tac & 0x07) >= 0x05) ? 4u : 0u);
+		if (ph >= period) { ClockTima(t); ph -= period; }
+		if (ph + 3 >= half) ClockTima(t);
+	}
+	else
+	if ((t.tac & 0x04) &&
+	    DivBit(static_cast<uint16_t>(old + tima_lead), TIMA_BIT[t.tac & 0x03]))
 		ClockTima(t);
+	// The serial clock sees the same falling edge (Gambatte hwtests
+	// serial/*late_div_write*).
+	static const int sdr = AcidKnob("ACID_SERDIV", 0);
+	if (sdr && mem.serial_bits > 0 && mem.serial_guard == 0 && DivBit(old, SerialTap(mem)))
+		SerialClockBit(mem);
 	if (mem.apu)
 	{
 		const uint8_t abit = mem.double_speed ? 13 : 12;
-		if (DivBit(old, abit))
+		// ACID_ADVSW: switching out of double speed, the frame sequencer judges
+		// the reset that many cycles ahead on one 2 MHz phase (Gambatte
+		// PSG::divReset, lastUpdate_ & ds); negative = the other phase.
+		static const int advsw = AcidKnob("ACID_ADVSW", 0);
+		int ahead = 0;
+		if (speed_switch && mem.double_speed && advsw)
+			ahead = ((advsw > 0) == (mem.apu->apu_tick_parity != 0)) ? (advsw > 0 ? advsw : -advsw) : 0;
+		if (DivBit(static_cast<uint16_t>(old - ApuDivLag(mem) + ahead), abit))
 			ApuDivEvent(*mem.apu, mem.double_speed);
+		mem.apu_div_lag   = (mem.double_speed && mem.apu->apu_tick_parity) ? 1 : 0;
+		mem.apu_div_fresh = true;
 	}
 }
 

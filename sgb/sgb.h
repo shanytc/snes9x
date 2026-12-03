@@ -229,6 +229,8 @@ public:
 	// Consume pending audio samples. Returns the count written
 	// (stereo frames — each frame stores L, R into out[2*i], out[2*i+1]).
 	int32_t DrainAudio(int16_t *out, int32_t max_samples);
+	// Times the unfiltered mixer output has changed since power-on.
+	uint32_t AudioRawChanges() const;
 
 	// Discard all pending audio samples without playing them. Consumer-side
 	// (moves tail to head), so it is as thread-safe as DrainAudio.

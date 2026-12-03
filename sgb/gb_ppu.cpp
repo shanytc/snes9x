@@ -66,6 +66,7 @@
 #include "sgb.h"
 
 #include <cstring>
+#include <string>
 #include <initializer_list>
 #include <cstdio>
 #include <cstdlib>
@@ -93,11 +94,145 @@ constexpr int32_t TOTAL_LINES   = 154;
 // instruction START but DMG samples IF on the LAST M-cycle (-8..-20 all match SameBoy).
 static int64_t GB_VBLANK_IRQ_OFFSET = 7;   // env ACID_VB while tuning
 
+// A timing knob of the dot-exact grid, with its own double-speed value
+// (NAME_DS, default = NAME: the hardware edges sit on CPU cycles, so their
+// dot offsets differ by speed) and its own DMG value (NAME_D).
+struct SpeedKnob
+{
+	int ss, ds, dmg;
+	int operator()(bool double_speed) const { return double_speed ? ds : ss; }
+	int at(const Ppu &p) const { return !p.cgb ? dmg : p.ds ? ds : ss; }
+};
+inline SpeedKnob CgbKnob(const char *name, int def)
+{
+	const int ss = AcidKnob(name, def);
+	return { ss, AcidKnob((std::string(name) + "_DS").c_str(), ss),
+	         AcidKnob((std::string(name) + "_D").c_str(), ss) };
+}
+
+// The DMG runs on the same dot-exact grid as the CGB when asked to.
+inline bool DmgGrid()
+{
+	static const int on = AcidKnob("ACID_DMGX", 0);
+	return on != 0;
+}
+inline bool Grid(const Ppu &p) { return p.cgb || DmgGrid(); }
+
+} // namespace
+
+// CGB: the pixel clock leads the CPU-visible grid by a few dots.
+int PpuCgbLead(const Ppu &p, bool double_speed)
+{
+	static const SpeedKnob leadc = CgbKnob("ACID_LEADC", 0);
+	if (!p.cgb) return DmgGrid() ? leadc.dmg : 0;
+	return leadc(double_speed);
+}
+
+static bool BlobPalUnit(const Memory &mem);
+
+namespace {
 inline uint8_t ApplyPalette(uint8_t palette, uint8_t color_idx)
 {
 	// BGP/OBP0/OBP1 are 2-bit mappings packed into 8 bits:
 	//   bits 1:0 = shade for color 0, 3:2 for color 1, 5:4 for color 2, 7:6 for color 3.
 	return static_cast<uint8_t>((palette >> (color_idx * 2)) & 0x03);
+}
+
+static bool IrqViewOn()
+{
+	static const int on = AcidKnob("ACID_IRQV", 0);
+	return on != 0;
+}
+
+// CGB: the STAT interrupt line as the interrupt logic sees it. Each source
+// switches at its own dot of the line and a register write takes a few dots
+// to count (Gambatte hwtests m0enable/, m2enable/, lycEnable/, m1/).
+// sym: LYC as the mode sources see it for blocking - one latency both ways.
+static bool StatViewLine(const Ppu &p, uint8_t stat, bool sym = false)
+{
+	static const SpeedKnob k2  = CgbKnob("ACID_IV2", 2);    // mode-2 source: OamScan clock it rises at
+	static const SpeedKnob k20 = CgbKnob("ACID_IV20", 4);   // same on line 0 out of VBlank
+	static const SpeedKnob k0  = CgbKnob("ACID_IV0", 1);    // mode-0 source: HBlank clock it rises at
+	static const SpeedKnob k0e = CgbKnob("ACID_IV0E", 3);   // ... and the next line's clock it holds to
+	static const SpeedKnob k1  = CgbKnob("ACID_IV1", 4);    // mode-1 source: line-144 clock it rises at
+	static const SpeedKnob kl  = CgbKnob("ACID_IVL", 8);    // LYC compare lag behind an LY change
+	static const SpeedKnob kl0 = CgbKnob("ACID_IVL0", 8);   // same for line 153's wrap to 0
+	static const SpeedKnob kwl = CgbKnob("ACID_IVWL", 6);   // dots before an LYC write counts
+	static const int d0l = AcidKnob("ACID_D0L", 0);
+	bool line = false;
+	if (stat & 0x78)
+	{
+		// An LYC write that creates a match needs longer to count than one
+		// that removes it (ACID_IVWLD < ACID_IVWL): in between, neither
+		// value matches.
+		static const SpeedKnob kwld = CgbKnob("ACID_IVWLD", -1);
+		const int64_t lyc_age = p.dot_time - p.lyc_wr_dot;
+		const bool lyc_split = !sym && kwld.at(p) >= 0 && lyc_age >= kwld.at(p) && lyc_age < kwl.at(p);
+		const uint8_t lyc = (lyc_age >= kwl.at(p)) ? p.lyc : p.lyc_prev;
+		const int  clk  = p.mode_clock;
+		const bool wrap = p.mode == PpuMode::OamScan && p.ly == 0 && !p.lcdon_first;
+		const bool l144 = p.mode == PpuMode::VBlank && p.ly == VISIBLE_LINES;
+		if (stat & 0x40)
+		{
+			const bool wrap0 = p.ly == 0 && p.ly_prev == 153 && p.mode == PpuMode::VBlank;
+			// The source lets go of the old line a dot or so before the new
+			// one takes over (ACID_IVLG), so an interrupt can follow on.
+			static const SpeedKnob klg = CgbKnob("ACID_IVLG", 0);
+			uint8_t cmp = p.ly;
+			bool gap = false;
+			if (p.ly == p.ly_prev + 1 || wrap0)
+			{
+				const int64_t dt  = p.dot_time - p.ly_change_dot;
+				const int     lag = wrap0 ? kl0.at(p) : kl.at(p);
+				if (dt < lag - klg.at(p)) cmp = p.ly_prev;
+				else if (dt < lag)        gap = true;
+			}
+			if (!gap && cmp == lyc && !(lyc_split && cmp != p.lyc)) line = true;
+		}
+		if ((stat & 0x20) && !line)
+		{
+			// The mode-2 source is a short pulse at the start of the scan.
+			static const SpeedKnob k2w = CgbKnob("ACID_IV2W", 0);
+			const int on = wrap ? k20.at(p) : k2.at(p);
+			if (p.mode == PpuMode::OamScan && !p.lcdon_first && clk >= on &&
+			    (k2w.at(p) <= 0 || clk < on + k2w.at(p)))
+				line = true;
+			else if (l144 && clk >= k2.at(p) && clk < k2.at(p) + 4)
+				line = true;                     // the pulse that opens VBlank
+		}
+		if ((stat & 0x10) && !line)
+		{
+			if (p.mode == PpuMode::VBlank && !(l144 && clk < k1.at(p))) line = true;
+			else if (wrap && clk < k20.at(p))                            line = true;
+		}
+		if ((stat & 0x08) && !line)
+		{
+			if (p.mode == PpuMode::HBlank)
+				line = clk >= k0.at(p) + (p.lcdon_line ? d0l : 0);
+			else if (p.mode == PpuMode::OamScan && !wrap && !p.lcdon_first)
+				line = clk < k0e.at(p);
+			else if (l144)
+				line = clk < k1.at(p);
+		}
+	}
+	return line;
+}
+
+static void CgbStatIrqView(Ppu &p, Memory &mem)
+{
+	static const SpeedKnob kws = CgbKnob("ACID_IVWS", 2);   // dots before a STAT write counts
+	const uint8_t stat = (p.dot_time - p.stat_wr_dot >= kws.at(p)) ? p.stat : p.stat_prev;
+	const bool line  = StatViewLine(p, stat);
+	const bool lineb = StatViewLine(p, stat, true);
+	// A rising edge counts unless the line was already held up as the mode
+	// sources see it (a late LYC write still blocks them for a while).
+	if (line && !p.irqv_line && !p.irqv_line_b)
+	{
+		mem.if_ = static_cast<uint8_t>(mem.if_ | IRQ_LCDSTAT);
+		mem.ppu_irq_dot = p.dot_time;
+	}
+	p.irqv_line   = line;
+	p.irqv_line_b = lineb;
 }
 
 void RecomputeStatLine(Ppu &p, Memory &mem, bool defer_irq = false)
@@ -149,6 +284,14 @@ void RecomputeStatLine(Ppu &p, Memory &mem, bool defer_irq = false)
 		line_high = true;
 	}
 
+	// CGB with the interrupt-line view: the view owns the IRQ; with the LCD
+	// off it simply follows the frozen level.
+	if (Grid(p) && IrqViewOn())
+	{
+		if (!(p.lcdc & 0x80)) p.irqv_line = p.irqv_line_b = line_high;
+		p.stat_line_high = line_high;
+		return;
+	}
 	// Rising edge on the combined line raises LCDSTAT IRQ.
 	if (line_high && !p.stat_line_high)
 	{
@@ -158,7 +301,12 @@ void RecomputeStatLine(Ppu &p, Memory &mem, bool defer_irq = false)
 			static const int d0 = AcidKnob("ACID_D0", 0);
 			static const int dv = AcidKnob("ACID_DV", 9);
 			static const int dl = AcidKnob("ACID_DL", -1);
-			static const int dlc = AcidKnob("ACID_DLC", dl);
+			static const SpeedKnob dlck = CgbKnob("ACID_DLC", dl);
+			static const SpeedKnob d2ck = CgbKnob("ACID_D2C", d2);
+			static const SpeedKnob d0ck = CgbKnob("ACID_D0C", d0);
+			static const SpeedKnob dvck = CgbKnob("ACID_DVC", dv);
+			const int dlc = dlck.at(p), d2c = d2ck.at(p);
+			const int d0c = d0ck.at(p), dvc = dvck.at(p);
 			// An edge driven purely by the LYC comparator reaches IF one
 			// dot before the mode-2 source (daid ppu_scanline_bgp's
 			// halt-wake grid is anchored to it, unquantized).
@@ -166,11 +314,18 @@ void RecomputeStatLine(Ppu &p, Memory &mem, bool defer_irq = false)
 				!(((p.stat & 0x20) && p.mode == PpuMode::OamScan && !p.lcdon_first) ||
 				  ((p.stat & 0x10) && p.mode == PpuMode::VBlank) ||
 				  ((p.stat & 0x08) && p.mode == PpuMode::HBlank));
-			int d = (p.mode == PpuMode::OamScan) ? d2
-			      : (p.mode == PpuMode::HBlank)  ? d0 : dv;
+			// The CGB enable line's pipeline ends a few dots early (see M3XL).
+			static const int d0l = AcidKnob("ACID_D0L", 0);
+			int d = (p.mode == PpuMode::OamScan) ? (Grid(p) ? d2c : d2)
+			      : (p.mode == PpuMode::HBlank)  ? (Grid(p) ? d0c + (p.lcdon_line ? d0l : 0) : d0)
+			      :                                (Grid(p) ? dvc : dv);
 			// Chosen per call, not cached: DMG and CGB want different
 			// delays and cores can run different models at the same time.
-			const int dl_now = mem.cgb_hw ? dlc : dl;
+			// LYC=0 matches on line 153's early wrap, which has its own lead.
+			static const SpeedKnob dl0ck = CgbKnob("ACID_DL0C", -1);
+			const bool wrap0 = p.ly == 0 && p.ly_prev == 153 && p.mode == PpuMode::VBlank;
+			const int dl0c = dl0ck.at(p);
+			const int dl_now = !Grid(p) ? dl : (wrap0 && dl0c >= 0) ? dl0c : dlc;
 			if (lyc_driven && dl_now >= 0)
 				d = dl_now;
 			if (d <= 0)
@@ -275,6 +430,18 @@ void EvalSprites(Ppu &p, Memory &mem)
 	static const int dph = AcidKnob("ACID_DPH", 0);
 	const bool dma_scan = mem.dma_active && !p.cgb;
 	const int  eval_dot = p.mode_clock + 80;
+	// Slot-by-slot judgement against the transfer's span (ACID_DSX): a slot
+	// scanned while it ran sees no object; one scanned before it started
+	// sees OAM as it was (Gambatte hwtests oamdma/late_sp*).
+	static const int szx   = AcidKnob("ACID_SZX", 0);
+	static const SpeedKnob szb = CgbKnob("ACID_SZB", 4);    // scan clock of slot 0 for the height
+	const bool size_split = szx != 0 && p.dot_time - p.obj_size_dot < 100;
+	static const int dsx   = AcidKnob("ACID_DSX", 0);
+	static const int dsx_d = AcidKnob("ACID_DSX_D", 0);
+	static const SpeedKnob dsb = CgbKnob("ACID_DSB", 4);    // scan clock of slot 0
+	static const SpeedKnob dse = CgbKnob("ACID_DSE", 0);    // slack at the transfer's end
+	const bool span = (p.cgb ? dsx : dsx_d) != 0 && mem.dma_start_dot != 0 &&
+	                  (mem.dma_active || p.dot_time - mem.dma_end_dot < 200);
 
 	// Hardware keeps the first 10 hits in OAM index order and drops the rest,
 	// so an over-budget line loses its highest-index objects. no_sprite_limit
@@ -306,6 +473,26 @@ void EvalSprites(Ppu &p, Memory &mem)
 				p.scan_x_bus = mem.dma_oam_old[i * 4 + 1];
 			}
 		}
+		if (span)
+		{
+			const int64_t slot = p.dot_time - (eval_dot - (dsb.at(p) + 2 * i));
+			const int64_t end  = mem.dma_end_dot ? mem.dma_end_dot + dse.at(p) : INT64_MAX;
+			if (slot >= mem.dma_start_dot && slot < end)
+			{
+				// CGB reads nothing; the DMG's scan bus keeps its last bytes
+				// (mode 2: ashiepaws strikethrough).
+				if (p.cgb || dsx_d != 2) p.scan_y_bus = p.scan_x_bus = 0xFF;
+				stale = true;
+			}
+			else if (slot < mem.dma_start_dot)
+			{
+				p.scan_y_bus = mem.dma_oam_old[i * 4 + 0];
+				p.scan_x_bus = mem.dma_oam_old[i * 4 + 1];
+				pre_dma = true;
+			}
+			else
+				stale = pre_dma = false;
+		}
 		if (!stale && !pre_dma)
 		{
 			// No transfer in the way, or the slot read after it finished.
@@ -316,7 +503,16 @@ void EvalSprites(Ppu &p, Memory &mem)
 		ox = p.scan_x_bus;
 		const int top = static_cast<int>(oy) - 16;
 		const int ly  = static_cast<int>(p.ly);
-		if (ly < top || ly >= top + sprite_h) continue;
+		// A slot scanned before the latest LCDC.2 change used the old height
+		// (Gambatte hwtests sprites/late_sizechange*).
+		int slot_h = sprite_h;
+		// ACID_SZBU: CGB ORs the bit over both scan dots, so a switch to 8x16
+		// is still seen on a later dot than a switch back.
+		static const SpeedKnob szbu = CgbKnob("ACID_SZBU", -1);
+		const int sb = (p.cgb && large && szbu.at(p) >= 0) ? szbu.at(p) : szb.at(p);
+		if (size_split && p.dot_time - (eval_dot - (sb + 2 * i)) < p.obj_size_dot)
+			slot_h = large ? 8 : 16;
+		if (ly < top || ly >= top + slot_h) continue;
 		Ppu::SpriteHit &h = p.sprites[p.sprite_count++];
 		h.x       = static_cast<int16_t>(static_cast<int>(ox) - 8);
 		h.oam_idx = static_cast<uint8_t>(i);
@@ -727,10 +923,27 @@ inline void RewindPixel(PixelMachine &m)
 	--m.lcd_x;
 }
 
+// LCDC.4 as the tile-data fetch sees it.
+inline bool TdSel(const Ppu &p)
+{
+	return ((p.td_on ? p.td_val : p.lcdc) & 0x10) != 0;
+}
+
+// ... and on the one dot where a cleared bit has reached the fetch but the
+// rest of the write has not, the tile number is read as data (CPU CGB C).
+inline bool TdGlitchNow(const Ppu &p)
+{
+	static const SpeedKnob tdg = CgbKnob("ACID_TDG", 0);
+	return tdg.at(p) != 0 && p.td_on && (p.lcdc & 0x10) && !(p.td_val & 0x10);
+}
+
 inline uint16_t FetchDataAddr(const Ppu &p, const PixelMachine &m, int hi)
 {
 	uint32_t fine_y;
-	if (p.cgb)
+	// CPU CGB D/E latch the row with the tile number; CPU CGB C and older
+	// read SCY again for each data byte, like the DMG (ACID_YLATCH=0).
+	static const int ylatch = AcidKnob("ACID_YLATCH", 1);
+	if (p.cgb && ylatch)
 		fine_y = m.fetch_y_latch & 7;
 	else if (m.fetch_is_window)
 		fine_y = static_cast<uint32_t>(m.window_line) & 7;
@@ -744,7 +957,7 @@ inline uint16_t FetchDataAddr(const Ppu &p, const PixelMachine &m, int hi)
 		if (m.fetch_attr & 0x40) fine_y = 7 - fine_y;
 	}
 	uint16_t addr;
-	if (p.lcdc & 0x10)
+	if (TdSel(p))
 		addr = static_cast<uint16_t>(m.fetch_tile * 16);
 	else
 		addr = static_cast<uint16_t>(0x1000 + static_cast<int8_t>(m.fetch_tile) * 16);
@@ -758,6 +971,11 @@ inline uint16_t FetchDataAddr(const Ppu &p, const PixelMachine &m, int hi)
 inline uint8_t FetchDataByte(Ppu &p, const PixelMachine &m, bool high)
 {
 	const uint8_t bus = p.vram[m.fetch_data_addr];
+	// CPU CGB C: on the one dot where a cleared LCDC.4 has reached the fetch
+	// but the rest of the write has not, the tile number is read as data
+	// (Gambatte hwtests bgtiledata/).
+	if (p.cgb && p.td_glitch[m.emits ? 1 : 0])
+		return (m.fetch_tile & 0x80) ? bus : m.fetch_tile;
 	if (!p.cgb || !p.tile_sel_glitch)
 	{
 		if (high) p.sel_glitch_data = bus;
@@ -768,10 +986,50 @@ inline uint8_t FetchDataByte(Ppu &p, const PixelMachine &m, bool high)
 	return (m.fetch_tile & 0x80) ? bus : m.fetch_tile;
 }
 
+// CGB: the window's vertical enable is sampled at fixed dots of each line
+// instead of following every write (Gambatte hwtests window/late_wy*).
+static bool WyFixedPoints(const Ppu &p)
+{
+	static const int on = AcidKnob("ACID_WYG", 0);
+	return on != 0 && Grid(p);
+}
+
+// WY as the per-line fallback compare sees it: a few dots behind the write.
+inline bool WyLineMatch(const Ppu &p)
+{
+	static const SpeedKnob wy2 = CgbKnob("ACID_WY2", 3);
+	const int d = wy2.at(p);
+	const uint8_t v = d <= 0 ? p.wy : d == 1 ? p.wy_d1 : d == 2 ? p.wy_d2
+	                : d == 3 ? p.wy_d3 : p.wy_d4;
+	return v == p.ly;
+}
+
+// LCDC / SCX as the mode-3 timing machine sees them: a write on its way to
+// the pixels is already visible to it.
+inline uint8_t LcdcTm(const Ppu &p, const PixelMachine &m)
+{
+	return (!m.emits && p.lcdc_early_on) ? p.lcdc_early : p.lcdc;
+}
+// ACID_SCXTD: dots from the write cycle's start to the timing logic's own
+// copy of SCX (0: it follows the early / landed value).
+inline int ScxTmDelay(const Ppu &p)
+{
+	static const SpeedKnob k = CgbKnob("ACID_SCXTD", 0);
+	return k.at(p);
+}
+
+inline uint8_t ScxTm(const Ppu &p, const PixelMachine &m)
+{
+	if (!m.emits && ScxTmDelay(p) > 0) return p.scx_tm;
+	return (!m.emits && p.scx_early_on) ? p.scx_early : p.scx;
+}
+
 inline bool WinEnView(const Ppu &p, const PixelMachine &m)
 {
 	static const int wd = AcidKnob("ACID_WD", 1);
 	const int d = m.emits ? wd : 0;   // the skeleton reads the live register
+	if (!m.emits && p.we_up_cnt) return false;
+	if (!m.emits && p.lcdc_early_on) return (p.lcdc_early & 0x20) != 0;
 	const uint8_t v = d == 0 ? p.lcdc
 	                : d == 1 ? p.lcdc_shadow
 	                : d == 2 ? p.lcdc_d2
@@ -784,6 +1042,7 @@ inline uint8_t WxView(const Ppu &p, const PixelMachine &m)
 {
 	static const int wxd = AcidKnob("ACID_WXD", 0);
 	const int d = m.emits ? wxd : 0;
+	if (!m.emits && p.wx_early_on) return p.wx_early;
 	return d == 0 ? p.wx
 	     : d == 1 ? p.wx_d1
 	     : d == 2 ? p.wx_d2
@@ -892,7 +1151,8 @@ void FetcherDot(Ppu &p, PixelMachine &m)
 		if (m.fetch_dot == 0)
 		{
 			m.fetch_data_addr = FetchDataAddr(p, m, 0);
-			m.fetch_tileset   = (p.lcdc & 0x10) != 0;
+			m.fetch_tileset   = TdSel(p);
+			p.td_glitch[m.emits ? 1 : 0] = TdGlitchNow(p);
 			m.fetch_dot = 1;
 			return;
 		}
@@ -904,7 +1164,8 @@ void FetcherDot(Ppu &p, PixelMachine &m)
 		if (m.fetch_dot == 0)
 		{
 			m.fetch_data_addr = FetchDataAddr(p, m, 1);
-			m.fetch_tileset   = (p.lcdc & 0x10) != 0;
+			m.fetch_tileset   = TdSel(p);
+			p.td_glitch[m.emits ? 1 : 0] = TdGlitchNow(p);
 			m.fetch_dot = 1;
 			return;
 		}
@@ -960,7 +1221,7 @@ void ObjOverlayRow(Ppu &p, PixelMachine &m, uint8_t lo, uint8_t hi, uint8_t flag
 // sampled live at each data read (SameBoy get_object_line_address).
 uint16_t ObjLineAddr(const Ppu &p, const PixelMachine &m, uint8_t raw_y)
 {
-	const bool h16 = (p.lcdc & 0x04) != 0;
+	const bool h16 = (LcdcTm(p, m) & 0x04) != 0;
 	uint8_t ty = static_cast<uint8_t>((p.ly - raw_y) & (h16 ? 15 : 7));
 	if (m.obj_flags_bus & 0x40) ty ^= h16 ? 15 : 7;
 	uint16_t la = static_cast<uint16_t>(
@@ -1033,6 +1294,7 @@ bool SpritePendingAtRaw0(const Ppu &p, const PixelMachine &m)
 void ObjMachineDot(Ppu &p, PixelMachine &m, Memory &mem)
 {
 	const Ppu::SpriteHit &h = p.sprites[m.obj_fetch_slot];
+	if (p.obj_wait[m.emits ? 1 : 0] < 255) ++p.obj_wait[m.emits ? 1 : 0];
 	switch (m.obj_fetch_state)
 	{
 	case 200:
@@ -1071,6 +1333,7 @@ void ObjMachineDot(Ppu &p, PixelMachine &m, Memory &mem)
 	case 2: m.obj_fetch_state = 1; return;
 	default:
 		m.obj_hi = p.vram[static_cast<uint16_t>(ObjLineAddr(p, m, h.y) + 1)];
+		p.obj_done_dot[m.emits ? 1 : 0] = p.dot_time;
 		m.during_obj = false;
 		m.obj_fetch_state = 0;
 		m.obj_overlay = true;
@@ -1082,7 +1345,41 @@ void ObjMachineDot(Ppu &p, PixelMachine &m, Memory &mem)
 // when a real fetch started and consumed this dot.
 bool ObjHandleMatches(Ppu &p, PixelMachine &m, Memory &mem)
 {
-	if (!((p.lcdc & 0x02) || p.cgb)) return false;
+	// Later DMG units decide a couple of dots after our pipeline reaches the
+	// object: LCDC.1 coming on in between still gets it fetched (timing
+	// machine only; Gambatte hwtests sprites/sprite_late_enable_*).
+	static const int objab = AcidKnob("ACID_OBJAB", 0);
+	static const int lead  = AcidKnob("ACID_OBJAL", 2);
+	if (objab && !p.cgb && !m.emits && p.obj_defer_left)
+	{
+		--p.obj_defer_left;
+		if (LcdcTm(p, m) & 0x02)
+		{
+			const int late = lead - p.obj_defer_left;
+			p.obj_defer_left = 0;
+			m.obj_fetch_slot = p.obj_defer_slot;
+			m.sprite_used_mask |= 1ull << p.obj_defer_slot;
+			m.during_obj = true;
+			m.obj_fetch_state = 200;
+			p.obj_wait[0] = 0;
+			for (int i = 0; i < late; ++i) FetcherDot(p, m);   // the fetcher was not held meanwhile
+			ObjMachineDot(p, m, mem);
+			return true;
+		}
+	}
+	if (!((LcdcTm(p, m) & 0x02) || p.cgb))
+	{
+		if (objab && !m.emits && !BlobPalUnit(mem))
+		{
+			const int s = SpriteMatchAt(p, m, XForObjMatch(m));
+			if (s >= 0 && s < GB_OAM_SCAN_LIMIT)
+			{
+				p.obj_defer_slot = static_cast<uint8_t>(s);
+				p.obj_defer_left = static_cast<uint8_t>(lead);
+			}
+		}
+		return false;
+	}
 	int s;
 	while ((s = SpriteMatchAt(p, m, XForObjMatch(m))) >= 0)
 	{
@@ -1095,6 +1392,7 @@ bool ObjHandleMatches(Ppu &p, PixelMachine &m, Memory &mem)
 		m.obj_fetch_slot = static_cast<uint8_t>(s);
 		m.during_obj = true;
 		m.obj_fetch_state = 200;
+		p.obj_wait[m.emits ? 1 : 0] = 0;
 		ObjMachineDot(p, m, mem);
 		return true;
 	}
@@ -1184,7 +1482,8 @@ bool WindowCheckDot(Ppu &p, PixelMachine &m)
 	static const int wdc = AcidKnob("ACID_WDC", -1);
 	const bool win_en_cmp = wdc < 0 ? WinEnView(p, m) : (wdc == 0 ? ((p.lcdc & 0x20) != 0)
 	                                                              : ((p.lcdc_shadow & 0x20) != 0));
-	if (m.fetch_is_window || !p.wy_triggered || !win_en_cmp)
+	const bool wy_ok = p.wy_triggered || (WyFixedPoints(p) && WyLineMatch(p));
+	if (m.fetch_is_window || !wy_ok || !win_en_cmp)
 		return false;
 	// DMG LCD/PPU desync catch-up: a WX match was masked by an LCDC.5-off
 	// pulse; re-enabling within 3 dots activates as if at the match dot,
@@ -1222,12 +1521,16 @@ bool WindowCheckDot(Ppu &p, PixelMachine &m)
 	if (wxv == 0)
 	{
 		if (m.pos == 0xF9) act = true;                       // -7
-		else if (m.pos == 0xF0 && (p.scx & 7)) act = true;   // -16 + fine scroll
+		else if (m.pos == 0xF0 && (ScxTm(p, m) & 7)) act = true;   // -16 + fine scroll
 		else if (m.pos >= 0xF1 && m.pos <= 0xF8) act = true; // -15..-8
 	}
 	else if (wxv < 166u + (p.cgb ? 1u : 0u))
 	{
-		if (wxv == static_cast<uint8_t>(m.pos + 7))
+		// The timing machine commits to the window a few dots after the
+		// position matches (ACID_WMD): a disable landing in between wins.
+		static const SpeedKnob wmdk = CgbKnob("ACID_WMD", 0);
+		const int wmd = m.emits ? 0 : wmdk.at(p);
+		if (wxv == static_cast<uint8_t>(m.pos + 7 - wmd))
 			act = true;
 		else if (!p.cgb && wxv == static_cast<uint8_t>(m.pos + 6) &&
 		         p.wx_write_cooldown == 0)
@@ -1241,6 +1544,24 @@ bool WindowCheckDot(Ppu &p, PixelMachine &m)
 	}
 	if (act)
 	{
+		static const int wld = AcidKnob("ACID_WLD", 0);
+		static const int wld_d = AcidKnob("ACID_WLD_D", 0);
+		if (p.cgb ? wld : wld_d)
+		{
+			WinSnap &w = p.wsnap[m.emits ? 1 : 0];
+			std::memcpy(w.bgf_color, m.bgf_color, 8);
+			std::memcpy(w.bgf_attr,  m.bgf_attr,  8);
+			std::memcpy(w.bgf_layer, m.bgf_layer, 8);
+			w.bgf_head = m.bgf_head; w.bgf_count = m.bgf_count;
+			w.fetch_stage = m.fetch_stage; w.fetch_dot = m.fetch_dot;
+			w.fetch_tile = m.fetch_tile; w.fetch_attr = m.fetch_attr;
+			w.fetch_lo = m.fetch_lo; w.fetch_hi = m.fetch_hi; w.fetch_tile_x = m.fetch_tile_x;
+			w.fetch_map_addr = m.fetch_map_addr; w.fetch_data_addr = m.fetch_data_addr;
+			w.fetch_y_latch = m.fetch_y_latch; w.fetch_pause = m.fetch_pause;
+			w.fetch_tileset = m.fetch_tileset;
+			static const SpeedKnob wlds = CgbKnob("ACID_WLDS", 5);   // dots a disable can still undo it
+			w.left = static_cast<uint8_t>(wlds.at(p)); w.elapsed = 1;      // this dot is the first stalled one
+		}
 		++m.window_line;
 		m.fetch_tile_x = 0;
 		BgFifoClear(m);
@@ -1269,7 +1590,7 @@ bool WindowCheckDot(Ppu &p, PixelMachine &m)
 // machine's scroll-discard states, emit when on-screen.
 void RenderDot(Ppu &p, PixelMachine &m, Memory &mem)
 {
-	if (((p.lcdc & 0x02) || p.cgb) && SpritePendingAtRaw0(p, m))
+	if (((LcdcTm(p, m) & 0x02) || p.cgb) && SpritePendingAtRaw0(p, m))
 		return;
 	if (m.bgf_count == 0)
 		return;
@@ -1306,9 +1627,20 @@ void RenderDot(Ppu &p, PixelMachine &m, Memory &mem)
 
 	if (static_cast<uint8_t>(m.pos + 16) < 8)
 	{
-		if ((m.pos & 7) == (p.scx & 7))
-			m.pos = 0xF8;
-		else if (m.win_fresh && (m.pos & 7) == 6 && (p.scx & 7) == 7)
+		if (!m.emits)
+		{
+			p.disc_dot = p.dot_time; p.disc_pos = m.pos; p.disc_fresh = m.win_fresh;
+			p.disc_hit = (m.pos & 7) == (ScxTm(p, m) & 7) || (m.win_fresh && (m.pos & 7) == 6 && (ScxTm(p, m) & 7) == 7);
+		}
+		bool hit = (m.pos & 7) == (ScxTm(p, m) & 7) || (m.win_fresh && (m.pos & 7) == 6 && (ScxTm(p, m) & 7) == 7);
+		// ACID_OMDISC: the output machine follows the timing machine's
+		// compares - one pipeline on hardware (Gambatte M3Start).
+		static const SpeedKnob omd = CgbKnob("ACID_OMDISC", 0);
+		const uint8_t k = m.disc_step < 96 ? m.disc_step : 95;
+		if (!m.emits) p.disc_rec[k] = hit ? 1 : 0;
+		else if (omd.at(p) && m.disc_step < 96) hit = p.disc_rec[k] != 0;
+		if (m.disc_step < 255) ++m.disc_step;
+		if (hit)
 			m.pos = 0xF8;
 		else if (m.pos == 0xF7)
 		{
@@ -1342,6 +1674,10 @@ void RenderDot(Ppu &p, PixelMachine &m, Memory &mem)
 
 } // anonymous
 
+static bool StatEvOn(const Ppu &p);
+static void StatEvDot(Ppu &p, Memory &mem);
+static void StatEvLcdOn(Ppu &p, Memory &mem);
+
 // True while the LCD is still receiving pixels for this line. The output
 // machine trails the timing skeleton, so a write landing just after the
 // skeleton's mode-3 ends is still a mid-line write as far as the pixels
@@ -1356,6 +1692,10 @@ bool PpuLcdDraining(const Ppu &p) { return PpuRendering(p); }
 // The palette-write transition pixel only shows on "blob" DMG units.
 static bool BlobPalUnit(const Memory &mem)
 {
+	// ACID_PALU: force the unit type (0 = the early glob-top DMG, 1 = later
+	// units such as DMG-CPU-08, which Gambatte's references come from).
+	static const int palu = AcidKnob("ACID_PALU", -1);
+	if (palu >= 0) return palu == 0;
 	return !mem.cart || mem.cart->pal_unit == 0;
 }
 
@@ -1429,6 +1769,26 @@ void PpuReset(Ppu &p)
 	std::memset(p.bg_pal,  0xFF, sizeof p.bg_pal);
 	std::memset(p.obj_pal, 0xFF, sizeof p.obj_pal);
 	p.cgb_pal_written = false;
+	// Dot-exact timing state.
+	p.ds = false;
+	p.vly_early = false;
+	p.stat_prev = p.stat; p.lyc_prev = p.lyc;
+	p.stat_wr_dot = p.lyc_wr_dot = p.dot_time - 1000;
+	p.irqv_line = p.irqv_line_b = false;
+	p.ly_change_dot = p.dot_time - 1000;
+	p.lcdc_early_on = p.wx_early_on = p.scx_early_on = false;
+	p.wy_d1 = p.wy_d2 = p.wy_d3 = p.wy_d4 = p.wy;
+	p.obj_size_dot = p.dot_time - 1000;
+	p.tsg_arm = 0;
+	p.wsnap[0] = WinSnap{};
+	p.wsnap[1] = WinSnap{};
+	p.td_on = false; p.td_cnt = 0;
+	p.scx_tm = p.scx; p.scx_tm_pend = 0; p.scx_tm_cnt = 0;
+	p.disc_dot = -1000; p.disc_hit = false;
+	p.we_up_cnt = 0;
+	p.wc_started[0] = p.wc_started[1] = false;
+	p.sev = StatEv{};
+	p.sev.stat = p.stat; p.sev.lyc = p.lyc;
 }
 
 // Mode-3 exit: strikethrough fill, WX=166 carry, stall math, HBlank.
@@ -1462,6 +1822,16 @@ static void Mode3OutputExit(Ppu &p, PixelMachine &m)
 // tile_x=1 and the line counter ticks once more (SameBoy). Per machine.
 static void Mode3WxCarry(Ppu &p, PixelMachine &m)
 {
+	// ACID_WCY: the request stands whatever LCDC.5 says now; the next line
+	// start decides, and ticks the line counter there (Gambatte hwtests
+	// window/on_screen/wxA6_*).
+	static const int wcy = AcidKnob("ACID_WCY", 0);
+	if (wcy)
+	{
+		if (!p.cgb && p.wy_triggered && p.wx == 166) m.win_carry = true;
+		p.wc_started[m.emits ? 1 : 0] = m.fetch_is_window && (p.lcdc & 0x20);
+		return;
+	}
 	if (!p.cgb && p.wy_triggered && (p.lcdc & 0x20) && p.wx == 166)
 	{
 		m.win_carry = true;
@@ -1585,6 +1955,47 @@ static bool Mode3Dot(Ppu &p, PixelMachine &m, Memory &mem)
 				m.win_insert_disable = true;
 			m.win_en_prev = win_en_now;
 		}
+		// CGB: LCDC.5 dropping during the window's start-up fetch undoes the
+		// start; only the dots already stalled are lost (Gambatte hwtests
+		// window/late_disable_*).
+		// DMG: only a disable right on the match undoes it - the match then
+		// never happened (no stall, no line tick); later ones run their course.
+		static const int wldn_d = AcidKnob("ACID_WLDN_D", 1);
+		if (p.wsnap[m.emits ? 1 : 0].left)
+		{
+			WinSnap &w = p.wsnap[m.emits ? 1 : 0];
+			if (!m.fetch_is_window || m.done) w.left = 0;
+			else if (!p.cgb && w.elapsed > wldn_d) w.left = 0;
+			else if (!WinEnView(p, m))
+			{
+				if (!p.cgb) --m.window_line;
+				static const SpeedKnob wldo = CgbKnob("ACID_WLDO", 0);
+				std::memcpy(m.bgf_color, w.bgf_color, 8);
+				std::memcpy(m.bgf_attr,  w.bgf_attr,  8);
+				std::memcpy(m.bgf_layer, w.bgf_layer, 8);
+				m.bgf_head = w.bgf_head; m.bgf_count = w.bgf_count;
+				m.fetch_stage = w.fetch_stage; m.fetch_dot = w.fetch_dot;
+				m.fetch_tile = w.fetch_tile; m.fetch_attr = w.fetch_attr;
+				m.fetch_lo = w.fetch_lo; m.fetch_hi = w.fetch_hi; m.fetch_tile_x = w.fetch_tile_x;
+				m.fetch_map_addr = w.fetch_map_addr; m.fetch_data_addr = w.fetch_data_addr;
+				m.fetch_y_latch = w.fetch_y_latch; m.fetch_pause = w.fetch_pause;
+				m.fetch_tileset = w.fetch_tileset;
+				m.fetch_is_window = false;
+				m.win_fresh       = false;
+				// The background fetch lost nothing: catch it up.
+				for (int i = 0; i < w.elapsed + wldo.at(p); ++i)
+					FetcherDot(p, m);
+				// Double speed: the write was already there a dot or two back.
+				static const SpeedKnob wlde = CgbKnob("ACID_WLDE", 0);
+				for (int i = 0; i < wlde.at(p) && i < w.elapsed; ++i)
+				{
+					RenderDot(p, m, mem);
+					FetcherDot(p, m);
+				}
+				w.left = 0;
+			}
+			else { ++w.elapsed; --w.left; }
+		}
 		// How far into the tile a window fetch can still be killed.
 		static const int wks = AcidKnob("ACID_WKS", 0);
 		// DMG: clearing LCDC.5 kills the window fetch only while it is
@@ -1650,6 +2061,17 @@ static bool Mode3Dot(Ppu &p, PixelMachine &m, Memory &mem)
 // and mode 0/1 timing.
 inline void ExecPpuDot(Ppu &p, Memory &mem)
 {
+	++p.dot_time;
+	if (p.td_cnt && --p.td_cnt == 0) p.td_on = true;
+	if (p.scx_tm_cnt && --p.scx_tm_cnt == 0) p.scx_tm = p.scx_tm_pend;
+	if (p.we_up_cnt) --p.we_up_cnt;
+	if (p.tsg_count == 0xFF)          // the glitch dot has passed
+		p.tile_sel_glitch = p.tsg_count = 0;
+	else if (p.tsg_count > 0 && --p.tsg_count == 0)
+	{
+		p.tile_sel_glitch = 1;
+		p.tsg_count = 0xFF;
+	}
 	if (p.pal_glitch > 0 && --p.pal_glitch == 0)
 	{
 		uint8_t *r = p.pal_glitch_reg == 0 ? &p.bgp
@@ -1661,9 +2083,13 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 
 	// Deferred VBlank IRQ — latch IF.VBLANK once the CPU catches up to the
 	// LY=144 dot (cycle-precise), see Ppu::vblank_irq_at for rationale.
-	if (p.vblank_irq_at != 0 && mem.cpu && mem.cpu->t_cycles >= p.vblank_irq_at)
+	static const SpeedKnob vbck = CgbKnob("ACID_VBC", -1000);
+	const bool vbc_on = Grid(p) && vbck.at(p) > -1000;
+	if (p.vblank_irq_at != 0 && mem.cpu &&
+	    (vbc_on ? p.t_cycles : mem.cpu->t_cycles) >= p.vblank_irq_at)
 	{
 		mem.if_ = static_cast<uint8_t>(mem.if_ | IRQ_VBLANK);
+		mem.ppu_irq_dot = p.dot_time;
 		p.vblank_irq_at = 0;
 	}
 
@@ -1681,7 +2107,32 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 	case PpuMode::OamScan:
 		// The WY comparator runs continuously while the window is enabled,
 		// so a brief mode-2 enable pulse still arms it (m2_win_en_toggle).
-		if ((p.lcdc & 0x20) && p.ly == p.wy)
+		if (WyFixedPoints(p))
+		{
+			// Two samples around the line change (line dots 450 and 454 of
+			// the line ending), one early in line 0.
+			static const SpeedKnob ka = CgbKnob("ACID_WYA", 0);
+			static const SpeedKnob kb = CgbKnob("ACID_WYB", 4);
+			static const SpeedKnob k0 = CgbKnob("ACID_WY0", 8);
+			// ACID_WYWE=n: the sample before the line change takes the enable
+			// bit as landed, n-1 dots on (0: as the timing logic sees it).
+			static const SpeedKnob kwe = CgbKnob("ACID_WYWE", 0);
+			const int  n    = kwe.at(p);
+			const bool we   = ((p.lcdc_early_on ? p.lcdc_early : p.lcdc) & 0x20) != 0;
+			const uint8_t wy_n = n <= 1 ? p.wy : n == 2 ? p.wy_d1 : n == 3 ? p.wy_d2 : n == 4 ? p.wy_d3 : p.wy_d4;
+			if (p.ly == 0)
+			{
+				if (!p.lcdon_first && p.mode_clock == k0.at(p))
+					p.wy_triggered = we && p.wy == 0;
+			}
+			else
+			{
+				if (n <= 0 && p.mode_clock == ka.at(p) && we && p.wy == p.ly - 1) p.wy_triggered = true;
+				if (n > 0 && p.mode_clock == ka.at(p) + n - 1 && (p.lcdc & 0x20) && wy_n == p.ly - 1) p.wy_triggered = true;
+				if (p.mode_clock == kb.at(p) && we && p.wy == p.ly) p.wy_triggered = true;
+			}
+		}
+		else if ((p.lcdc & 0x20) && p.ly == p.wy)
 			p.wy_triggered = true;
 		// STAT flips to mode 3 at line dot 84 (SameBoy grid; entered at -4).
 		// Keeping the subtraction at 80 hands mode 3 a 4-dot head start on
@@ -1689,7 +2140,8 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 		{
 			static const int lk = AcidKnob("ACID_LCDON", 1);
 			static const int xv = AcidKnob("ACID_XV", 7);
-			if (p.mode_clock < MODE2_DOTS + (p.lcdon_first ? lk : xv))
+			static const int xvc = AcidKnob("ACID_XVC", xv);
+			if (p.mode_clock < MODE2_DOTS + (p.lcdon_first ? lk : p.cgb ? xvc : xv))
 				break;
 			if (p.lcdon_first)
 			{
@@ -1707,6 +2159,10 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 			// hardware OAM scan's outcome) in scan order — the FIFO's
 			// fetch order then produces X/OAM priority naturally.
 			EvalSprites(p, mem);
+			// The line the LCD comes on in had no OAM scan: no objects on it
+			// (Gambatte hwtests enable_display/enable_display_ly0_sprites_*).
+			static const int l0ns = AcidKnob("ACID_L0NS", 0);
+			if (l0ns && was_lcdon) p.sprite_count = 0;
 
 			// Prime both dot machines. Each starts with 8 junk pixels in
 			// its BG FIFO (the position machine's prefix drops them). The
@@ -1719,8 +2175,13 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 			for (int mi = 0; mi < 2; ++mi)
 			{
 				PixelMachine &pm = mi ? p.om : p.tm;
-				const bool carry = pm.win_carry;
-				const int32_t wline = pm.window_line;
+				static const int wcy = AcidKnob("ACID_WCY", 0);
+				// ACID_WCE_D: an LCDC.5 switch-on still on its way counts here too.
+				static const int wce_l = AcidKnob("ACID_WCE_D", 0);
+				const bool lc5 = (wce_l && !p.cgb && p.lcdc_early_on) ? (p.lcdc_early & 0x20) != 0 : (p.lcdc & 0x20) != 0;
+				const bool carry = pm.win_carry && (!wcy || lc5);
+				const bool late_on = wce_l && !p.cgb && carry && !(p.lcdc & 0x20) && !p.wc_started[mi];
+				const int32_t wline = pm.window_line + ((wcy && carry) ? 1 : 0) + (late_on ? 1 : 0);
 				pm = PixelMachine{};
 				pm.emits       = (mi != 0);
 				pm.entry_delay = static_cast<uint8_t>(mi ? odelay : 0);
@@ -1742,7 +2203,7 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 			p.latched_bgp = p.bgp;
 			p.fetch_scy   = p.scy;
 			// Arm the window WY-trigger once LY == WY while it's enabled.
-			if ((p.lcdc & 0x20) && p.ly == p.wy)
+			if (!WyFixedPoints(p) && (p.lcdc & 0x20) && p.ly == p.wy)
 				p.wy_triggered = true;
 			transitioned = true;
 		}
@@ -1801,6 +2262,7 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 			p.lcdon_line  = false;
 			p.ly_prev     = p.ly;
 			p.ly_change_t = p.t_cycles;
+			p.ly_change_dot = p.dot_time;
 			++p.ly;
 			S9xSGBOnPpuHBlank();
 			if (p.ly == VISIBLE_LINES)
@@ -1819,10 +2281,12 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 				p.mode          = PpuMode::VBlank;
 				// The OAM STAT source also pulses at vblank start, on the
 				// same cycle as the vblank IRQ (mooneye vblank_stat_intr).
-				if ((p.stat & 0x20) && !p.stat_line_high && p.stat_irq_delay == 0)
+				if ((p.stat & 0x20) && !p.stat_line_high && p.stat_irq_delay == 0 &&
+				    !(Grid(p) && IrqViewOn()))
 				{
 					static const int vp = AcidKnob("ACID_VP", 8);
-					p.stat_irq_delay = static_cast<uint8_t>(vp);
+					static const SpeedKnob vpc = CgbKnob("ACID_VPC", vp);
+					p.stat_irq_delay = static_cast<uint8_t>(Grid(p) ? vpc.at(p) : vp);
 				}
 				p.frame_ready   = true;
 				p.present_hold  = false;
@@ -1830,7 +2294,10 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 				p.om.window_line = -1;
 				p.window_active = false;
 				p.wy_triggered  = false;
-				p.vblank_irq_at = p.t_cycles + GB_VBLANK_IRQ_OFFSET;
+				{
+					static const SpeedKnob vbc = CgbKnob("ACID_VBC", -1000);
+					p.vblank_irq_at = p.t_cycles + ((Grid(p) && vbc.at(p) > -1000) ? vbc.at(p) : GB_VBLANK_IRQ_OFFSET);
+				}
 				S9xSGBOnPpuVBlank();
 			}
 			else
@@ -1852,8 +2319,27 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 		// scanline 0 as a naive scanline-end counter would imply.
 		// Models the LY transition; the actual end-of-scanline-153 →
 		// scanline-0 mode transition happens 452 dots later.
-		if (p.ly == 153 && p.mode_clock == 4)
 		{
+			static const SpeedKnob vlyck = CgbKnob("ACID_VLYC", 0);
+			const int vlyc = vlyck.at(p);
+			if (Grid(p) && vlyc > 0 && p.ly >= VISIBLE_LINES && p.ly < 153 && !p.vly_early &&
+			    p.mode_clock == LINE_DOTS - vlyc)
+			{
+				p.vly_early   = true;
+				p.ly_prev     = p.ly;
+				p.ly_change_t = p.t_cycles;
+				p.ly_change_dot = p.dot_time;
+				++p.ly;
+				RelatchLyc(p, mem);
+				transitioned = true;
+			}
+		}
+		static const SpeedKnob f153c = CgbKnob("ACID_F153C", 4);
+		if (p.ly == 153 && !p.vly_early && p.mode_clock == (Grid(p) ? f153c.at(p) : 4))
+		{
+			p.ly_prev     = 153;
+			p.ly_change_t = p.t_cycles;
+			p.ly_change_dot = p.dot_time;
 			p.ly = 0;
 			RelatchLyc(p, mem);
 			transitioned = true;
@@ -1870,7 +2356,10 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 			}
 			else
 			{
-				++p.ly;
+				// CGB VBlank lines may already have raised LY a few dots early.
+				if (!p.vly_early)
+					++p.ly;
+				p.vly_early = false;
 				if (p.ly >= TOTAL_LINES)
 				{
 					// Safety fallback (shouldn't fire if the quirk did).
@@ -1904,6 +2393,14 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 	p.wx_d3 = p.wx_d2;
 	p.wx_d2 = p.wx_d1;
 	p.wx_d1 = p.wx;
+	p.wy_d4 = p.wy_d3;
+	p.wy_d3 = p.wy_d2;
+	p.wy_d2 = p.wy_d1;
+	p.wy_d1 = p.wy;
+	if (StatEvOn(p))
+		StatEvDot(p, mem);
+	else if (Grid(p) && IrqViewOn())
+		CgbStatIrqView(p, mem);
 }
 
 // An LCD that is off shows a blank panel: white on CGB, the lightest shade
@@ -1949,6 +2446,7 @@ void PpuStep(Ppu &p, Memory &mem, int32_t tcycles)
 {
 	if (tcycles <= 0) return;
 	p.t_cycles += tcycles;
+	p.ds = mem.double_speed;
 
 	// STOP display override — keep the clock advancing (mode machinery
 	// stays live for the host frame loop) but freeze pixel output.
@@ -2004,6 +2502,8 @@ void PpuStep(Ppu &p, Memory &mem, int32_t tcycles)
 		p.tm.window_line = -1;
 		p.om.window_line = -1;
 		p.stat_line_high = (p.stat & 0x40) && (p.stat & 0x04);
+		p.irqv_line      = p.stat_line_high;
+		p.irqv_line_b    = p.stat_line_high;
 		p.vblank_irq_at = 0;
 		p.stat_irq_delay = 0;
 		p.draw_x         = 0;
@@ -2055,28 +2555,49 @@ uint8_t PpuReadReg(const Ppu &p, uint16_t addr)
 				static const int msk  = AcidKnob("ACID_MSK", -3);
 				static const int v3   = AcidKnob("ACID_V3", 0);
 				static const int v0   = AcidKnob("ACID_V0", 0);
-				static const int v3c  = AcidKnob("ACID_V3C", 4);
-				static const int mskc = AcidKnob("ACID_MSKC", 0);
-				if (!p.cgb && p.mode == PpuMode::OamScan &&
+				static const SpeedKnob v3ck  = CgbKnob("ACID_V3C", 4);
+				static const SpeedKnob mskck = CgbKnob("ACID_MSKC", 0);
+				static const int l0c  = AcidKnob("ACID_L0C", 0);
+				static const SpeedKnob z0ck = CgbKnob("ACID_Z0C", 0);
+				static const int m3xl = AcidKnob("ACID_M3XL", 0);
+				const int z0c = z0ck.at(p);
+				static const SpeedKnob m3xck = CgbKnob("ACID_M3XC", 0);
+				static const SpeedKnob m1ck  = CgbKnob("ACID_M1C", 0);
+				const int v3c = v3ck.at(p), mskc = mskck.at(p), m3xc = m3xck.at(p), m1c = m1ck.at(p);
+				if (!Grid(p) && p.mode == PpuMode::OamScan &&
 				    (p.mode_clock <= -msk || p.lcdon_first))
 					v = static_cast<uint8_t>(v & ~0x03);
 				// The CPU-visible mode runs a few dots ahead of the render
 				// machine (mooneye lcdon_timing pins the absolute grid).
-				// On CGB, line 0 out of VBlank goes straight from mode 1 to 2
-				// with no mode-0 gap (SameBoy; Bust-A-Move Millennium's title).
-				else if (p.cgb && p.mode == PpuMode::OamScan && mskc >= 0 &&
-				         p.mode_clock <= mskc)
-					v = static_cast<uint8_t>((v & ~0x03) | (p.ly == 0 && !p.lcdon_first ? 0x01 : 0x00));
-				else if (p.cgb && p.mode == PpuMode::OamScan && v3c > 0 &&
+				// On CGB, line 0 out of VBlank keeps reading mode 1 up to mode 2,
+				// bar one dot of mode 0 in single speed (Gambatte hwtests m1/).
+				else if (Grid(p) && p.mode == PpuMode::OamScan && mskc >= 0 &&
+				         (p.mode_clock <= mskc || (l0c && p.lcdon_first)))
+				{
+					const bool wrap = p.ly == 0 && !p.lcdon_first;
+					v = static_cast<uint8_t>((v & ~0x03) |
+						((wrap && !(z0c && p.mode_clock == mskc)) ? 0x01 : 0x00));
+				}
+				else if (Grid(p) && p.mode == PpuMode::OamScan && v3c > 0 &&
 				         p.mode_clock >= MODE2_DOTS + 7 - v3c)
 					v = static_cast<uint8_t>((v & ~0x03) | 0x03);
-				else if (!p.cgb && !p.lcdon_line && p.mode == PpuMode::OamScan &&
+				else if (Grid(p) && p.mode == PpuMode::HBlank && (p.lcdc & 0x80) && m3xc > 0 &&
+				         p.mode_clock < m3xc)
+					v = static_cast<uint8_t>((v & ~0x03) | 0x03);
+				// The enable line draws a few dots longer than our pipeline runs it.
+				else if (Grid(p) && p.mode == PpuMode::HBlank && (p.lcdc & 0x80) && p.lcdon_line &&
+				         p.mode_clock < m3xl)
+					v = static_cast<uint8_t>((v & ~0x03) | 0x03);
+				else if (Grid(p) && p.mode == PpuMode::VBlank && p.ly == VISIBLE_LINES && m1c > 0 &&
+				         p.dot_time - p.ly_change_dot < m1c)
+					v = static_cast<uint8_t>(v & ~0x03);
+				else if (!Grid(p) && !p.lcdon_line && p.mode == PpuMode::OamScan &&
 				         p.mode_clock >= MODE2_DOTS + 7 - v3)
 					v = static_cast<uint8_t>((v & ~0x03) | 0x03);
-				else if (!p.cgb && !p.lcdon_line && p.mode == PpuMode::Transfer &&
+				else if (!Grid(p) && !p.lcdon_line && p.mode == PpuMode::Transfer &&
 				         v0 > 0 && p.tm.lcd_x >= GB_SCREEN_WIDTH - v0)
 					v = static_cast<uint8_t>(v & ~0x03);
-				else if (!p.cgb && p.mode == PpuMode::HBlank &&
+				else if (!Grid(p) && p.mode == PpuMode::HBlank &&
 				         (p.lcdc & 0x80) && p.stop_display == 0 && StatShowsTransfer(p))
 				{
 					// STAT keeps reading mode 3 while the LCD is still
@@ -2087,11 +2608,20 @@ uint8_t PpuReadReg(const Ppu &p, uint16_t addr)
 			// Around a line flip the coincidence flag walks old-LY compare,
 			// then a matches-nothing gap, then the new LY (Mesen LyForCompare;
 			// mooneye lcdon_timing).
-			static const int cmp1 = AcidKnob("ACID_CMP1", 4);
-			static const int cmp2 = AcidKnob("ACID_CMP2", 4);
-			if (p.ly == p.ly_prev + 1)
+			static const int cmp1d = AcidKnob("ACID_CMP1", 4);
+			static const int cmp2d = AcidKnob("ACID_CMP2", 4);
+			static const SpeedKnob cmp1c = CgbKnob("ACID_CMP1C", cmp1d);
+			static const SpeedKnob cmp2c = CgbKnob("ACID_CMP2C", cmp2d);
+			const int cmp1 = Grid(p) ? cmp1c.at(p) : cmp1d;
+			const int cmp2 = Grid(p) ? cmp2c.at(p) : cmp2d;
+			// CGB runs line 153's early wrap to 0 through the same walk.
+			static const int c0c = AcidKnob("ACID_C0C", 0);
+			if (p.ly == p.ly_prev + 1 ||
+			    (c0c && Grid(p) && p.ly == 0 && p.ly_prev == 153 && p.mode == PpuMode::VBlank))
 			{
-				const int64_t dt = p.t_cycles - p.ly_change_t;
+				// CGB works to the dot; DMG keeps its cycle-grained calibration.
+				const int64_t dt = Grid(p) ? p.dot_time - p.ly_change_dot
+				                         : p.t_cycles - p.ly_change_t;
 				if (dt < cmp1)
 				{
 					v = static_cast<uint8_t>(v & ~0x04);
@@ -2115,11 +2645,22 @@ uint8_t PpuReadReg(const Ppu &p, uint16_t addr)
 			static const int lyks = AcidKnob("ACID_LYKS", 4);
 			// The enable line owns both the reads inside it and the reads
 			// just after the flip that ends it.
-			const int lag = (p.lcdon_line || p.ly_lag) ? lyk : lyks;
-			const bool oldv = !p.cgb && p.t_cycles - p.ly_change_t < lag &&
-			                  p.ly == p.ly_prev + 1;
+			static const SpeedKnob lykc = CgbKnob("ACID_LYKC", 0);
+			const int lag = Grid(p) ? lykc.at(p) : (p.lcdon_line || p.ly_lag) ? lyk : lyks;
+			const int64_t ldt = Grid(p) ? p.dot_time - p.ly_change_dot
+			                          : p.t_cycles - p.ly_change_t;
+			const bool oldv = ldt < lag && p.ly == p.ly_prev + 1;
 			if (oldv)
 				return p.ly_prev;
+			// CGB: the counter reads old AND new for the dot it increments.
+			static const int lyg = AcidKnob("ACID_LYG", 0);
+			if (lyg && Grid(p) && p.ly == p.ly_prev + 1 && ldt == lag)
+				return static_cast<uint8_t>(p.ly_prev & p.ly);
+			// CGB: line 153 keeps reading 153 a little past its wrap to 0.
+			static const SpeedKnob l153c = CgbKnob("ACID_L153C", 0);
+			if (Grid(p) && p.ly == 0 && p.ly_prev == 153 && p.mode == PpuMode::VBlank &&
+			    ldt < l153c.at(p))
+				return 153;
 			return p.ly;
 		}
 		case 0xFF45: return p.lyc;
@@ -2138,8 +2679,414 @@ uint8_t PpuReadReg(const Ppu &p, uint16_t addr)
 // LCDC.5 on from a LY=WY raster interrupt, long past mode 2.
 inline void WyRecheck(Ppu &p)
 {
+	if (WyFixedPoints(p)) return;
 	if ((p.lcdc & 0x80) && (p.lcdc & 0x20) && p.ly == p.wy)
 		p.wy_triggered = true;
+}
+
+// An LCDC write reaches the mode-3 timing machine ahead of the pixels.
+// ---- STAT interrupt events ------------------------------------------------
+// Each source fires at one point of the line, and a STAT / LYC write only
+// reaches an event when it lands far enough ahead of it; a write can also
+// raise the interrupt by itself (Gambatte hwtests m0enable/, m1/, m2enable/,
+// lycEnable/, miscmstatirq/). Replaces the interrupt-line view (ACID_STATEV).
+static bool StatEvOn(const Ppu &p)
+{
+	static const int on   = AcidKnob("ACID_STATEV", 0);
+	static const int on_d = AcidKnob("ACID_STATEV_D", on);
+	return (p.cgb ? on : on_d) != 0 && Grid(p);
+}
+
+inline int64_t SevNow(const Ppu &p, const Memory &mem)
+{
+	return p.dot_time * 2 + (mem.double_speed ? mem.ds_tick_rem : 0);
+}
+
+// CPU cycles between two half-dot stamps at the current speed.
+inline int64_t SevCc(const Ppu &p, int64_t from, int64_t to)
+{
+	return p.ds ? (to - from) : (to - from) / 2;
+}
+
+inline void SevRaise(Ppu &p, Memory &mem)
+{
+	mem.if_ = static_cast<uint8_t>(mem.if_ | IRQ_LCDSTAT);
+	mem.ppu_irq_dot = p.dot_time;
+}
+
+// A write older than this has reached every copy.
+inline void SevSettle(Ppu &p, int64_t now)
+{
+	StatEv &e = p.sev;
+	if (SevCc(p, e.stat_w, now) > 16) { e.ms_stat_prev = e.ms_stat; e.li_stat_prev = e.li_stat; }
+	if (SevCc(p, e.lyc_w, now) > 16)  { e.ms_lyc_prev = e.ms_lyc;   e.li_lyc_prev = e.li_lyc; }
+}
+
+// LY as the LYC comparison sees it, and the cycles until it changes.
+struct SevCmp { int ly; int t; };
+inline SevCmp SevLycCmp(const Ppu &p, int ly, int t)
+{
+	const int line = 456 << (p.ds ? 1 : 0);
+	const int d    = p.ds ? 1 : 0;
+	if (ly == 153)
+	{
+		t -= line - 6 - 6 * d;
+		if (t <= 0) { ly = 0; t += line; }
+	}
+	else
+	{
+		t -= 2 + 2 * d;
+		if (t <= 0) { ++ly; t += line; }
+	}
+	return { ly, t };
+}
+
+static void SevModeEventDone(Ppu &p)
+{
+	StatEv &e = p.sev;
+	e.ms_stat = e.ms_stat_prev = e.stat;
+	e.ms_lyc  = e.ms_lyc_prev  = e.lyc;
+}
+
+// One dot of the event machine; runs after the dot's display work.
+static void StatEvDot(Ppu &p, Memory &mem)
+{
+	static const SpeedKnob lc0 = CgbKnob("ACID_SEV_LC0", 6);    // scan/VBlank clock where LY changes
+	static const SpeedKnob km0 = CgbKnob("ACID_SEV_M0", 1);     // HBlank clock of the mode-0 point
+	static const SpeedKnob o2  = CgbKnob("ACID_SEV_O2", 0);     // point offsets, dots
+	static const SpeedKnob o20 = CgbKnob("ACID_SEV_O20", 0);
+	static const SpeedKnob o1  = CgbKnob("ACID_SEV_O1", 0);
+	static const SpeedKnob ol  = CgbKnob("ACID_SEV_OL", 0);
+	static const SpeedKnob ol0 = CgbKnob("ACID_SEV_OL0", 0);
+	static const int d0l = AcidKnob("ACID_D0L", 0);
+	StatEv &e = p.sev;
+	const int cgb = p.cgb ? 1 : 0;
+	const int d   = p.ds ? 1 : 0;
+
+	if (e.lc < 0)
+	{
+		// Power-on / state load: pick the line position up from a scan line.
+		if (!(p.mode == PpuMode::OamScan || p.mode == PpuMode::VBlank) || p.lcdon_first) return;
+		int v  = p.mode_clock - lc0.at(p);
+		int ly = (p.mode == PpuMode::VBlank && p.ly == 0) ? 153 : p.ly;
+		if (v < 0) { v += 456; ly = ly == 0 ? 153 : ly - 1; }
+		e.lc = static_cast<int16_t>(v);
+		e.ly = static_cast<uint8_t>(ly);
+		e.stat = p.stat; e.lyc = p.lyc;
+		e.ms_stat = e.ms_stat_prev = e.li_stat = e.li_stat_prev = e.stat;
+		e.ms_lyc  = e.ms_lyc_prev  = e.li_lyc  = e.li_lyc_prev  = e.lyc;
+		e.m0_sched = (e.stat & 0x08) != 0;
+		e.m0_passed = false;
+	}
+	else if ((p.mode == PpuMode::OamScan || p.mode == PpuMode::VBlank) && !p.lcdon_first &&
+	    p.mode_clock == lc0.at(p))
+	{
+		e.lc = 0;
+		e.ly = (p.mode == PpuMode::VBlank && p.ly == 0) ? 153 : p.ly;
+		if (p.mode == PpuMode::OamScan && p.ly == 0) e.ly = 0;
+		e.m0_passed = false;
+		e.m0_cnt = -1;
+	}
+	else
+		++e.lc;
+
+	const int64_t now = p.dot_time * 2;
+	if (e.oneshot && now >= e.oneshot)
+	{
+		e.oneshot = 0;
+		SevRaise(p, mem);
+	}
+
+	// Mode 0: the pixel counter reaches the end of the line - a window start
+	// or an object fetch still to come there does not hold the event back.
+	static const SpeedKnob mx = CgbKnob("ACID_SEV_MX", 0);   // pixels out when the count starts (0: off)
+	static const SpeedKnob mk = CgbKnob("ACID_SEV_MK", 3);   // dots from there to the point
+	bool m0_now = false;
+	if (e.m0_cnt > 0)
+	{
+		if (--e.m0_cnt == 0) m0_now = !e.m0_passed;
+	}
+	else if (e.m0_cnt < 0 && mx.at(p) > 0 && p.mode == PpuMode::Transfer && !e.m0_passed &&
+	         p.tm.lcd_x >= mx.at(p))
+		e.m0_cnt = static_cast<int8_t>(mk.at(p) + (p.lcdon_line ? d0l : 0));
+	if (m0_now || (p.mode == PpuMode::HBlank && !e.m0_passed &&
+	    p.mode_clock >= km0.at(p) + (p.lcdon_line ? d0l : 0)))
+	{
+		e.m0_passed = true;
+		if (e.m0_sched)
+		{
+			SevSettle(p, now);
+			const uint8_t st  = SevCc(p, e.stat_w, now) > 2 * cgb ? e.ms_stat : e.ms_stat_prev;
+			const uint8_t lyc = SevCc(p, e.lyc_w, now) > 5 * cgb + 1 - d ? e.ms_lyc : e.ms_lyc_prev;
+			if (((e.stat | st) & 0x08) && (!(st & 0x40) || e.ly != lyc))
+				SevRaise(p, mem);
+			SevModeEventDone(p);
+			e.m0_sched = (e.stat & 0x08) != 0;
+		}
+	}
+
+	// Mode 2: four cycles ahead of the line (two ahead of line 0).
+	const bool m2_line = e.lc == 452 + o2.at(p) && e.ly < 144 && !(e.stat & 0x08);
+	const bool m2_ly0  = e.lc == 454 + o20.at(p) && e.ly == 153;
+	if ((e.stat & 0x20) && (m2_line || m2_ly0))
+	{
+		SevSettle(p, now);
+		const int next = m2_ly0 ? 0 : e.ly + 1;
+		const uint8_t st  = SevCc(p, e.stat_w, now) > 2 * cgb ? e.ms_stat : e.ms_stat_prev;
+		const uint8_t lyc = SevCc(p, e.lyc_w, now) > 5 * cgb + 1 - d ? e.ms_lyc : e.ms_lyc_prev;
+		const bool by_m1  = next == 0 && (st & 0x10);
+		const bool by_lyc = (st & 0x40) && (next == 0 ? 0 : next - 1) == lyc;
+		if (!by_m1 && !by_lyc) SevRaise(p, mem);
+		SevModeEventDone(p);
+	}
+
+	// Mode 1: two cycles ahead of line 144.
+	if (e.ly == 143 && e.lc == 454 + o1.at(p))
+	{
+		SevSettle(p, now);
+		const uint8_t st = SevCc(p, e.stat_w, now) > 2 * cgb ? e.ms_stat : e.ms_stat_prev;
+		if ((e.stat & 0x10) && !(st & 0x28)) SevRaise(p, mem);
+		e.ms_stat = e.ms_stat_prev = e.stat;
+	}
+
+	// LYC: two cycles ahead of its line; LYC 0 early in line 153.
+	int cmp = -1;
+	if (e.ly < 153 && e.lc == 454 + ol.at(p))      cmp = e.ly + 1;
+	else if (e.ly == 153 && e.lc == 6 + ol0.at(p)) cmp = 0;
+	if (cmp >= 0)
+	{
+		SevSettle(p, now);
+		const bool by_new = (e.stat & 0x40) && e.lyc == cmp;
+		const bool by_old = (e.li_stat_prev & 0x40) && e.li_lyc_prev == cmp;
+		if (by_new || by_old)
+		{
+			const int64_t dl = SevCc(p, e.lyc_w, now);
+			const int64_t ds_ = SevCc(p, e.stat_w, now);
+			uint8_t lyc, st;
+			if (p.cgb)
+			{
+				lyc = (dl > 6 + 4 * d || (!by_new && dl > 2)) ? e.li_lyc : e.li_lyc_prev;
+				st  = ds_ > 2 ? e.li_stat : e.li_stat_prev;
+			}
+			else
+			{
+				lyc = (dl > 4 || !by_new) ? e.li_lyc : e.li_lyc_prev;
+				st  = e.li_stat;
+			}
+			if ((st | e.stat) & 0x40)
+			{
+				const bool blocked = (lyc >= 1 && lyc <= 144) ? (st & 0x20) != 0 : (st & 0x10) != 0;
+				if (lyc == cmp && !blocked) SevRaise(p, mem);
+			}
+			e.li_stat = e.li_stat_prev = e.stat;
+			e.li_lyc  = e.li_lyc_prev  = e.lyc;
+		}
+	}
+}
+
+// LCD switched on: the events start over from the registers.
+static void StatEvLcdOn(Ppu &p, Memory &mem)
+{
+	static const SpeedKnob lcon = CgbKnob("ACID_SEV_LCON", 0);
+	StatEv &e = p.sev;
+	e.stat = p.stat; e.lyc = p.lyc;
+	e.li_stat = e.li_stat_prev = e.stat;
+	e.li_lyc  = e.li_lyc_prev  = e.lyc;
+	e.ms_lyc  = e.ms_lyc_prev  = e.lyc;
+	e.ms_stat_prev = e.ms_stat;
+	e.lc = static_cast<int16_t>(lcon.at(p));
+	e.ly = 0;
+	e.m0_passed = false;
+	e.m0_sched  = (e.stat & 0x08) != 0;
+	e.oneshot   = 0;
+	// LYC 0 matches at once, unless the flag was already frozen high.
+	if ((e.stat & 0x40) && e.lyc == 0 && !(p.stat & 0x04)) SevRaise(p, mem);
+}
+
+// A STAT or LYC write, seen at the start of its CPU cycle.
+void PpuScxTmWrite(Ppu &p, uint8_t value)
+{
+	// ACID_SCXPRE: the timing logic's scroll-discard compare on the dot just
+	// before the write cycle already sees the new value (Gambatte hwtests
+	// scx_m3_extend_ds_*).
+	static const SpeedKnob pre = CgbKnob("ACID_SCXPRE", 0);
+	if (pre.at(p) > 0 && p.disc_dot == p.dot_time && p.mode == PpuMode::Transfer)
+	{
+		const uint8_t q = p.disc_pos;
+		const bool hit = (q & 7) == (value & 7) || (p.disc_fresh && (q & 7) == 6 && (value & 7) == 7);
+		if (hit != p.disc_hit)
+		{
+			p.tm.pos = hit ? 0xF9 : (q == 0xF7 ? 0xF0 : static_cast<uint8_t>(q + 1));
+			p.disc_hit = hit;
+		}
+	}
+	const int n = ScxTmDelay(p);
+	if (n <= 0) return;
+	p.scx_tm_pend = value;
+	p.scx_tm_cnt  = static_cast<uint8_t>(n);
+}
+
+void PpuStatEvWrite(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
+{
+	if (!StatEvOn(p)) return;
+	StatEv &e = p.sev;
+	const int cgb = p.cgb ? 1 : 0;
+	const int d   = mem.double_speed ? 1 : 0;
+	p.ds = mem.double_speed;
+	const int64_t now = SevNow(p, mem);
+
+	if (!(p.lcdc & 0x80))
+	{
+		// LCD off: the comparison flag is frozen; switching its interrupt
+		// on with the flag set raises it.
+		if (addr == 0xFF41)
+		{
+			if ((p.stat & 0x04) && !(e.stat & 0x40) && (p.cgb ? (value & 0x40) != 0 : true))
+				SevRaise(p, mem);
+			e.stat = value;
+		}
+		else
+			e.lyc = value;
+		e.li_stat = e.li_stat_prev = e.ms_stat = e.ms_stat_prev = e.stat;
+		e.li_lyc  = e.li_lyc_prev  = e.ms_lyc  = e.ms_lyc_prev  = e.lyc;
+		return;
+	}
+
+	SevSettle(p, now);
+	const int line = 456 << d;
+	const int ly   = e.ly;
+	const int t    = ((456 - e.lc) << d) - (mem.double_speed ? mem.ds_tick_rem : 0);
+	const SevCmp c = SevLycCmp(p, ly, t);
+
+	if (addr == 0xFF41)
+	{
+		const uint8_t old = e.stat;
+		e.stat    = value;
+		e.ms_stat = e.li_stat = value;
+		e.stat_w  = now;
+		if (value & 0x08) e.m0_sched = true;
+		const bool m0_ahead = e.m0_sched && !e.m0_passed && ly < 144;
+		bool fire = false;
+		if (p.cgb)
+		{
+			if (value & ~old & 0x78)
+			{
+				const bool lycp = c.ly == e.lyc && c.t > 2;
+				if (!(lycp && (old & 0x40)))
+				{
+					// mode 0 / LYC / mode 1
+					if (ly < 143 || (ly == 143 && t > 2 * (1 + d)))
+					{
+						if (m0_ahead || t <= (ly < 143 ? 4 + 4 * d : 4 + 2 * d))
+							fire = lycp && (value & 0x40);
+						else if (!(old & 0x08))
+							fire = (value & 0x08) || (lycp && (value & 0x40));
+					}
+					else if (!((old & 0x10) && (ly < 153 || t > 3 + 3 * d)))
+						fire = ((value & 0x10) && (ly < 153 || t > 4 + 2 * d)) ||
+						       (lycp && (value & 0x40));
+					// mode 2
+					if (!fire && !(old & 0x20) && (value & 0x28) == 0x20)
+					{
+						if (ly < 143)       fire = t <= 4 * (1 + d) && t > 2;
+						else if (ly == 143) fire = t <= 4 * (1 + d) && t > 4 + 2 * d;
+						else if (ly == 153) fire = t <= 2 * (1 + d) && t > 2;
+					}
+				}
+			}
+		}
+		else
+		{
+			// DMG: every enable reads as set for an instant.
+			const bool lycm = c.ly == e.lyc;
+			if (ly < 144)
+				fire = !e.m0_passed ? (lycm && !(old & 0x40))
+				                    : (!(old & 0x08) && !(lycm && (old & 0x40)));
+			else
+				fire = !(old & 0x10) && !(lycm && (old & 0x40));
+		}
+		if (fire) SevRaise(p, mem);
+		(void)line;
+		return;
+	}
+
+	// LYC
+	const uint8_t old = e.lyc;
+	if (value == old) return;
+	e.lyc    = value;
+	e.ms_lyc = e.li_lyc = value;
+	e.lyc_w  = now;
+	if (!(e.stat & 0x40) || value >= 154) return;
+	bool blocked;
+	if (ly < 144)
+		blocked = (e.stat & 0x08) && e.m0_passed && value == ly;
+	else
+		blocked = (e.stat & 0x10) && !(ly == 153 && t <= 2 + 2 * d + 2 * cgb);
+	if (blocked) return;
+	SevCmp k = c;
+	if (k.t <= 4 + 4 * d + 2 * cgb)
+	{
+		if (old == k.ly && k.t > 2 * cgb) return;   // LY and LYC step together: no edge
+		k.ly = k.ly == 153 ? 0 : k.ly + 1;
+	}
+	if (value != k.ly) return;
+	if (p.cgb && !mem.double_speed) e.oneshot = now + 10;   // five cycles on
+	else                            SevRaise(p, mem);
+}
+
+// DMG: LCDC.1 dropping with an object fetch in flight. The early glob-top
+// units abort the fetch wherever it is (mealybug m3_lcdc_obj_en_change);
+// later ones do too, but the dots our pipeline started ahead of theirs
+// come back (Gambatte hwtests sprites/sprite_late_*).
+static void DmgObjDisable(Ppu &p, PixelMachine &m, Memory &mem)
+{
+	static const int rule = AcidKnob("ACID_OBJAB", 0);
+	static const int lead = AcidKnob("ACID_OBJAL", 2);
+	static const int tail = AcidKnob("ACID_OBJAE", 0);
+	if (!m.during_obj)
+	{
+		// Our fetch is over but theirs still has dots to run: those come back.
+		const int64_t since = p.dot_time - p.obj_done_dot[m.emits ? 1 : 0];
+		if (rule && !BlobPalUnit(mem) && since >= 0 && since < tail)
+			for (int i = 0; i < tail - since; ++i)
+			{
+				RenderDot(p, m, mem);
+				FetcherDot(p, m);
+			}
+		return;
+	}
+	if (!rule || BlobPalUnit(mem))
+	{
+		m.obj_fetch_state = 0;
+		m.during_obj = false;
+		return;
+	}
+	// Wherever the fetch is, the pixels move on from here.
+	const int k = p.obj_wait[m.emits ? 1 : 0];
+	m.obj_fetch_state = 0;
+	m.during_obj = false;
+	for (int i = 0; i < lead && i < k; ++i)
+	{
+		RenderDot(p, m, mem);
+		FetcherDot(p, m);
+	}
+}
+
+void PpuLcdcEarly(Ppu &p, Memory &mem, uint8_t value)
+{
+	if (!p.cgb && (p.lcdc & 0x02) && !(value & 0x02))
+		DmgObjDisable(p, p.tm, mem);
+	if (!p.cgb && (p.lcdc & 0x20) && !(value & 0x20) && PpuRendering(p) && p.tm.win_fresh)
+		p.tm.win_insert_disable = true;
+	// ACID_WEUP: CGB - setting LCDC.5 reaches the timing machine that many
+	// dots after clearing it would (Gambatte hwtests window/late_reenable_*).
+	static const SpeedKnob weup = CgbKnob("ACID_WEUP", 0);
+	if (p.cgb && weup.at(p) > 0 && !(p.lcdc & 0x20) && (value & 0x20))
+		p.we_up_cnt = static_cast<uint8_t>(weup.at(p));
+	else if (!(value & 0x20))
+		p.we_up_cnt = 0;
+	p.lcdc_early    = value;
+	p.lcdc_early_on = true;
 }
 
 void PpuWriteReg(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
@@ -2148,20 +3095,39 @@ void PpuWriteReg(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
 	{
 		case 0xFF40:
 		{
+			if (p.tsg_arm) { p.tsg_count = p.tsg_arm; p.tsg_arm = 0; }
+			// ACID_WCE_D: DMG - switching LCDC.5 on after a line ended on a WX=166
+			// match starts that window at once: it counts a line now, and again
+			// at the next line start (Gambatte hwtests window/on_screen/wxA6_*).
+			static const int wce_d = AcidKnob("ACID_WCE_D", 0);
+			if (wce_d && !p.cgb && ((p.lcdc ^ value) & 0x20))
+				for (int mi = 0; mi < 2; ++mi)
+				{
+					PixelMachine &pm = mi ? p.om : p.tm;
+					if (!pm.done || !pm.win_carry) continue;
+					if (!(value & 0x20)) p.wc_started[mi] = false;
+					else if (!p.wc_started[mi]) { ++pm.window_line; p.wc_started[mi] = true; }
+				}
+			p.td_on = false; p.td_cnt = 0;
+			if ((p.lcdc ^ value) & 0x04) p.obj_size_dot = p.dot_time;
+			// The timing machine already acted on this write if it saw it early.
+			const bool tm_done = p.lcdc_early_on;
+			p.lcdc_early_on = false;
 			const bool was_on = (p.lcdc & 0x80) != 0;
 			// DMG: dropping OBJ enable mid-object-fetch aborts the fetch
 			// (SameBoy object_fetch_aborted; m3_lcdc_obj_en_change).
 			if (!p.cgb && (p.lcdc & 0x02) && !(value & 0x02))
 			{
 				for (PixelMachine *pm : { &p.tm, &p.om })
-					if (pm->during_obj) { pm->obj_fetch_state = 0; pm->during_obj = false; }
+					if (!(tm_done && pm == &p.tm))
+						DmgObjDisable(p, *pm, mem);
 			}
 			// Window bit dropped while the window row is still fetching:
 			// the insertion glitch stays off for the rest of the line.
 			if (!p.cgb && (p.lcdc & 0x20) && !(value & 0x20) &&
 			    PpuRendering(p))
 				for (PixelMachine *pm : { &p.tm, &p.om })
-					if (pm->win_fresh) pm->win_insert_disable = true;
+					if (pm->win_fresh && !(tm_done && pm == &p.tm)) pm->win_insert_disable = true;
 			p.lcdc = value;
 			const bool is_on  = (p.lcdc & 0x80) != 0;
 			if (was_on && !is_on && p.cgb && p.mode != PpuMode::HBlank)
@@ -2181,12 +3147,17 @@ void PpuWriteReg(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
 			{
 				p.ly          = 0;
 				p.mode        = PpuMode::OamScan;
-				p.mode_clock  = 0;
+				p.mode_clock  = PpuCgbLead(p, mem.double_speed);
 				p.tm.window_line = -1;
 				p.om.window_line = -1;
 				p.lcdon_first = true;
 				p.present_hold = p.lcd_panel;
 				p.blank_defer = 0;   // back on in time: the old picture stays
+				// Line 0's window match is taken at the enable itself.
+				if (StatEvOn(p)) StatEvLcdOn(p, mem);
+				static const int wyon = AcidKnob("ACID_WYON", 0);
+				if (wyon && WyFixedPoints(p))
+					p.wy_triggered = (value & 0x20) && p.wy == 0;
 			}
 			if (is_on) RecomputeStatLine(p, mem);
 			WyRecheck(p);
@@ -2230,7 +3201,24 @@ void PpuWriteReg(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
 			const uint8_t old_enables = static_cast<uint8_t>(p.stat & 0x78);
 			const uint8_t new_enables = static_cast<uint8_t>(value & 0x78);
 			const bool    newly_set   = (~old_enables & new_enables) != 0;
-			if (!p.cgb && newly_set && !p.stat_line_high && (p.lcdc & 0x80))
+			if (StatEvOn(p))
+			{
+				// The event model judged this write at its cycle start.
+			}
+			else if (!p.cgb && Grid(p) && IrqViewOn())
+			{
+				// DMG: a STAT write acts for a moment as if every source
+				// were enabled (the mode-2 pulse aside): an interrupt
+				// unless the line was already high.
+				static const int sg = AcidKnob("ACID_IVSG_D", 1);
+				if (sg && (p.lcdc & 0x80) && !p.irqv_line && StatViewLine(p, 0x58))
+				{
+					mem.if_ = static_cast<uint8_t>(mem.if_ | IRQ_LCDSTAT);
+					mem.ppu_irq_dot = p.dot_time;
+					p.irqv_line = true;
+				}
+			}
+			else if (!p.cgb && newly_set && !p.stat_line_high && (p.lcdc & 0x80))
 			{
 				const bool any_source_active =
 					p.mode == PpuMode::HBlank ||
@@ -2240,14 +3228,40 @@ void PpuWriteReg(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
 				if (any_source_active)
 					mem.if_ = static_cast<uint8_t>(mem.if_ | IRQ_LCDSTAT);
 			}
+			p.stat_prev   = p.stat;
+			p.stat_wr_dot = p.dot_time;
 			p.stat = static_cast<uint8_t>((p.stat & 0x07) | (value & 0x78));
+			if (!(p.lcdc & 0x80)) p.stat_prev = p.stat;   // no dots pass while off
 			RecomputeStatLine(p, mem);
 			break;
 		}
 		case 0xFF42: p.scy = value; break;
-		case 0xFF43: p.scx = value; break;
+		case 0xFF43:
+		{
+			// The enable line's pipeline starts a few dots early here, so a
+			// fine-scroll write landing just after still lengthens the line
+			// (Gambatte hwtests enable_display/ly0_late_scx7_m3stat_*).
+			static const SpeedKnob l0sx = CgbKnob("ACID_L0SX", 0);
+			static const SpeedKnob l0sk = CgbKnob("ACID_L0SK", 1);   // the old fine scroll keeps the window open that much longer
+			if (l0sx.at(p) > 0 && p.lcdon_line && p.mode == PpuMode::Transfer &&
+			    p.mode_clock <= l0sx.at(p) + l0sk.at(p) * (p.scx & 7) && (value & 7) > (p.scx & 7))
+			{
+				const uint8_t more = static_cast<uint8_t>((value & 7) - (p.scx & 7));
+				p.tm.machine_stall = static_cast<uint8_t>(p.tm.machine_stall + more);
+				p.om.machine_stall = static_cast<uint8_t>(p.om.machine_stall + more);
+			}
+			p.scx = value; p.scx_early_on = false;
+			if (!p.scx_tm_cnt) p.scx_tm = value;
+			break;
+		}
 		case 0xFF44: break;   // LY is read-only on hardware
-		case 0xFF45: p.lyc = value; RecomputeStatLine(p, mem); break;
+		case 0xFF45:
+			p.lyc_prev   = p.lyc;
+			p.lyc_wr_dot = p.dot_time;
+			p.lyc = value;
+			if (!(p.lcdc & 0x80)) p.lyc_prev = p.lyc;
+			RecomputeStatLine(p, mem);
+			break;
 		case 0xFF47:
 		{
 			// DMG palette-write glitch: the dot the store lands on renders
@@ -2354,7 +3368,7 @@ void PpuWriteReg(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
 			break;
 		case 0xFF4A: p.wy = value; WyRecheck(p); break;
 		case 0xFF4B:
-			p.wx = value; p.wx_write_cooldown = 1; break;
+			p.wx = value; p.wx_write_cooldown = 1; p.wx_early_on = false; break;
 	}
 }
 

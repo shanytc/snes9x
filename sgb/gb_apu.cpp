@@ -23,6 +23,7 @@
 // The output side (box-filter resampler, DC blocker, reconstruction
 // low-pass, host ring buffer) is snes9x-specific and unchanged.
 
+#include "gb_knob.h"
 #include "gb_apu.h"
 
 #include <algorithm>
@@ -162,7 +163,7 @@ void Nrx2Glitch(const Apu &a, uint8_t &volume, uint8_t value, uint8_t old_value,
 {
 	const uint8_t before = volume;
 	// Pre-CGB-D revisions pass through an intermediate all-ones value.
-	if (!a.cgb)
+	if (!a.cgb_de)
 	{
 		Nrx2GlitchOne(volume, 0xFF, old_value, countdown, lock);
 		Nrx2GlitchOne(volume, value, 0xFF, countdown, lock);
@@ -245,7 +246,7 @@ void TriggerSweepCalculation(Apu &a)
 
 void Nr10WriteGlitch(Apu &a, uint8_t value)
 {
-	if (!a.cgb)
+	if (!a.cgb_de)
 	{
 		if (a.square_sweep_calculate_countdown_reload_timer == 1 && !a.lf_div)
 		{
@@ -323,7 +324,13 @@ void PrepareNoiseStart(Apu &a)
 	bool instant_step = false;
 	bool div_1_glitch = false;
 
+	// (the a.ds && !a.cgb_de branches below are CPU CGB C in double speed)
 	if (divisor > 1 && a.ch4.counter_countdown == 1)
+	{
+		a.ch4.counter = static_cast<uint16_t>((a.ch4.counter + 1) & 0x3FFF);
+	}
+	else if (divisor > 1 && a.ch4.counter_countdown == 2 && a.is_active[3] &&
+	         !a.cgb_de && a.ds)
 	{
 		a.ch4.counter = static_cast<uint16_t>((a.ch4.counter + 1) & 0x3FFF);
 	}
@@ -351,7 +358,7 @@ void PrepareNoiseStart(Apu &a)
 	{
 		if (!divisor)
 		{
-			if (!a.cgb)                        a.ch4.counter_countdown++;
+			if (!a.cgb_de)                        a.ch4.counter_countdown++;
 			else if (was_background_counting)  a.ch4.counter_countdown--;
 			else                               a.ch4.counter_countdown++;
 		}
@@ -376,9 +383,10 @@ void PrepareNoiseStart(Apu &a)
 		{
 			if (a.ch4.alignment & 2)
 			{
-				a.ch4.counter_countdown -= 2;
+				if (a.ds && !a.cgb_de && divisor == 1) a.ch4.counter_countdown += 2;
+				else                                   a.ch4.counter_countdown -= 2;
 			}
-			else if (divisor > 1)
+			else if (divisor > 1 && (!a.ds || a.cgb_de))
 			{
 				a.ch4.counter_countdown -= 4;
 			}
@@ -387,7 +395,11 @@ void PrepareNoiseStart(Apu &a)
 				a.ch4.counter_countdown -= 4;
 			}
 		}
+		else if (a.ds && !a.cgb_de)
+			a.ch4.counter_countdown += 2;
 	}
+	if (!divisor && !a.cgb_de && was_background_counting && !a.is_active[3] && a.ds)
+		a.ch4.counter_countdown--;
 
 	// Background counting glitches.
 	if (divisor > 1)
@@ -431,7 +443,7 @@ void Nr43Write(Apu &a, uint8_t val)
 	if ((old & 0xF0) == (val & 0xF0)) return;
 
 	uint16_t effective_counter = a.ch4.counter;
-	if (!a.cgb && a.ch4.countdown_reloaded)
+	if (!a.cgb_de && a.ch4.countdown_reloaded)
 		effective_counter |= static_cast<uint16_t>((effective_counter - 1) & 0x3FFF);
 	const bool old_bit = ((effective_counter >> (old >> 4)) & 1) != 0;
 
@@ -444,7 +456,7 @@ void Nr43Write(Apu &a, uint8_t val)
 		if (new_bit)
 		{
 			// Category 1 glitches.
-			if (a.cgb)
+			if (a.cgb_de)
 			{
 				if (!(val & 0x80))
 				{
@@ -493,7 +505,7 @@ void Nr43Write(Apu &a, uint8_t val)
 		else
 		{
 			// Category 2 glitches.
-			if (a.cgb)
+			if (a.cgb_de)
 			{
 				static const uint8_t glitch_map[64] = {
 					0,0,4,2,2,2,0,0,   // 0->8..D
@@ -563,7 +575,7 @@ void Nr43Write(Apu &a, uint8_t val)
 	}
 	else if (!old_bit && new_bit)
 	{
-		if (!a.cgb)
+		if (!a.cgb_de)
 		{
 			const bool previous_narrow = a.ch4.narrow;
 			a.ch4.narrow = true;
@@ -581,7 +593,7 @@ void Nr43Write(Apu &a, uint8_t val)
 			StepLfsr(a);
 		}
 	}
-	else if (!a.cgb)
+	else if (!a.cgb_de)
 	{
 		if ((val & 0xF0) <= 0x20 && !glitch_bit && !new_bit && !old_bit && (effective_counter & 8))
 			StepLfsr(a);
@@ -758,13 +770,20 @@ void ApuPowerOnInit(Apu &a, uint16_t div_counter, bool double_speed)
 	a.skip_div_event = 0;
 	// APU glitch: turning the APU on while the DIV-APU bit is set skips
 	// the first divider event.
-	if (div_counter & (double_speed ? 0x2000 : 0x1000))
+	// The bit counts as set from a cycle before it rises (Gambatte hwtests
+	// sound/ch2_late_reset_nr52_*).
+	static const int ponk = AcidKnob("ACID_PONK", 0);
+	if (static_cast<uint16_t>(div_counter + ponk) & (double_speed ? 0x2000 : 0x1000))
 	{
 		a.skip_div_event = 1;
 		a.div_divider    = 1;
 	}
 	a.ch1.sample_countdown = 0xFFFF;
 	a.ch2.sample_countdown = 0xFFFF;
+	// Power-on sets the 2 MHz clock against the CPU cycle: odd dots in single
+	// speed, the cycle's first edge in double speed.
+	static const int par = AcidKnob("ACID_APUPAR", 0);
+	if (par) a.apu_tick_parity = double_speed ? 0 : 1;
 }
 
 } // anonymous
@@ -772,6 +791,18 @@ void ApuPowerOnInit(Apu &a, uint16_t div_counter, bool double_speed)
 // -------------------------------------------------------------------
 // DIV-APU events
 // -------------------------------------------------------------------
+
+// A trigger this close before a sweep / envelope step counts as made after
+// it (Gambatte hwtests sound/*_init_reset_*_counter_timing_*); knob = T-cycles.
+static bool TrigLookahead(const Apu &a, int mask, const char *)
+{
+	static const int sw = AcidKnob("ACID_SWLA", 0), sw_d = AcidKnob("ACID_SWLA_D", 0);
+	static const int en = AcidKnob("ACID_ENVLA", 0), en_d = AcidKnob("ACID_ENVLA_D", 0);
+	const int la = mask == 3 ? (a.cgb ? sw : sw_d) : (a.cgb ? en : en_d);
+	if (la <= 0 || a.skip_div_event == 1) return false;
+	const int next = a.div_divider + (a.skip_div_event == 2 ? 0 : 1);
+	return (next & mask) == mask && a.trig_dist <= la;
+}
 
 void ApuDivEvent(Apu &a, bool double_speed)
 {
@@ -782,12 +813,13 @@ void ApuDivEvent(Apu &a, bool double_speed)
 
 	if ((a.div_divider & 7) == 7)
 	{
-		if (!a.ch1.env.clock) { a.ch1.volume_countdown--; a.ch1.volume_countdown &= 7; }
-		if (!a.ch2.env.clock) { a.ch2.volume_countdown--; a.ch2.volume_countdown &= 7; }
-		if (!a.ch4.env.clock) { a.ch4.volume_countdown--; a.ch4.volume_countdown &= 7; }
+		if (!a.ch1.env.clock && !a.env_skip[0]) { a.ch1.volume_countdown--; a.ch1.volume_countdown &= 7; }
+		if (!a.ch2.env.clock && !a.env_skip[1]) { a.ch2.volume_countdown--; a.ch2.volume_countdown &= 7; }
+		if (!a.ch4.env.clock && !a.env_skip[2]) { a.ch4.volume_countdown--; a.ch4.volume_countdown &= 7; }
 	}
+	a.env_skip[0] = a.env_skip[1] = a.env_skip[2] = false;
 
-	if (a.cgb && double_speed)
+	if (a.cgb_de && double_speed)
 	{
 		// CGB-D/E defers the envelope tick by one M-cycle in double speed;
 		// ApuStep consumes pending_envelope_tick at its next entry.
@@ -824,11 +856,14 @@ void ApuDivEvent(Apu &a, bool double_speed)
 		}
 	}
 
-	if ((a.div_divider & 3) == 3)
+	if ((a.div_divider & 3) == 3 && a.sweep_skip)
+		a.sweep_skip = false;
+	else if ((a.div_divider & 3) == 3)
 	{
 		a.square_sweep_countdown = static_cast<uint8_t>((a.square_sweep_countdown + 1) & 7);
 		TriggerSweepCalculation(a);
 	}
+	a.sweep_skip = false;
 }
 
 void ApuDivSecondaryEvent(Apu &a)
@@ -1033,6 +1068,12 @@ void ApuStep(Apu &a, int32_t tcycles)
 		{
 			int32_t l, r, chlv[4];
 			Mix(a, l, r, g_wave_capture ? chlv : nullptr);
+			// Raw mixer activity, for tests that ask "is anything sounding?".
+			if (l != a.raw_prev_l || r != a.raw_prev_r)
+			{
+				++a.raw_changes;
+				a.raw_prev_l = l; a.raw_prev_r = r;
+			}
 			a.sample_accum_l += l * chunk;
 			a.sample_accum_r += r * chunk;
 			if (g_wave_capture)
@@ -1088,6 +1129,12 @@ void ApuReset(Apu &a, bool cgb, bool post_boot)
 	a.ch4 = ApuNoise{};
 
 	a.cgb  = cgb;
+	// CPU CGB D/E quirks; ACID_CGBREV=0 selects CPU CGB C, whose APU behaves
+	// like the DMG's in these respects (SameBoy model <= GB_MODEL_CGB_C).
+	{
+		static const int rev = AcidKnob("ACID_CGBREV", 1);
+		a.cgb_de = cgb && rev != 0;
+	}
 	a.nr50 = 0;
 	a.nr51 = 0;
 	a.master_enabled = false;
@@ -1097,7 +1144,12 @@ void ApuReset(Apu &a, bool cgb, bool post_boot)
 	a.lf_div      = 1;
 	a.skip_div_event = 0;
 	a.pending_envelope_tick = false;
-	a.apu_tick_parity = 0;
+	// The 2 MHz clock ticks on the odd dots of a CPU cycle (Gambatte hwtests
+	// speedchange/*_ch1_duty0_pos6_to_pos7_timing_*).
+	{
+		static const int par = AcidKnob("ACID_APUPAR", 0);
+		a.apu_tick_parity = static_cast<uint8_t>(par ? 1 : 0);
+	}
 
 	a.square_sweep_countdown = 0;
 	a.square_sweep_calculate_countdown = 0;
@@ -1245,6 +1297,7 @@ void StoreReg(Apu &a, uint16_t addr, uint8_t value)
 void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
               uint16_t div_counter, bool double_speed)
 {
+	a.ds = double_speed;
 	// While powered off, register writes are ignored — except NR52, wave
 	// RAM, and (on DMG) the length loads through NRx1.
 	if (!a.master_enabled && addr != 0xFF26 && addr < 0xFF30 &&
@@ -1337,7 +1390,7 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 				Nr10WriteGlitch(a, value);
 			bool old_negate = (a.ch1.nrx0 & 8) != 0;
 			a.ch1.nrx0 = value;
-			if (!a.cgb)
+			if (!a.cgb_de)
 				old_negate = true;
 			if (a.shadow_sweep_sample_length + a.channel1_completed_addend +
 			        (old_negate ? 1 : 0) > 0x7FF && !(value & 8))
@@ -1397,7 +1450,7 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 			if ((value & 0x80) == 0 && a.is_active[idx] &&
 			    (c.nrx4 & 0x7) == 7 && (value & 7) != 7)
 			{
-				if (a.cgb || (c.sample_countdown & 1))
+				if (a.cgb_de || (c.sample_countdown & 1))
 				{
 					if (c.did_tick &&
 					    (c.sample_countdown >> 1) == (c.sample_length ^ 0x7FF))
@@ -1420,7 +1473,7 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 				bool force_unsurpressed = false;
 				if (!a.is_active[idx])
 				{
-					if (a.cgb)
+					if (a.cgb_de)
 					{
 						if (!(value & 4) &&
 						    !(((c.sample_countdown - c.delay) / 2) & 0x400))
@@ -1429,13 +1482,37 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 							force_unsurpressed = true;
 						}
 					}
-					c.delay = static_cast<uint8_t>(6 - a.lf_div);
+					{
+						static const int sqd = AcidKnob("ACID_SQD_DS", 1);
+						int d = 6 - a.lf_div;
+						if (a.ds && !a.cgb_de)
+							d = sqd == 1 ? 6 + a.lf_div : sqd == 2 ? 6 : sqd == 3 ? 5 : sqd == 4 ? 7 :
+							    sqd == 5 ? 4 + a.lf_div : sqd == 6 ? 4 - a.lf_div : sqd == 7 ? 3 :
+							    sqd == 8 ? 4 : sqd == 9 ? 5 - a.lf_div : sqd == 10 ? 3 + a.lf_div : d;
+						// CPU CGB C: the first step comes a 2 MHz tick sooner.
+						static const int sqm = AcidKnob("ACID_SQM", 0);
+						if (a.cgb && !a.cgb_de) d -= sqm;
+						// ... or aligned to the 1 MHz phase as the clock stands
+						// against the CPU (ACID_SQG).
+						static const int sqg = AcidKnob("ACID_SQG", 0);
+						if (sqg && a.cgb && !a.cgb_de)
+						{
+							static const int d0 = AcidKnob("ACID_SQG_D0", 5);
+							static const int ks = AcidKnob("ACID_SQG_KS", 0);
+							static const int kd = AcidKnob("ACID_SQG_KD", 1);
+							static const int up = AcidKnob("ACID_SQG_UP", 1);
+							const int ph = a.ds ? (a.lf_div ^ (up ? a.apu_tick_parity : 0) ^ kd)
+							                    : (a.lf_div ^ ks);
+							d = d0 - (ph & 1);
+						}
+						c.delay = static_cast<uint8_t>(d);
+					}
 					c.sample_countdown = static_cast<uint16_t>(((c.sample_length ^ 0x7FF) * 2) + c.delay);
 				}
 				else
 				{
 					unsigned extra_delay = 0;
-					if (a.cgb)
+					if (a.cgb_de)
 					{
 						if (!c.just_reloaded && !(value & 4) &&
 						    !(((c.sample_countdown - 1 - c.delay) / 2) & 0x400))
@@ -1452,11 +1529,38 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 					}
 					// If already active, sound starts 2 (2 MHz) ticks earlier.
 					c.delay = static_cast<uint8_t>(4 - a.lf_div + extra_delay);
+					{
+						static const int sqa = AcidKnob("ACID_SQA_DS", 0);
+						if (sqa && a.ds && !a.cgb_de)
+							c.delay = static_cast<uint8_t>(sqa == 1 ? 2 - a.lf_div : sqa == 2 ? 3 - a.lf_div :
+							                               sqa == 3 ? 2 + a.lf_div : sqa == 4 ? 3 + a.lf_div :
+							                               sqa == 5 ? 3 : sqa == 6 ? 2 : 4);
+						static const int sqm = AcidKnob("ACID_SQM", 0);
+						if (a.cgb && !a.cgb_de && c.delay > sqm) c.delay = static_cast<uint8_t>(c.delay - sqm);
+						static const int sqg = AcidKnob("ACID_SQG", 0);
+						if (sqg && a.cgb && !a.cgb_de)
+						{
+							static const int d0 = AcidKnob("ACID_SQG_D0", 5);
+							static const int ks = AcidKnob("ACID_SQG_KS", 0);
+							static const int kd = AcidKnob("ACID_SQG_KD", 1);
+							static const int up = AcidKnob("ACID_SQG_UP", 1);
+							const int ph = a.ds ? (a.lf_div ^ (up ? a.apu_tick_parity : 0) ^ kd)
+							                    : (a.lf_div ^ ks);
+							c.delay = static_cast<uint8_t>(d0 - 2 - (ph & 1) + extra_delay);
+						}
+					}
 					c.sample_countdown = static_cast<uint16_t>(((c.sample_length ^ 0x7FF) * 2) + c.delay);
 				}
 				c.current_volume = c.nrx2 >> 4;
-				c.duty_latched = static_cast<uint8_t>((c.nrx1 >> 6) & 3);
+				{
+					// CPU CGB D/E re-latch the duty at a trigger; older chips
+					// keep the output level until the next step.
+					static const int dutl = AcidKnob("ACID_DUTL", 0);
+					if (!dutl || a.cgb_de)
+						c.duty_latched = static_cast<uint8_t>((c.nrx1 >> 6) & 3);
+				}
 				c.volume_countdown = c.nrx2 & 7;
+				a.env_skip[idx] = TrigLookahead(a, 7, "ACID_ENVLA");
 
 				if ((c.nrx2 & 0xF8) != 0 && !a.is_active[idx])
 				{
@@ -1478,7 +1582,7 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 					{
 						// APU bug: nonzero shift → overflow check on trigger.
 						a.square_sweep_calculate_countdown = a.ch1.nrx0 & 0x7;
-						if ((a.lf_div ^ 1) && !a.cgb)
+						if ((a.lf_div ^ (a.ds ? 0 : 1)) && !a.cgb_de)
 							a.square_sweep_calculate_countdown_reload_timer = 3;
 						else
 							a.square_sweep_calculate_countdown_reload_timer = 2;
@@ -1494,6 +1598,7 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 					}
 					a.channel_1_restart_hold = static_cast<uint8_t>(2 - a.lf_div + (a.cgb ? 2 : 0));
 					a.square_sweep_countdown = static_cast<uint8_t>(((a.ch1.nrx0 >> 4) & 7) ^ 7);
+					a.sweep_skip = TrigLookahead(a, 3, "ACID_SWLA");
 				}
 			}
 
@@ -1523,7 +1628,7 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 					++a.dbg_ch3_dac_disable;
 					if (a.ch3.sample_countdown == 0)
 						a.ch3.current_sample_byte = a.ch3.ram[0];
-					else if (a.ch3.wave_form_just_read && !a.cgb)
+					else if (a.ch3.wave_form_just_read && !a.cgb_de)
 						a.ch3.current_sample_byte = a.ch3.ram[0x0A];
 				}
 				a.is_active[2] = false;
@@ -1619,7 +1724,7 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 			{
 				unsigned divisor = (value & 0x07) << 2;
 				if (!divisor) divisor = 2;
-				if (a.cgb)
+				if (a.cgb_de)
 				{
 					static const uint8_t kOff[4] = { 2, 1, 0, 3 };
 					a.ch4.counter_countdown = static_cast<uint8_t>(
@@ -1632,7 +1737,7 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 						divisor + (divisor == 2 ? 0 : kOff[a.ch4.alignment & 3]));
 				}
 			}
-			if (!a.cgb)
+			if (!a.cgb_de)
 			{
 				if (a.ch4.countdown_reloaded)
 				{
@@ -1673,6 +1778,7 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 					a.ch4.current_volume = a.ch4.nr42 >> 4;
 					a.ch4.current_lfsr_sample = false;
 					a.ch4.volume_countdown = a.ch4.nr42 & 7;
+					a.env_skip[2] = TrigLookahead(a, 7, "ACID_ENVLA");
 					a.ch4.did_step_counter = (a.ch4.alignment & 3) == 2;
 
 					if (a.ch4.nr42 & 0xF8)

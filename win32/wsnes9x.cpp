@@ -3732,14 +3732,18 @@ LRESULT CALLBACK WinProc(
 			break;
 		case ID_EMULATION_GB_REV_CGB_E:
 		case ID_EMULATION_GB_REV_CGB_C:
+		case ID_EMULATION_GB_REV_CGB_D:
 		case ID_EMULATION_GB_REV_DMG_AUTO:
 		case ID_EMULATION_GB_REV_DMG_08:
 			{
 				// The chip revision holds from power-on, so a change reloads the game.
+				// GBCgbRevision: 0 = E, 1 = C, 2 = D; GBDmgRevision: 0 = auto, 1 = DMG-CPU-08.
 				const WORD id = LOWORD(wParam);
-				uint8 &rev = (id == ID_EMULATION_GB_REV_CGB_E || id == ID_EMULATION_GB_REV_CGB_C)
-				             ? Settings.GBCgbRevision : Settings.GBDmgRevision;
-				const uint8 want = (id == ID_EMULATION_GB_REV_CGB_C || id == ID_EMULATION_GB_REV_DMG_08) ? 1 : 0;
+				const bool cgb = id == ID_EMULATION_GB_REV_CGB_E || id == ID_EMULATION_GB_REV_CGB_C ||
+				                 id == ID_EMULATION_GB_REV_CGB_D;
+				uint8 &rev = cgb ? Settings.GBCgbRevision : Settings.GBDmgRevision;
+				const uint8 want = id == ID_EMULATION_GB_REV_CGB_C ? 1 : id == ID_EMULATION_GB_REV_CGB_D ? 2 :
+				                   id == ID_EMULATION_GB_REV_DMG_08 ? 1 : 0;
 				if (rev == want)
 					break;
 				rev = want;
@@ -6846,13 +6850,14 @@ static void CheckMenuStates ()
 
 		if (gb_loaded && s_bios_hmenu)
 		{
-			const UINT rev_on[4] = {
-				ID_EMULATION_GB_REV_CGB_E, ID_EMULATION_GB_REV_CGB_C,
+			const UINT rev_on[5] = {
+				ID_EMULATION_GB_REV_CGB_E, ID_EMULATION_GB_REV_CGB_C, ID_EMULATION_GB_REV_CGB_D,
 				ID_EMULATION_GB_REV_DMG_AUTO, ID_EMULATION_GB_REV_DMG_08 };
-			const bool rev_checked[4] = {
-				Settings.GBCgbRevision != 1, Settings.GBCgbRevision == 1,
+			const bool rev_checked[5] = {
+				Settings.GBCgbRevision != 1 && Settings.GBCgbRevision != 2,
+				Settings.GBCgbRevision == 1, Settings.GBCgbRevision == 2,
 				Settings.GBDmgRevision != 1, Settings.GBDmgRevision == 1 };
-			for (int r = 0; r < 4; r++)
+			for (int r = 0; r < 5; r++)
 				CheckMenuItem(s_bios_hmenu, rev_on[r], MF_BYCOMMAND | (rev_checked[r] ? MF_CHECKED : MF_UNCHECKED));
 
 			// Radio-check the chosen console, not the one that ended up running:

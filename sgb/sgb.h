@@ -130,10 +130,10 @@ public:
 	// 0/1 pins it. The Acid runner pins it to the emulator's setting.
 	void SetSuppressNrxGlitches(int mode);
 
-	// Chip revision from the next power-on: CPU CGB C instead of E, and
-	// DMG-CPU-08 instead of automatic. -1 follows Settings.GBCgbRevision /
-	// GBDmgRevision, 0/1 pins it (headless runners).
-	void SetHwRevision(int cgb_c, int dmg_08);
+	// Chip revision from the next power-on. cgb_rev: 0 = CPU CGB E,
+	// 1 = CPU CGB C, 2 = CPU CGB D; dmg_08: 0 = automatic, 1 = DMG-CPU-08.
+	// -1 follows Settings.GBCgbRevision / GBDmgRevision (headless runners pin).
+	void SetHwRevision(int cgb_rev, int dmg_08);
 
 	// Whether the host discards this core's audio: -1 follows Settings.Mute,
 	// 0/1 pins it. Muted, RunFrame leaves the APU at its authentic clock.

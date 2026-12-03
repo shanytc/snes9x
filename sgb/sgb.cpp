@@ -288,10 +288,13 @@ struct Emulator::Impl
 	// And for the chip revision (Settings.GBCgbRevision / GBDmgRevision).
 	int         host_rev_cgb = -1;
 	int         host_rev_dmg = -1;
-	bool RevCgbC() const
+	// CGB revision: 0 = CPU CGB E, 1 = CPU CGB C, 2 = CPU CGB D.
+	int CgbRev() const
 	{
-		return host_rev_cgb < 0 ? Settings.GBCgbRevision == 1 : host_rev_cgb != 0;
+		return host_rev_cgb < 0 ? Settings.GBCgbRevision : host_rev_cgb;
 	}
+	bool RevCgbC() const { return CgbRev() == 1; }
+	bool RevCgbD() const { return CgbRev() == 2; }
 	bool RevDmg08() const
 	{
 		return host_rev_dmg < 0 ? Settings.GBDmgRevision == 1 : host_rev_dmg != 0;
@@ -716,6 +719,7 @@ void Emulator::Reset()
 	impl_->cpu.Reset();
 	// The chip revision holds from power-on; the resets below read it.
 	impl_->mem.rev_cgb_c  = impl_->ppu.rev_cgb_c = impl_->apu.rev_cgb_c = impl_->RevCgbC();
+	impl_->mem.rev_cgb_d  = impl_->ppu.rev_cgb_d = impl_->apu.rev_cgb_d = impl_->RevCgbD();
 	impl_->mem.rev_dmg_08 = impl_->ppu.rev_dmg_08 = impl_->RevDmg08();
 	MemReset(impl_->mem, impl_->CgbActive());
 	PpuReset(impl_->ppu);
@@ -1504,9 +1508,9 @@ void Emulator::SetSuppressNrxGlitches(int mode)
 	impl_->host_nrx_glitch = (mode < 0) ? -1 : (mode ? 1 : 0);
 }
 
-void Emulator::SetHwRevision(int cgb_c, int dmg_08)
+void Emulator::SetHwRevision(int cgb_rev, int dmg_08)
 {
-	impl_->host_rev_cgb = (cgb_c < 0) ? -1 : (cgb_c ? 1 : 0);
+	impl_->host_rev_cgb = (cgb_rev < 0 || cgb_rev > 2) ? -1 : cgb_rev;
 	impl_->host_rev_dmg = (dmg_08 < 0) ? -1 : (dmg_08 ? 1 : 0);
 }
 

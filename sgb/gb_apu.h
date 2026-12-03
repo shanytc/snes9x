@@ -198,8 +198,9 @@ struct Apu
 	uint16_t  trig_dist = 0xFFFF;   // T-cycles from this write to the next DIV-APU step
 	bool      sweep_skip = false;   // the next sweep step came with the trigger already
 	bool      env_skip[3] = {false, false, false};   // same for CH1/CH2/CH4 envelope steps
-	// CPU CGB C picked at power-on (Emulator::Reset).
+	// CPU CGB C / D picked at power-on (Emulator::Reset).
 	uint8_t rev_cgb_c = 0;
+	uint8_t rev_cgb_d = 0;
 };
 
 void ApuReset(Apu &a, bool cgb, bool post_boot = false);

@@ -702,6 +702,9 @@
 #define ID_EMULATION_GB_REV_CGB_C       40347
 #define ID_EMULATION_GB_REV_DMG_AUTO    40348
 #define ID_EMULATION_GB_REV_DMG_08      40349
+#define ID_EMULATION_GB_REV_CGB_A       40350
+#define ID_EMULATION_GB_REV_CGB_B       40351
+#define ID_EMULATION_GB_REV_CGB_D       40352
 #define IDD_GB_RTC                      203
 #define IDC_GBRTC_ON                    3722
 #define IDC_GBRTC_DATE                  3723
@@ -808,6 +811,7 @@
 #define IDC_ACID_DIAG                   3388
 #define IDC_ACID_BOOTROMS               3391
 #define IDC_ACID_NRX                    3392
+#define IDC_ACID_REVISION               3393
 #define IDD_ACID_DIAG                   190
 #define IDC_ACID_DIAG_LIST              3389
 #define IDC_ACID_DIAG_HEAD              3390

@@ -537,7 +537,7 @@ int Snes9xConfig::save_config_file()
     // Unsigned to reach 2106, past where an int's range ends.
     outstring("RTCTime", std::to_string(Settings.GBRTCTime), "the date and time picked for the RTC-off clock, in Unix seconds (UTC); 0 = not picked yet");
     outint("RTCHuC3Format", Settings.GBRTCHuC3Format, "how a HuC3 cartridge's clock (Robopon, Pocket Family) is saved (Emulation -> Real Time Clock -> Settings): 0 (default) = 24 bytes (VBA-M compatible), 1 = 17 bytes (BGB, SameBoy compatible), 2 = 136 bytes (mGBA compatible). Any of them loads");
-    outint("GBCgbRevision", Settings.GBCgbRevision, "Game Boy Color chip revision, from the next power-on: 0 (default) = CPU CGB E, 1 = CPU CGB C (the unit Gambatte's hardware tests were recorded on)");
+    outint("GBCgbRevision", Settings.GBCgbRevision, "Game Boy Color chip revision, from the next power-on: 0 (default) = CPU CGB E, 1 = CPU CGB C (the unit Gambatte's hardware tests were recorded on), 2 = CPU CGB D");
     outint("GBDmgRevision", Settings.GBDmgRevision, "Game Boy chip revision, from the next power-on: 0 (default) = automatic, 1 = DMG-CPU-08 (the unit Gambatte's hardware tests were recorded on)");
 
     section = "Input";
@@ -878,7 +878,7 @@ int Snes9xConfig::load_config_file()
         Settings.GBRTCHuC3Format = 0;
     inint("GBCgbRevision", Settings.GBCgbRevision);
     inint("GBDmgRevision", Settings.GBDmgRevision);
-    if (Settings.GBCgbRevision > 1)
+    if (Settings.GBCgbRevision > 2)
         Settings.GBCgbRevision = 0;
     if (Settings.GBDmgRevision > 1)
         Settings.GBDmgRevision = 0;

@@ -137,6 +137,10 @@ struct AcidDlgState
 	std::string boot_desc;      // "DMG dmg_boot.bin, CGB cgb_boot.bin, SGB sgb.sfc"
 	bool        boot_on = false;   // the Boot ROMs box as of the last run
 	bool        nrx_on  = false;   // NRx2 glitch suppression as of the last run
+	// Chip revision the run uses (RunOptions numbering): CGB 0 = CPU CGB E,
+	// 1 = C, 2 = D; DMG 0 = automatic, 1 = DMG-CPU-08. Per session.
+	int         cgb_rev = 0;
+	int         dmg_rev = 0;
 
 	// The run executes off the UI thread so the emulator keeps going.
 	std::thread       run_thread;
@@ -242,6 +246,15 @@ void ShowNrxState(AcidDlgState *st)
 	SetCtrlText(GetDlgItem(st->hDlg, IDC_ACID_NRX),
 	            Settings.GBSuppressNRxGlitches ? "NRx2 glitch suppression: enabled"
 	                                           : "NRx2 glitch suppression: disabled");
+}
+
+// "Revision: E", or "Revision: E/08" with the DMG-CPU-08 picked.
+void UpdateRevisionButton(AcidDlgState *st)
+{
+	char buf[48];
+	snprintf(buf, sizeof buf, "Re&vision: %s%s", AcidTests::CgbRevisionName(st->cgb_rev),
+	         st->dmg_rev == 1 ? "/08" : "");
+	SetCtrlText(GetDlgItem(st->hDlg, IDC_ACID_REVISION), buf);
 }
 
 bool AnyOn(const std::vector<char> &v)
@@ -886,6 +899,7 @@ AcidTests::ReportInfo MakeReportInfo(AcidDlgState *st)
 	info.filter  = FilterDescription(st);
 	info.boot    = st->boot_on ? st->boot_desc : "BIOS-less";
 	info.suppress_nrx = st->nrx_on;
+	info.revision = AcidTests::RevisionDescription(st->cgb_rev, st->dmg_rev);
 	info.source  = st->acid_dir;
 	info.threads = st->threads;
 	info.seconds = st->last_secs;
@@ -1332,7 +1346,7 @@ void EnableFilterBar(AcidDlgState *st, BOOL on)
 	// Export is not in here: it follows whether a full set of results is
 	// shown, not merely whether a run is in progress.
 	const int ids[] = { IDC_ACID_SEARCH, IDC_ACID_SUITES, IDC_ACID_MODELS,
-	                    IDC_ACID_SHOW, IDC_ACID_CLEAR,
+	                    IDC_ACID_SHOW, IDC_ACID_CLEAR, IDC_ACID_REVISION,
 	                    IDC_ACID_SAVEBASE, IDC_ACID_RESCAN, IDC_ACID_DIAG };
 	for (int id : ids) EnableWindow(GetDlgItem(st->hDlg, id), on);
 	// The box stays off when the BIOS Manager has no boot ROM to offer.
@@ -1395,6 +1409,8 @@ void RunSuite(AcidDlgState *st)
 		opts.sgb_child = SelfExePath();
 	}
 	opts.suppress_nrx = st->nrx_on;
+	opts.cgb_rev   = st->cgb_rev;
+	opts.dmg_rev   = st->dmg_rev;
 	opts.progress  = ThunkProgress;
 	opts.on_result = ThunkResult;
 	opts.on_start  = ThunkStart;
@@ -1456,9 +1472,10 @@ void FinishRun(AcidDlgState *st, const AcidTests::Summary &sum)
 		         ok, sum.total, sum.failed, sum.info, sum.errors);
 	else
 		snprintf(buf, sizeof buf,
-		         "Done in %.1fs on %d thread%s, %s, NRx2 suppression %s: %d/%d passed (%d failed, %d info, %d errors)%s",
+		         "Done in %.1fs on %d thread%s, %s, %s, NRx2 suppression %s: %d/%d passed (%d failed, %d info, %d errors)%s",
 		         st->last_secs, st->threads, st->threads == 1 ? "" : "s",
 		         st->boot_on ? "boot ROMs" : "BIOS-less",
+		         AcidTests::RevisionDescription(st->cgb_rev, st->dmg_rev).c_str(),
 		         st->nrx_on ? "on" : "off",
 		         ok, sum.total, sum.failed, sum.info, sum.errors,
 		         wrote ? " — results.txt written" : "");
@@ -1745,6 +1762,52 @@ INT_PTR CALLBACK AcidDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			// blink one against the next.
 			AcidDlgState *st = GetState(hDlg);
 			if (st && HIWORD(wParam) == STN_CLICKED) StepShot(st, 1);
+			return TRUE;
+		}
+		case IDC_ACID_REVISION:
+		{
+			// Verdicts belong to the chip they ran on, so a new pick clears them.
+			AcidDlgState *st = GetState(hDlg);
+			if (!st || st->running) return TRUE;
+			RECT rc;
+			GetWindowRect(GetDlgItem(hDlg, IDC_ACID_REVISION), &rc);
+			HMENU menu = CreatePopupMenu();
+			if (!menu) return TRUE;
+			struct { UINT cmd; const char *text; bool on; } items[] = {
+				{ 1, "Game Boy Color: CPU CGB E (default)", st->cgb_rev == 0 },
+				{ 3, "Game Boy Color: CPU CGB D",           st->cgb_rev == 2 },
+				{ 2, "Game Boy Color: CPU CGB C",           st->cgb_rev == 1 },
+				{ 0, nullptr, false },
+				{ 10, "Game Boy: automatic (default)",      st->dmg_rev == 0 },
+				{ 11, "Game Boy: DMG-CPU-08",               st->dmg_rev == 1 },
+			};
+			for (const auto &it : items)
+			{
+				if (!it.text) { AppendMenu(menu, MF_SEPARATOR, 0, NULL); continue; }
+				AppendMenu(menu, MF_STRING | (it.on ? MF_CHECKED : MF_UNCHECKED), it.cmd,
+				           Utf8ToWide(it.text));
+			}
+			const int cmd = (int)TrackPopupMenu(menu,
+				TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_TOPALIGN |
+				TPM_LEFTBUTTON, rc.left, rc.bottom, 0, hDlg, NULL);
+			DestroyMenu(menu);
+			const int cgb = cmd >= 1 && cmd <= 3 ? cmd - 1 : st->cgb_rev;
+			const int dmg = cmd >= 10 ? cmd - 10 : st->dmg_rev;
+			if (cmd == 0 || (cgb == st->cgb_rev && dmg == st->dmg_rev)) return TRUE;
+			st->cgb_rev = cgb;
+			st->dmg_rev = dmg;
+			UpdateRevisionButton(st);
+			std::fill(st->status.begin(), st->status.end(), kPending);
+			st->results.assign(st->tests.size(), AcidTests::Result());
+			st->match.assign(st->tests.size(), std::vector<AcidTests::Match>());
+			st->diff_px.assign(st->tests.size(), std::vector<int>());
+			ApplyFilter(st);
+			UpdateShotCaption(st);
+			UpdateExportButton(st);
+			char buf[96];
+			snprintf(buf, sizeof buf, "Revision: %s. Run to test it.",
+			         AcidTests::RevisionDescription(st->cgb_rev, st->dmg_rev).c_str());
+			SetCtrlText(st->hStat, buf);
 			return TRUE;
 		}
 		case IDC_ACID_CLEAR:

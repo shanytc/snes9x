@@ -982,6 +982,14 @@ inline uint8_t FetchDataByte(Ppu &p, const PixelMachine &m, bool high)
 		return bus;
 	}
 	if (!m.fetch_tileset) return p.sel_glitch_data;
+	if (p.rev_cgb_d)
+	{
+		// CPU CGB D: the tile number never reaches the data bus; the high
+		// byte re-reads the low byte's row and the bus keeps VRAM byte 2.
+		if (!high) { p.sel_glitch_data = bus; return bus; }
+		p.sel_glitch_data = p.vram[2];
+		return p.vram[(m.fetch_data_addr - 1) & 0x3FFF];
+	}
 	p.sel_glitch_data = bus;
 	return (m.fetch_tile & 0x80) ? bus : m.fetch_tile;
 }
@@ -1443,6 +1451,11 @@ void EmitPixel(Ppu &p, PixelMachine &m, uint8_t bg_color, uint8_t bg_attr, bool 
 	}
 	else
 	{
+		// DMG-compatibility mode: LCDC.0 off blanks BG and window as on a DMG
+		// (Pan Docs LCDC.0) instead of only dropping their priority; the same
+		// one-dot mux as the DMG path above.
+		if (p.dmg_compat && !(((x == 0) ? p.lcdc : p.lcdc_shadow) & 0x01))
+			bg_color = 0, bg_attr = 0;
 		p.scanline_bg_raw[x] = bg_color;
 		p.scanline_raw[x]    = bg_color;
 		if (!p.present_hold)

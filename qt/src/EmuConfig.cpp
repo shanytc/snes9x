@@ -845,9 +845,9 @@ void EmuConfig::config(const std::string &filename, bool write)
     Int("RTCHuC3Format", gb_rtc_huc3_format, "how a HuC3 cartridge's clock (Robopon, Pocket Family) is saved (Emulation -> Real Time Clock -> Settings): 0 (default) = 24 bytes (VBA-M compatible), 1 = 17 bytes (BGB, SameBoy compatible), 2 = 136 bytes (mGBA compatible). Any of them loads.");
     if (gb_rtc_huc3_format < 0 || gb_rtc_huc3_format > 2)
         gb_rtc_huc3_format = 0;
-    Int("GBCgbRevision", gb_cgb_revision, "Game Boy Color chip revision, from the next power-on: 0 (default) = CPU CGB E, 1 = CPU CGB C (the unit Gambatte's hardware tests were recorded on)");
+    Int("GBCgbRevision", gb_cgb_revision, "Game Boy Color chip revision, from the next power-on: 0 (default) = CPU CGB E, 1 = CPU CGB C (the unit Gambatte's hardware tests were recorded on), 2 = CPU CGB D");
     Int("GBDmgRevision", gb_dmg_revision, "Game Boy chip revision, from the next power-on: 0 (default) = automatic, 1 = DMG-CPU-08 (the unit Gambatte's hardware tests were recorded on)");
-    if (gb_cgb_revision < 0 || gb_cgb_revision > 1)
+    if (gb_cgb_revision < 0 || gb_cgb_revision > 2)
         gb_cgb_revision = 0;
     if (gb_dmg_revision < 0 || gb_dmg_revision > 1)
         gb_dmg_revision = 0;

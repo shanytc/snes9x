@@ -450,13 +450,82 @@ void Nr43Write(Apu &a, uint8_t val)
 	const uint8_t glitch_value = static_cast<uint8_t>((old & 0x7F) | (val & 0x80));
 	const bool glitch_bit = ((effective_counter >> (glitch_value >> 4)) & 1) != 0;
 	const bool new_bit    = ((effective_counter >> (val >> 4)) & 1) != 0;
+	// CPU CGB D: a period change with all three selector bits high still glitches.
+	const bool force_glitch = a.rev_cgb_d && new_bit && glitch_bit && old_bit && ((old ^ val) & 0x70);
 
-	if ((old_bit == new_bit && new_bit != glitch_bit))
+	if ((old_bit == new_bit && new_bit != glitch_bit) || force_glitch)
 	{
 		if (new_bit)
 		{
 			// Category 1 glitches.
-			if (a.cgb_de)
+			if (a.cgb_de && a.rev_cgb_d)
+			{
+				// CPU CGB D: its own glitch per old -> new period (SameBoy's model
+				// of its author's unit; a few transitions are non-deterministic).
+				static const uint8_t l2h[64] = {
+					0x00, 0x01, 0x01, 0x21, 0x02, 0x21, 0x00, 0x00,
+					0x03, 0x00, 0x21, 0x01, 0x04, 0x04, 0x00, 0x00,
+					0x05, 0x01, 0x00, 0x01, 0x04, 0x21, 0x00, 0x00,
+					0x03, 0x05, 0x05, 0x00, 0x01, 0x01, 0x00, 0x00,
+					0x05, 0x01, 0x01, 0x21, 0x00, 0x01, 0x00, 0x00,
+					0x05, 0x05, 0x21, 0x01, 0x05, 0x00, 0x00, 0x00,
+					0x05, 0x01, 0x05, 0x01, 0x05, 0x01, 0x00, 0x00,
+					0x03, 0x05, 0x05, 0x05, 0x05, 0x05, 0x00, 0x00,
+				};
+				static const uint8_t h2l[64] = {
+					0x00, 0x27, 0x26, 0x37, 0x21, 0x38, 0x01, 0x01,
+					0x01, 0x00, 0x38, 0x21, 0x21, 0x21, 0x01, 0x01,
+					0x01, 0x27, 0x00, 0x28, 0x21, 0x38, 0x01, 0x01,
+					0x01, 0x02, 0x01, 0x00, 0x31, 0x21, 0x01, 0x01,
+					0x06, 0x28, 0x28, 0x38, 0x00, 0x27, 0x01, 0x01,
+					0x01, 0x03, 0x38, 0x21, 0x01, 0x00, 0x01, 0x01,
+					0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+				};
+				const uint8_t *map = (old & 0x80) ? h2l : l2h;
+				unsigned g = map[((old & 0x70) >> 1) | ((val & 0x70) >> 4)];
+				if (force_glitch)
+				{
+					if (!((val ^ old) & 0x80))                      g = (g & 0x20) ? 5 : 0;
+					else if (!(val & 0x80))                          g = (g & 0x10) ? 5 : 0;
+					else if ((g & 0xF) == 1 || (g & 0xF) == 4)       g = 5;
+					else                                             g = 0;
+				}
+				else
+				{
+					g &= 0xF;
+				}
+				const uint16_t old_lfsr = a.ch4.lfsr;
+				const uint16_t mask = a.ch4.narrow ? 0x4040 : 0x4000;
+				// 2 (and 4/6 when their condition holds): bit 1 &= bit 0 first;
+				// 1/2/4/6/8 then step; those and 5 set the LFSR's top bit.
+				const bool and_first = g == 2 || ((g == 4 || g == 6) &&
+				                       (a.ch4.lfsr & (g == 4 ? 0x60 : 0x40)) != 0x40);
+				if (and_first && !(a.ch4.lfsr & 1))
+					a.ch4.lfsr = static_cast<uint16_t>(a.ch4.lfsr & ~2);
+				switch (g)
+				{
+					case 1: case 2: case 4: case 6: case 8: case 5:
+						if (g != 5) StepLfsr(a);
+						if (g != 8 || (old_lfsr & 3) != 2) a.ch4.lfsr |= mask;
+						else                                a.ch4.lfsr |= static_cast<uint16_t>(old_lfsr & mask);
+						break;
+					case 7:
+						StepLfsr(a);
+						a.ch4.lfsr |= static_cast<uint16_t>(old_lfsr & mask);
+						break;
+					case 3:
+						StepLfsr(a);
+						a.ch4.lfsr &= old_lfsr;
+						a.ch4.lfsr |= static_cast<uint16_t>(old_lfsr & 1);
+						a.ch4.lfsr |= mask;
+						UpdateLfsrSample(a);
+						break;
+					default:
+						break;
+				}
+			}
+			else if (a.cgb_de)
 			{
 				if (!(val & 0x80))
 				{
@@ -504,8 +573,8 @@ void Nr43Write(Apu &a, uint8_t val)
 		}
 		else
 		{
-			// Category 2 glitches.
-			if (a.cgb_de)
+			// Category 2 glitches (CPU CGB D: a plain step, like C).
+			if (a.cgb_de && !a.rev_cgb_d)
 			{
 				static const uint8_t glitch_map[64] = {
 					0,0,4,2,2,2,0,0,   // 0->8..D
@@ -1596,7 +1665,7 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 					{
 						a.sweep_length_addend = 0;
 					}
-					a.channel_1_restart_hold = static_cast<uint8_t>(2 - a.lf_div + (a.cgb ? 2 : 0));
+					a.channel_1_restart_hold = static_cast<uint8_t>(2 - a.lf_div + ((a.cgb && !a.rev_cgb_d) ? 2 : 0));
 					a.square_sweep_countdown = static_cast<uint8_t>(((a.ch1.nrx0 >> 4) & 7) ^ 7);
 					a.sweep_skip = TrigLookahead(a, 3, "ACID_SWLA");
 				}

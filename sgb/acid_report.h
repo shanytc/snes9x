@@ -50,6 +50,7 @@ struct ReportInfo
 	std::string filter = "all tests";       // Filter::Describe()
 	std::string boot;           // how the cores started: boot ROMs used, or BIOS-less
 	bool        suppress_nrx = false;   // NRx2 zombie-glitch suppression was on
+	std::string revision;       // chips the cores ran (RevisionDescription)
 	std::string source;         // acid directory, for the header
 	double      seconds   = 0.0;
 	int         threads   = 1;

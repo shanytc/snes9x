@@ -381,6 +381,38 @@ std::vector<std::string> SuitesOf(const std::vector<Test> &tests)
 	return out;
 }
 
+const char *CgbRevisionName(int cgb_rev)
+{
+	return cgb_rev == 1 ? "C" : cgb_rev == 2 ? "D" : "E";
+}
+
+std::string RevisionDescription(int cgb_rev, int dmg_rev)
+{
+	return std::string("CPU CGB ") + CgbRevisionName(cgb_rev) +
+	       (dmg_rev == 1 ? ", DMG-CPU-08" : ", DMG automatic");
+}
+
+namespace {
+
+// The manifest's expectation for this revision ("" when none is listed).
+std::string RevisionExpect(const Test &t, int cgb_rev)
+{
+	if (t.model != Model::CGB || t.revisions.empty()) return {};
+	const std::string key = std::string(CgbRevisionName(cgb_rev)) + "=";
+	size_t p = 0;
+	while (p < t.revisions.size())
+	{
+		size_t q = t.revisions.find(';', p);
+		if (q == std::string::npos) q = t.revisions.size();
+		if (t.revisions.compare(p, key.size(), key) == 0)
+			return t.revisions.substr(p + key.size(), q - p - key.size());
+		p = q + 1;
+	}
+	return {};
+}
+
+} // namespace
+
 bool LoadManifest(const char *acid_dir, std::vector<Test> &out, std::string &err)
 {
 	const std::string path = JoinPath(acid_dir ? acid_dir : "acid", "manifest.txt");
@@ -434,6 +466,7 @@ bool LoadManifest(const char *acid_dir, std::vector<Test> &out, std::string &err
 		};
 		split(fields[4], t.pass_images);
 		if (fields.size() >= 6) split(fields[5], t.fail_images);
+		if (fields.size() >= 7) t.revisions = fields[6];
 		t.suite = SuiteOfName(t.name);
 		// The shootout has one SGB model; we test both BIOSes.
 		if (t.model == Model::SGB)
@@ -802,16 +835,26 @@ Result RunOneTest(SGB::Emulator &emu, const std::string &dir, const Test &t,
 	std::string serial;
 	std::vector<std::vector<uint8_t>> pass_refs, fail_refs;
 	bool ref_error = false;
+	// The chip revision under test may have its own reference picture, fail
+	// the test on hardware too ("hwfail"), or have no reference ("none").
+	const std::string rev_expect = RevisionExpect(t, opts.cgb_rev);
+	const char *rev_name = CgbRevisionName(opts.cgb_rev);
+	const bool hw_fail = rev_expect == "hwfail";
+	std::vector<std::string> pass_images = t.pass_images, fail_images = t.fail_images;
+	if (rev_expect == "none")
+		pass_images.clear(), fail_images.clear();
+	else if (!rev_expect.empty() && !hw_fail)
+		pass_images.assign(1, rev_expect), fail_images.clear();
 	// Pass and fail screens are the suite's own verdict, so they always
 	// come from baseline/default however many other baselines exist.
-	for (const std::string &img : t.pass_images)
+	for (const std::string &img : pass_images)
 	{
 		std::vector<uint8_t> g;
 		if (!LoadReferenceGray(ImagePath(dir, kDefaultBaseline, img), g, r.detail))
 		{ ref_error = true; break; }
 		pass_refs.push_back(std::move(g));
 	}
-	for (const std::string &img : t.fail_images)
+	for (const std::string &img : fail_images)
 	{
 		if (ref_error) break;
 		std::vector<uint8_t> g;
@@ -991,6 +1034,18 @@ Result RunOneTest(SGB::Emulator &emu, const std::string &dir, const Test &t,
 		if (!serial.empty())
 			r.detail += "; serial: \"" + OneLine(serial, 160) + "\"";
 	}
+	if (hw_fail && (r.status == Status::Pass || r.status == Status::Fail))
+	{
+		// That chip fails this test on hardware: failing it is the match.
+		const bool passed = r.status == Status::Pass;
+		r.status = passed ? Status::Fail : Status::Pass;
+		r.detail = passed ? std::string("passes, but CPU CGB ") + rev_name + " fails this test on hardware"
+		                  : std::string("fails, as CPU CGB ") + rev_name + " does on hardware";
+	}
+	else if (rev_expect == "none" && r.status == Status::Info)
+	{
+		r.detail = std::string("no reference for CPU CGB ") + rev_name;
+	}
 	if (r.status == Status::Fail && opts.dump_failures)
 	{
 		src->Gray(frame);
@@ -1090,9 +1145,9 @@ Summary RunTests(const std::vector<Test> &tests, const RunOptions &opts,
 		SGB::Emulator emu;
 		SGB::ScopedActiveEmulator bind(emu);
 		emu.SetSuppressNrxGlitches(opts.suppress_nrx ? 1 : 0);
-		// The acid references come from the default units (CPU CGB E, early
-		// DMG), whatever revision the menu picked for play.
-		emu.SetHwRevision(0, 0);
+		// The revision the run asks for (default: CPU CGB E, automatic DMG,
+		// which the references come from), whatever the menu picked for play.
+		emu.SetHwRevision(opts.cgb_rev, opts.dmg_rev);
 		// Pinned, not read live: the emulator keeps running beside the suite.
 		emu.SetHostBiosMode(0);
 		emu.SetHostMute(1);

@@ -184,6 +184,11 @@ Nintendo is a trademark.")
 #define HOTKEYS_GBMODEL_SGB TEXT("Super Game Boy:")
 #define HOTKEYS_GBMODEL_SGB2 TEXT("Super Game Boy 2:")
 #define HOTKEYS_GBMODEL_SGBC TEXT("Super GB Color:")
+// MBC7 accelerometer carts (Kirby Tilt 'n' Tumble, Command Master).
+#define HOTKEYS_GB_TILT_LEFT TEXT("Tilt Left:")
+#define HOTKEYS_GB_TILT_RIGHT TEXT("Tilt Right:")
+#define HOTKEYS_GB_TILT_UP TEXT("Tilt Up:")
+#define HOTKEYS_GB_TILT_DOWN TEXT("Tilt Down:")
 // Input -> Barcodes; the tab widens its left column like the Game Boy tab.
 #define HOTKEYS_BARCODE_CONNECT TEXT("Connect:")
 #define HOTKEYS_BARCODE_SCAN TEXT("Scan Barcode:")

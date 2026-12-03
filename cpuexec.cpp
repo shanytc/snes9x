@@ -67,6 +67,8 @@ void S9xMainLoop (void)
 		// MLT_REQ handling reads from mlt_current_player; for now we
 		// only wire the first controller.
 		S9xSGBSetJoypad(MovieGetJoypad(0));
+		if (!Settings.InRunAhead)
+			S9xSGBTiltFrame();   // once per shown frame, run-ahead or not
 
 		// Push timing knobs each frame so UI changes take effect live.
 		// Default GBClockMultiplier to 1.0 if it's been left at its
@@ -160,6 +162,8 @@ void S9xMainLoop (void)
 		// Same per-frame push the BIOS-less branch above does, so the Emulator
 		// Hacks checkbox reaches the GB core under a running SGB BIOS too.
 		S9xSGBSetNoSpriteLimit(Settings.GBNoSpriteLimit);
+		if (!Settings.InRunAhead)
+			S9xSGBTiltFrame();
 	}
 
 	for (;;)

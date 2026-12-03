@@ -254,6 +254,10 @@ public:
 	// Mapped from a SNES joypad bitmask — see sgb.cpp for the mapping table.
 	void SetJoypad(uint16_t snes_pad_mask);
 
+	// MBC7 accelerometer: the console's tilt in g, +x = left side down,
+	// +y = top side down. The next $AA latch reads it.
+	void SetTilt(float x, float y);
+
 	// Called by the SNES $4016 write path; feeds the SGB command-packet sniffer.
 	void OnJoyserWrite(uint8_t value);
 
@@ -508,6 +512,16 @@ void S9xSGBCaptureScanline(const unsigned char *pixels);
 void S9xSGBSetJoypad(uint16_t snes_pad_mask);
 void S9xSGBOnJoyserWrite(uint8_t value);
 bool S9xSGBIsActive(void);
+
+// MBC7 tilt keys (Kirby Tilt 'n' Tumble, Command Master): the held
+// S9X_GB_TILT_* bits, each tilting the console by `percent` of 1 g.
+#define S9X_GB_TILT_LEFT  0x01
+#define S9X_GB_TILT_RIGHT 0x02
+#define S9X_GB_TILT_UP    0x04
+#define S9X_GB_TILT_DOWN  0x08
+void S9xSGBSetTiltKeys(unsigned dirs, int percent);
+// Once per frame: feeds the keys' tilt to the cart.
+void S9xSGBTiltFrame(void);
 
 // Composite the current frame (border + GB screen + mask mode) into a
 // 256 × 224 BGR555 buffer. `pitch_pixels` is the stride in uint16_t

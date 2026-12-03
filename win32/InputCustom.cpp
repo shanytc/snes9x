@@ -387,6 +387,8 @@ int GetNumHotKeysAssignedTo (WORD Key, int modifiers)
 		if(MATCHES_KEY(BarcodeConnect))    count++;
 		if(MATCHES_KEY(BarcodeScan))       count++;
 		if(MATCHES_KEY(BarcodeRescan))     count++;
+		for(int i = 0 ; i < 4 ; i++)
+			if(MATCHES_KEY(GBTilt[i]))      count++;
 
 		#undef MATCHES_KEY
 	}

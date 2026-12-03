@@ -629,6 +629,15 @@ bool CartLoad(Cart &c, const uint8_t *data, size_t size, const char *path)
 		c.rom.clear();
 		return false;
 	}
+	// Tyrannosaurus Tex (USA) (Proto) says MBC5 with 2 KiB, but its far calls
+	// write bank 0 for code in bank 1 and it draws the 3D view across all of
+	// $A000-$BFFF: it was built for an MBC3 board with 8 KiB.
+	if (c.mbc.type == MbcType::MBC5 && std::strncmp(h.title, "Maze B", 6) == 0 &&
+	    h.global_sum == 0x6BD9)
+	{
+		c.mbc.type = MbcType::MBC3;
+		h.ram_size = 8 * 1024;
+	}
 	c.mbc1_multicart = (c.mbc.type == MbcType::MBC1) && LooksLikeMbc1Multicart(c.rom);
 	c.duz_multicart  = (c.mbc.type == MbcType::MBC3) && LooksLikeDuzMulticart(c.rom);
 	c.mbc30          = (c.mbc.type == MbcType::MBC3) && (c.rom.size() > 0x200000 || h.ram_size > 0x8000);

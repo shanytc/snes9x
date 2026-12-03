@@ -27,6 +27,7 @@
 #include "sgbc_patches.h"
 #include "sgbc.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -3060,6 +3061,17 @@ void Emulator::SetJoypad(uint16_t snes_pad_mask)
 	JoypadSet(impl_->joypad, impl_->mem, gb);
 }
 
+void Emulator::SetTilt(float x, float y)
+{
+	// The ADXL202E's range is +-2 g.
+	auto units = [](float g) {
+		g = std::min(2.0f, std::max(-2.0f, g));
+		return static_cast<int16_t>(std::lround(g * 0x70));
+	};
+	impl_->cart.tilt_x = units(x);
+	impl_->cart.tilt_y = units(y);
+}
+
 // ICD2 packet decoder. The GB drives $FF00 bits 4/5 in four states:
 //   $00 — reset pulse: start a new packet
 //   $10 — arms a 1-bit
@@ -3722,6 +3734,18 @@ bool Emulator::StateLoad(const uint8_t *buffer, size_t size)
 		DefaultUnsavedState(*impl_);
 	if (version < 12)
 		impl_->ppu.blank_defer = 0;
+	{
+		// An MBC7 state from before the accelerometer took input kept no
+		// latches, and its rtc_latch meant "latched at level".
+		MbcState &m = impl_->cart.mbc;
+		if (m.type == MbcType::MBC7 && m.rtc_latched[1] == 0 && m.rtc_latched[3] == 0)
+		{
+			const bool latched = m.rtc_latch;
+			m.rtc_latched[0] = m.rtc_latched[2] = latched ? 0xD0 : 0x00;
+			m.rtc_latched[1] = m.rtc_latched[3] = latched ? 0x81 : 0x80;
+			m.rtc_latch = !latched;
+		}
+	}
 	if (c.sgbc_mismatch)
 	{
 		S9xMessage(S9X_INFO, S9X_ROM_INFO,
@@ -3995,6 +4019,37 @@ void S9xSGBCaptureScanline(const unsigned char *pixels)
 }
 void S9xSGBSetJoypad(uint16_t m)    { SGB::Instance().SetJoypad(m); }
 void S9xSGBOnJoyserWrite(uint8_t v) { SGB::ActiveEmulator().OnJoyserWrite(v); }
+
+static unsigned g_tilt_dirs    = 0;
+static int      g_tilt_percent = 100;
+static float    g_tilt_x = 0.0f, g_tilt_y = 0.0f;
+
+void S9xSGBSetTiltKeys(unsigned dirs, int percent)
+{
+	g_tilt_dirs    = dirs;
+	g_tilt_percent = percent;
+}
+
+// A held key tilts at once; a released axis eases back at 1/8 g a frame,
+// under the 0.43 g a frame Kirby takes for a flick (its jump).
+static float TiltSettle(float cur, float target)
+{
+	constexpr float kStep = 0.125f;
+	if (target != 0.0f) return target;
+	if (cur >  kStep) return cur - kStep;
+	if (cur < -kStep) return cur + kStep;
+	return 0.0f;
+}
+
+void S9xSGBTiltFrame(void)
+{
+	const float s  = g_tilt_percent / 100.0f;
+	const float tx = ((g_tilt_dirs & S9X_GB_TILT_LEFT) ? s : 0.0f) - ((g_tilt_dirs & S9X_GB_TILT_RIGHT) ? s : 0.0f);
+	const float ty = ((g_tilt_dirs & S9X_GB_TILT_UP)   ? s : 0.0f) - ((g_tilt_dirs & S9X_GB_TILT_DOWN)  ? s : 0.0f);
+	g_tilt_x = TiltSettle(g_tilt_x, tx);
+	g_tilt_y = TiltSettle(g_tilt_y, ty);
+	SGB::Instance().SetTilt(g_tilt_x, g_tilt_y);
+}
 
 void S9xSGBBlitScreen(uint16_t *dest, uint32_t pitch_pixels)
 {

@@ -83,6 +83,12 @@ namespace SGB {
 //                    counter (0 = leap), rtc_latched[4] bit 2 = alarm on (the
 //                    alarm-page bits the timer needs; the rest is in the Cart)
 //   rtc_latch      = timer running, rtc_sub_cycles = toward the next second
+//
+// MBC7 does the same:
+//   rtc_regs[0..4]    = EEPROM argument count, read shifter, command
+//   rtc_select        = EEPROM pins (DO, DI, CLK, CS), mmm01_mbc1_mode = EWEN
+//   rtc_latched[0..3] = accelerometer X, Y latches (little-endian)
+//   rtc_latch         = erased by $55, so the next $AA may latch
 namespace {
 
 inline void Tama5SetRtcNib(MbcState &s, uint8_t idx, uint8_t nib)
@@ -224,6 +230,8 @@ void MbcReset(MbcState &s)
 		s.rtc_regs[1] = 0xFF;
 		s.rtc_regs[2] = 0xFF;
 		s.rtc_select  = 0x01;
+		// The accelerometer reads $8000 until the first latch.
+		s.rtc_latched[1] = s.rtc_latched[3] = 0x80;
 	}
 	if (s.type == MbcType::MBC6)
 	{
@@ -1206,10 +1214,7 @@ uint8_t MbcRead(MbcState &s, const std::vector<uint8_t> &rom, const std::vector<
 			if (!s.ram_enable || !s.mbc1_mode || addr >= 0xB000) return 0xFF;
 			switch ((addr >> 4) & 0xF)
 			{
-				case 2: return static_cast<uint8_t>(s.rtc_latch ? 0xD0 : 0x00);
-				case 3: return static_cast<uint8_t>(s.rtc_latch ? 0x81 : 0x80);
-				case 4: return static_cast<uint8_t>(s.rtc_latch ? 0xD0 : 0x00);
-				case 5: return static_cast<uint8_t>(s.rtc_latch ? 0x81 : 0x80);
+				case 2: case 3: case 4: case 5: return s.rtc_latched[((addr >> 4) & 0xF) - 2];
 				case 6: return 0x00;
 				case 8: return s.rtc_select;
 				default: return 0xFF;
@@ -2160,8 +2165,27 @@ void MbcWrite(Cart &c, uint16_t addr, uint8_t value)
 			if (!s.ram_enable || !s.mbc1_mode || addr >= 0xB000) break;
 			switch ((addr >> 4) & 0xF)
 			{
-				case 0: if (value == 0x55) s.rtc_latch = false; break;
-				case 1: if (value == 0xAA) s.rtc_latch = true;  break;
+				case 0:
+					if (value == 0x55)
+					{
+						s.rtc_latched[0] = s.rtc_latched[2] = 0x00;
+						s.rtc_latched[1] = s.rtc_latched[3] = 0x80;
+						s.rtc_latch = true;
+					}
+					break;
+				case 1:
+					// Level reads $81D0 and 1 g moves it by about $70 (Pan Docs).
+					if (value == 0xAA && s.rtc_latch)
+					{
+						const uint16_t x = static_cast<uint16_t>(0x81D0 + c.tilt_x);
+						const uint16_t y = static_cast<uint16_t>(0x81D0 + c.tilt_y);
+						s.rtc_latched[0] = static_cast<uint8_t>(x);
+						s.rtc_latched[1] = static_cast<uint8_t>(x >> 8);
+						s.rtc_latched[2] = static_cast<uint8_t>(y);
+						s.rtc_latched[3] = static_cast<uint8_t>(y >> 8);
+						s.rtc_latch = false;
+					}
+					break;
 				case 8: Mbc7EepromClock(c, value); break;
 				default: break;
 			}

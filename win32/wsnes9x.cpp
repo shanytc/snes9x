@@ -981,6 +981,10 @@ static inline bool MatchesHotkeyBinding(WORD key, int modifiers, SCustomKey *pri
 struct SuperDiscHotkeyGate { bool fired; DWORD last; };
 static SuperDiscHotkeyGate g_superDiscGate[2];
 
+// Game Boy tilt keys held (S9X_GB_TILT_* bits): set on key-down, cleared when
+// the chord breaks, fed to the core each frame.
+static unsigned g_gbTiltHeld = 0;
+
 static bool SuperDiscHotkeyShouldFire(int which)
 {
 	SuperDiscHotkeyGate &g = g_superDiscGate[which];
@@ -1906,6 +1910,13 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
             PostMenuCommand(ID_EMULATION_BIOS_POLICY0 + S9xGBModelHotkeys[gbm].policy);
             hitHotKey = true;
         }
+        for(int t = 0; t < 4; t++)
+        {
+            if(!HKmatch(GBTilt[t]))
+                continue;
+            g_gbTiltHeld |= 1u << t;
+            hitHotKey = true;
+        }
         if(HKmatch(CheatSearchDialog))
         {
             // update menu state
@@ -2521,6 +2532,9 @@ LRESULT CALLBACK WinProc(
 				g_superDiscGate[0].fired = false;
 			if(HotkeyChordBroken((WORD)wParam, &CustomKeys.SuperDiscEject, &CustomKeysExtra.SuperDiscEject))
 				g_superDiscGate[1].fired = false;
+			for(int t = 0; t < 4; t++)
+				if(HotkeyChordBroken((WORD)wParam, &CustomKeys.GBTilt[t], &CustomKeysExtra.GBTilt[t]))
+					g_gbTiltHeld &= ~(1u << t);
 
 		}
 		break;
@@ -5636,6 +5650,7 @@ static void WinEmulateFrame (void)
 			S9xSetSoundMute(GUI.Mute || (Settings.TurboMode && GUI.FAMute));
 
 		ProcessInput();
+		S9xSGBSetTiltKeys(g_gbTiltHeld, GUI.GBTiltSensitivity);
 
 		if (GUI.rewindBufferSize
 #ifdef NETPLAY_SUPPORT
@@ -18597,19 +18612,24 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
-    // Tab 5: Emulation -> Game Boy Model. Each one picks the console the menu
-    // entry picks, reloading the cart on it; the order matches the menu's.
+    // Tab 5: Game Boy. Column 1 = Emulation -> Game Boy Model, each picking the
+    // console the menu entry picks (reloading the cart on it), in menu order.
+    // Column 2 = the MBC7 tilt keys; the sensitivity slider sits in slot 13.
     {
         { &CustomKeys.GBModel[0], &CustomKeysExtra.GBModel[0], HOTKEYS_GBMODEL_GB },
         { &CustomKeys.GBModel[1], &CustomKeysExtra.GBModel[1], HOTKEYS_GBMODEL_GBC },
         { &CustomKeys.GBModel[2], &CustomKeysExtra.GBModel[2], HOTKEYS_GBMODEL_SGB },
         { &CustomKeys.GBModel[3], &CustomKeysExtra.GBModel[3], HOTKEYS_GBMODEL_SGB2 },
         { &CustomKeys.GBModel[4], &CustomKeysExtra.GBModel[4], HOTKEYS_GBMODEL_SGBC },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
         { NULL, NULL, _T("") },
+        // Column 2
+        { &CustomKeys.GBTilt[0], &CustomKeysExtra.GBTilt[0], HOTKEYS_GB_TILT_LEFT },
+        { &CustomKeys.GBTilt[1], &CustomKeysExtra.GBTilt[1], HOTKEYS_GB_TILT_RIGHT },
+        { &CustomKeys.GBTilt[2], &CustomKeysExtra.GBTilt[2], HOTKEYS_GB_TILT_UP },
+        { &CustomKeys.GBTilt[3], &CustomKeysExtra.GBTilt[3], HOTKEYS_GB_TILT_DOWN },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
     // Tab 6: Emulation -> Nintendo Super System, the arcade front panel. The
     // slots fill a column at a time (0-8 left, 9-17 right), so the coin door
@@ -18808,6 +18828,10 @@ static void set_hotkeyinfo(HWND hDlg, bool layoutChanged)
 		ShowWindow(GetDlgItem(hDlg, g_savestatesControls[i].label_idc), ssFlag);
 	}
 
+	const int gbFlag = (index == HOTKEY_TAB_GBMODEL) ? SW_SHOWNOACTIVATE : SW_HIDE;
+	for (int id : { IDC_LABEL_GB_TILT_SENS, IDC_GB_TILT_SENS, IDC_GB_TILT_SENS_TEXT })
+		ShowWindow(GetDlgItem(hDlg, id), gbFlag);
+
 	// Always push current bindings into every Save States control so its display
 	// matches the in-memory state on first show.
 	for (int i = 0; i < SAVE_SLOTS_PER_BANK; i++)
@@ -18877,6 +18901,14 @@ static void StackHotkeyTabs(HWND hDlg, HWND hTabs)
 	SetWindowPos(hDlg, NULL, dlg.left, dlg.top - extra / 2, dlg.right - dlg.left, dlg.bottom - dlg.top + extra, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+// The Game Boy tab's Tilt Sensitivity slider: 10-200% of 1 g in 5% steps.
+static void ShowTiltSensitivity(HWND hDlg)
+{
+	TCHAR text[16];
+	wsprintf(text, TEXT("%d%%"), (int)SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_GETPOS, 0, 0) * 5);
+	SetDlgItemText(hDlg, IDC_GB_TILT_SENS_TEXT, text);
+}
+
 // DlgHotkeyConfig
 INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
@@ -18902,7 +18934,7 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			tie.mask = TCIF_TEXT;
 			static TCHAR tabTexts[][24] = {
 				TEXT("Emulation"), TEXT("States"), TEXT("Turbo"), TEXT("Display && Tools"),
-				TEXT("SFC Box"), TEXT("Game Boy Model"), TEXT("Super System"), TEXT("Super Disc"), TEXT("Barcodes")
+				TEXT("SFC Box"), TEXT("Game Boy"), TEXT("Super System"), TEXT("Super Disc"), TEXT("Barcodes")
 			};
 			for (i = 0; i < MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES; i++)
 			{
@@ -18946,6 +18978,11 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
 		SetDlgItemText(hDlg,IDC_LABEL_BLUE,HOTKEYS_LABEL_BLUE);
 
+		SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETRANGE, TRUE, MAKELONG(2, 40));
+		SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETTICFREQ, 4, 0);
+		SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETPOS, TRUE, GUI.GBTiltSensitivity / 5);
+		ShowTiltSensitivity(hDlg);
+
 		set_hotkeyinfo(hDlg, true);
 
 		SetFocus(GetDlgItem(hDlg,IDC_HOTKEY_TABS));
@@ -18973,6 +19010,10 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 		// refresh command, for clicking away from a selected field
 		set_hotkeyinfo(hDlg, false);
 		return TRUE;
+	case WM_HSCROLL:
+		if ((HWND)lParam == GetDlgItem(hDlg, IDC_GB_TILT_SENS))
+			ShowTiltSensitivity(hDlg);
+		return FALSE;
 	case WM_USER+43:
 	{
 		which = GetDlgCtrlID((HWND)lParam);
@@ -19080,6 +19121,7 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			GUI.HotkeyMultiBindingMode = (SendDlgItemMessage(hDlg, IDC_BINDINGCOMBO_HK, CB_GETCURSEL, 0, 0) == 1);
 			GUI.AllowMultipleHotkeyBindings = GUI.HotkeyMultiBindingMode && (IsDlgButtonChecked(hDlg, IDC_ALLOWMULTIBIND_HK) != 0);
 			GUI.MasterHotkeyEnabled = (IsDlgButtonChecked(hDlg, IDC_MASTERHOTKEY_ENABLE) != 0);
+			GUI.GBTiltSensitivity = (unsigned int)SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_GETPOS, 0, 0) * 5;
 			WinSaveConfigFile();
 			EndDialog(hDlg,0);
 			break;

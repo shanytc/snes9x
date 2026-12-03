@@ -78,6 +78,10 @@ struct Cart
 	// permuted $0100-$01FF window (the combo/31-in-1 series).
 	bool                  sachen_logo_high = false;
 	uint8_t               camera_regs[0x36] = {0};
+	// MBC7 accelerometer input, offset from level in 1/$70 g: +x = left side
+	// down, +y = top side down. Host input, so savestates leave it out.
+	int16_t               tilt_x = 0;
+	int16_t               tilt_y = 0;
 	// DMG palette-transition unit this ROM's reference photos came from:
 	// 0 = mealybug's blob unit (old|new transition pixel), 1 = daid's
 	// (clean switch). Derived from the header at load.

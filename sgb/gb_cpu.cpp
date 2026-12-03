@@ -4,6 +4,7 @@
    For further information, consult the LICENSE file in the root directory.
 \*****************************************************************************/
 
+#include "gb_knob.h"
 #include "gb_cpu.h"
 #include "gb_memory.h"
 #include "gb_ops.h"
@@ -37,6 +38,7 @@ void Cpu::Reset()
 
 void Cpu::Step(Memory &mem)
 {
+	MemHdmaStep(mem, state_.halted);
 	// A VRAM DMA holds the CPU; nothing is fetched or serviced meanwhile.
 	if (mem.dma_stall > 0)
 	{
@@ -50,9 +52,42 @@ void Cpu::Step(Memory &mem)
 	// below; when IME=0 we just resume execution from PC normally.
 	if (state_.halted)
 	{
-		const uint8_t pending = mem.ie & mem.if_ & IRQ_ALL;
+		uint8_t pending = mem.ie & mem.if_ & IRQ_ALL;
+		// ACID_HALTW_D: DMG - an interrupt raised during HALT's own cycle is
+		// only seen one cycle later (Gambatte hwtests halt/late_m0*_scx3_2b).
+		static const int haltw_d = AcidKnob("ACID_HALTW_D", 0);
+		if (haltw_d && !mem.cgb_hw && pending && mem.ppu && mem.ppu->dot_time - mem.halt_dot < haltw_d &&
+		    mem.ppu_irq_dot > mem.halt_dot && !(pending & ~(IRQ_VBLANK | IRQ_LCDSTAT)))
+			pending = 0;
 		if (pending)
+		{
 			state_.halted = false;
+			// CGB takes one more cycle to leave HALT (Gambatte hwtests halt/).
+			static const int hwc = AcidKnob("ACID_HWC", 0);
+			static const int hwc_d = AcidKnob("ACID_HWC_D", 0);
+			// DMG (hwc_d == 2): only when the interrupt arrived in the last
+			// two dots before this cycle; a display interrupt can be earlier.
+			bool extra = (mem.cgb_hw ? hwc : hwc_d) != 0;
+			if (!mem.cgb_hw && hwc_d == 2 && mem.ppu &&
+			    !(pending & ~(IRQ_VBLANK | IRQ_LCDSTAT)))
+			{
+				static const int hww_d = AcidKnob("ACID_HWW_D", 2);   // dots that count as "just arrived"
+				extra = mem.ppu->dot_time - mem.ppu_irq_dot < hww_d;
+			}
+			if (extra)
+			{
+				// OAM DMA is still stopped for the wake-up cycle.
+				static const int hw = AcidKnob("ACID_DMAHW", 1);
+				mem.dma_hold = hw != 0;
+				TickM(state_, mem);
+				mem.dma_hold = false;
+			}
+			static const int dsk = AcidKnob("ACID_DMASKIP", 1);
+			mem.dma_skip = dsk != 0;
+			MemHdmaUnhalt(mem);
+			if (mem.dma_stall > 0)
+				return;
+		}
 		else
 		{
 			TickM(state_, mem);
@@ -78,8 +113,14 @@ void Cpu::Step(Memory &mem)
 	}
 
 	// An IRQ takes precedence over the next instruction when IME is set.
-	if (ServiceInterrupts(mem) > 0)
+	if (mem.halt_rewind != 2 && ServiceInterrupts(mem) > 0)
 		return;
+	if (mem.halt_rewind)
+	{
+		// No interrupt took it: the opcode after the HALT runs twice.
+		state_.halt_bug = true;
+		mem.halt_rewind = 0;
+	}
 
 	// EI has a one-instruction delay: the IME bit becomes true *after* the
 	// instruction that follows EI completes. Latch the pending state before
@@ -87,7 +128,7 @@ void Cpu::Step(Memory &mem)
 	const bool promote_ime_after = state_.ime_pending;
 
 	const uint16_t pc_at_fetch = state_.r.pc;
-	const uint8_t  op          = Fetch8(state_, mem);
+	const uint8_t  op          = FetchOp(state_, mem);
 
 	// HALT bug: if HALT executed with IME=0 and an IRQ was pending, the
 	// byte immediately after HALT gets read twice. Rewind PC so the next
@@ -122,6 +163,12 @@ int Cpu::ServiceInterrupts(Memory &mem)
 
 	state_.ime    = false;
 	state_.halted = false;
+	mem.pf_valid  = false;      // the dispatch undoes any prefetch
+	if (mem.halt_rewind)
+	{
+		state_.r.pc--;          // back onto the HALT
+		mem.halt_rewind = 0;
+	}
 
 	// Dispatch is 5 M-cycles = 20 T-cycles: two internal delay cycles, the
 	// PCH push, the PCL push, then the vector-load cycle. The vector (and
@@ -129,13 +176,29 @@ int Cpu::ServiceInterrupts(Memory &mem)
 	// push — a push that lands on IE ($FFFF) can redirect the dispatch or
 	// cancel it entirely, in which case the CPU jumps to $0000
 	// (mooneye interrupts/ie_push).
+	// Late layout (Gambatte hwtests irq_precedence/): three internal cycles,
+	// then the two pushes; the flag is acknowledged after the PCL push, and
+	// takes with it a display flag raised again in that cycle's first dots.
+	static const int idp   = AcidKnob("ACID_IDP", 0);
+	static const int idp_d = AcidKnob("ACID_IDP_D", idp);
+	static const int idw   = AcidKnob("ACID_IDW", 3);
+	static const int idw_d = AcidKnob("ACID_IDW_D", idw);
+	static const int idw_ds = AcidKnob("ACID_IDW_DS", idw);
+	static const int idwv_ds = AcidKnob("ACID_IDWV_DS", idw_ds);   // VBlank flag: stamped a dot earlier than the STAT events
+	static const int idt   = AcidKnob("ACID_IDT", 0);
+	static const int idt_d = AcidKnob("ACID_IDT_D", idt);
+	static const int ids   = AcidKnob("ACID_IDS", 0);
+	static const int ids_d = AcidKnob("ACID_IDS_D", 0);
+	const bool late = (mem.cgb_hw ? idp : idp_d) != 0;
 	TickM(state_, mem);
 	TickM(state_, mem);
+	if (late) TickM(state_, mem);
 
 	state_.r.sp--;
 	BusWrite(state_, mem, state_.r.sp, static_cast<uint8_t>(state_.r.pc >> 8));
 
 	uint16_t vector = 0x0000;
+	uint8_t  ack    = 0;
 	const uint8_t pend2 = mem.ie & mem.if_ & IRQ_ALL;
 	if (pend2)
 	{
@@ -144,14 +207,27 @@ int Cpu::ServiceInterrupts(Memory &mem)
 		uint8_t bit = 0;
 		while (!(pend2 & (1u << bit)))
 			++bit;
-		mem.if_ = static_cast<uint8_t>(mem.if_ & ~(1u << bit));
+		ack     = static_cast<uint8_t>(1u << bit);
+		mem.if_ = static_cast<uint8_t>(mem.if_ & ~ack);
 		vector  = static_cast<uint16_t>(0x40 + bit * 8);
 	}
 
 	state_.r.sp--;
+	const int64_t d0 = mem.ppu ? mem.ppu->dot_time : 0;
 	BusWrite(state_, mem, state_.r.sp, static_cast<uint8_t>(state_.r.pc & 0xFF));
+	if (late && (mem.if_ & ack))
+	{
+		bool swallow = state_.r.sp == 0xFF0F;        // the push itself set it
+		if (ack & (IRQ_VBLANK | IRQ_LCDSTAT))
+			swallow = swallow || mem.ppu_irq_dot - d0 < (!mem.cgb_hw ? idw_d : !mem.double_speed ? idw : (ack & IRQ_VBLANK) ? idwv_ds : idw_ds);
+		else if (ack & IRQ_TIMER)
+			swallow = swallow || (mem.cgb_hw ? idt : idt_d) != 0;
+		else if (ack & IRQ_SERIAL)       // ACID_IDS: CGB takes a serial flag raised in this cycle too
+			swallow = swallow || (mem.cgb_hw ? ids : ids_d) != 0;
+		if (swallow) mem.if_ = static_cast<uint8_t>(mem.if_ & ~ack);
+	}
 
-	TickM(state_, mem);
+	if (!late) TickM(state_, mem);
 	state_.r.pc = vector;
 	return 20;
 }

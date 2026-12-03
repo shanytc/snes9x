@@ -418,6 +418,10 @@ struct SSettings
 	uint32	GBRTCTime;
 	// A HuC3 clock's block in the save: 0 = 24 bytes (VBA-M), 1 = 17 (BGB), 2 = 136 (mGBA)
 	uint8	GBRTCHuC3Format;
+	// Game Boy chip revision: CGB 0 = CPU CGB E (default), 1 = CPU CGB C, 2 = CPU CGB D;
+	// DMG 0 = automatic (default), 1 = DMG-CPU-08. Takes hold at power-on.
+	uint8	GBCgbRevision;
+	uint8	GBDmgRevision;
 };
 
 struct SSNESGameFixes

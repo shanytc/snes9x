@@ -101,6 +101,40 @@ struct PixelMachine
 	uint8_t  win_pend_pos = 0;
 	uint8_t  machine_stall = 0;    // full-dot stalls (WX=0 fine-scroll activation)
 	bool     fetch_tileset = false; // LCDC.4 latched by this fetch's T1
+	uint8_t  disc_step = 0;         // scroll-discard compares done this line
+};
+
+// CGB: what a pixel machine returns to when LCDC.5 drops during the
+// window's start-up fetch (the pixels then keep coming from the old tile).
+struct WinSnap
+{
+	uint8_t  bgf_color[8] = {0}, bgf_attr[8] = {0}, bgf_layer[8] = {0};
+	uint8_t  bgf_head = 0, bgf_count = 0;
+	uint8_t  fetch_stage = 0, fetch_dot = 0, fetch_tile = 0, fetch_attr = 0;
+	uint8_t  fetch_lo = 0, fetch_hi = 0, fetch_tile_x = 0;
+	uint16_t fetch_map_addr = 0, fetch_data_addr = 0;
+	uint8_t  fetch_y_latch = 0, fetch_pause = 0;
+	bool     fetch_tileset = false;
+	uint8_t  left = 0;      // start-up dots still to run (0 = nothing pending)
+	uint8_t  elapsed = 0;   // dots the start-up has already stalled the pixels
+};
+
+// STAT interrupt events: each source fires at one point of the line and sees
+// its own copy of STAT / LYC, which a late write does not reach in time.
+struct StatEv
+{
+	int16_t  lc = -1;            // line cycle, 0 where LY changes (-1: not picked up yet)
+	uint8_t  ly = 0;
+	uint8_t  stat = 0, lyc = 0;  // the registers as written (ahead of the display's own latency)
+	bool     m0_sched = false;   // a mode-0 event is due
+	bool     m0_passed = false;  // this line's mode-0 point is behind us
+	uint8_t  ms_stat = 0, ms_stat_prev = 0;   // mode events' copy of STAT
+	uint8_t  ms_lyc = 0,  ms_lyc_prev = 0;    // ... and of LYC
+	uint8_t  li_stat = 0, li_stat_prev = 0;   // LYC event's copies
+	uint8_t  li_lyc = 0,  li_lyc_prev = 0;
+	int64_t  stat_w = -100000, lyc_w = -100000;   // half-dot stamps of the last writes
+	int64_t  oneshot = 0;        // half-dot stamp a delayed interrupt fires at (0 = none)
+	int8_t   m0_cnt = -1;        // dots until the mode-0 point, counted from the pixel counter (-1 idle)
 };
 
 struct Ppu
@@ -289,6 +323,16 @@ struct Ppu
 	bool     lcdon_first = false;   // first line after LCD enable: STAT reads mode 0, no OAM int
 	int16_t  lcdon_pad = 0;         // HBlank pad keeping the glitched enable line at 456 dots
 	int64_t  ly_change_t = 0;       // t_cycles of the last ly increment (read-side latch)
+	bool     ds = false;            // CPU in double speed (mirror, set each PpuStep)
+	bool     vly_early = false;     // this VBlank line already raised LY
+	// CGB interrupt-line view: STAT/LYC as they were before the last write
+	// and when that write landed, plus the line level it last computed.
+	uint8_t  stat_prev = 0, lyc_prev = 0;
+	int64_t  stat_wr_dot = 0, lyc_wr_dot = 0;
+	bool     irqv_line = false;
+	bool     irqv_line_b = false;   // the same line with LYC on its blocking latency
+	int64_t  dot_time = 0;          // dots executed; t_cycles runs a step ahead
+	int64_t  ly_change_dot = 0;     // dot_time of the last LY change
 	uint8_t  ly_prev = 0;           // value FF44 returns until the latch expires
 	uint8_t  pal_glitch = 0;        // dots left of the DMG palette-write OR window
 	uint8_t  pal_glitch_reg = 0;    // 0=BGP 1=OBP0 2=OBP1
@@ -322,6 +366,33 @@ struct Ppu
 	// A CGB LCDC.4 change leaves the tile fetcher's bus glitched for one
 	// dot; sel_glitch_data is the byte last driven onto it.
 	uint8_t  tile_sel_glitch = 0;
+	// CGB: an LCDC / WX write as the mode-3 timing logic already sees it
+	// while the write is still on its way to the pixels. Transient.
+	uint8_t  lcdc_early = 0, wx_early = 0, scx_early = 0;
+	bool     lcdc_early_on = false, wx_early_on = false, scx_early_on = false;
+	uint8_t  wy_d1 = 0, wy_d2 = 0, wy_d3 = 0, wy_d4 = 0;   // WY a few dots ago
+	int64_t  obj_size_dot = -1000;  // dot_time LCDC.2 last changed (per-slot scan height)
+	WinSnap  wsnap[2];              // [0] timing machine, [1] output machine
+	StatEv   sev;
+	uint8_t  obj_wait[2] = {0, 0};  // dots each machine has spent on the object fetch in flight
+	uint8_t  obj_defer_slot = 0;    // object passed over with LCDC.1 off ...
+	uint8_t  obj_defer_left = 0;    // ... and the dots it can still be picked up in
+	int64_t  obj_done_dot[2] = {-1000, -1000};   // dot_time each machine's last object fetch ended
+	// CPU CGB C: LCDC.4 reaches the tile fetch a dot ahead of the other bits.
+	uint8_t  td_cnt = 0;            // dots until the pending write's bit 4 counts (0 idle)
+	bool     td_on = false;         // ... it counts now, ahead of the write landing
+	uint8_t  td_val = 0;
+	bool     td_glitch[2] = {false, false};   // per machine: this data byte reads the tile number
+	uint8_t  scx_tm = 0;            // SCX as the mode-3 timing logic sees it (own landing delay)
+	uint8_t  scx_tm_pend = 0, scx_tm_cnt = 0;
+	int64_t  disc_dot = -1000;      // timing machine: dot_time of its last scroll-discard compare
+	uint8_t  disc_pos = 0;          // ... pos before it
+	bool     disc_fresh = false, disc_hit = false;
+	uint8_t  we_up_cnt = 0;         // dots until a window enable reaches the timing machine
+	bool     wc_started[2] = {false, false};   // per machine: the pending WX=166 start already counted a line
+	uint8_t  disc_rec[96] = {0};    // timing machine's discard compares (1 = hit), replayed by the output
+	uint8_t  tsg_arm = 0;           // glitch dot offset armed by the coming LCDC write
+	uint8_t  tsg_count = 0;         // dots until that glitch dot
 	uint8_t  sel_glitch_data = 0;
 
 	// CGB hardware running a cart with no CGB flag — the boot ROM's DMG
@@ -344,6 +415,10 @@ struct Ppu
 	// 1820 dots of VBlank start (SameBoy frame_repeat_countdown): dots left
 	// before the deferred blank lands, 0 = none pending.
 	int16_t  blank_defer = 0;
+	// Chip revision picked at power-on (Emulator::Reset): CPU CGB C, DMG-CPU-08.
+	uint8_t rev_cgb_c  = 0;
+	uint8_t rev_dmg_08 = 0;
+	uint8_t rev_cgb_d  = 0;           // CPU CGB D
 };
 
 void PpuReset(Ppu &p);
@@ -358,6 +433,10 @@ void PpuStep(Ppu &p, Memory &mem, int32_t tcycles);
 // keeps displaying). Fills the framebuffer accordingly and freezes
 // further pixel emission until PpuOnCpuStopEnd.
 void PpuOnCpuStop(Ppu &p, bool cgb_hw);
+void PpuLcdcEarly(Ppu &p, Memory &mem, uint8_t value);
+void PpuStatEvWrite(Ppu &p, Memory &mem, uint16_t addr, uint8_t value);   // STAT/LYC write at its cycle start
+void PpuScxTmWrite(Ppu &p, uint8_t value);                                // SCX write at its cycle start
+int  PpuCgbLead(const Ppu &p, bool double_speed);   // dots the pixel clock starts ahead
 void PpuOnCpuStopEnd(Ppu &p);
 
 // Register I/O — 0xFF40 .. 0xFF4B (LCDC/STAT/SCY/SCX/LY/LYC/DMA/BGP/OBP0/OBP1/WY/WX).

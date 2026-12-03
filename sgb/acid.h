@@ -45,7 +45,16 @@ struct Test
 	std::vector<std::string> fail_images;
 	// First path segment of the name ("blargg", "mooneye", ...).
 	std::string suite;
+	// Per-CGB-revision expectations from the manifest ("C=img;D=hwfail"):
+	// another reference picture, "hwfail" (that chip fails the test too) or
+	// "none" (no reference for that chip). Empty: the same on every revision.
+	std::string revisions;
 };
+
+// "E" / "C" / "D" for a CGB revision as RunOptions::cgb_rev numbers them.
+const char *CgbRevisionName(int cgb_rev);
+// "CPU CGB E, DMG automatic" - the chips a run used, for reports and status.
+std::string RevisionDescription(int cgb_rev, int dmg_rev);
 
 // Bit for a model in Filter::models.
 constexpr unsigned ModelBit(Model m) { return 1u << static_cast<unsigned>(m); }
@@ -185,6 +194,11 @@ struct RunOptions
 	// The samesuite channel_*_nrx2 / volume tests fail with it on, on
 	// hardware-exact grounds: they measure the glitch.
 	bool        suppress_nrx = false;
+	// Chip revision the cores run (Emulator::SetHwRevision numbering):
+	// CGB 0 = CPU CGB E, 1 = C, 2 = D; DMG 0 = automatic, 1 = DMG-CPU-08.
+	// A test's per-revision expectation follows cgb_rev.
+	int         cgb_rev = 0;
+	int         dmg_rev = 0;
 };
 
 struct Summary

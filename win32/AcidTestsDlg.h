@@ -16,4 +16,11 @@ HWND WinAcidTestsDialog();
 // nothing else in the emulator depends on it.
 bool WinAcidTestsAvailable();
 
+// Tests > Gambatte Tests: the same window on the Gambatte hwtests pack in
+// tests/gambatte/ (separate download), its own results, always on CPU CGB C
+// and DMG-CPU-08 - the units the suite was recorded on.
+void WinShowGambatteTestsDialog();
+HWND WinGambatteTestsDialog();
+bool WinGambatteTestsAvailable();
+
 #endif

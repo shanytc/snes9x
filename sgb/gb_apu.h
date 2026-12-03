@@ -120,6 +120,8 @@ struct Apu
 
 	bool      is_active[4] = { false, false, false, false };
 	bool      cgb = false;       // model at last reset (DMG-B vs CGB-E)
+	bool      cgb_de = false;    // CGB with the CPU CGB D/E audio quirks
+	bool      ds = false;        // CPU speed at the last register write
 	// Host policy (not serialized): an NRx2 rewrite on a live channel may
 	// never raise its volume — see Nrx2Glitch.
 	bool      suppress_nrx2_glitch = false;
@@ -150,6 +152,9 @@ struct Apu
 	bool      noise_started_with_dac_disabled = false;
 
 	// Box-filter resampling state.
+	// Count of changes of the unfiltered mix (diagnostic, not serialized).
+	uint32_t  raw_changes = 0;
+	int32_t   raw_prev_l = 0, raw_prev_r = 0;
 	int32_t   sample_accum_l    = 0;
 	int32_t   sample_accum_r    = 0;
 	uint32_t  sample_accum_cnt  = 0;
@@ -190,6 +195,12 @@ struct Apu
 	uint32_t  dbg_ring_pushed  = 0;
 	uint32_t  dbg_ring_dropped = 0;
 	uint32_t  dbg_ring_drained = 0;
+	uint16_t  trig_dist = 0xFFFF;   // T-cycles from this write to the next DIV-APU step
+	bool      sweep_skip = false;   // the next sweep step came with the trigger already
+	bool      env_skip[3] = {false, false, false};   // same for CH1/CH2/CH4 envelope steps
+	// CPU CGB C / D picked at power-on (Emulator::Reset).
+	uint8_t rev_cgb_c = 0;
+	uint8_t rev_cgb_d = 0;
 };
 
 void ApuReset(Apu &a, bool cgb, bool post_boot = false);

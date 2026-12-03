@@ -109,6 +109,50 @@ struct Memory
 	uint8_t  dma_bus_byte = 0xFF;   // byte currently on the DMA bus
 	uint8_t  dma_oam_old[0xA0];     // OAM content as of DMA start (scan-slot rewind)
 	uint8_t  dma_last     = 0xFF;   // last byte written to $FF46; reads echo it
+	// HBlank DMA request handling (CGB): a block is requested at the line's
+	// mode-0 time and runs at the next instruction boundary; HALT holds
+	// requests off (Gambatte hwtests dma/hdma_*).
+	uint8_t  hdma_req = 0;          // a block is waiting for the boundary
+	int64_t  hdma_req_at = 0;       // PPU dot_time the request appears at (0: none)
+	uint8_t  halt_hdma = 0;         // at HALT: 0 outside the period, 1 inside, 2 request pending
+	// Set while an access is being judged at the start of its cycle, so the
+	// DMG OAM-bug row (measured at the cycle end) can add the cycle back.
+	bool     acc_early = false;
+	bool     serial_half = false;   // serial_bits counts half-clocks
+	// The opcode after HALT was fetched without moving PC. 1: an interrupt
+	// taken now returns to the HALT itself, otherwise that opcode runs twice.
+	// 2: it runs twice, and the first run goes ahead of any interrupt.
+	uint8_t  halt_rewind = 0;
+	// Opcode fetched ahead of a VRAM DMA (or by HALT); the next fetch uses it.
+	bool     pf_valid = false;
+	uint8_t  pf_op = 0;
+	int64_t  hdma_busy_until = 0;   // dot_time a running HBlank block swallows requests until
+	// OAM DMA against the CPU and the VRAM DMA: it stands still while the CPU
+	// sleeps (one last step after HALT/STOP), and a VRAM DMA moving bytes
+	// drives its own data into OAM instead.
+	int64_t  halt_dot = 0;           // dot_time HALT put the CPU to sleep
+	uint8_t  late_td = 0;           // deferred LCDC write: T-cycles before landing its bit 4 counts from
+	uint8_t  apu_credit = 0;        // dots the APU already ran ahead of this cycle
+	uint8_t  apu_phase = 0;         // 2 MHz clock phase class against the CPU (flips per slow-down)
+	uint8_t  apu_div_lag = 0;       // 2 MHz ticks the frame sequencer trails DIV by
+	bool     apu_div_fresh = false; // DIV restarted: the lagged view has not caught up yet
+	bool     dma_hold = false;      // speed-switch stall
+	uint8_t  dma_grace = 0;
+	bool     dma_skip = false;      // the first step after the wake is lost too
+	uint8_t  dma_hij_wait = 0;      // VRAM DMA cycles before the hijack starts
+	int32_t  dma_hij_left = 0;      // M-cycles of VRAM DMA still to hijack
+	uint16_t dma_hij_src = 0;
+	uint32_t dma_hij_i = 0;
+	// PPU dot_time span of the latest OAM DMA (end = 0 while it still runs),
+	// for judging each OAM-scan slot against it.
+	int64_t  dma_start_dot = 0, dma_end_dot = 0;
+	// PPU dot_time of the latest display interrupt (DMG HALT wake latency).
+	int64_t  ppu_irq_dot = 0;
+	// Colour-RAM lock as sampled at the start of a palette write cycle
+	// (-1: use the live state). Transient, never serialized.
+	int8_t   cram_gate = -1;
+	// CGB (CPU CGB 0-D): $FEA0-$FEFF is RAM, address bits 3-4 ignored.
+	uint8_t  oam_ext[0x60] = {};
 	// Set while a DMA/HDMA block moves bytes, so its own reads and writes
 	// bypass the CPU-visible VRAM/OAM locks. Transient (never serialized).
 	bool     dma_vram_bypass = false;
@@ -117,6 +161,10 @@ struct Memory
 	// parallel cores can each capture their own output.
 	SerialByteCallback serial_cb   = nullptr;
 	void              *serial_user = nullptr;
+	// Chip revision picked at power-on (Emulator::Reset): CPU CGB C, DMG-CPU-08.
+	uint8_t rev_cgb_c  = 0;
+	uint8_t rev_dmg_08 = 0;
+	uint8_t rev_cgb_d  = 0;           // CPU CGB D
 };
 
 // Advance the world by `tcycles` CPU T-cycles: timer runs in the CPU clock
@@ -134,6 +182,14 @@ uint16_t MemRead16(Memory &m, uint16_t addr);
 void     MemWrite16(Memory &m, uint16_t addr, uint16_t value);
 
 void MemReset(Memory &m, bool cgb);
+bool MemCgbCramBlocked(const Memory &m);
+void MemHdmaStep(Memory &m, bool halted);   // instruction boundary
+void MemHdmaHalt(Memory &m, bool prefetch = true);                // HALT executed
+void MemHdmaUnhalt(Memory &m, bool from_stop = false);   // HALT (or the speed-switch stall) left
+void MemHdmaStopBlock(Memory &m);
+void MemPrefetch(Memory &m);                // latch the opcode at PC
+void MemApuPre(Memory &m);                  // double speed: the cycle's APU step precedes the access
+void MemApuSpeedSlip(Memory &m, bool up);   // the 2 MHz clock slips against the CPU at a speed switch
 
 // Transfer one 0x10-byte CGB HDMA block during HBlank. No-op when inactive.
 void MemHdmaHBlank(Memory &m);

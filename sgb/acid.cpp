@@ -23,6 +23,7 @@
 #include <cmath>
 #include <algorithm>
 #include <functional>
+#include <map>
 #include <utility>
 #include <atomic>
 #include <chrono>
@@ -381,6 +382,38 @@ std::vector<std::string> SuitesOf(const std::vector<Test> &tests)
 	return out;
 }
 
+const char *CgbRevisionName(int cgb_rev)
+{
+	return cgb_rev == 1 ? "C" : cgb_rev == 2 ? "D" : "E";
+}
+
+std::string RevisionDescription(int cgb_rev, int dmg_rev)
+{
+	return std::string("CPU CGB ") + CgbRevisionName(cgb_rev) +
+	       (dmg_rev == 1 ? ", DMG-CPU-08" : ", DMG automatic");
+}
+
+namespace {
+
+// The manifest's expectation for this revision ("" when none is listed).
+std::string RevisionExpect(const Test &t, int cgb_rev)
+{
+	if (t.model != Model::CGB || t.revisions.empty()) return {};
+	const std::string key = std::string(CgbRevisionName(cgb_rev)) + "=";
+	size_t p = 0;
+	while (p < t.revisions.size())
+	{
+		size_t q = t.revisions.find(';', p);
+		if (q == std::string::npos) q = t.revisions.size();
+		if (t.revisions.compare(p, key.size(), key) == 0)
+			return t.revisions.substr(p + key.size(), q - p - key.size());
+		p = q + 1;
+	}
+	return {};
+}
+
+} // namespace
+
 bool LoadManifest(const char *acid_dir, std::vector<Test> &out, std::string &err)
 {
 	const std::string path = JoinPath(acid_dir ? acid_dir : "acid", "manifest.txt");
@@ -434,6 +467,7 @@ bool LoadManifest(const char *acid_dir, std::vector<Test> &out, std::string &err
 		};
 		split(fields[4], t.pass_images);
 		if (fields.size() >= 6) split(fields[5], t.fail_images);
+		if (fields.size() >= 7) t.revisions = fields[6];
 		t.suite = SuiteOfName(t.name);
 		// The shootout has one SGB model; we test both BIOSes.
 		if (t.model == Model::SGB)
@@ -791,27 +825,220 @@ private:
 
 // One test, start to finish, on one core (or one SGB child). Everything it
 // touches is its own, so several of these run in parallel.
+// Gambatte hwtests (tests/gambatte): pass checks start "gbt:" - "gbt:hex:0A"
+// (hex digits drawn in the top-left tiles), "gbt:png:<picture>" (exact, the
+// suite's own colour transform) or "gbt:audio:0|1" (whether the last frame
+// made sound). Judged on the 40th frame of a BIOS-less run on the units the
+// suite was recorded on, CPU CGB C and DMG-CPU-08, with the CGB unit's
+// object palette RAM power-on bytes at $04-$05 (61 C2).
+constexpr int kGbtFrames = 40;
+
+bool IsGambatteTest(const Test &t)
+{
+	return !t.pass_images.empty() && t.pass_images[0].compare(0, 4, "gbt:") == 0;
+}
+
+// The suite's digit glyphs (font.txt beside its manifest: 16 glyphs, 8 rows of
+// 8 '#'/'.' each), loaded once per directory.
+const std::vector<uint64_t> &GambatteFont(const std::string &dir)
+{
+	static std::mutex mu;
+	static std::map<std::string, std::vector<uint64_t>> cache;
+	std::lock_guard<std::mutex> lk(mu);
+	auto it = cache.find(dir);
+	if (it != cache.end()) return it->second;
+	std::vector<uint64_t> &font = cache[dir];
+	FILE *f = fopen(JoinPath(dir, "font.txt").c_str(), "rb");
+	if (!f) return font;
+	uint64_t glyph = 0;
+	int rows = 0;
+	char line[64];
+	while (fgets(line, sizeof line, f) && font.size() < 16)
+	{
+		// A glyph row is exactly eight '#'/'.'; anything else is a comment.
+		bool row = true;
+		for (int x = 0; x < 8; ++x) row = row && (line[x] == '#' || line[x] == '.');
+		const char end = line[8];
+		if (!row || (end != 10 && end != 13 && end != 0)) continue;   // LF, CR or end of file
+		for (int x = 0; x < 8; ++x)
+			if (line[x] == '#') glyph |= 1ull << (rows * 8 + x);
+		if (++rows == 8) { font.push_back(glyph); glyph = 0; rows = 0; }
+	}
+	fclose(f);
+	return font;
+}
+
+// Our frame the way the suite's references are drawn: CGB through its colour
+// transform, DMG as four greys, all with the low 3 bits dropped.
+void GambatteFrameRgb(SGB::Emulator &emu, bool cgb, std::vector<uint32_t> &out)
+{
+	out.resize(GB_W * GB_H);
+	if (cgb && emu.IsCgbRender() && emu.CgbColorFB())
+	{
+		const uint16_t *fb = emu.CgbColorFB();
+		for (int i = 0; i < GB_W * GB_H; ++i)
+		{
+			const unsigned r = fb[i] & 31, g = (fb[i] >> 5) & 31, b = (fb[i] >> 10) & 31;
+			const unsigned R = (r * 13 + g * 2 + b) >> 1, G = (g * 3 + b) << 1,
+			               B = (r * 3 + g * 2 + b * 11) >> 1;
+			out[i] = ((R << 16) | (G << 8) | B) & 0xF8F8F8;
+		}
+		return;
+	}
+	const SGB::FrameBuffer &fb = emu.GetFrameBuffer();
+	for (int i = 0; i < GB_W * GB_H; ++i)
+	{
+		const unsigned v = (255 - (fb.pixels[i] & 3) * 85) & 0xF8;
+		out[i] = (v << 16) | (v << 8) | v;
+	}
+}
+
+std::string GambatteDigits(const std::vector<uint32_t> &rgb, const std::vector<uint64_t> &font, size_t n)
+{
+	std::string s;
+	for (size_t k = 0; k < n; ++k)
+	{
+		uint64_t tile = 0;
+		bool plain = true;
+		for (int y = 0; y < 8; ++y)
+			for (int x = 0; x < 8; ++x)
+			{
+				const uint32_t px = rgb[y * GB_W + k * 8 + x];
+				if (px != 0 && px != 0xF8F8F8) plain = false;
+				if (px == 0) tile |= 1ull << (y * 8 + x);
+			}
+		char ch = '?';
+		for (size_t g = 0; plain && g < font.size(); ++g)
+			if (font[g] == tile) { ch = "0123456789ABCDEF"[g]; break; }
+		s += ch;
+	}
+	return s;
+}
+
+Result RunGambatteTest(SGB::Emulator &emu, const std::string &dir, const Test &t,
+                       const std::atomic<bool> &cancel, bool &aborted)
+{
+	aborted = false;
+	Result r;
+	const bool cgb = t.model == Model::CGB;
+	std::vector<uint8_t> rom;
+	if (!ReadWholeFile(RomPath(dir, t.rom), rom))
+	{
+		r.detail = "cannot read ROM " + t.rom;
+		return r;
+	}
+	emu.SetHwRevision(1, 1);
+	emu.SetSuppressNrxGlitches(0);
+	emu.SetForceModel(cgb ? 2 : 1);
+	emu.SetRunMode(SGB::RunMode::DMG);
+	emu.SetClockMultiplier(1.0f);
+	emu.LoadBootROM(nullptr, 0);
+	if (!emu.LoadROM(rom.data(), rom.size(), nullptr))
+	{
+		r.detail = "core rejected the ROM";
+		return r;
+	}
+	if (cgb)
+	{
+		static const uint8_t kObjPal[] = { 0x61, 0xC2 };
+		emu.SetCgbObjPaletteBytes(4, kObjPal, sizeof kObjPal);
+	}
+	uint32_t sound = 0;
+	for (int f = 0; f < kGbtFrames; ++f)
+	{
+		if (cancel.load(std::memory_order_relaxed)) { aborted = true; return r; }
+		uint32_t before = 0;
+		if (f == kGbtFrames - 1) { emu.ClearAudio(); before = emu.AudioRawChanges(); }
+		emu.RunFrame();
+		if (f == kGbtFrames - 1) sound = emu.AudioRawChanges() - before;
+		++r.frames;
+	}
+	std::vector<uint32_t> rgb;
+	GambatteFrameRgb(emu, cgb, rgb);
+	r.status = Status::Pass;
+	for (const std::string &check : t.pass_images)
+	{
+		std::string got, want;
+		bool ok = false;
+		if (check.compare(0, 8, "gbt:hex:") == 0)
+		{
+			want = check.substr(8);
+			got = GambatteDigits(rgb, GambatteFont(dir), want.size());
+			ok = got == want;
+		}
+		else if (check.compare(0, 10, "gbt:audio:") == 0)
+		{
+			want = "sound " + check.substr(10);
+			got = std::string("sound ") + (sound ? "1" : "0");
+			ok = got == want;
+		}
+		else if (check.compare(0, 8, "gbt:png:") == 0)
+		{
+			const std::string path = ImagePath(dir, kDefaultBaseline, check.substr(8));
+			int w = 0, h = 0, comp = 0;
+			unsigned char *px = stbi_load(path.c_str(), &w, &h, &comp, 3);
+			if (!px || w != GB_W || h != GB_H)
+			{
+				if (px) stbi_image_free(px);
+				r.status = Status::Error;
+				r.detail = "cannot read " + path;
+				return r;
+			}
+			int off = 0;
+			for (int i = 0; i < GB_W * GB_H; ++i)
+				if (((px[i * 3] << 16 | px[i * 3 + 1] << 8 | px[i * 3 + 2]) & 0xF8F8F8) != rgb[i]) ++off;
+			stbi_image_free(px);
+			want = "picture";
+			got = std::to_string(off) + " px off";
+			ok = off == 0;
+		}
+		if (!ok)
+		{
+			r.status = Status::Fail;
+			if (!r.detail.empty()) r.detail += "; ";
+			r.detail += "expected " + want + ", got " + got;
+		}
+	}
+	CaptureFrameRgb(emu, r.shot);
+	return r;
+}
+
 Result RunOneTest(SGB::Emulator &emu, const std::string &dir, const Test &t,
                   const std::vector<uint8_t> &boot_rom, const RunOptions &opts,
                   const std::atomic<bool> &cancel,
                   const std::function<void(int, int)> &tick, ChildWatch &watch,
                   bool &aborted)
 {
+	if (IsGambatteTest(t))
+		return RunGambatteTest(emu, dir, t, cancel, aborted);
+	// Per test: a Gambatte test in the same run pins its own revision.
+	emu.SetHwRevision(opts.cgb_rev, opts.dmg_rev);
+	emu.SetSuppressNrxGlitches(opts.suppress_nrx ? 1 : 0);
 	aborted = false;
 	Result r;
 	std::string serial;
 	std::vector<std::vector<uint8_t>> pass_refs, fail_refs;
 	bool ref_error = false;
+	// The chip revision under test may have its own reference picture, fail
+	// the test on hardware too ("hwfail"), or have no reference ("none").
+	const std::string rev_expect = RevisionExpect(t, opts.cgb_rev);
+	const char *rev_name = CgbRevisionName(opts.cgb_rev);
+	const bool hw_fail = rev_expect == "hwfail";
+	std::vector<std::string> pass_images = t.pass_images, fail_images = t.fail_images;
+	if (rev_expect == "none")
+		pass_images.clear(), fail_images.clear();
+	else if (!rev_expect.empty() && !hw_fail)
+		pass_images.assign(1, rev_expect), fail_images.clear();
 	// Pass and fail screens are the suite's own verdict, so they always
 	// come from baseline/default however many other baselines exist.
-	for (const std::string &img : t.pass_images)
+	for (const std::string &img : pass_images)
 	{
 		std::vector<uint8_t> g;
 		if (!LoadReferenceGray(ImagePath(dir, kDefaultBaseline, img), g, r.detail))
 		{ ref_error = true; break; }
 		pass_refs.push_back(std::move(g));
 	}
-	for (const std::string &img : t.fail_images)
+	for (const std::string &img : fail_images)
 	{
 		if (ref_error) break;
 		std::vector<uint8_t> g;
@@ -991,6 +1218,18 @@ Result RunOneTest(SGB::Emulator &emu, const std::string &dir, const Test &t,
 		if (!serial.empty())
 			r.detail += "; serial: \"" + OneLine(serial, 160) + "\"";
 	}
+	if (hw_fail && (r.status == Status::Pass || r.status == Status::Fail))
+	{
+		// That chip fails this test on hardware: failing it is the match.
+		const bool passed = r.status == Status::Pass;
+		r.status = passed ? Status::Fail : Status::Pass;
+		r.detail = passed ? std::string("passes, but CPU CGB ") + rev_name + " fails this test on hardware"
+		                  : std::string("fails, as CPU CGB ") + rev_name + " does on hardware";
+	}
+	else if (rev_expect == "none" && r.status == Status::Info)
+	{
+		r.detail = std::string("no reference for CPU CGB ") + rev_name;
+	}
 	if (r.status == Status::Fail && opts.dump_failures)
 	{
 		src->Gray(frame);
@@ -1090,6 +1329,9 @@ Summary RunTests(const std::vector<Test> &tests, const RunOptions &opts,
 		SGB::Emulator emu;
 		SGB::ScopedActiveEmulator bind(emu);
 		emu.SetSuppressNrxGlitches(opts.suppress_nrx ? 1 : 0);
+		// The revision the run asks for (default: CPU CGB E, automatic DMG,
+		// which the references come from), whatever the menu picked for play.
+		emu.SetHwRevision(opts.cgb_rev, opts.dmg_rev);
 		// Pinned, not read live: the emulator keeps running beside the suite.
 		emu.SetHostBiosMode(0);
 		emu.SetHostMute(1);

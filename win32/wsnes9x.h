@@ -400,6 +400,9 @@ struct sGUI {
 
 	// Saved profiles (tilemap viewer layer stacks, ...); PROFILE_DIR.
 	TCHAR ProfileDir [_MAX_PATH];
+
+	// How far a Game Boy tilt hotkey tilts the console, in percent of 1 g.
+	unsigned int GBTiltSensitivity;
 };
 
 // The fast-forward cap for the loaded system: SNES or Game Boy.
@@ -520,6 +523,7 @@ struct SCustomKeys {
 	SCustomKey BarcodeConnect;       // Input -> Barcodes
 	SCustomKey BarcodeScan;
 	SCustomKey BarcodeRescan;
+	SCustomKey GBTilt[4];            // MBC7 accelerometer: left, right, up, down (S9X_GB_TILT_* bit order)
 };
 
 struct SCustomKeyExtra {
@@ -597,6 +601,7 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra BarcodeConnect;
 	SCustomKeyExtra BarcodeScan;
 	SCustomKeyExtra BarcodeRescan;
+	SCustomKeyExtra GBTilt[4];
 };
 
 struct SJoypad {

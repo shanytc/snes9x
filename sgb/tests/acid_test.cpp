@@ -31,6 +31,9 @@
 //   --baseline DIR        diff the run against a baseline (ours or another
 //                         emulator's dump laid out like acid/)
 //
+//   --revision E|C|D  CPU CGB revision for CGB tests (default E); tests with
+//                     per-revision references switch to that chip's
+//   --dmg-revision auto|08   DMG revision (default auto)
 //   --dmg-boot/--cgb-boot PATH   boot DMG / CGB tests through this boot ROM
 //   --sgb1-bios/--sgb2-bios PATH run SGB / SGB2 tests on this SNES BIOS, each
 //                     in an acid_sgb_child process (make acid_sgb_child)
@@ -137,7 +140,7 @@ int main(int argc, char **argv)
 	std::string save_baseline, compare_baseline;
 	std::string dmg_boot_path, cgb_boot_path;
 	bool list_tests = false, list_suites = false;
-	opts.acid_dir = "../../acid";
+	opts.acid_dir = "../../tests/acid";
 	opts.progress = &OnProgress;
 	opts.on_result = &OnResult;
 	opts.user = &ctx;
@@ -183,6 +186,14 @@ int main(int argc, char **argv)
 			ctx.quiet = true;
 		else if (!std::strcmp(arg, "--threads") && has_next)
 			opts.threads = std::atoi(argv[++i]);
+		else if (!std::strcmp(arg, "--revision") && has_next)
+		{
+			const char *v = argv[++i];
+			opts.cgb_rev = (!std::strcmp(v, "C") || !std::strcmp(v, "c")) ? 1
+			             : (!std::strcmp(v, "D") || !std::strcmp(v, "d")) ? 2 : 0;
+		}
+		else if (!std::strcmp(arg, "--dmg-revision") && has_next)
+			opts.dmg_rev = !std::strcmp(argv[++i], "08") ? 1 : 0;
 		else if (!std::strcmp(arg, "--suppress-nrx"))
 			opts.suppress_nrx = true;
 		else if ((!std::strcmp(arg, "--dmg-boot") || !std::strcmp(arg, "--cgb-boot")) && has_next)
@@ -231,6 +242,9 @@ int main(int argc, char **argv)
 		fprintf(stderr, "acid: %s\n", err.c_str());
 		return 255;
 	}
+	// The Gambatte pack always runs on CPU CGB C / DMG-CPU-08; say so.
+	if (!all.empty() && !all[0].pass_images.empty() && all[0].pass_images[0].compare(0, 4, "gbt:") == 0)
+		opts.cgb_rev = opts.dmg_rev = 1;
 
 	std::vector<AcidTests::Test> tests;
 	for (const AcidTests::Test &t : all)
@@ -289,6 +303,7 @@ int main(int argc, char **argv)
 	info.boot    = BootDescription(dmg_boot_path, cgb_boot_path,
 	                               opts.sgb1_bios, opts.sgb2_bios);
 	info.suppress_nrx = opts.suppress_nrx;
+	info.revision = AcidTests::RevisionDescription(opts.cgb_rev, opts.dmg_rev);
 	info.source  = opts.acid_dir;
 	info.seconds = secs;
 	info.threads = opts.threads > 0 ? opts.threads : AcidTests::DefaultThreadCount();

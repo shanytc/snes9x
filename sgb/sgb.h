@@ -130,6 +130,11 @@ public:
 	// 0/1 pins it. The Acid runner pins it to the emulator's setting.
 	void SetSuppressNrxGlitches(int mode);
 
+	// Chip revision from the next power-on. cgb_rev: 0 = CPU CGB E,
+	// 1 = CPU CGB C, 2 = CPU CGB D; dmg_08: 0 = automatic, 1 = DMG-CPU-08.
+	// -1 follows Settings.GBCgbRevision / GBDmgRevision (headless runners pin).
+	void SetHwRevision(int cgb_rev, int dmg_08);
+
 	// Whether the host discards this core's audio: -1 follows Settings.Mute,
 	// 0/1 pins it. Muted, RunFrame leaves the APU at its authentic clock.
 	void SetHostMute(int mode);
@@ -147,6 +152,9 @@ public:
 	const uint8_t  *DebugOAM() const;        // 0xA0
 	const uint8_t  *DebugCgbBgPal() const;   // 64
 	const uint8_t  *DebugCgbObjPal() const;  // 64
+	// Overwrite CGB object palette RAM bytes [off, off+n) - its power-on
+	// contents vary per unit; the Gambatte suite seeds its reference unit's.
+	void SetCgbObjPaletteBytes(unsigned off, const uint8_t *data, unsigned n);
 	const uint16_t *DebugSgbActivePalettes() const;  // 16 (4 palettes x 4 colors)
 	// Border-probe events, all reset with the console: SGB commands
 	// processed, border-plane mutations (CHR/PCT commits), PCT map uploads.
@@ -229,6 +237,8 @@ public:
 	// Consume pending audio samples. Returns the count written
 	// (stereo frames — each frame stores L, R into out[2*i], out[2*i+1]).
 	int32_t DrainAudio(int16_t *out, int32_t max_samples);
+	// Times the unfiltered mixer output has changed since power-on.
+	uint32_t AudioRawChanges() const;
 
 	// Discard all pending audio samples without playing them. Consumer-side
 	// (moves tail to head), so it is as thread-safe as DrainAudio.
@@ -253,6 +263,10 @@ public:
 
 	// Mapped from a SNES joypad bitmask — see sgb.cpp for the mapping table.
 	void SetJoypad(uint16_t snes_pad_mask);
+
+	// MBC7 accelerometer: the console's tilt in g, +x = left side down,
+	// +y = top side down. The next $AA latch reads it.
+	void SetTilt(float x, float y);
 
 	// Called by the SNES $4016 write path; feeds the SGB command-packet sniffer.
 	void OnJoyserWrite(uint8_t value);
@@ -508,6 +522,16 @@ void S9xSGBCaptureScanline(const unsigned char *pixels);
 void S9xSGBSetJoypad(uint16_t snes_pad_mask);
 void S9xSGBOnJoyserWrite(uint8_t value);
 bool S9xSGBIsActive(void);
+
+// MBC7 tilt keys (Kirby Tilt 'n' Tumble, Command Master): the held
+// S9X_GB_TILT_* bits, each tilting the console by `percent` of 1 g.
+#define S9X_GB_TILT_LEFT  0x01
+#define S9X_GB_TILT_RIGHT 0x02
+#define S9X_GB_TILT_UP    0x04
+#define S9X_GB_TILT_DOWN  0x08
+void S9xSGBSetTiltKeys(unsigned dirs, int percent);
+// Once per frame: feeds the keys' tilt to the cart.
+void S9xSGBTiltFrame(void);
 
 // Composite the current frame (border + GB screen + mask mode) into a
 // 256 × 224 BGR555 buffer. `pitch_pixels` is the stride in uint16_t

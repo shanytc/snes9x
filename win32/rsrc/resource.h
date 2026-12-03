@@ -697,6 +697,14 @@
 #define ID_EMULATION_GB_RTC_SAV         40342
 #define ID_EMULATION_GB_RTC_FILE        40343
 #define ID_EMULATION_GB_RTC_SETTINGS    40344
+#define ID_EMULATION_GB_REV             40345
+#define ID_EMULATION_GB_REV_CGB_E       40346
+#define ID_EMULATION_GB_REV_CGB_C       40347
+#define ID_EMULATION_GB_REV_DMG_AUTO    40348
+#define ID_EMULATION_GB_REV_DMG_08      40349
+#define ID_EMULATION_GB_REV_CGB_A       40350
+#define ID_EMULATION_GB_REV_CGB_B       40351
+#define ID_EMULATION_GB_REV_CGB_D       40352
 #define IDD_GB_RTC                      203
 #define IDC_GBRTC_ON                    3722
 #define IDC_GBRTC_DATE                  3723
@@ -706,6 +714,7 @@
 #define IDC_GBRTC_HUC3                  3727
 #define IDC_GBRTC_HUC3_LABEL            3728
 #define ID_TESTS_ACIDTESTS          44349
+#define ID_TESTS_GAMBATTE           44351
 #define ID_FILE_BIOSMANAGER             44369
 #define IDD_BIOSMANAGER                 191
 /* One block of 20 per control kind, so the BIOS Manager can grow to twenty
@@ -803,6 +812,7 @@
 #define IDC_ACID_DIAG                   3388
 #define IDC_ACID_BOOTROMS               3391
 #define IDC_ACID_NRX                    3392
+#define IDC_ACID_REVISION               3393
 #define IDD_ACID_DIAG                   190
 #define IDC_ACID_DIAG_LIST              3389
 #define IDC_ACID_DIAG_HEAD              3390
@@ -1013,6 +1023,9 @@
 #define IDC_FF_SPEED_GB                 3735
 #define IDC_FF_SPEED_GB_TEXT            3736
 #define IDC_LABEL_FFSPEED_GB            3737
+#define IDC_GB_TILT_SENS                3738
+#define IDC_GB_TILT_SENS_TEXT           3739
+#define IDC_LABEL_GB_TILT_SENS          3740
 #define IDC_BILINEAR_MODE7              3703
 
 #define ID_SOUND_AUDIOWAVEFORM          40198
@@ -1076,7 +1089,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        203
 #define _APS_NEXT_COMMAND_VALUE         44458
-#define _APS_NEXT_CONTROL_VALUE         3738
+#define _APS_NEXT_CONTROL_VALUE         3741
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

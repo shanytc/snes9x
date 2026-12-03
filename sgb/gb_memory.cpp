@@ -22,6 +22,19 @@ namespace SGB {
 namespace {
 }
 
+// The OAM-scan clock on the grid the DMG lock thresholds were measured on:
+// the dot-exact grid starts the pixel clock a few dots ahead.
+static inline int ScanClk(const Memory &m)
+{
+	static const int adj = AcidKnob("ACID_SCLK_D", 0);
+	return m.ppu->mode_clock - (m.ppu->cgb ? 0 : PpuCgbLead(*m.ppu, false) + adj);
+}
+// ... and for the OAM-bug row, as of the end of the access cycle.
+static inline int BugClk(const Memory &m)
+{
+	return ScanClk(m) + (m.acc_early ? 4 : 0);
+}
+
 // CPU-visible unblock leads the render machine's mode-0 entry by a few
 // dots, like the STAT mode bits (mooneye lcdon_timing access tables).
 inline bool CpuVisibleMode0(const Memory &m)
@@ -38,9 +51,102 @@ inline bool PpuStillRendering(const Memory &m)
 	return PpuLcdDraining(*m.ppu);
 }
 
+// CGB lock windows on the CPU-visible grid, as seen at the start of the
+// access cycle (Gambatte hwtests oam_access/, vram_m3/, cgbpal_m3/).
+enum class CgbLock : uint8_t { Vram, VramWrite, OamRead, OamWrite, Cram };
+static bool CgbAccessRules(const Memory &m)
+{
+	static const int on   = AcidKnob("ACID_CGBACC", 0);
+	static const int on_d = AcidKnob("ACID_DMGACC", 0);
+	return (m.ppu->cgb ? on : on_d) != 0;
+}
+static bool CgbBlocked(const Memory &m, CgbLock what)
+{
+	const Ppu &p = *m.ppu;
+	const int ds = m.double_speed ? 1 : 0;
+	switch (p.mode)
+	{
+	case PpuMode::OamScan:
+		if (p.lcdon_first)
+		{
+			// ACID_ACCLOE_DS: CGB double speed - OAM writes lock this many dots into
+			// the enable line, before its mode 3 (Gambatte hwtests
+			// enable_display/ly0_late_oamw_ds_*).
+			static const int loe = AcidKnob("ACID_ACCLOE_DS", 0);
+			return loe > 0 && p.cgb && ds && what == CgbLock::OamWrite &&
+			       p.mode_clock >= loe;
+		}
+		if (!p.cgb)
+		{
+			// DMG: VRAM reads lock three dots before writes do, and OAM
+			// takes one write just before mode 3.
+			static const int ow  = AcidKnob("ACID_AOW_D", 3);
+			static const int ow1 = AcidKnob("ACID_AOW1_D", 82);
+			static const int vr  = AcidKnob("ACID_AVR_D", 82);
+			static const int vw  = AcidKnob("ACID_AVW_D", 85);
+			static const int orr = AcidKnob("ACID_AOR_D", 2);
+			switch (what)
+			{
+			case CgbLock::OamRead:   return p.mode_clock >= orr;
+			case CgbLock::OamWrite:  return p.mode_clock >= ow && p.mode_clock != ow1;
+			case CgbLock::Vram:      return p.mode_clock >= vr;
+			default:                 return p.mode_clock >= vw;
+			}
+		}
+		switch (what)
+		{
+		case CgbLock::OamRead:  return p.mode_clock >= 2 + ds;
+		case CgbLock::OamWrite: return p.mode_clock >= 2;
+		case CgbLock::Vram:
+		case CgbLock::VramWrite: return p.mode_clock >= 85 - ds;
+		default:                return p.mode_clock >= 86 - ds;
+		}
+	case PpuMode::Transfer:
+	{
+		// The enable line reaches mode 3 early on our pipeline.
+		static const int accl = AcidKnob("ACID_ACCL_D", 4);
+		if (!p.cgb && p.lcdon_line) return p.mode_clock >= accl;
+		if (p.cgb && p.lcdon_line)
+		{
+			// Same on the CGB, each bus at its own dot (Gambatte hwtests
+			// enable_display/ly0_late_*).
+			static const int lv  = AcidKnob("ACID_ACCLV", 0);     // VRAM read
+			static const int lvw = AcidKnob("ACID_ACCLVW", lv);   // VRAM write
+			static const int lv_ds = AcidKnob("ACID_ACCLV_DS", lv);
+			static const int lc  = AcidKnob("ACID_ACCLC", 0);     // colour RAM
+			static const int lo  = AcidKnob("ACID_ACCLO", 0);     // OAM
+			static const int lds = AcidKnob("ACID_ACCL_DS", 0);   // double-speed adjust
+			const int adj = m.double_speed ? lds : 0;
+			switch (what)
+			{
+			case CgbLock::Vram:      return p.mode_clock >= (m.double_speed ? lv_ds : lv) + adj;
+			case CgbLock::VramWrite: return p.mode_clock >= lvw + adj;
+			case CgbLock::Cram:      return p.mode_clock >= lc + adj;
+			default:                 return p.mode_clock >= lo + adj;
+			}
+		}
+		return true;
+	}
+	case PpuMode::HBlank:
+	{
+		// Colour RAM reopens a few dots after the rest; the enable line's
+		// pipeline ends early (see M3XL).
+		const int open = ((what == CgbLock::Cram) ? 4 - ds : ds) + (p.lcdon_line ? 4 : 0);
+		return p.mode_clock < open;
+	}
+	default:
+		return false;
+	}
+}
+bool MemCgbCramBlocked(const Memory &m)
+{
+	return m.ppu && (m.ppu->lcdc & 0x80) && CgbBlocked(m, CgbLock::Cram);
+}
+
 inline bool VramBlocked(const Memory &m, bool write = false)
 {
 	if (m.dma_vram_bypass || !m.ppu || !(m.ppu->lcdc & 0x80)) return false;
+	if (CgbAccessRules(m)) return CgbBlocked(m, write ? CgbLock::VramWrite : CgbLock::Vram);
 	if (PpuStillRendering(m)) return !CpuVisibleMode0(m);
 	// Only READS lock ahead of the transfer; writes pass until mode 3
 	// (Coffee GB isVramAvailableForCpu; mooneye lcdon_write_timing).
@@ -49,7 +155,7 @@ inline bool VramBlocked(const Memory &m, bool write = false)
 	// step with the visible STAT flip (mooneye lcdon_timing VRAM table).
 	static const int vlk = AcidKnob("ACID_VLK", 5);
 	return vlk > 0 && !m.ppu->cgb && m.ppu->mode == PpuMode::OamScan &&
-	       !m.ppu->lcdon_first && m.ppu->mode_clock >= 87 - vlk;
+	       !m.ppu->lcdon_first && ScanClk(m) >= 87 - vlk;
 }
 
 // OAM is CPU-inaccessible during the OAM scan and pixel transfer. The scan
@@ -58,12 +164,13 @@ inline bool VramBlocked(const Memory &m, bool write = false)
 inline bool OamBlocked(const Memory &m)
 {
 	if (!m.ppu || !(m.ppu->lcdc & 0x80)) return false;
+	if (CgbAccessRules(m)) return CgbBlocked(m, CgbLock::OamRead);
 	if (PpuStillRendering(m)) return !CpuVisibleMode0(m);
 	// The glitched first line after LCD enable never locks OAM until its
 	// (early) mode 3 (mooneye lcdon_write_timing).
 	static const int oe = AcidKnob("ACID_OE", 1);
 	return m.ppu->mode == PpuMode::OamScan && !m.ppu->lcdon_first &&
-	       m.ppu->mode_clock >= oe;
+	       ScanClk(m) >= oe;
 }
 
 // ------------------------------------------------------------------
@@ -112,7 +219,7 @@ static int AccessedOamRow(const Memory &m)
 	if (!p || p->cgb || !(p->lcdc & 0x80)) return -1;
 	if (p->mode != PpuMode::OamScan || p->lcdon_first) return -1;
 	static const int obw = AcidKnob("ACID_OBW", -4);
-	const int d = p->mode_clock + obw;   // true line dot on our -4 grid
+	const int d = BugClk(m) + obw;       // true line dot on our -4 grid
 	if (d < 0 || d >= 82) return -1;
 	if (d < 2)  return 0;
 	int i = (d - 2) >> 1;
@@ -181,13 +288,14 @@ static bool OamWriteBlocked(const Memory &m)
 {
 	if (!m.ppu || !(m.ppu->lcdc & 0x80)) return false;
 	const Ppu &p = *m.ppu;
+	if (CgbAccessRules(m)) return CgbBlocked(m, CgbLock::OamWrite);
 	if (p.cgb) return OamBlocked(m);
 	if (PpuStillRendering(m)) return !CpuVisibleMode0(m);
 	if (p.mode != PpuMode::OamScan || p.lcdon_first) return false;
 	static const int oew = AcidKnob("ACID_OEW", 5);
 	static const int owf = AcidKnob("ACID_OWF", 82);
-	if (owf > 0 && p.mode_clock >= owf && p.mode_clock < owf + 4) return false;
-	return p.mode_clock >= oew;
+	if (owf > 0 && ScanClk(m) >= owf && ScanClk(m) < owf + 4) return false;
+	return ScanClk(m) >= oew;
 }
 
 // Hook for 16-bit inc/dec whose register value sits on the bus.
@@ -199,6 +307,7 @@ void MemOamBugIncDec(Memory &m, uint16_t value)
 
 inline bool CramBlocked(const Memory &m)
 {
+	if (m.cram_gate >= 0) return m.cram_gate != 0;
 	return m.ppu && m.ppu->cgb &&
 	       m.ppu->mode == PpuMode::Transfer && (m.ppu->lcdc & 0x80) &&
 	       m.ppu->mode_clock > GB_MODE3_SETUP_DOTS;
@@ -214,6 +323,12 @@ void MemReset(Memory &m, bool cgb)
 {
 	std::memset(m.wram, 0, sizeof m.wram);
 	std::memset(m.hram, 0, sizeof m.hram);
+	// ACID_WRPAT_D: DMG work RAM powers up in 256-byte 00/FF stripes
+	// (Gambatte hwtests oamdma_srcFE00_*).
+	static const RevKnob wrpat("ACID_WRPAT_D", 0, 1);
+	if (wrpat.at(m.rev_dmg_08) && !cgb)
+		for (uint32_t a = 0; a < 0x2000; a += 0x100)
+			std::memset(m.wram + a, (((a >> 8) ^ (a >> 11)) & 1) ? 0xFF : 0x00, 0x100);
 	m.ie             = 0;
 	m.if_            = 0xE1;   // bits 5-7 always set, VBlank latent
 	m.serial_data    = 0;
@@ -237,6 +352,9 @@ void MemReset(Memory &m, bool cgb)
 	m.hdma_hblank_latch = false;
 	m.dma_stall    = 0;
 	m.late_dots    = -1;
+	m.hdma_req = m.halt_hdma = 0;
+	m.hdma_req_at = 0;
+	std::memset(m.oam_ext, 0, sizeof m.oam_ext);
 	m.ds_tick_rem  = 0;
 	m.cgb_hw       = cgb;
 	m.dma_active   = false;
@@ -245,6 +363,24 @@ void MemReset(Memory &m, bool cgb)
 	m.dma_setup    = 0;
 	m.dma_src_next = 0;
 	m.dma_bus_byte = 0xFF;
+	m.halt_rewind  = 0;
+	m.pf_valid     = false;
+	m.pf_op        = 0;
+	m.hdma_busy_until = 0;
+	m.apu_credit   = 0;
+	m.late_td      = 0;
+	m.halt_dot     = 0;
+	m.apu_phase    = 0;
+	m.apu_div_lag  = 0;
+	m.apu_div_fresh = false;
+	m.dma_hold     = false;
+	m.dma_grace    = 0;
+	m.dma_skip     = false;
+	m.dma_hij_left = 0;
+	m.dma_hij_src  = 0;
+	m.dma_hij_i    = 0;
+	m.dma_hij_wait = 0;
+	m.serial_half  = false;
 }
 
 static uint8_t ReadIO(Memory &m, uint16_t addr);
@@ -282,35 +418,94 @@ inline void CgbWritePalette(uint8_t *pal, uint8_t &idx, uint8_t value, bool stor
 }
 } // namespace
 
-// Which physical bus an address lives on for OAM-DMA conflict purposes:
-// 0 = external (ROM/SRAM, plus WRAM on DMG), 1 = video (VRAM), 2 = the
-// CGB's separate WRAM bus.
-static int DmaBusOf(const Memory &m, uint16_t addr)
+// What the page written to $FF46 selects. DMG mirrors WRAM across
+// $E0-$FF; CGB leaves those pages undriven and the transfer reads $FF.
+enum class DmaSrc : uint8_t { Rom, Vram, Sram, Wram, Open };
+static DmaSrc DmaSrcOf(const Memory &m)
 {
-	if (addr >= 0x8000 && addr < 0xA000) return 1;
-	if (m.ppu && m.ppu->cgb && addr >= 0xC000) return 2;
-	return 0;
+	const unsigned page = m.dma_src >> 8;
+	if (page < 0x80) return DmaSrc::Rom;
+	if (page < 0xA0) return DmaSrc::Vram;
+	if (page < 0xC0) return DmaSrc::Sram;
+	if (page < (m.cgb_hw ? 0xE0u : 0x100u)) return DmaSrc::Wram;
+	return DmaSrc::Open;
 }
 
-// DMA's own source reads: normal address decoding but no PPU blocking, and
-// the echo region + $FE00-$FFFF fold down to WRAM (external-bus mirror).
+// True when a CPU access at addr shares a bus with the running transfer
+// (Gambatte hwtests oamdma/busy*). VRAM is its own bus; CGB also splits
+// WRAM off, but only a WRAM transfer leaves the cart bus alone.
+static bool DmaConflict(const Memory &m, uint16_t addr)
+{
+	if (!m.dma_active || m.dma_vram_bypass || m.dma_index <= 0 || !m.ppu || addr >= 0xFE00)
+		return false;
+	const bool vram = addr >= 0x8000 && addr < 0xA000;
+	switch (DmaSrcOf(m))
+	{
+	case DmaSrc::Vram: return vram;
+	case DmaSrc::Wram: return m.cgb_hw ? addr >= 0xC000 : !vram;
+	default:           return !vram;
+	}
+}
+
+// CGB WRAM cell reached during a non-WRAM transfer: the DMA page drives
+// the address line that picks the fixed or the switchable bank.
+static uint8_t &DmaWramCell(Memory &m, uint16_t addr)
+{
+	return m.wram[((m.dma_src & 0x1000) ? WramBankBase(m) : 0) + (addr & 0x0FFF)];
+}
+
+// DMA's own source reads: no PPU blocking.
 static uint8_t DmaReadByte(Memory &m, uint16_t addr)
 {
-	if (addr >= 0xE000) addr = static_cast<uint16_t>(addr - 0x2000);
-	if (addr < 0x8000)
+	switch (DmaSrcOf(m))
+	{
+	case DmaSrc::Rom:
+	case DmaSrc::Sram:
 		return m.cart ? MbcRead(m.cart->mbc, m.cart->rom, m.cart->sram, addr, m.cart->mbc1_multicart, &m.cart->unl) : 0xFF;
-	if (addr < 0xA000)
+	case DmaSrc::Vram:
 		return m.ppu ? m.ppu->vram[(addr - 0x8000) + VramBankBase(m)] : 0xFF;
-	if (addr < 0xC000)
-		return m.cart ? MbcRead(m.cart->mbc, m.cart->rom, m.cart->sram, addr, m.cart->mbc1_multicart, &m.cart->unl) : 0xFF;
-	if (addr < 0xD000)
-		return m.wram[addr - 0xC000];
-	return m.wram[WramBankBase(m) + (addr - 0xD000)];
+	case DmaSrc::Wram:
+		return m.wram[((addr & 0x1000) ? WramBankBase(m) : 0) + (addr & 0x0FFF)];
+	default:
+		return 0xFF;
+	}
+}
+
+static uint8_t VramDmaSource(Memory &m, uint16_t addr, uint32_t index);
+
+static bool DmaCpuRules(const Memory &m)
+{
+	static const int on = AcidKnob("ACID_DMAHALT", 0);
+	return on != 0;
 }
 
 // Advance the OAM DMA engine by one M-cycle.
 static void DmaTickM(Memory &m)
 {
+	if (DmaCpuRules(m) && ((m.cpu && m.cpu->halted) || m.dma_hold))
+	{
+		if (!m.dma_grace) return;
+		--m.dma_grace;
+	}
+	bool hij = false;
+	uint32_t hij_i = 0;
+	if (m.dma_hij_left > 0)
+	{
+		if (m.dma_hij_wait) --m.dma_hij_wait;
+		else hij = true;
+	}
+	if (m.dma_skip)
+	{
+		m.dma_skip = false;
+		if (DmaCpuRules(m)) return;
+	}
+	if (hij)
+	{
+		--m.dma_hij_left;
+		// Single speed moves two bytes a cycle; the second one is driven.
+		hij_i = m.double_speed ? m.dma_hij_i : m.dma_hij_i + 1;
+		m.dma_hij_i += m.double_speed ? 1 : 2;
+	}
 	if (m.dma_setup > 0)
 	{
 		// The staged transfer goes live one M-cycle after the $FF46 write;
@@ -319,6 +514,7 @@ static void DmaTickM(Memory &m)
 		{
 			m.dma_active = true;
 			m.dma_index  = 0;
+			if (m.ppu) { m.dma_start_dot = m.ppu->dot_time; m.dma_end_dot = 0; }
 			m.dma_src    = m.dma_src_next;
 			if (m.ppu)
 				std::memcpy(m.dma_oam_old, m.ppu->oam, sizeof m.dma_oam_old);
@@ -329,6 +525,19 @@ static void DmaTickM(Memory &m)
 		if (m.dma_index >= 0xA0)
 		{
 			m.dma_active = false;
+			if (m.ppu) m.dma_end_dot = m.ppu->dot_time;
+			return;
+		}
+		if (hij)
+		{
+			// The VRAM DMA owns the bus: its byte lands at its own low address.
+			const uint16_t a = static_cast<uint16_t>(m.dma_hij_src + hij_i);
+			const uint8_t  d = VramDmaSource(m, a, hij_i);
+			const uint8_t  lo = static_cast<uint8_t>(a);
+			if (lo < 0xA0) { if (m.ppu) m.ppu->oam[lo] = d; }
+			else if (m.cgb_hw) m.oam_ext[(lo & 0xE7) - 0xA0] = d;
+			m.dma_bus_byte = d;
+			++m.dma_index;
 			return;
 		}
 		const uint8_t b = DmaReadByte(m, static_cast<uint16_t>(m.dma_src + m.dma_index));
@@ -351,12 +560,24 @@ void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 		m.late_dots = -1;
 		if (first > 0 && first < tcycles)
 		{
+			const int32_t td = m.late_td;
+			m.late_td = 0;
+			if (td > 0 && td <= first && m.ppu && m.late_addr == 0xFF40)
+			{
+				// LCDC.4 reaches the tile fetch ahead of the rest of the write.
+				if (first > td) MemTick(m, first - td, tick_dma);
+				m.ppu->td_val = m.late_value;
+				m.ppu->td_on  = true;
+				MemTick(m, td, first > td ? false : tick_dma);
+			}
+			else
 			MemTick(m, first, tick_dma);
 			MemWrite(m, m.late_addr, m.late_value);
+			m.cram_gate = -1;
 			MemTick(m, tcycles - first, false);
 			return;
 		}
-		if (first <= 0) MemWrite(m, m.late_addr, m.late_value);
+		if (first <= 0) { MemWrite(m, m.late_addr, m.late_value); m.cram_gate = -1; }
 		else            m.late_dots = static_cast<int8_t>(first - tcycles);
 	}
 
@@ -382,7 +603,14 @@ void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 	if (rt > 0)
 	{
 		if (m.ppu) PpuStep(*m.ppu, m, rt);
-		if (m.apu && !(stopped && !m.cgb_hw)) ApuStep(*m.apu, rt);
+		int32_t art = rt;
+		if (m.apu_credit)
+		{
+			const int32_t c = art < m.apu_credit ? art : m.apu_credit;
+			art -= c;
+			m.apu_credit = static_cast<uint8_t>(m.apu_credit - c);
+		}
+		if (art > 0 && m.apu && !(stopped && !m.cgb_hw)) ApuStep(*m.apu, art);
 		if (m.cart) MbcTickRtc(m.cart->mbc, rt);
 	}
 }
@@ -390,12 +618,18 @@ void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 
 uint8_t MemRead(Memory &m, uint16_t addr)
 {
-	// OAM DMA bus conflict: a CPU read on the bus the DMA source occupies
-	// returns the byte currently on the DMA bus (OAM itself reads $FF,
-	// handled below; HRAM/IO live on neither bus).
-	if (m.dma_active && !m.dma_vram_bypass && addr < 0xFE00 &&
-	    DmaBusOf(m, m.dma_src) == DmaBusOf(m, addr))
-		return m.dma_bus_byte;
+	// OAM DMA bus conflict: a CPU read on the transfer's bus sees the OAM
+	// byte being written (OAM itself reads $FF, handled below).
+	if (DmaConflict(m, addr))
+	{
+		const DmaSrc src = DmaSrcOf(m);
+		if (m.cgb_hw && addr >= 0xC000 && src != DmaSrc::Wram)
+			return DmaWramCell(m, addr);
+		uint8_t &cell = m.ppu->oam[m.dma_index - 1];
+		const uint8_t r = cell;
+		if (m.cgb_hw && src == DmaSrc::Vram) cell = 0;
+		return r;
+	}
 	// Boot ROM overlay. A CGB boot ROM also covers 0x0200-0x08FF; the gap at
 	// 0x0100-0x01FF stays cart ROM, which is where it reads the header from.
 	if (m.boot_rom_enabled &&
@@ -453,8 +687,9 @@ uint8_t MemRead(Memory &m, uint16_t addr)
 			OamBugReadCorrupt(m);
 			return 0xFF;
 		}
-		if (addr >= 0xFEA0) return 0xFF;   // unusable
 		if (m.dma_active || OamBlocked(m)) return 0xFF;
+		if (addr >= 0xFEA0)                // DMG reads 0; CGB has RAM here
+			return m.cgb_hw ? m.oam_ext[((addr - 0xFE00) & 0xE7) - 0xA0] : 0x00;
 		return m.ppu ? m.ppu->oam[addr - 0xFE00] : 0xFF;
 	}
 	if (addr < 0xFF80)
@@ -470,12 +705,22 @@ uint8_t MemRead(Memory &m, uint16_t addr)
 
 void MemWrite(Memory &m, uint16_t addr, uint8_t value)
 {
-	// OAM DMA bus conflict — CPU writes on the DMA source's bus are lost
-	// (BullyGB "DMA allows RAM writes"). MBC register writes below $8000
-	// still land: the cart latches them off the address/data lines.
-	if (m.dma_active && !m.dma_vram_bypass && addr >= 0x8000 && addr < 0xFE00 &&
-	    DmaBusOf(m, m.dma_src) == DmaBusOf(m, addr))
-		return;
+	// OAM DMA bus conflict: a CPU write on the transfer's bus lands in the
+	// OAM byte being written instead of at its address.
+	if (DmaConflict(m, addr))
+	{
+		static const int mbcw = AcidKnob("ACID_DMAMBC", 0);
+		const DmaSrc src = DmaSrcOf(m);
+		uint8_t &cell = m.ppu->oam[m.dma_index - 1];
+		if (!m.cgb_hw)
+			cell = (src == DmaSrc::Wram) ? static_cast<uint8_t>(cell & value) : value;
+		else if (addr < 0xC000)
+			cell = (src == DmaSrc::Vram) ? 0 : value;
+		else if (src != DmaSrc::Wram)
+			DmaWramCell(m, addr) = value;
+		if (!(mbcw && addr < 0x8000))
+			return;
+	}
 	if (addr < 0x8000)
 	{
 		if (m.cart) MbcWrite(*m.cart, addr, value);
@@ -527,16 +772,20 @@ void MemWrite(Memory &m, uint16_t addr, uint8_t value)
 			// The scan's row reads finish a few dots before mode 2 ends; a
 			// store landing after that goes through normally.
 			static const int kw = AcidKnob("ACID_KW", 76);
-			if (m.ppu->mode_clock < kw)
+			if (BugClk(m) < kw)
 			{
 				OamBugWriteCorrupt(m);
 				return;
 			}
 		}
-		if (addr >= 0xFEA0) return;      // unusable
 		if (m.dma_active) return;        // OAM writes lost during OAM DMA
-		if (m.ppu && !OamWriteBlocked(m))
-			m.ppu->oam[addr - 0xFE00] = value;
+		if (!m.ppu || OamWriteBlocked(m)) return;
+		if (addr >= 0xFEA0)
+		{
+			if (m.cgb_hw) m.oam_ext[((addr - 0xFE00) & 0xE7) - 0xA0] = value;
+			return;
+		}
+		m.ppu->oam[addr - 0xFE00] = value;
 		return;
 	}
 	if (addr < 0xFF80)
@@ -575,7 +824,14 @@ static uint8_t ReadIO(Memory &m, uint16_t addr)
 	{
 		case 0xFF00: return m.joypad ? JoypadRead(*m.joypad) : 0xFF;
 		case 0xFF01: return m.serial_data;
-		case 0xFF02: return static_cast<uint8_t>((m.serial_control & 0x81) | 0x7E);
+		case 0xFF02:
+		{
+			// CGB mode also keeps bit 1, the fast-clock select.
+			static const int scf = AcidKnob("ACID_SCFAST", 0);
+			if (scf && m.ppu && m.ppu->cgb && !m.ppu->dmg_compat)
+				return static_cast<uint8_t>((m.serial_control & 0x83) | 0x7C);
+			return static_cast<uint8_t>((m.serial_control & 0x81) | 0x7E);
+		}
 		case 0xFF04: case 0xFF05: case 0xFF06: case 0xFF07:
 			return m.timer ? TimerRead(*m.timer, addr) : 0xFF;
 		case 0xFF0F: return static_cast<uint8_t>(m.if_ | 0xE0);
@@ -594,10 +850,12 @@ static uint8_t ReadIO(Memory &m, uint16_t addr)
 		case 0xFF68:
 			return (m.ppu && m.ppu->cgb) ? static_cast<uint8_t>(m.ppu->bcps | 0x40) : 0xFF;
 		case 0xFF69:
+			if (m.ppu && m.ppu->cgb && CgbAccessRules(m) && MemCgbCramBlocked(m)) return 0xFF;
 			return (m.ppu && m.ppu->cgb) ? m.ppu->bg_pal[m.ppu->bcps & 0x3F] : 0xFF;
 		case 0xFF6A:
 			return (m.ppu && m.ppu->cgb) ? static_cast<uint8_t>(m.ppu->ocps | 0x40) : 0xFF;
 		case 0xFF6B:
+			if (m.ppu && m.ppu->cgb && CgbAccessRules(m) && MemCgbCramBlocked(m)) return 0xFF;
 			return (m.ppu && m.ppu->cgb) ? m.ppu->obj_pal[m.ppu->ocps & 0x3F] : 0xFF;
 		case 0xFF70:
 			return (m.ppu && m.ppu->cgb) ? static_cast<uint8_t>(m.svbk | 0xF8) : 0xFF;
@@ -650,7 +908,9 @@ static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 			if ((value & 0x81) == 0x81)
 			{
 				if (m.serial_cb) m.serial_cb(m.serial_user, m.serial_data);
-				m.serial_bits  = 8;  // clocked off DIV bit 8 in TimerStep
+				static const int s256 = AcidKnob("ACID_SER256", 0);
+				m.serial_half  = s256 != 0;
+				m.serial_bits  = m.serial_half ? 16 : 8;  // clocked off DIV in TimerStep
 				m.serial_guard = 0;
 			}
 			else
@@ -665,11 +925,11 @@ static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 		case 0xFF46:
 		{
 			m.dma_last = value;
-			// Echo-fold the page so the bus-conflict test and source reads
-			// see the address the hardware actually drives.
-			uint16_t src = static_cast<uint16_t>(value << 8);
-			if (src >= 0xE000) src = static_cast<uint16_t>(src - 0x2000);
+			// The new page drives the bus at once, even for the byte a
+			// running transfer still copies before the restart.
+			const uint16_t src = static_cast<uint16_t>(value << 8);
 			m.dma_src_next = src;
+			m.dma_src      = src;
 			// Goes live after one free M-cycle (DmaTickM counts this down);
 			// a transfer already running keeps copying until then.
 			m.dma_setup = 2; /*DMASETUP*/
@@ -717,8 +977,15 @@ static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 	}
 	if (addr >= 0xFF10 && addr <= 0xFF3F)
 	{
-		if (m.apu) ApuWrite(*m.apu, addr, value, m.ppu && m.ppu->cgb,
+		if (m.apu)
+		{
+			const bool was_on = m.apu->master_enabled;
+			m.apu->trig_dist = m.timer ? TimerApuStepDist(*m.timer, m) : 0xFFFF;
+			ApuWrite(*m.apu, addr, value, m.ppu && m.ppu->cgb,
 		                    m.timer ? m.timer->div_counter : 0, m.double_speed);
+			// Power-on re-aligns the frame sequencer with DIV.
+			if (!was_on && m.apu->master_enabled) m.apu_div_lag = 0;
+		}
 		return;
 	}
 	if (addr >= 0xFF40 && addr <= 0xFF4B)
@@ -734,30 +1001,107 @@ static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 // only the hold is timed.
 static void HdmaStall(Memory &m, uint32_t blocks)
 {
+	static const int ovh = AcidKnob("ACID_DMAOVH", 4);
+	static const int ovh_ds = AcidKnob("ACID_DMAOVH_DS", 8);
 	const int32_t per_block = m.double_speed ? 64 : 32;
-	m.dma_stall += static_cast<int32_t>(blocks) * per_block + (m.double_speed ? 8 : 4);
+	m.dma_stall += static_cast<int32_t>(blocks) * per_block + (m.double_speed ? ovh_ds : ovh);
+}
+
+// A VRAM DMA cannot read VRAM or $E000-$FFFF: it gets whatever is left on
+// the cartridge bus - the opcode fetched just before it, which has decayed
+// to $FF by the time the first byte moves except in double speed (Gambatte
+// hwtests dma/dma_*_read).
+static uint8_t VramDmaSource(Memory &m, uint16_t addr, uint32_t index)
+{
+	static const int on = AcidKnob("ACID_HDMAX", 0);
+	if (on && m.cgb_hw && ((addr >= 0x8000 && addr < 0xA000) || addr >= 0xE000))
+	{
+		if (m.double_speed && index < 2 && m.cpu && m.cart)
+			return MbcRead(m.cart->mbc, m.cart->rom, m.cart->sram, m.cpu->r.pc,
+			               m.cart->mbc1_multicart, &m.cart->unl);
+		return 0xFF;
+	}
+	return MemRead(m, addr);
 }
 
 static void DoGdma(Memory &m, uint16_t src, uint16_t dst, uint16_t blocks)
 {
 	const uint32_t n = static_cast<uint32_t>(blocks) * 0x10u;
+	MemPrefetch(m);
+	if (DmaCpuRules(m) && (m.dma_active || m.dma_setup > 0))
+	{
+		static const int hijw = AcidKnob("ACID_DMAHIJW", 1);
+		m.dma_hij_left = static_cast<int32_t>(n) / (m.double_speed ? 1 : 2);
+		m.dma_hij_src  = src;
+		m.dma_hij_i    = 0;
+		m.dma_hij_wait = static_cast<uint8_t>(hijw);
+	}
 	HdmaStall(m, blocks);
 	m.dma_vram_bypass = true;
 	for (uint32_t i = 0; i < n; ++i)
 	{
-		const uint8_t b = MemRead(m, static_cast<uint16_t>(src + i));
+		const uint8_t b = VramDmaSource(m, static_cast<uint16_t>(src + i), i);
 		MemWrite(m, static_cast<uint16_t>(0x8000 + ((dst + i) & 0x1FFF)), b);
 	}
 	m.dma_vram_bypass = false;
 }
 
+// In double speed a 2 MHz step falls on the cycle's first edge, ahead of the
+// CPU's register access (Gambatte hwtests sound/*_ds_*, speedchange/).
+void MemApuPre(Memory &m)
+{
+	static const int pre0  = AcidKnob("ACID_APUPRE", 0);        // double speed, phase 0
+	static const int pre1  = AcidKnob("ACID_APUPRE1", pre0);    // double speed, phase 1
+	static const int pres1 = AcidKnob("ACID_APUPRE_S1", 0);     // single speed, phase 1
+	const int pre = m.double_speed ? (m.apu_phase ? pre1 : pre0) : (m.apu_phase ? pres1 : 0);
+	if (pre <= 0 || !m.apu || m.apu_credit) return;
+	ApuStep(*m.apu, pre);
+	m.apu_credit = static_cast<uint8_t>(pre);
+}
+
+void MemApuSpeedSlip(Memory &m, bool up)
+{
+	static const int slip_up = AcidKnob("ACID_APUUP", 0);
+	static const int slip_dn = AcidKnob("ACID_APUDN", 0);
+	const int n = up ? slip_up : slip_dn;
+	if (n > 0 && m.apu) ApuStep(*m.apu, n);
+	if (!up) m.apu_phase ^= 1;
+	if (up && m.apu) m.apu_div_lag = m.apu->apu_tick_parity ? 1 : 0;
+}
+
+static bool PrefetchRules(const Memory &m)
+{
+	static const int on = AcidKnob("ACID_HALTP", 0);
+	return on != 0 && m.cgb_hw;
+}
+
+void MemPrefetch(Memory &m)
+{
+	if (!PrefetchRules(m) || m.pf_valid || !m.cpu) return;
+	m.pf_op    = MemRead(m, m.cpu->r.pc);
+	m.pf_valid = true;
+}
+
 static void HdmaTransferBlock(Memory &m)
 {
+	MemPrefetch(m);
+	// A request raised while the block moves is lost.
+	static const int busy = AcidKnob("ACID_HDBUSY", 0);
+	if (m.ppu && busy) m.hdma_busy_until = m.ppu->dot_time + busy;
+	if (DmaCpuRules(m) && (m.dma_active || m.dma_setup > 0) && !m.dma_hold)
+	{
+		static const int hij0 = AcidKnob("ACID_DMAHIJ0", 0);
+		m.dma_hij_i = static_cast<uint32_t>(hij0);
+		static const int hijw = AcidKnob("ACID_DMAHIJW", 1);
+		m.dma_hij_left = m.double_speed ? 16 : 8;
+		m.dma_hij_src  = m.hdma_src;
+		m.dma_hij_wait = static_cast<uint8_t>(hijw);
+	}
 	HdmaStall(m, 1);
 	m.dma_vram_bypass = true;
 	for (uint32_t i = 0; i < 0x10; ++i)
 	{
-		const uint8_t b = MemRead(m, static_cast<uint16_t>(m.hdma_src + i));
+		const uint8_t b = VramDmaSource(m, static_cast<uint16_t>(m.hdma_src + i), i);
 		MemWrite(m, static_cast<uint16_t>(0x8000 + ((m.hdma_dst + i) & 0x1FFF)), b);
 	}
 	m.dma_vram_bypass = false;
@@ -775,8 +1119,95 @@ static void HdmaTransferBlock(Memory &m)
 	}
 	else
 	{
-		m.hdma5 = static_cast<uint8_t>((m.hdma_len - 1) & 0x7F);
+		m.hdma5 = static_cast<uint8_t>(((m.hdma_len - 1) & 0x7F) | (m.hdma_active ? 0 : 0x80));
 	}
+}
+
+static bool HdmaRules(const Memory &m)
+{
+	static const int on = AcidKnob("ACID_HDMAX", 0);
+	return on != 0 && m.cgb_hw;
+}
+
+// From the line's mode-0 time until just before the next line starts.
+static bool HdmaPeriod(const Memory &m)
+{
+	const Ppu &p = *m.ppu;
+	if (!(p.lcdc & 0x80)) return false;
+	switch (p.mode)
+	{
+	case PpuMode::HBlank:  return p.mode_clock >= 2 + (p.lcdon_line ? 4 : 0);
+	case PpuMode::OamScan: return p.ly != 0 && !p.lcdon_first && p.mode_clock <= 2;
+	case PpuMode::VBlank:  return p.ly == GB_SCREEN_HEIGHT && p.mode_clock <= 2;
+	default:               return false;
+	}
+}
+
+static void HdmaTransferBlock(Memory &m);
+
+void MemHdmaStep(Memory &m, bool halted)
+{
+	if (!HdmaRules(m) || !m.ppu) return;
+	if (m.hdma_req_at && m.ppu->dot_time >= m.hdma_req_at)
+	{
+		const bool lost = m.hdma_req_at <= m.hdma_busy_until;
+		m.hdma_req_at = 0;
+		if (m.hdma_active && !halted && !lost) m.hdma_req = 1;
+	}
+	if (m.hdma_req && !halted)
+	{
+		m.hdma_req = 0;
+		HdmaTransferBlock(m);
+	}
+}
+
+void MemHdmaHalt(Memory &m, bool prefetch)
+{
+	if (!HdmaRules(m) || !m.ppu) return;
+	if (m.hdma_req_at && m.ppu->dot_time >= m.hdma_req_at)
+	{
+		m.hdma_req_at = 0;
+		if (m.hdma_active) m.hdma_req = 1;
+	}
+	m.halt_hdma = m.hdma_req ? 2 : (m.hdma_active && HdmaPeriod(m)) ? 1 : 0;
+	// HALT has already fetched the next opcode when a request is pending.
+	if (m.hdma_req && prefetch) MemPrefetch(m);
+	m.hdma_req  = 0;
+}
+
+// The speed switch caught a pending request while speeding up: the block
+// moves at once, inside the stall, and that ends the transfer (HDMA5 bit 7).
+void MemHdmaStopBlock(Memory &m)
+{
+	if (!HdmaRules(m) || !m.ppu || m.halt_hdma != 2) return;
+	m.halt_hdma = 1;
+	const auto hold = m.dma_stall;
+	const auto len  = m.hdma_len;
+	const uint8_t h5 = m.hdma5;
+	HdmaTransferBlock(m);
+	m.dma_stall   = hold;              // the CPU is stalled anyway
+	m.hdma_active = false;
+	m.hdma_len    = len;               // the length is not counted down
+	m.hdma5       = static_cast<uint8_t>(h5 | 0x80);
+}
+
+void MemHdmaUnhalt(Memory &m, bool from_stop)
+{
+	if (!HdmaRules(m) || !m.ppu) return;
+	const bool late = m.halt_hdma == 2;
+	// A request that came due before the wake was lost to the HALT.
+	static const int uhd = AcidKnob("ACID_UHDROP", 0);
+	if (uhd && m.hdma_req_at && m.ppu->dot_time - (uhd - 1) >= m.hdma_req_at)
+		m.hdma_req_at = 0;
+	if ((m.hdma_active && HdmaPeriod(m) && m.halt_hdma == 0) || late)
+		m.hdma_req = 1;
+	m.halt_hdma = 0;
+	MemHdmaStep(m, false);
+	// A request caught by the HALT itself runs one cycle sooner, and the
+	// opcode after the HALT had been fetched without advancing PC.
+	if (late && m.dma_stall >= 4) m.dma_stall -= 4;
+	static const int haltp = AcidKnob("ACID_HALTP", 0);
+	if (late && haltp && !from_stop) m.halt_rewind = 2;
 }
 
 static void HdmaTrigger(Memory &m, uint8_t value)
@@ -799,6 +1230,10 @@ static void HdmaTrigger(Memory &m, uint8_t value)
 		{
 			HdmaTransferBlock(m);
 		}
+		else if (HdmaRules(m))
+		{
+			if (m.ppu && HdmaPeriod(m)) m.hdma_req = 1;
+		}
 		else if (m.ppu && m.ppu->mode == PpuMode::HBlank &&
 		         !m.hdma_hblank_latch)
 		{
@@ -808,20 +1243,34 @@ static void HdmaTrigger(Memory &m, uint8_t value)
 	}
 	else if (m.hdma_active)
 	{
+		// A request raised before this write's cycle began still runs.
+		if (HdmaRules(m) && m.ppu)
+		{
+			const int cyc = m.double_speed ? 2 : 4;
+			if (m.hdma_req_at && m.ppu->dot_time - cyc >= m.hdma_req_at)
+				m.hdma_req = 1;
+			m.hdma_req_at = 0;
+		}
 		m.hdma_active = false;
 		m.hdma_len    = blocks;
 		m.hdma5       = static_cast<uint8_t>(0x80 | ((m.hdma_len - 1) & 0x7F));
 	}
 	else
 	{
-		DoGdma(m, src, dst, blocks);
-		const uint16_t end_src = static_cast<uint16_t>(src + blocks * 0x10);
-		const uint16_t end_dst = static_cast<uint16_t>(dst + blocks * 0x10);
+		// ACID_DSTWRAP: the destination counter keeps all 16 bits; a transfer
+		// reaching 0x10000 stops there (Gambatte hwtests dma/dma_dst_wrap_*).
+		static const int dwrap = AcidKnob("ACID_DSTWRAP", 0);
+		const uint32_t full = static_cast<uint32_t>((m.hdma3 << 8) | m.hdma4) & 0xFFF0u;
+		uint16_t run = blocks;
+		if (dwrap && full + blocks * 0x10u > 0x10000u) run = static_cast<uint16_t>((0x10000u - full) >> 4);
+		DoGdma(m, src, dst, run);
+		const uint16_t end_src = static_cast<uint16_t>(src + run * 0x10);
+		const uint16_t end_dst = static_cast<uint16_t>((dwrap ? full : dst) + run * 0x10);
 		m.hdma1 = static_cast<uint8_t>(end_src >> 8);
 		m.hdma2 = static_cast<uint8_t>(end_src & 0xF0);
 		m.hdma3 = static_cast<uint8_t>(end_dst >> 8);
 		m.hdma4 = static_cast<uint8_t>(end_dst & 0xF0);
-		m.hdma5 = 0xFF;
+		m.hdma5 = run < blocks ? static_cast<uint8_t>(0x80 | ((blocks - run - 1) & 0x7F)) : 0xFF;
 	}
 }
 
@@ -840,6 +1289,11 @@ void MemHdmaHBlank(Memory &m)
 {
 	m.hdma_hblank_latch = false;
 	if (!m.hdma_active) return;
+	if (HdmaRules(m) && m.ppu)
+	{
+		m.hdma_req_at = m.ppu->dot_time + 2 + (m.ppu->lcdon_line ? 4 : 0);
+		return;
+	}
 	HdmaTransferBlock(m);
 	m.hdma_hblank_latch = true;
 }

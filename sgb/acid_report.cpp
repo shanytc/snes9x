@@ -6,6 +6,7 @@
 
 #include "acid_report.h"
 #include "acid_baseline.h"
+#include "gb_crc32.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -165,27 +166,6 @@ namespace {
   PNG writer. Self-contained so the headless CLI needs no image library.
 --------------------------------------------------------------------------*/
 
-uint32_t Crc32(const uint8_t *d, size_t n)
-{
-	static uint32_t table[256];
-	static bool built = false;
-	if (!built)
-	{
-		for (uint32_t i = 0; i < 256; ++i)
-		{
-			uint32_t c = i;
-			for (int k = 0; k < 8; ++k)
-				c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : (c >> 1);
-			table[i] = c;
-		}
-		built = true;
-	}
-	uint32_t crc = 0xFFFFFFFFu;
-	for (size_t i = 0; i < n; ++i)
-		crc = table[(crc ^ d[i]) & 0xFF] ^ (crc >> 8);
-	return crc ^ 0xFFFFFFFFu;
-}
-
 uint32_t Adler32(const uint8_t *d, size_t n)
 {
 	uint32_t a = 1, b = 0;
@@ -340,7 +320,7 @@ void Chunk(std::vector<uint8_t> &png, const char *type,
 	const size_t start = png.size();
 	png.insert(png.end(), type, type + 4);
 	png.insert(png.end(), data.begin(), data.end());
-	PutU32(png, Crc32(png.data() + start, png.size() - start));
+	PutU32(png, SGB::Crc32(png.data() + start, png.size() - start));
 }
 
 // Per-row filter pick, the usual minimum-absolute-sum heuristic.
@@ -466,6 +446,7 @@ std::string RenderText(const std::vector<ReportRow> &rows, const ReportInfo &inf
 	o += "# filter: " + info.filter + "\n";
 	if (!info.boot.empty()) o += "# boot: " + info.boot + "\n";
 	o += std::string("# NRx2 glitch suppression: ") + (info.suppress_nrx ? "enabled" : "disabled") + "\n";
+	if (!info.revision.empty()) o += "# revision: " + info.revision + "\n";
 	if (!info.source.empty()) o += "# tests: " + info.source + "\n";
 	for (size_t i = 0; i < nbase; ++i)
 	{
@@ -517,6 +498,7 @@ std::string RenderJson(const std::vector<ReportRow> &rows, const ReportInfo &inf
 	o += "  \"filter\": " + JsonStr(info.filter) + ",\n";
 	o += "  \"boot\": " + JsonStr(info.boot) + ",\n";
 	o += std::string("  \"suppress_nrx\": ") + (info.suppress_nrx ? "true" : "false") + ",\n";
+	o += "  \"revision\": " + JsonStr(info.revision) + ",\n";
 	o += "  \"tests_dir\": " + JsonStr(info.source) + ",\n";
 	o += "  \"env_overrides\": " + JsonStr(info.env) + ",\n";
 	o += Fmt("  \"threads\": %d,\n", info.threads);
@@ -724,6 +706,7 @@ std::string RenderHtml(const std::vector<ReportRow> &rows, const ReportInfo &inf
 	o += "filter: " + Html(info.filter);
 	if (!info.boot.empty()) o += " &middot; boot: " + Html(info.boot);
 	o += std::string(" &middot; NRx2 glitch suppression: ") + (info.suppress_nrx ? "enabled" : "disabled");
+	if (!info.revision.empty()) o += " &middot; revision: " + Html(info.revision);
 	if (!info.source.empty()) o += " &middot; " + Html(info.source);
 	o += "</p>\n";
 	for (size_t i = 0; i < nbase; ++i)

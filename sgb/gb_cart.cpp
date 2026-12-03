@@ -5,6 +5,7 @@
 \*****************************************************************************/
 
 #include "gb_cart.h"
+#include "gb_crc32.h"
 #include "gb_ppu.h"
 
 #include <cctype>
@@ -637,6 +638,18 @@ bool CartLoad(Cart &c, const uint8_t *data, size_t size, const char *path)
 	{
 		c.mbc.type = MbcType::MBC3;
 		h.ram_size = 8 * 1024;
+	}
+	// Taiwanese pirates that kept Telefang Speed's header byte for byte
+	// (global sum included), so only the whole dump tells them apart.
+	if (c.rom.size() >= 0x150 && std::memcmp(&c.rom[0x134], "TELEFANG SPBTZJ", 15) == 0)
+	{
+		const uint32_t crc = Crc32(c.rom.data(), c.rom.size());
+		if (crc == 0xA96E26C4u)       // Koudai Guaishou - Da Jihe (Taiwan) (Ja)
+			c.mbc.type = MbcType::Ggb81;
+		else if (crc == 0xAA07F269u)  // Pokemon Jade (Taiwan) (En)
+			c.mbc.type = MbcType::PokeJadeDia;
+		if (c.mbc.type == MbcType::Ggb81 || c.mbc.type == MbcType::PokeJadeDia)
+			c.has_rtc = false;        // no clock on either board; battery stays
 	}
 	c.mbc1_multicart = (c.mbc.type == MbcType::MBC1) && LooksLikeMbc1Multicart(c.rom);
 	c.duz_multicart  = (c.mbc.type == MbcType::MBC3) && LooksLikeDuzMulticart(c.rom);

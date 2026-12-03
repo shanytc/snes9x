@@ -933,8 +933,8 @@ inline bool TdSel(const Ppu &p)
 // rest of the write has not, the tile number is read as data (CPU CGB C).
 inline bool TdGlitchNow(const Ppu &p)
 {
-	static const SpeedKnob tdg = CgbKnob("ACID_TDG", 0);
-	return tdg.at(p) != 0 && p.td_on && (p.lcdc & 0x10) && !(p.td_val & 0x10);
+	static const RevKnob tdg("ACID_TDG", 0, 1);
+	return tdg.at(p.rev_cgb_c) != 0 && p.td_on && (p.lcdc & 0x10) && !(p.td_val & 0x10);
 }
 
 inline uint16_t FetchDataAddr(const Ppu &p, const PixelMachine &m, int hi)
@@ -1490,7 +1490,8 @@ bool WindowCheckDot(Ppu &p, PixelMachine &m)
 	// rolling the emitted pixels back (Coffee GB windowCatchUpPos).
 	if (!p.cgb && m.win_catchup_pos >= 0 && !m.win_activated_line)
 	{
-		static const int dmg = AcidKnob("ACID_DMG", 0);
+		static const RevKnob dmgk("ACID_DMG", 0, 2);
+		const int dmg = dmgk.at(p.rev_dmg_08);
 		const int gap = static_cast<int>(m.pos) - m.win_catchup_pos;
 		if (gap >= 0 && gap <= dmg)
 		{
@@ -1694,7 +1695,8 @@ static bool BlobPalUnit(const Memory &mem)
 {
 	// ACID_PALU: force the unit type (0 = the early glob-top DMG, 1 = later
 	// units such as DMG-CPU-08, which Gambatte's references come from).
-	static const int palu = AcidKnob("ACID_PALU", -1);
+	static const RevKnob paluk("ACID_PALU", -1, 1);
+	const int palu = paluk.at(mem.rev_dmg_08);
 	if (palu >= 0) return palu == 0;
 	return !mem.cart || mem.cart->pal_unit == 0;
 }

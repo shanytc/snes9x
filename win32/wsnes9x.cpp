@@ -3730,6 +3730,24 @@ LRESULT CALLBACK WinProc(
 				DrawMenuBar(GUI.hWnd);
 			}
 			break;
+		case ID_EMULATION_GB_REV_CGB_E:
+		case ID_EMULATION_GB_REV_CGB_C:
+		case ID_EMULATION_GB_REV_DMG_AUTO:
+		case ID_EMULATION_GB_REV_DMG_08:
+			{
+				// The chip revision holds from power-on, so a change reloads the game.
+				const WORD id = LOWORD(wParam);
+				uint8 &rev = (id == ID_EMULATION_GB_REV_CGB_E || id == ID_EMULATION_GB_REV_CGB_C)
+				             ? Settings.GBCgbRevision : Settings.GBDmgRevision;
+				const uint8 want = (id == ID_EMULATION_GB_REV_CGB_C || id == ID_EMULATION_GB_REV_DMG_08) ? 1 : 0;
+				if (rev == want)
+					break;
+				rev = want;
+				WinSaveConfigFile();
+				if (Settings.GBRomPath[0] && ReloadLoadedGame())
+					ReInitSound();
+			}
+			break;
 		case ID_EMULATION_BIOS_POLICY0 + 0:
 		case ID_EMULATION_BIOS_POLICY0 + 1:
 		case ID_EMULATION_BIOS_POLICY0 + 2:
@@ -6828,6 +6846,15 @@ static void CheckMenuStates ()
 
 		if (gb_loaded && s_bios_hmenu)
 		{
+			const UINT rev_on[4] = {
+				ID_EMULATION_GB_REV_CGB_E, ID_EMULATION_GB_REV_CGB_C,
+				ID_EMULATION_GB_REV_DMG_AUTO, ID_EMULATION_GB_REV_DMG_08 };
+			const bool rev_checked[4] = {
+				Settings.GBCgbRevision != 1, Settings.GBCgbRevision == 1,
+				Settings.GBDmgRevision != 1, Settings.GBDmgRevision == 1 };
+			for (int r = 0; r < 4; r++)
+				CheckMenuItem(s_bios_hmenu, rev_on[r], MF_BYCOMMAND | (rev_checked[r] ? MF_CHECKED : MF_UNCHECKED));
+
 			// Radio-check the chosen console, not the one that ended up running:
 			// this is a saved preference, and one whose BIOS has gone missing
 			// stays checked, greyed, so the menu says what was picked and that

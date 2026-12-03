@@ -697,6 +697,11 @@
 #define ID_EMULATION_GB_RTC_SAV         40342
 #define ID_EMULATION_GB_RTC_FILE        40343
 #define ID_EMULATION_GB_RTC_SETTINGS    40344
+#define ID_EMULATION_GB_REV             40345
+#define ID_EMULATION_GB_REV_CGB_E       40346
+#define ID_EMULATION_GB_REV_CGB_C       40347
+#define ID_EMULATION_GB_REV_DMG_AUTO    40348
+#define ID_EMULATION_GB_REV_DMG_08      40349
 #define IDD_GB_RTC                      203
 #define IDC_GBRTC_ON                    3722
 #define IDC_GBRTC_DATE                  3723

@@ -1132,8 +1132,8 @@ void ApuReset(Apu &a, bool cgb, bool post_boot)
 	// CPU CGB D/E quirks; ACID_CGBREV=0 selects CPU CGB C, whose APU behaves
 	// like the DMG's in these respects (SameBoy model <= GB_MODEL_CGB_C).
 	{
-		static const int rev = AcidKnob("ACID_CGBREV", 1);
-		a.cgb_de = cgb && rev != 0;
+		static const RevKnob rev("ACID_CGBREV", 1, 0);
+		a.cgb_de = cgb && rev.at(a.rev_cgb_c) != 0;
 	}
 	a.nr50 = 0;
 	a.nr51 = 0;
@@ -1494,8 +1494,8 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 						if (a.cgb && !a.cgb_de) d -= sqm;
 						// ... or aligned to the 1 MHz phase as the clock stands
 						// against the CPU (ACID_SQG).
-						static const int sqg = AcidKnob("ACID_SQG", 0);
-						if (sqg && a.cgb && !a.cgb_de)
+						static const RevKnob sqg("ACID_SQG", 0, 1);
+						if (sqg.at(a.rev_cgb_c) && a.cgb && !a.cgb_de)
 						{
 							static const int d0 = AcidKnob("ACID_SQG_D0", 5);
 							static const int ks = AcidKnob("ACID_SQG_KS", 0);
@@ -1537,8 +1537,8 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 							                               sqa == 5 ? 3 : sqa == 6 ? 2 : 4);
 						static const int sqm = AcidKnob("ACID_SQM", 0);
 						if (a.cgb && !a.cgb_de && c.delay > sqm) c.delay = static_cast<uint8_t>(c.delay - sqm);
-						static const int sqg = AcidKnob("ACID_SQG", 0);
-						if (sqg && a.cgb && !a.cgb_de)
+						static const RevKnob sqg("ACID_SQG", 0, 1);
+						if (sqg.at(a.rev_cgb_c) && a.cgb && !a.cgb_de)
 						{
 							static const int d0 = AcidKnob("ACID_SQG_D0", 5);
 							static const int ks = AcidKnob("ACID_SQG_KS", 0);

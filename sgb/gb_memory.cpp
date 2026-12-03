@@ -325,8 +325,8 @@ void MemReset(Memory &m, bool cgb)
 	std::memset(m.hram, 0, sizeof m.hram);
 	// ACID_WRPAT_D: DMG work RAM powers up in 256-byte 00/FF stripes
 	// (Gambatte hwtests oamdma_srcFE00_*).
-	static const int wrpat = AcidKnob("ACID_WRPAT_D", 0);
-	if (wrpat && !cgb)
+	static const RevKnob wrpat("ACID_WRPAT_D", 0, 1);
+	if (wrpat.at(m.rev_dmg_08) && !cgb)
 		for (uint32_t a = 0; a < 0x2000; a += 0x100)
 			std::memset(m.wram + a, (((a >> 8) ^ (a >> 11)) & 1) ? 0xFF : 0x00, 0x100);
 	m.ie             = 0;

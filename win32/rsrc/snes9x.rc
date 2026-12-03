@@ -1605,6 +1605,15 @@ BEGIN
             MENUITEM "Super Game Boy Co&lor (Experimental)", (ID_EMULATION_BIOS_POLICY0+9),MFT_STRING,MFS_ENABLED
             MENUITEM MFT_SEPARATOR
             MENUITEM "&Automatic",                  (ID_EMULATION_BIOS_POLICY0+7),MFT_STRING,MFS_ENABLED
+            MENUITEM MFT_SEPARATOR
+            POPUP "Chip &Revision",                 ID_EMULATION_GB_REV,MFT_STRING,MFS_ENABLED
+            BEGIN
+                MENUITEM "Game Boy Color: CPU CGB &E (default)", ID_EMULATION_GB_REV_CGB_E,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+                MENUITEM "Game Boy Color: CPU CGB &C",  ID_EMULATION_GB_REV_CGB_C,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+                MENUITEM MFT_SEPARATOR
+                MENUITEM "Game Boy: &Automatic (default)", ID_EMULATION_GB_REV_DMG_AUTO,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+                MENUITEM "Game Boy: DMG-CPU-&08",       ID_EMULATION_GB_REV_DMG_08,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+            END
         END
         POPUP "Real Ti&me Clock",               ID_EMULATION_GB_RTC,MFT_STRING,MFS_ENABLED
         BEGIN

@@ -204,7 +204,8 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 			else if (addr != 0xFF46)                     phase += wsc_d;
 			if (phase < 0) phase = 0;
 		}
-		static const int tsg = AcidKnob("ACID_TSG", 2);
+		static const RevKnob tsgk("ACID_TSG", 2, -1);
+		const int tsg = tsgk.at(mem.rev_cgb_c);
 		// ACID_TSGUP=0: only clearing the bit glitches (CPU CGB C; Gambatte
 		// hwtests bgtiledata/).
 		static const int tsgup = AcidKnob("ACID_TSGUP", 1);
@@ -225,9 +226,9 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 			// of them, so the cycle still costs exactly what it should.
 			// ACID_TDL: LCDC.4 reaches the tile fetch that many dots ahead
 			// of the rest of the write (Gambatte hwtests bgtiledata/).
-			static const int tdl    = AcidKnob("ACID_TDL", 0);
-			static const int tdl_ds = AcidKnob("ACID_TDL_DS", tdl);
-			const int lead = mem.double_speed ? tdl_ds : tdl;
+			static const RevKnob tdl("ACID_TDL", 0, 1);
+			static const RevKnob tdl_ds("ACID_TDL_DS", tdl.std_v, getenv("ACID_TDL") ? tdl.alt_v : 2);
+			const int lead = (mem.double_speed ? tdl_ds : tdl).at(mem.rev_cgb_c);
 			for (int d = 0; d < 4; ++d)
 			{
 				if (lead > 0 && d == phase - lead) { mem.ppu->td_val = v; mem.ppu->td_on = true; }
@@ -269,9 +270,9 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 				// Lands phase-4 dots into the next machine cycle.
 				// ACID_TDL: LCDC.4 reaches the tile fetch that many dots
 				// ahead of the rest (Gambatte hwtests bgtiledata/).
-				static const int tdl2    = AcidKnob("ACID_TDL", 0);
-				static const int tdl2_ds = AcidKnob("ACID_TDL_DS", tdl2);
-				const int lead2 = mem.double_speed ? tdl2_ds : tdl2;
+				static const RevKnob tdl2("ACID_TDL", 0, 1);
+				static const RevKnob tdl2_ds("ACID_TDL_DS", tdl2.std_v, getenv("ACID_TDL") ? tdl2.alt_v : 2);
+				const int lead2 = (mem.double_speed ? tdl2_ds : tdl2).at(mem.rev_cgb_c);
 				const int at = phase - lead2;        // dot of this cycle the bit counts from
 				if (mem.cgb_hw && addr == 0xFF40 && lead2 > 0 && ((mem.ppu->lcdc ^ v) & 0x10) &&
 				    at >= done && at < 4)
@@ -294,9 +295,9 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 			}
 			else
 			{
-				static const int tdl3    = AcidKnob("ACID_TDL", 0);
-				static const int tdl3_ds = AcidKnob("ACID_TDL_DS", tdl3);
-				const int lead3 = mem.double_speed ? tdl3_ds : tdl3;
+				static const RevKnob tdl3("ACID_TDL", 0, 1);
+				static const RevKnob tdl3_ds("ACID_TDL_DS", tdl3.std_v, getenv("ACID_TDL") ? tdl3.alt_v : 2);
+				const int lead3 = (mem.double_speed ? tdl3_ds : tdl3).at(mem.rev_cgb_c);
 				const int at3 = phase - lead3;
 				if (mem.cgb_hw && addr == 0xFF40 && lead3 > 0 && ((mem.ppu->lcdc ^ v) & 0x10) &&
 				    at3 >= done && at3 < phase)

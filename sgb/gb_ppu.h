@@ -415,6 +415,9 @@ struct Ppu
 	// 1820 dots of VBlank start (SameBoy frame_repeat_countdown): dots left
 	// before the deferred blank lands, 0 = none pending.
 	int16_t  blank_defer = 0;
+	// Chip revision picked at power-on (Emulator::Reset): CPU CGB C, DMG-CPU-08.
+	uint8_t rev_cgb_c  = 0;
+	uint8_t rev_dmg_08 = 0;
 };
 
 void PpuReset(Ppu &p);

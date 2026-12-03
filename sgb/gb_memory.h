@@ -161,6 +161,9 @@ struct Memory
 	// parallel cores can each capture their own output.
 	SerialByteCallback serial_cb   = nullptr;
 	void              *serial_user = nullptr;
+	// Chip revision picked at power-on (Emulator::Reset): CPU CGB C, DMG-CPU-08.
+	uint8_t rev_cgb_c  = 0;
+	uint8_t rev_dmg_08 = 0;
 };
 
 // Advance the world by `tcycles` CPU T-cycles: timer runs in the CPU clock

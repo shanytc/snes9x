@@ -285,6 +285,18 @@ struct Emulator::Impl
 		                           : host_nrx_glitch != 0;
 	}
 
+	// And for the chip revision (Settings.GBCgbRevision / GBDmgRevision).
+	int         host_rev_cgb = -1;
+	int         host_rev_dmg = -1;
+	bool RevCgbC() const
+	{
+		return host_rev_cgb < 0 ? Settings.GBCgbRevision == 1 : host_rev_cgb != 0;
+	}
+	bool RevDmg08() const
+	{
+		return host_rev_dmg < 0 ? Settings.GBDmgRevision == 1 : host_rev_dmg != 0;
+	}
+
 	// And for Settings.Mute, which the audio drift controller keys on.
 	int         host_mute = -1;
 	bool Muted() const
@@ -702,6 +714,9 @@ void Emulator::Reset()
 	impl_->sgbc_dmg_blank  = false;
 	impl_->bios_mask_mode  = 0;
 	impl_->cpu.Reset();
+	// The chip revision holds from power-on; the resets below read it.
+	impl_->mem.rev_cgb_c  = impl_->ppu.rev_cgb_c = impl_->apu.rev_cgb_c = impl_->RevCgbC();
+	impl_->mem.rev_dmg_08 = impl_->ppu.rev_dmg_08 = impl_->RevDmg08();
 	MemReset(impl_->mem, impl_->CgbActive());
 	PpuReset(impl_->ppu);
 	// An LCD-enable write takes hold a dot into its machine cycle on both
@@ -1487,6 +1502,12 @@ void Emulator::SetHostBiosMode(int mode)
 void Emulator::SetSuppressNrxGlitches(int mode)
 {
 	impl_->host_nrx_glitch = (mode < 0) ? -1 : (mode ? 1 : 0);
+}
+
+void Emulator::SetHwRevision(int cgb_c, int dmg_08)
+{
+	impl_->host_rev_cgb = (cgb_c < 0) ? -1 : (cgb_c ? 1 : 0);
+	impl_->host_rev_dmg = (dmg_08 < 0) ? -1 : (dmg_08 ? 1 : 0);
 }
 
 uint32_t Emulator::AudioRawChanges() const

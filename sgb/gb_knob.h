@@ -88,6 +88,21 @@ inline int AcidKnob(const char *name, int def)
 	return def;
 }
 
+// A knob whose built-in value depends on the chip revision: std for the
+// default units, alt for CPU CGB C / DMG-CPU-08. An ACID_* env value wins
+// for both, so the test configs keep working.
+struct RevKnob
+{
+	int std_v, alt_v;
+	RevKnob(const char *name, int std_def, int alt_def)
+	{
+		const char *e = getenv(name);
+		std_v = e ? atoi(e) : AcidKnob(name, std_def);
+		alt_v = e ? atoi(e) : alt_def;
+	}
+	int at(bool alt) const { return alt ? alt_v : std_v; }
+};
+
 } // namespace SGB
 
 #endif

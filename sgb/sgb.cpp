@@ -3635,7 +3635,8 @@ constexpr uint32_t SGB_STATE_MAGIC   = 0x21424753u;  // 'S''G''B''!' LE
 // v19: add the HuC3 melody in progress.
 // v20: add the ICD2 joypad-ID lock (bsnes joypLock); older states load it at power-on 1.
 // v21: add the Mobile Adapter GB's packet in flight and its server's connections.
-constexpr uint32_t SGB_STATE_VERSION = 21;
+// v22: add the Gambatte-tested PPU, memory and APU timing state (master's v13).
+constexpr uint32_t SGB_STATE_VERSION = 22;
 
 enum class IoMode : uint8_t { Size, Save, Load };
 

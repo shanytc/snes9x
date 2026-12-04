@@ -826,6 +826,11 @@
 #define ID_DEBUG_GB_SHOW_BG             40206
 #define ID_DEBUG_GB_SHOW_WIN            40207
 #define ID_DEBUG_GB_SHOW_OBJ            40208
+#define ID_DEBUG_BACKDROP_OFF           44520   // S-PPU and GB-PPU > Backdrop, one radio
+#define ID_DEBUG_BACKDROP_MAGENTA       44521   // item per Toggle Backdrop step, in order
+#define ID_DEBUG_BACKDROP_GREEN         44522
+#define ID_DEBUG_BACKDROP_CYAN          44523
+#define ID_DEBUG_BACKDROP_CHECKER       44524
 #define ID_DEBUG_SHOW_BG1               40218
 #define ID_DEBUG_SHOW_BG2               40219
 #define ID_DEBUG_SHOW_BG3               40220
@@ -1088,7 +1093,7 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        203
-#define _APS_NEXT_COMMAND_VALUE         44458
+#define _APS_NEXT_COMMAND_VALUE         44525
 #define _APS_NEXT_CONTROL_VALUE         3741
 #define _APS_NEXT_SYMED_VALUE           101
 #endif

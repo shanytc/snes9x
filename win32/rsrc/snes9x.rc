@@ -1700,6 +1700,14 @@ BEGIN
             MENUITEM "&Tile Viewer...",             ID_DEBUG_VRAM_VIEWER,MFT_STRING,MFS_ENABLED
             MENUITEM "&Tilemap Viewer...",          ID_DEBUG_TILEMAP_VIEWER,MFT_STRING,MFS_ENABLED
             MENUITEM "&Sprite Viewer...",           ID_DEBUG_SPRITE_VIEWER,MFT_STRING,MFS_ENABLED
+            POPUP "&Backdrop",                      0,MFT_STRING,MFS_ENABLED
+            BEGIN
+                MENUITEM "&Game's Own",                 ID_DEBUG_BACKDROP_OFF,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED | MFS_CHECKED
+                MENUITEM "&Magenta",                    ID_DEBUG_BACKDROP_MAGENTA,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+                MENUITEM "G&reen",                      ID_DEBUG_BACKDROP_GREEN,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+                MENUITEM "&Cyan",                       ID_DEBUG_BACKDROP_CYAN,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+                MENUITEM "C&heckerboard",               ID_DEBUG_BACKDROP_CHECKER,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+            END
             MENUITEM MFT_SEPARATOR
             MENUITEM "Graphics Layer &1",           ID_DEBUG_SHOW_BG1,MFT_STRING,MFS_ENABLED | MFS_CHECKED
             MENUITEM "Graphics Layer &2",           ID_DEBUG_SHOW_BG2,MFT_STRING,MFS_ENABLED | MFS_CHECKED
@@ -1713,6 +1721,14 @@ BEGIN
             MENUITEM "GB &Tile Viewer...",          ID_DEBUG_GB_TILE_VIEWER,MFT_STRING,MFS_ENABLED
             MENUITEM "GB Tile&map Viewer...",       ID_DEBUG_GB_TILEMAP_VIEWER,MFT_STRING,MFS_ENABLED
             MENUITEM "GB &Sprite Viewer...",        ID_DEBUG_GB_SPRITE_VIEWER,MFT_STRING,MFS_ENABLED
+            POPUP "&Backdrop",                      0,MFT_STRING,MFS_ENABLED
+            BEGIN
+                MENUITEM "&Game's Own",                 ID_DEBUG_BACKDROP_OFF,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED | MFS_CHECKED
+                MENUITEM "&Magenta",                    ID_DEBUG_BACKDROP_MAGENTA,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+                MENUITEM "G&reen",                      ID_DEBUG_BACKDROP_GREEN,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+                MENUITEM "&Cyan",                       ID_DEBUG_BACKDROP_CYAN,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+                MENUITEM "C&heckerboard",               ID_DEBUG_BACKDROP_CHECKER,MFT_STRING | MFT_RADIOCHECK,MFS_ENABLED
+            END
             MENUITEM MFT_SEPARATOR
             MENUITEM "Show &Background",            ID_DEBUG_GB_SHOW_BG,MFT_STRING,MFS_ENABLED | MFS_CHECKED
             MENUITEM "Show &Window",                ID_DEBUG_GB_SHOW_WIN,MFT_STRING,MFS_ENABLED | MFS_CHECKED

@@ -205,6 +205,10 @@ void S9xEndScreenRefresh (void);
 void S9xRecordMidLineBrightness (int line, int x, uint8 oldBright, uint8 newBright);
 // The brightness and CGRAM entry 0 a rendered line was drawn with (see gfx.cpp).
 void S9xGetLineRenderState (int line, uint8 &brightness, uint16 &backdrop);
+// Toggle Backdrop's steps: 0 = the game's own, 1 magenta, 2 green, 3 cyan, 4 checkerboard.
+enum { S9X_BACKDROP_STEPS = 5 };
+int  S9xGetBackdropStep (void);
+void S9xSetBackdropStep (int step);
 // Toggle Backdrop's checker in the last frame: GFX.Screen pixels a screenshot makes transparent.
 bool S9xScreenHasTransparency (void);
 bool S9xScreenTransparentAt (int x, int y);

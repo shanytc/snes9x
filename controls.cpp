@@ -20,6 +20,7 @@
 #include "crosshairs.h"
 #include "movie.h"
 #include "display.h"
+#include "gfx.h"
 #include "sfcbox.h"
 #include "nss.h"
 #include "superdisc.h"
@@ -2481,34 +2482,7 @@ void S9xApplyCommand (s9xcommand_t cmd, int16 data1, int16 data2)
 						break;
 
 					case ToggleBackdrop:
-						if (Settings.ForcedBackdropChecker)
-						{
-							Settings.ForcedBackdropChecker = FALSE;
-							Settings.ForcedBackdrop = 0;
-						}
-						else switch (Settings.ForcedBackdrop)
-						{
-						case 0:
-							Settings.ForcedBackdrop = 0xf81f;
-							break;
-						case 0xf81f:
-							Settings.ForcedBackdrop = 0x07e0;
-							break;
-						case 0x07e0:
-							Settings.ForcedBackdrop = 0x07ff;
-							break;
-						default:
-							// Then a checkerboard that scrolls with the hidden layer. ForcedBackdrop
-							// keeps a colour: under the SGB BIOS it marks the GB pane's colour 0.
-							Settings.ForcedBackdropChecker = TRUE;
-							Settings.ForcedBackdrop = 0xf81f;
-							break;
-						}
-						if (Settings.ForcedBackdropChecker)
-							sprintf(buf, "Setting backdrop to checkerboard");
-						else
-							sprintf(buf, "Setting backdrop to 0x%04x", Settings.ForcedBackdrop);
-						S9xSetInfoString(buf);
+						S9xSetBackdropStep((S9xGetBackdropStep() + 1) % S9X_BACKDROP_STEPS);
 						break;
 
 					case ToggleBG0:

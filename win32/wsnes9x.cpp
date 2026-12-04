@@ -1038,6 +1038,34 @@ static void WinRequestScreenshot()
 		S9xDoScreenshot(IPPU.RenderedScreenWidth, IPPU.RenderedScreenHeight);
 }
 
+// Paused (an open menu pauses too), a layer or backdrop change shows nothing until the next
+// frame. Draw it now the run-ahead way: save, emulate one frame with rendering on, restore,
+// so resuming re-runs that frame identically. Not under a movie, netplay or rewind.
+static void WinRedrawPausedFrame()
+{
+	if (Settings.StopEmulation || !(Settings.ForcedPause || Settings.Paused) ||
+	    S9xMovieActive() || Settings.NetPlay || Settings.Rewinding)
+		return;
+
+	const bool8 savedShots = Settings.SnapshotScreenshots, savedFast = Settings.FastSavestates;
+	Settings.SnapshotScreenshots = FALSE;   // the restore keeps the new picture on screen
+	Settings.FastSavestates = TRUE;
+	const uint32 size = S9xFreezeSize();
+	std::vector<uint8> state(size);
+	if (S9xFreezeGameMem(state.data(), size))
+	{
+		S9xSetSamplesAvailableCallback(NULL, NULL);
+		S9xRunAheadSaveAudio();
+		IPPU.RenderThisFrame = TRUE;
+		S9xMainLoop();
+		S9xUnfreezeGameMem(state.data(), size);
+		S9xRunAheadLoadAudio();
+		S9xSetSamplesAvailableCallback(S9xSoundCallback, NULL);
+	}
+	Settings.SnapshotScreenshots = savedShots;
+	Settings.FastSavestates = savedFast;
+}
+
 // The screenshot as a 24-bit DIB on the clipboard, at the size Save Screenshot writes.
 static bool8 WinScreenshotToClipboard(int width, int height)
 {
@@ -1728,40 +1756,25 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 			if (gbCartLoaded)
 				PostMessage(GUI.hWnd, WM_COMMAND, (WPARAM)(ID_DEBUG_GB_SHOW_BG),(LPARAM)(NULL));
 			else
-			{
-				Settings.BG_Forced ^= 1;
-				S9xDisplayStateChange (WINPROC_BG1, !(Settings.BG_Forced & 1));
-			}
+				PostMessage(GUI.hWnd, WM_COMMAND, (WPARAM)(ID_DEBUG_SHOW_BG1),(LPARAM)(NULL));
 		}
 		if(HKmatch(BGL2))
 		{
 			if (gbCartLoaded)
 				PostMessage(GUI.hWnd, WM_COMMAND, (WPARAM)(ID_DEBUG_GB_SHOW_WIN),(LPARAM)(NULL));
 			else
-			{
-				Settings.BG_Forced ^= 2;
-				S9xDisplayStateChange (WINPROC_BG2, !(Settings.BG_Forced & 2));
-			}
+				PostMessage(GUI.hWnd, WM_COMMAND, (WPARAM)(ID_DEBUG_SHOW_BG2),(LPARAM)(NULL));
 		}
 		if(HKmatch(BGL3))
-		{
-			Settings.BG_Forced ^= 4;
-			S9xDisplayStateChange (WINPROC_BG3, !(Settings.BG_Forced & 4));
-		}
+			PostMessage(GUI.hWnd, WM_COMMAND, (WPARAM)(ID_DEBUG_SHOW_BG3),(LPARAM)(NULL));
 		if(HKmatch(BGL4))
-		{
-			Settings.BG_Forced ^= 8;
-			S9xDisplayStateChange (WINPROC_BG4, !(Settings.BG_Forced & 8));
-		}
+			PostMessage(GUI.hWnd, WM_COMMAND, (WPARAM)(ID_DEBUG_SHOW_BG4),(LPARAM)(NULL));
 		if(HKmatch(BGL5))
 		{
 			if (gbCartLoaded)
 				PostMessage(GUI.hWnd, WM_COMMAND, (WPARAM)(ID_DEBUG_GB_SHOW_OBJ),(LPARAM)(NULL));
 			else
-			{
-				Settings.BG_Forced ^= 16;
-				S9xDisplayStateChange (WINPROC_SPRITES, !(Settings.BG_Forced & 16));
-			}
+				PostMessage(GUI.hWnd, WM_COMMAND, (WPARAM)(ID_DEBUG_SHOW_SPRITES),(LPARAM)(NULL));
 		}
 		if(HKmatch(ResetGame))
 		{
@@ -1875,6 +1888,7 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 		{
 			auto cmd = S9xGetCommandT("ToggleBackdrop");
 			S9xApplyCommand(cmd, 1, 0);
+			WinRedrawPausedFrame();
             hitHotKey = true;
 		}
 
@@ -2429,8 +2443,65 @@ static void MenuToggleBarcodeInPlace (void)
 	EnumThreadWindows (GetCurrentThreadId (), MenuRedrawProc, 0);
 }
 
+// The S-PPU and GB-PPU layer switches toggle in place too, so several can be flipped
+// in one visit to the menu.
+static HMENU s_sppu_hmenu = NULL, s_gbppu_hmenu = NULL;
+
+static bool MenuLayerToggle (UINT id)
+{
+	return (id >= ID_DEBUG_SHOW_BG1 && id <= ID_DEBUG_SHOW_SPRITES) || id == ID_DEBUG_CLIPWINDOWS ||
+	       (id >= ID_DEBUG_GB_SHOW_BG && id <= ID_DEBUG_GB_SHOW_OBJ);
+}
+
+static void MenuToggleLayerInPlace (UINT id)
+{
+	SendMessage (GUI.hWnd, WM_COMMAND, id, 0);
+	CheckMenuStates ();
+	EnumThreadWindows (GetCurrentThreadId (), MenuRedrawProc, 0);
+}
+
+// A click (or Enter) on a layer switch in either PPU popup: true when it was taken.
+static bool MenuLayerFilter (const MSG *msg)
+{
+	const HMENU menus[2] = { s_sppu_hmenu, s_gbppu_hmenu };
+	for (HMENU m : menus)
+	{
+		if (!m)
+			continue;
+		if (msg->message == WM_LBUTTONDOWN || msg->message == WM_LBUTTONUP)
+		{
+			int idx = MenuItemFromPoint (NULL, m, msg->pt);
+			if (idx < 0) idx = MenuItemFromPoint (GUI.hWnd, m, msg->pt);
+			const UINT id = idx >= 0 ? GetMenuItemID (m, idx) : (UINT) -1;
+			if (MenuLayerToggle (id) &&
+			    !(GetMenuState (m, id, MF_BYCOMMAND) & (MF_DISABLED | MF_GRAYED)))
+			{
+				if (msg->message == WM_LBUTTONUP)
+					MenuToggleLayerInPlace (id);
+				return true;
+			}
+		}
+		else if (msg->message == WM_KEYDOWN && msg->wParam == VK_RETURN)
+		{
+			for (int i = 0, n = GetMenuItemCount (m); i < n; i++)
+			{
+				MENUITEMINFO mii = { sizeof(mii), MIIM_STATE | MIIM_ID };
+				if (GetMenuItemInfo (m, i, TRUE, &mii) && (mii.fState & MFS_HILITE) &&
+				    MenuLayerToggle (mii.wID) && !(mii.fState & MFS_DISABLED))
+				{
+					MenuToggleLayerInPlace (mii.wID);
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
 static LRESULT CALLBACK MenuKeepOpenFilter (int code, WPARAM wParam, LPARAM lParam)
 {
+	if (code == MSGF_MENU && MenuLayerFilter ((const MSG *)lParam))
+		return TRUE;
 	if (code == MSGF_MENU && s_barcodes_hmenu)
 	{
 		MSG *msg = (MSG *)lParam;
@@ -3385,11 +3456,21 @@ LRESULT CALLBACK WinProc(
 				WINPROC_BG1, WINPROC_BG2, WINPROC_BG3, WINPROC_BG4, WINPROC_SPRITES
 			};
 			S9xDisplayStateChange(layerNames[layer], !(Settings.BG_Forced & bit));
+			WinRedrawPausedFrame();
 			break;
 		}
+		case ID_DEBUG_BACKDROP_OFF:
+		case ID_DEBUG_BACKDROP_MAGENTA:
+		case ID_DEBUG_BACKDROP_GREEN:
+		case ID_DEBUG_BACKDROP_CYAN:
+		case ID_DEBUG_BACKDROP_CHECKER:
+			S9xSetBackdropStep(LOWORD(wParam) - ID_DEBUG_BACKDROP_OFF);
+			WinRedrawPausedFrame();
+			break;
 		case ID_DEBUG_CLIPWINDOWS:
 			Settings.DisableGraphicWindows = !Settings.DisableGraphicWindows;
 			S9xDisplayStateChange(WINPROC_CLIPWIN, !Settings.DisableGraphicWindows);
+			WinRedrawPausedFrame();
 			break;
 		case ID_DEBUG_GB_SHOW_BG:
 		case ID_DEBUG_GB_SHOW_WIN:
@@ -3400,6 +3481,7 @@ LRESULT CALLBACK WinProc(
 			CheckMenuItem(GetMenu(GUI.hWnd), LOWORD(wParam), on ? MF_CHECKED : MF_UNCHECKED);
 			static const char *gbLayerNames[] = { WINPROC_GB_BG, WINPROC_GB_WINDOW, WINPROC_GB_SPRITES };
 			S9xDisplayStateChange(gbLayerNames[gbLayer], on);
+			WinRedrawPausedFrame();
 			break;
 		}
 		case ID_CHEAT_ENTER:
@@ -4068,6 +4150,8 @@ LRESULT CALLBACK WinProc(
 			s_menu_filter_hook = SetWindowsHookEx (WH_MSGFILTER, MenuKeepOpenFilter,
 			                                       NULL, GetCurrentThreadId ());
 		s_barcodes_hmenu = MenuPopupWith (GUI.hMenu, ID_INPUT_BARCODE_CONNECT);
+		s_sppu_hmenu  = MenuPopupWith (GUI.hMenu, ID_DEBUG_SHOW_BG1);
+		s_gbppu_hmenu = MenuPopupWith (GUI.hMenu, ID_DEBUG_GB_SHOW_BG);
 		S9xSetPause (PAUSE_MENU);
 		CheckMenuStates ();
 		HookDipMenu(Settings.NSS);
@@ -6594,6 +6678,22 @@ static void HookDipMenu (bool on)
 	}
 }
 
+// Every copy of the Backdrop radio group under `menu`: `on` checked, the rest not.
+static void MenuCheckBackdrop (HMENU menu, UINT on)
+{
+	for (int i = 0, n = GetMenuItemCount (menu); i < n; i++)
+	{
+		if (HMENU sub = GetSubMenu (menu, i))
+		{
+			MenuCheckBackdrop (sub, on);
+			continue;
+		}
+		const UINT id = GetMenuItemID (menu, i);
+		if (id >= ID_DEBUG_BACKDROP_OFF && id <= ID_DEBUG_BACKDROP_CHECKER)
+			CheckMenuItem (menu, i, MF_BYPOSITION | (id == on ? MF_CHECKED : MF_UNCHECKED));
+	}
+}
+
 static void CheckMenuStates ()
 {
     MENUITEMINFO mii;
@@ -6788,6 +6888,9 @@ static void CheckMenuStates ()
 
 	mii.fState = (Settings.DisableGraphicWindows) ? MFS_UNCHECKED : MFS_CHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_DEBUG_CLIPWINDOWS, FALSE, &mii);
+
+	// Backdrop: a radio per step, in both S-PPU and GB-PPU (same IDs, so by position).
+	MenuCheckBackdrop(GUI.hMenu, ID_DEBUG_BACKDROP_OFF + S9xGetBackdropStep());
 
 	// The GB layer hotkeys can toggle while GB-PPU is off the menu.
 	for (int layer = 0; layer < 3; layer++)

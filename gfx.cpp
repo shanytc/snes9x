@@ -1388,6 +1388,36 @@ void S9xEndScreenRefresh (void)
 // The brightness and backdrop a line was rendered with, for a compositor that
 // runs after the frame: by then INIDISP may already be force-blanked for
 // VBlank and PPU.Brightness reads 0 (the SGB BIOS does exactly that).
+int S9xGetBackdropStep (void)
+{
+	if (Settings.ForcedBackdropChecker)
+		return 4;
+	switch (Settings.ForcedBackdrop)
+	{
+		case 0xf81f:	return 1;
+		case 0x07e0:	return 2;
+		case 0x07ff:	return 3;
+		default:		return 0;
+	}
+}
+
+// The checker keeps a colour in ForcedBackdrop: under the SGB BIOS it marks the GB pane's colour 0.
+void S9xSetBackdropStep (int step)
+{
+	static const uint16	colours[S9X_BACKDROP_STEPS] = { 0, 0xf81f, 0x07e0, 0x07ff, 0xf81f };
+	if (step < 0 || step >= S9X_BACKDROP_STEPS)
+		step = 0;
+	Settings.ForcedBackdrop = colours[step];
+	Settings.ForcedBackdropChecker = step == 4;
+
+	char	buf[64];
+	if (step == 4)
+		snprintf(buf, sizeof(buf), "Setting backdrop to checkerboard");
+	else
+		snprintf(buf, sizeof(buf), "Setting backdrop to 0x%04x", Settings.ForcedBackdrop);
+	S9xSetInfoString(buf);
+}
+
 bool S9xScreenHasTransparency (void)
 {
 	if (!Settings.ForcedBackdropChecker || !GFX.Screen)

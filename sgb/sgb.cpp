@@ -333,6 +333,13 @@ struct Emulator::Impl
 	uint8_t     bios_mask_mode  = 0;   // last non-cancel mode covered with
 	bool        sgbc_dmg_blank  = false;  // the Color compositor painted a DMG_BLANK pane
 
+	// Toggle Backdrop under the BIOS: the last GB frames (pixels as sent to the
+	// SNES, and their layers), newest at backdrop_head, to find the one the pane shows.
+	static constexpr int kBackdropFrames = 4;
+	uint8_t     backdrop_fb[kBackdropFrames][GB_SCREEN_WIDTH * GB_SCREEN_HEIGHT] = {};
+	uint8_t     backdrop_layer[kBackdropFrames][GB_SCREEN_WIDTH * GB_SCREEN_HEIGHT] = {};
+	int         backdrop_head = 0, backdrop_count = 0;
+
 	// The cart has finished its power-on SGB setup: it sent the MASK_EN
 	// cancel that says its border and palettes are in place. Protocol, not
 	// wall clock — the frontend checkpoints on this rather than guessing
@@ -2492,6 +2499,18 @@ void Emulator::OnPpuVBlank()
 	impl_->icd2.frame_6001_count = 0;
 	++g_gb_vblank_count;
 
+	if (Settings.ForcedBackdrop && Settings.SGB_BIOSModeActive)
+	{
+		impl_->backdrop_head = (impl_->backdrop_head + 1) % Impl::kBackdropFrames;
+		std::memcpy(impl_->backdrop_fb[impl_->backdrop_head], impl_->ppu.framebuffer,
+		            sizeof impl_->backdrop_fb[0]);
+		std::memcpy(impl_->backdrop_layer[impl_->backdrop_head], impl_->ppu.layer,
+		            sizeof impl_->backdrop_layer[0]);
+		if (impl_->backdrop_count < Impl::kBackdropFrames) ++impl_->backdrop_count;
+	}
+	else
+		impl_->backdrop_count = 0;
+
 	impl_->sgbc_trn.OnVBlank();
 	impl_->sgbc_lcd.OnVBlank();
 
@@ -2736,6 +2755,26 @@ static inline uint16_t BgrToHost(uint16_t bgr)
 	return static_cast<uint16_t>(BUILD_PIXEL(r, g, b));
 }
 
+// The Toggle Backdrop hotkey, as on the SNES side: a pixel of a BG or window layer the user
+// hid shows Settings.ForcedBackdrop (a host pixel) instead of colour 0.
+static inline bool HiddenLayer(const Ppu &ppu, uint8_t layer)
+{
+	const uint8_t l = layer & GB_PIXEL_LAYER;
+	return (l == GB_PIXEL_BG && !ppu.show_bg) || (l == GB_PIXEL_WINDOW && !ppu.show_window);
+}
+
+static inline bool ForcedBackdropAt(const Ppu &ppu, uint32_t i)
+{
+	return Settings.ForcedBackdrop && HiddenLayer(ppu, ppu.layer[i]);
+}
+
+static inline uint16_t ForcedBackdropBgr()
+{
+	uint16_t r, g, b;
+	DECOMPOSE_PIXEL(Settings.ForcedBackdrop, r, g, b);
+	return static_cast<uint16_t>(r | (g << 5) | (b << 10));
+}
+
 static inline uint16_t LerpPixel(uint16_t a, uint16_t b, uint16_t t)
 {
 	const uint16_t inv = static_cast<uint16_t>(256 - t);
@@ -2779,6 +2818,13 @@ void Emulator::BlitScreen(uint16_t *dest, uint32_t pitch_pixels)
 		uint16_t *const dst_row  = staging + dst_y * SGB_BORDER_W + origin_x;
 		for (uint32_t px = 0; px < GB_SCREEN_WIDTH; ++px)
 		{
+			if (impl_->sgb_state.mask_mode != SGB_MASK_BLACK &&
+			    impl_->sgb_state.mask_mode != SGB_MASK_BLANK &&
+			    ForcedBackdropAt(impl_->ppu, py * GB_SCREEN_WIDTH + px))
+			{
+				dst_row[px] = ForcedBackdropBgr();
+				continue;
+			}
 			if (impl_->ppu.cgb)
 			{
 				dst_row[px] = GbShowColor(
@@ -2841,6 +2887,13 @@ void Emulator::BlitScreenGB(uint16_t *dest, uint32_t pitch_pixels)
 		uint16_t *const dst_row = dest + py * pitch_pixels;
 		for (uint32_t px = 0; px < GB_SCREEN_WIDTH; ++px)
 		{
+			if (impl_->sgb_state.mask_mode != SGB_MASK_BLACK &&
+			    impl_->sgb_state.mask_mode != SGB_MASK_BLANK &&
+			    ForcedBackdropAt(impl_->ppu, py * GB_SCREEN_WIDTH + px))
+			{
+				dst_row[px] = Settings.ForcedBackdrop;
+				continue;
+			}
 			uint16_t color;
 			if (impl_->ppu.cgb)
 			{
@@ -2916,6 +2969,51 @@ static inline uint16_t BgrToHostBright(uint16_t bgr, const uint8 *xb)
 	uint8 b = xb[(bgr >> 10) & 0x1F];
 	S9xApplyColorAdjustments(r, g, b, 0x1F);
 	return static_cast<uint16_t>(BUILD_PIXEL(r, g, b));
+}
+
+// Under the BIOS a GB colour-0 pixel is the SNES backdrop, so the SNES side's forced
+// backdrop lands on every colour-0 pixel of the pane, the window's and the sprites' too.
+// Give visible pixels the real backdrop back and keep the forced colour on hidden layers.
+// The pane trails the core by a frame or so, so each row takes its layers from the kept
+// GB frame whose colour-0 pixels match the row's forced ones.
+void Emulator::OverlayForcedBackdrop(uint16_t *dest, uint32_t pitch_pixels)
+{
+	if (!impl_->has_rom || !dest || !Settings.ForcedBackdrop) return;
+	if (!IsGBReleased() || !impl_->boot_handoff_captured) return;   // still the BIOS's splash
+	const uint32_t ORIGIN_X = 48, ORIGIN_Y = 39;
+	const int width = (IPPU.RenderedScreenWidth > 0) ? IPPU.RenderedScreenWidth : SNES_WIDTH;
+	if (width > SNES_WIDTH ||
+	    (int) PPU.ScreenHeight < (int) (ORIGIN_Y + GB_SCREEN_HEIGHT)) return;
+
+	for (uint32_t y = 0; y < GB_SCREEN_HEIGHT; ++y)
+	{
+		uint8  b;
+		uint16 bd;
+		S9xGetLineRenderState((int) (ORIGIN_Y + y), b, bd);
+		const uint16_t back = BgrToHostBright(bd, mul_brightness[b]);
+		uint16_t *dst = dest + (ORIGIN_Y + y) * pitch_pixels + ORIGIN_X;
+		const uint32_t row = y * GB_SCREEN_WIDTH;
+
+		const uint8_t *lay = impl_->ppu.layer + row;   // no frames kept yet: the live one
+		int best = GB_SCREEN_WIDTH + 1;
+		for (int k = 0; k < impl_->backdrop_count && best > 0; ++k)
+		{
+			const int f = (impl_->backdrop_head - k + Impl::kBackdropFrames) % Impl::kBackdropFrames;
+			const uint8_t *fb = impl_->backdrop_fb[f] + row;
+			int miss = 0;
+			for (uint32_t x = 0; x < GB_SCREEN_WIDTH; ++x)
+				miss += (dst[x] == Settings.ForcedBackdrop) != (fb[x] == 0);
+			if (miss < best) { best = miss; lay = impl_->backdrop_layer[f] + row; }
+		}
+
+		for (uint32_t x = 0; x < GB_SCREEN_WIDTH; ++x)
+		{
+			if (HiddenLayer(impl_->ppu, lay[x]))
+				dst[x] = Settings.ForcedBackdrop;
+			else if (dst[x] == Settings.ForcedBackdrop)
+				dst[x] = back;
+		}
+	}
 }
 
 void Emulator::OverlayCgbScreen(uint16_t *dest, uint32_t pitch_pixels)
@@ -4178,6 +4276,11 @@ void S9xSGBOverlayCgbScreen(uint16_t *dest, uint32_t pitch_pixels)
 void S9xSGBOverlayBiosMask(uint16_t *dest, uint32_t pitch_pixels)
 {
 	SGB::Instance().OverlayBiosMask(dest, pitch_pixels);
+}
+
+void S9xSGBOverlayForcedBackdrop(uint16_t *dest, uint32_t pitch_pixels)
+{
+	SGB::Instance().OverlayForcedBackdrop(dest, pitch_pixels);
 }
 
 bool S9xSGBGetCartFlags(unsigned char *cgb_flag, unsigned char *sgb_flag)

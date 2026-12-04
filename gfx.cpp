@@ -1006,9 +1006,11 @@ static void S9xBlendGameBoyFrames (void)
 	// displayed frame, so pairing/skip-holding stutters. Present raw frames and
 	// resume the saved mode (we only gate here, never change GBFrameBlend) once
 	// fast-forward is released.
+	// Nor under Toggle Backdrop: it is for looking at single layers, and the blend
+	// smears every moving sprite across the forced colour.
 	if (!Settings.GBFrameBlend ||
 	    !(Settings.SuperGameBoy || Settings.SGB_BIOSModeActive) ||
-	    Settings.TurboMode)
+	    Settings.TurboMode || Settings.ForcedBackdrop)
 	{
 		primed = false;
 		return;
@@ -1250,6 +1252,9 @@ void S9xEndScreenRefresh (void)
 		if (Settings.SGB_BIOSModeActive)
 		{
 			S9xSGBOverlayBiosBorder(GFX.Screen, GFX.RealPPL);
+			// Toggle Backdrop on hidden GB layers only; before the CGB pass,
+			// which repaints the backdrop pixels this hands back.
+			S9xSGBOverlayForcedBackdrop(GFX.Screen, GFX.RealPPL);
 			// SGB+GBC hack: real CGB colour inside the BIOS's default frame.
 			S9xSGBOverlayCgbScreen(GFX.Screen, GFX.RealPPL);
 			// MASK_EN pane cover — the BIOS's own freeze doesn't

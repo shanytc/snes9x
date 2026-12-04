@@ -298,6 +298,7 @@ public:
 	// BIOS-mode MASK_EN honored on the composed frame — see the .cpp note
 	// on why the BIOS's own freeze does not engage under our slaving.
 	void OverlayBiosMask(uint16_t *dest, uint32_t pitch_pixels);
+	void OverlayForcedBackdrop(uint16_t *dest, uint32_t pitch_pixels);
 
 	// Super Game Boy Color: fill the pane the patched BIOS keyed with the GB
 	// core's CGB output, so the game keeps its SGB border and gains real color.
@@ -567,6 +568,8 @@ void S9xSGBOverlayCgbScreen(uint16_t *dest, uint32_t pitch_pixels);
 
 // BIOS-mode MASK_EN pane cover — see Emulator::OverlayBiosMask.
 void S9xSGBOverlayBiosMask(uint16_t *dest, uint32_t pitch_pixels);
+// SGB BIOS mode, Toggle Backdrop: the forced colour on hidden GB layers only.
+void S9xSGBOverlayForcedBackdrop(uint16_t *dest, uint32_t pitch_pixels);
 
 // Audio bridge — match snes9x's S9xGetSampleCount / S9xMixSamples
 // contract. `count_int16s` is the number of int16 samples (stereo frame

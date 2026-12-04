@@ -2481,7 +2481,12 @@ void S9xApplyCommand (s9xcommand_t cmd, int16 data1, int16 data2)
 						break;
 
 					case ToggleBackdrop:
-						switch (Settings.ForcedBackdrop)
+						if (Settings.ForcedBackdropChecker)
+						{
+							Settings.ForcedBackdropChecker = FALSE;
+							Settings.ForcedBackdrop = 0;
+						}
+						else switch (Settings.ForcedBackdrop)
 						{
 						case 0:
 							Settings.ForcedBackdrop = 0xf81f;
@@ -2493,10 +2498,21 @@ void S9xApplyCommand (s9xcommand_t cmd, int16 data1, int16 data2)
 							Settings.ForcedBackdrop = 0x07ff;
 							break;
 						default:
-							Settings.ForcedBackdrop = 0;
+							// Game Boy: then a checkerboard that scrolls with each hidden layer.
+							// The SNES side keeps a forced colour to mark the GB pane's colour 0.
+							if (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive)
+							{
+								Settings.ForcedBackdropChecker = TRUE;
+								Settings.ForcedBackdrop = 0xf81f;
+							}
+							else
+								Settings.ForcedBackdrop = 0;
 							break;
 						}
-						sprintf(buf, "Setting backdrop to 0x%04x", Settings.ForcedBackdrop);
+						if (Settings.ForcedBackdropChecker)
+							sprintf(buf, "Setting backdrop to checkerboard");
+						else
+							sprintf(buf, "Setting backdrop to 0x%04x", Settings.ForcedBackdrop);
 						S9xSetInfoString(buf);
 						break;
 

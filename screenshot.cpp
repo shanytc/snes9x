@@ -15,6 +15,7 @@
 #include "snes9x.h"
 #include "memmap.h"
 #include "screenshot.h"
+#include "sgb/sgb.h"   // Toggle Backdrop's checker squares: written transparent
 
 
 bool8 (*S9xScreenshotTarget) (int width, int height) = NULL;
@@ -103,11 +104,13 @@ bool8 S9xWriteScreenshot (const char *fname, int width, int height)
 
 	png_init_io(png_ptr, fp);
 
-	png_set_IHDR(png_ptr, info_ptr, imgwidth, imgheight, 8, PNG_COLOR_TYPE_RGB, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+	const bool alpha = S9xSGBScreenHasTransparency();
+	png_set_IHDR(png_ptr, info_ptr, imgwidth, imgheight, 8, alpha ? PNG_COLOR_TYPE_RGB_ALPHA : PNG_COLOR_TYPE_RGB, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
 
 	sig_bit.red   = 5;
 	sig_bit.green = 5;
 	sig_bit.blue  = 5;
+	sig_bit.alpha = 8;
 	png_set_sBIT(png_ptr, info_ptr, &sig_bit);
 
 	png_write_info(png_ptr, info_ptr);
@@ -130,16 +133,19 @@ bool8 S9xWriteScreenshot (const char *fname, int width, int height)
 			uint32	r, g, b;
 
 			DECOMPOSE_PIXEL(screen[x], r, g, b);
+			const png_byte a = (alpha && S9xSGBScreenTransparentAt(x, y)) ? 0 : 255;
 
 			*(rowpix++) = r;
 			*(rowpix++) = g;
 			*(rowpix++) = b;
+			if (alpha) *(rowpix++) = a;
 
 			if (imgwidth != width)
 			{
 				*(rowpix++) = r;
 				*(rowpix++) = g;
 				*(rowpix++) = b;
+				if (alpha) *(rowpix++) = a;
 			}
 		}
 

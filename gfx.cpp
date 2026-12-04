@@ -327,6 +327,7 @@ bool8 S9xGraphicsInit (void)
 	IPPU.OBJChanged = TRUE;
 	Settings.BG_Forced = 0;
 	Settings.ForcedBackdrop = 0;
+	Settings.ForcedBackdropChecker = FALSE;
 	S9xFixColourBrightness();
 	S9xBuildDirectColourMaps();
 

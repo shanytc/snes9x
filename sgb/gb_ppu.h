@@ -44,7 +44,7 @@ struct PixelMachine
 {
 	uint8_t  bgf_color[8] = {0};   // BG FIFO — 2-bit colors
 	uint8_t  bgf_attr[8]  = {0};   // CGB map attribute byte
-	uint8_t  bgf_layer[8] = {0};   // 0 = background, 1 = window
+	uint8_t  bgf_layer[8] = {0};   // bit 0: window; bit 1: odd checker square (map col ^ row)
 	uint8_t  bgf_head  = 0;
 	uint8_t  bgf_count = 0;
 	bool     bgf_insert = false;   // one blank pixel pops first (WX re-match glitch)

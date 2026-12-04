@@ -1082,6 +1082,7 @@ void BgPushAttempt(Ppu &p, PixelMachine &m)
 		}
 	}
 	const bool flip = p.cgb && (m.fetch_attr & 0x20);
+	const uint8_t square = static_cast<uint8_t>(((m.fetch_map_addr ^ (m.fetch_map_addr >> 5)) & 1) << 1);
 	for (int i = 0; i < 8; ++i)
 	{
 		const int bit = flip ? i : (7 - i);
@@ -1090,7 +1091,7 @@ void BgPushAttempt(Ppu &p, PixelMachine &m)
 		const int slot = (m.bgf_head + m.bgf_count) & 7;
 		m.bgf_color[slot] = c;
 		m.bgf_attr[slot]  = m.fetch_attr;
-		m.bgf_layer[slot] = m.fetch_is_window ? 1 : 0;
+		m.bgf_layer[slot] = static_cast<uint8_t>((m.fetch_is_window ? 1 : 0) | square);
 		++m.bgf_count;
 	}
 	m.fetch_stage = 0;
@@ -1409,8 +1410,10 @@ bool ObjHandleMatches(Ppu &p, PixelMachine &m, Memory &mem)
 
 // Emit the popped BG pixel (+ the popped OBJ FIFO pixel) to the framebuffer.
 void EmitPixel(Ppu &p, PixelMachine &m, uint8_t bg_color, uint8_t bg_attr, bool is_window,
-               uint8_t obj_c, uint8_t obj_flags)
+               uint8_t obj_c, uint8_t obj_flags, bool odd_square)
 {
+	const uint8_t bg_lay = static_cast<uint8_t>((is_window ? GB_PIXEL_WINDOW : GB_PIXEL_BG) |
+	                                            (odd_square ? GB_PIXEL_CHECKER : 0));
 	if (!m.emits) return;   // the timing skeleton produces no pixels
 	const int x = m.lcd_x;
 	if (x < 0 || x >= GB_SCREEN_WIDTH || p.ly >= GB_SCREEN_HEIGHT) return;
@@ -1435,7 +1438,7 @@ void EmitPixel(Ppu &p, PixelMachine &m, uint8_t bg_color, uint8_t bg_attr, bool 
 		if (!p.present_hold)
 		{
 			line[x] = ApplyPalette(p.bgp, disp_bg);
-			lay[x]  = is_window ? GB_PIXEL_WINDOW : GB_PIXEL_BG;
+			lay[x]  = bg_lay;
 		}
 		if (p.show_obj && (mux & 0x02) && obj_c != 0 &&
 		    (!(obj_flags & 0x80) || disp_bg == 0))
@@ -1461,7 +1464,7 @@ void EmitPixel(Ppu &p, PixelMachine &m, uint8_t bg_color, uint8_t bg_attr, bool 
 		if (!p.present_hold)
 		{
 			line[x]  = bg_color;
-			lay[x]   = is_window ? GB_PIXEL_WINDOW : GB_PIXEL_BG;
+			lay[x]   = bg_lay;
 			cline[x] = bg_hidden ? CgbBgColor(p, p.bgp, 0, 0)
 			                     : CgbBgColor(p, p.bgp, bg_attr & 0x07, bg_color);
 		}
@@ -1610,7 +1613,7 @@ void RenderDot(Ppu &p, PixelMachine &m, Memory &mem)
 		return;
 
 	uint8_t c, at;
-	bool win;
+	bool win, odd = false;
 	if (m.bgf_insert)
 	{
 		m.bgf_insert = false;
@@ -1620,7 +1623,8 @@ void RenderDot(Ppu &p, PixelMachine &m, Memory &mem)
 	{
 		c   = m.bgf_color[m.bgf_head];
 		at  = m.bgf_attr[m.bgf_head];
-		win = m.bgf_layer[m.bgf_head] != 0;
+		win = (m.bgf_layer[m.bgf_head] & 1) != 0;
+		odd = (m.bgf_layer[m.bgf_head] & 2) != 0;
 		m.bgf_head = static_cast<uint8_t>((m.bgf_head + 1) & 7);
 		--m.bgf_count;
 	}
@@ -1670,7 +1674,7 @@ void RenderDot(Ppu &p, PixelMachine &m, Memory &mem)
 		return;
 	}
 
-	EmitPixel(p, m, c, at, win, obj_c, obj_fl);
+	EmitPixel(p, m, c, at, win, obj_c, obj_fl, odd);
 	++m.pos;
 	++m.lcd_x;
 	p.draw_x = m.lcd_x;

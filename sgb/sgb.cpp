@@ -339,6 +339,11 @@ struct Emulator::Impl
 	uint8_t     backdrop_fb[kBackdropFrames][GB_SCREEN_WIDTH * GB_SCREEN_HEIGHT] = {};
 	uint8_t     backdrop_layer[kBackdropFrames][GB_SCREEN_WIDTH * GB_SCREEN_HEIGHT] = {};
 	int         backdrop_head = 0, backdrop_count = 0;
+	// The checker squares in the last frame drawn, for screenshots: GB-pane pixels at
+	// shot_x/shot_y in GFX.Screen.
+	uint8_t     shot_checker[GB_SCREEN_WIDTH * GB_SCREEN_HEIGHT] = {};
+	int         shot_x = 0, shot_y = 0;
+	bool        shot_valid = false;
 
 	// The cart has finished its power-on SGB setup: it sent the MASK_EN
 	// cancel that says its border and palettes are in place. Protocol, not
@@ -2768,10 +2773,24 @@ static inline bool ForcedBackdropAt(const Ppu &ppu, uint32_t i)
 	return Settings.ForcedBackdrop && HiddenLayer(ppu, ppu.layer[i]);
 }
 
-static inline uint16_t ForcedBackdropBgr()
+// What a hidden pixel shows, as a host pixel: the forced colour, or under the checker
+// step its square - 8x8, from the map tile, so it scrolls with the layer.
+static inline uint16_t BackdropHost(uint8_t layer)
+{
+	if (!Settings.ForcedBackdropChecker) return Settings.ForcedBackdrop;
+	return static_cast<uint16_t>((layer & GB_PIXEL_CHECKER) ? BUILD_PIXEL(24, 24, 24)
+	                                                         : BUILD_PIXEL(31, 31, 31));
+}
+
+static inline bool IsCheckerPixel(uint16_t pix)
+{
+	return pix == BUILD_PIXEL(24, 24, 24) || pix == BUILD_PIXEL(31, 31, 31);
+}
+
+static inline uint16_t BackdropBgr(uint8_t layer)
 {
 	uint16_t r, g, b;
-	DECOMPOSE_PIXEL(Settings.ForcedBackdrop, r, g, b);
+	DECOMPOSE_PIXEL(BackdropHost(layer), r, g, b);
 	return static_cast<uint16_t>(r | (g << 5) | (b << 10));
 }
 
@@ -2822,7 +2841,7 @@ void Emulator::BlitScreen(uint16_t *dest, uint32_t pitch_pixels)
 			    impl_->sgb_state.mask_mode != SGB_MASK_BLANK &&
 			    ForcedBackdropAt(impl_->ppu, py * GB_SCREEN_WIDTH + px))
 			{
-				dst_row[px] = ForcedBackdropBgr();
+				dst_row[px] = BackdropBgr(impl_->ppu.layer[py * GB_SCREEN_WIDTH + px]);
 				continue;
 			}
 			if (impl_->ppu.cgb)
@@ -2881,6 +2900,12 @@ void Emulator::BlitScreenGB(uint16_t *dest, uint32_t pitch_pixels)
 	}
 
 	const bool dmg_palette = DmgPaletteActive(impl_->sgb_state, impl_->ppu);
+	impl_->shot_valid = false;
+	if (Settings.ForcedBackdropChecker)
+	{
+		std::memset(impl_->shot_checker, 0, sizeof impl_->shot_checker);
+		impl_->shot_x = impl_->shot_y = 0;
+	}
 
 	for (uint32_t py = 0; py < GB_SCREEN_HEIGHT; ++py)
 	{
@@ -2891,7 +2916,9 @@ void Emulator::BlitScreenGB(uint16_t *dest, uint32_t pitch_pixels)
 			    impl_->sgb_state.mask_mode != SGB_MASK_BLANK &&
 			    ForcedBackdropAt(impl_->ppu, py * GB_SCREEN_WIDTH + px))
 			{
-				dst_row[px] = Settings.ForcedBackdrop;
+				dst_row[px] = BackdropHost(impl_->ppu.layer[py * GB_SCREEN_WIDTH + px]);
+				if (Settings.ForcedBackdropChecker)
+					impl_->shot_checker[py * GB_SCREEN_WIDTH + px] = impl_->shot_valid = true;
 				continue;
 			}
 			uint16_t color;
@@ -2974,16 +3001,47 @@ static inline uint16_t BgrToHostBright(uint16_t bgr, const uint8 *xb)
 // Under the BIOS a GB colour-0 pixel is the SNES backdrop, so the SNES side's forced
 // backdrop lands on every colour-0 pixel of the pane, the window's and the sprites' too.
 // Give visible pixels the real backdrop back and keep the forced colour on hidden layers.
-// The pane trails the core by a frame or so, so each row takes its layers from the kept
-// GB frame whose colour-0 pixels match the row's forced ones.
+// The pane trails the core by a frame or so, so it takes its layers from the kept GB frame
+// whose colour-0 pixels match the pane's forced ones; a row that frame doesn't fit (a
+// transfer caught mid-pane) takes its own best match.
 void Emulator::OverlayForcedBackdrop(uint16_t *dest, uint32_t pitch_pixels)
 {
+	impl_->shot_valid = false;
 	if (!impl_->has_rom || !dest || !Settings.ForcedBackdrop) return;
 	if (!IsGBReleased() || !impl_->boot_handoff_captured) return;   // still the BIOS's splash
 	const uint32_t ORIGIN_X = 48, ORIGIN_Y = 39;
 	const int width = (IPPU.RenderedScreenWidth > 0) ? IPPU.RenderedScreenWidth : SNES_WIDTH;
 	if (width > SNES_WIDTH ||
 	    (int) PPU.ScreenHeight < (int) (ORIGIN_Y + GB_SCREEN_HEIGHT)) return;
+
+	if (Settings.ForcedBackdropChecker)
+	{
+		std::memset(impl_->shot_checker, 0, sizeof impl_->shot_checker);
+		impl_->shot_x = ORIGIN_X;
+		impl_->shot_y = ORIGIN_Y;
+	}
+
+	// Mismatches per kept frame (k = 0 newest) and pane row.
+	const int kept = impl_->backdrop_count;
+	int frame_of[Impl::kBackdropFrames];
+	uint16_t miss[Impl::kBackdropFrames][GB_SCREEN_HEIGHT];
+	int whole = 0, whole_miss = -1;
+	for (int k = 0; k < kept; ++k)
+	{
+		frame_of[k] = (impl_->backdrop_head - k + Impl::kBackdropFrames) % Impl::kBackdropFrames;
+		int total = 0;
+		for (uint32_t y = 0; y < GB_SCREEN_HEIGHT; ++y)
+		{
+			const uint16_t *dst = dest + (ORIGIN_Y + y) * pitch_pixels + ORIGIN_X;
+			const uint8_t  *fb  = impl_->backdrop_fb[frame_of[k]] + y * GB_SCREEN_WIDTH;
+			int m = 0;
+			for (uint32_t x = 0; x < GB_SCREEN_WIDTH; ++x)
+				m += (dst[x] == Settings.ForcedBackdrop) != (fb[x] == 0);
+			miss[k][y] = static_cast<uint16_t>(m);
+			total += m;
+		}
+		if (whole_miss < 0 || total < whole_miss) { whole = k; whole_miss = total; }
+	}
 
 	for (uint32_t y = 0; y < GB_SCREEN_HEIGHT; ++y)
 	{
@@ -2995,25 +3053,43 @@ void Emulator::OverlayForcedBackdrop(uint16_t *dest, uint32_t pitch_pixels)
 		const uint32_t row = y * GB_SCREEN_WIDTH;
 
 		const uint8_t *lay = impl_->ppu.layer + row;   // no frames kept yet: the live one
-		int best = GB_SCREEN_WIDTH + 1;
-		for (int k = 0; k < impl_->backdrop_count && best > 0; ++k)
+		if (kept)
 		{
-			const int f = (impl_->backdrop_head - k + Impl::kBackdropFrames) % Impl::kBackdropFrames;
-			const uint8_t *fb = impl_->backdrop_fb[f] + row;
-			int miss = 0;
-			for (uint32_t x = 0; x < GB_SCREEN_WIDTH; ++x)
-				miss += (dst[x] == Settings.ForcedBackdrop) != (fb[x] == 0);
-			if (miss < best) { best = miss; lay = impl_->backdrop_layer[f] + row; }
+			int k = whole;
+			if (miss[k][y])
+				for (int j = 0; j < kept; ++j)
+					if (miss[j][y] < miss[k][y]) k = j;
+			lay = impl_->backdrop_layer[frame_of[k]] + row;
 		}
 
 		for (uint32_t x = 0; x < GB_SCREEN_WIDTH; ++x)
 		{
 			if (HiddenLayer(impl_->ppu, lay[x]))
-				dst[x] = Settings.ForcedBackdrop;
+			{
+				dst[x] = BackdropHost(lay[x]);
+				if (Settings.ForcedBackdropChecker)
+					impl_->shot_checker[row + x] = impl_->shot_valid = true;
+			}
 			else if (dst[x] == Settings.ForcedBackdrop)
 				dst[x] = back;
 		}
 	}
+}
+
+// Still a checker colour: the SGB mask, boot logo or OSD may have drawn over it since.
+bool Emulator::ShotTransparentAt(int x, int y) const
+{
+	if (!ShotHasTransparency() || !GFX.Screen) return false;
+	const int gx = x - impl_->shot_x, gy = y - impl_->shot_y;
+	if (gx < 0 || gy < 0 || gx >= GB_SCREEN_WIDTH || gy >= GB_SCREEN_HEIGHT) return false;
+	return impl_->shot_checker[gy * GB_SCREEN_WIDTH + gx] &&
+	       IsCheckerPixel(GFX.Screen[y * GFX.RealPPL + x]);
+}
+
+bool Emulator::ShotHasTransparency() const
+{
+	return impl_ && impl_->has_rom && impl_->shot_valid && Settings.ForcedBackdropChecker &&
+	       (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive);
 }
 
 void Emulator::OverlayCgbScreen(uint16_t *dest, uint32_t pitch_pixels)
@@ -4255,6 +4331,8 @@ void S9xSGBOnPpuVBlank(void) { SGB::ActiveEmulator().OnPpuVBlank(); }
 uint32_t S9xSGBGetGBFrameCount(void) { return SGB::g_gb_vblank_count; }
 uint32_t S9xSGBGetPacketCount(void) { return SGB::Instance().GetPacketCount(); }
 const uint8_t *S9xSGBGetGBLayerMask(void) { return SGB::Instance().GBLayerMask(); }
+bool S9xSGBScreenTransparentAt(int x, int y) { return SGB::Instance().ShotTransparentAt(x, y); }
+bool S9xSGBScreenHasTransparency(void) { return SGB::Instance().ShotHasTransparency(); }
 void S9xSGBApplyAutoBlend(void) { SGB::Instance().ApplyAutoBlend(); }
 bool S9xSGBIsCgb(void) { return SGB::Instance().IsCgb(); }
 bool S9xSGBIsCgbRender(void) { return SGB::Instance().IsCgbRender(); }

@@ -319,6 +319,8 @@ public:
 	// True once the BIOS has released the GB CPU (bit 7 of $6003). Used
 	// by cpuexec to gate per-frame GB core stepping.
 	bool    IsGBReleased() const;
+	bool    ShotTransparentAt(int x, int y) const;
+	bool    ShotHasTransparency() const;
 
 	// True while synth handshake packets are still pending drain.
 	bool    IsHandshakePending() const;
@@ -457,12 +459,19 @@ enum GBPixelLayer
 	// palettes once the shade is in the frame buffer, so mask a layer
 	// value with GB_PIXEL_LAYER before comparing it.
 	GB_PIXEL_OBJ_PAL1 = 4,
+	// On a BG/window pixel: its map tile is an odd square of a checkerboard
+	// ((column ^ row) & 1), for Toggle Backdrop's checker on hidden layers.
+	GB_PIXEL_CHECKER  = 8,
 	GB_PIXEL_LAYER    = 3
 };
 
 // Per-pixel source-layer map for the current GB frame (160x144), values per
 // GBPixelLayer. nullptr when no ROM is loaded. See Emulator::GBLayerMask.
 const uint8_t *S9xSGBGetGBLayerMask(void);
+// Toggle Backdrop's checker in the last frame drawn: whether GFX.Screen's pixel at (x, y)
+// is a checker square (a hidden GB layer), so a screenshot can make it transparent.
+bool S9xSGBScreenTransparentAt(int x, int y);
+bool S9xSGBScreenHasTransparency(void);
 // Re-apply the per-title auto frame-blend selection (see Emulator::ApplyAutoBlend);
 // used by the UI when the Auto toggle changes mid-session.
 void S9xSGBApplyAutoBlend(void);

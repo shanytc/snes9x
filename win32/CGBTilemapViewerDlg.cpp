@@ -11,6 +11,7 @@
 #include "CLayerStackList.h"
 #include "debug_viewer_common.h"
 #include "debug_viewer_export.h"
+#include "debug_viewer_marquee.h"
 #include "gb_viewer_common.h"
 #include "wsnes9x.h"
 #include "wlocale.h"
@@ -272,21 +273,28 @@ void ExportToPng(HWND hDlg) {
         MessageBox(hDlg, _T("Failed to save PNG"), _T("Export"), MB_OK | MB_ICONERROR);
 }
 
-// The picture Export to PNG writes, to the clipboard.
-void CopyGBTilemapToClipboard(HWND hDlg) {
+// The picture Export to PNG writes, for the clipboard and the marquee.
+void WithExportPicture(HWND hDlg, const ViewerPictureUse &use) {
     GBMVState *st = GetState(hDlg);
     if (!st || !st->tileBits) return;
     bool savedGrid = st->showGrid, savedVp = st->showViewport;
     st->showGrid = false; st->showViewport = false;
     RedrawMap(hDlg, true);
-    CopyViewerImage(hDlg, st->curSrcW, st->curSrcH, kSrcMax, st->tileBits, "Tilemap Viewer");
+    use(ViewerPicture{ st->curSrcW, st->curSrcH, kSrcMax, st->tileBits });
     st->showGrid = savedGrid; st->showViewport = savedVp;
     RedrawMap(hDlg);
 }
 
+void CopyGBTilemapToClipboard(HWND hDlg) {
+    WithExportPicture(hDlg, [hDlg](const ViewerPicture &p) {
+        CopyViewerImage(hDlg, p.w, p.h, p.stride, p.bgra, "Tilemap Viewer");
+    });
+}
+
 INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
-        CopyGBTilemapToClipboard(hDlg);
+        if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_GBMV_CANVAS)))
+            CopyGBTilemapToClipboard(hDlg);
         SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);
         return TRUE;
     }
@@ -321,6 +329,7 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         DebugViewers_Register(hDlg, &st->autoUpdate);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBMV_CANVAS),
                        &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH);
+        InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBMV_CANVAS), WithExportPicture, "Tilemap Viewer", _T("gb_tilemap.png"));
         RedrawMap(hDlg);
         DlgApplySavedPos(hDlg, GUI.gbTilemapViewerPos);
         return TRUE;
@@ -351,8 +360,8 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         AppendMenu(hMenu, MF_STRING, 2, _L(_T("Copy to Clipboard")));
         int cmd = TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD, x, y, 0, hDlg, NULL);
         DestroyMenu(hMenu);
-        if (cmd == 1) ExportToPng(hDlg);
-        else if (cmd == 2) CopyGBTilemapToClipboard(hDlg);
+        if (cmd == 1 && !ViewerMarqueeExport(hCanvas)) ExportToPng(hDlg);
+        else if (cmd == 2 && !ViewerMarqueeCopy(hCanvas)) CopyGBTilemapToClipboard(hDlg);
         return TRUE;
     }
 

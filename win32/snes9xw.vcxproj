@@ -523,6 +523,7 @@
     <ClInclude Include="gb_viewer_common.h" />
     <ClInclude Include="debug_viewer_common.h" />
     <ClInclude Include="debug_viewer_export.h" />
+    <ClInclude Include="debug_viewer_marquee.h" />
     <ClInclude Include="CVulkan.h" />
     <ClInclude Include="CWaveOut.h" />
     <ClInclude Include="CXAudio2.h" />
@@ -808,6 +809,7 @@
     <ClCompile Include="AcidTestsDlg.cpp" />
     <ClCompile Include="debug_viewer_common.cpp" />
     <ClCompile Include="debug_viewer_export.cpp" />
+    <ClCompile Include="debug_viewer_marquee.cpp" />
     <ClCompile Include="CVulkan.cpp" />
     <ClCompile Include="CWaveOut.cpp" />
     <ClCompile Include="CXAudio2.cpp" />

@@ -525,6 +525,9 @@
     <ClInclude Include="debug_viewer_export.h">
       <Filter>GUI</Filter>
     </ClInclude>
+    <ClInclude Include="debug_viewer_marquee.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\bsx.cpp">
@@ -1128,6 +1131,9 @@
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="debug_viewer_export.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="debug_viewer_marquee.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
   </ItemGroup>

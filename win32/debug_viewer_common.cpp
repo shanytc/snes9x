@@ -1,4 +1,5 @@
 #include "debug_viewer_common.h"
+#include "debug_viewer_marquee.h"
 #include "../snes9x.h"
 #include "../memmap.h"
 #include "../ppu.h"
@@ -295,6 +296,12 @@ LRESULT CALLBACK DragPanWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
     DragPanState *ps = (DragPanState *)GetWindowLongPtr(hWnd, GWLP_USERDATA);
     if (!ps) return DefWindowProc(hWnd, msg, wParam, lParam);
 
+    // The viewers change zoom and source size on their own; catch up here.
+    if (msg == WM_PAINT) SyncScrollBars(hWnd, ps);
+    LRESULT marqueeResult;
+    if (ViewerMarqueeHook(hWnd, msg, wParam, lParam, &marqueeResult))
+        return marqueeResult;
+
     switch (msg) {
     // A SS_NOTIFY static answers HTCLIENT over its scrollbars and turns a
     // press on them into STN_CLICKED, so the bars need the default handling.
@@ -311,11 +318,6 @@ LRESULT CALLBACK DragPanWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
     case WM_SYSCOMMAND:
         if ((wParam & 0xFFF0) == SC_HSCROLL || (wParam & 0xFFF0) == SC_VSCROLL)
             return DefWindowProc(hWnd, msg, wParam, lParam);
-        break;
-
-    case WM_PAINT:
-        // The viewers change zoom and source size on their own; catch up here.
-        SyncScrollBars(hWnd, ps);
         break;
 
     case WM_HSCROLL:
@@ -435,9 +437,18 @@ void InstallDragPan(HWND canvas, int *viewX, int *viewY,
 void UninstallDragPan(HWND canvas) {
     DragPanState *ps = (DragPanState *)GetWindowLongPtr(canvas, GWLP_USERDATA);
     if (!ps) return;
+    ViewerMarqueeRemove(canvas);
     SetWindowLongPtr(canvas, GWLP_WNDPROC, (LONG_PTR)ps->origProc);
     SetWindowLongPtr(canvas, GWLP_USERDATA, 0);
     delete ps;
+}
+
+bool GetDragPanView(HWND canvas, ViewerView *out) {
+    if (GetWindowLongPtr(canvas, GWLP_WNDPROC) != (LONG_PTR)DragPanWndProc) return false;
+    DragPanState *ps = (DragPanState *)GetWindowLongPtr(canvas, GWLP_USERDATA);
+    if (!ps) return false;
+    *out = { ps->viewX, ps->viewY, ps->scale, ps->maxX, ps->maxY };
+    return true;
 }
 
 bool ParseHex(const TCHAR *text, uint32 *out) {

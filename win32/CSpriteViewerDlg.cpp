@@ -16,6 +16,7 @@
 #include "CSpriteViewerDlg.h"
 #include "debug_viewer_common.h"
 #include "debug_viewer_export.h"
+#include "debug_viewer_marquee.h"
 #include "wsnes9x.h"
 #include "wlocale.h"
 #include "rsrc/resource.h"
@@ -644,18 +645,26 @@ void CopySingleSpriteToClipboard(HWND hDlg, int idx) {
     CopyViewerImage(hDlg, w, h, w, pixels.data(), what);
 }
 
-void CopySpriteScreenToClipboard(HWND hDlg) {
+// The screen Export to PNG writes, for the clipboard and the marquee.
+void WithScreenPicture(HWND hDlg, const ViewerPictureUse &use) {
     SPVState *st = GetState(hDlg);
     if (!st) return;
 
     std::vector<uint32> pixels;
     RenderScreenForExport(st, pixels);
-    CopyViewerImage(hDlg, kScreenW, kScreenH, kScreenW, pixels.data(), "Sprite Viewer");
+    use(ViewerPicture{ kScreenW, kScreenH, kScreenW, pixels.data() });
+}
+
+void CopySpriteScreenToClipboard(HWND hDlg) {
+    WithScreenPicture(hDlg, [hDlg](const ViewerPicture &p) {
+        CopyViewerImage(hDlg, p.w, p.h, p.stride, p.bgra, "Sprite Viewer");
+    });
 }
 
 INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front: the screen
-        CopySpriteScreenToClipboard(hDlg);
+        if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_SPV_SCREEN)))
+            CopySpriteScreenToClipboard(hDlg);
         SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);
         return TRUE;
     }
@@ -705,6 +714,7 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         InstallDragPan(GetDlgItem(hDlg, IDC_SPV_SCREEN),
                        &st->screenViewX, &st->screenViewY,
                        &st->zoom, &st->screenCurW, &st->screenCurH);
+        InstallViewerMarquee(GetDlgItem(hDlg, IDC_SPV_SCREEN), WithScreenPicture, "Sprite Viewer", _T("sprite_screen.png"));
 
         DebugViewers_Register(hDlg, &st->autoUpdate);
         Refresh(hDlg);
@@ -869,8 +879,8 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
                                      TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
                                      x, y, 0, hDlg, NULL);
             DestroyMenu(hMenu);
-            if (cmd == 1) ExportScreenToPng(hDlg);
-            else if (cmd == 2) CopySpriteScreenToClipboard(hDlg);
+            if (cmd == 1 && !ViewerMarqueeExport(hScrn)) ExportScreenToPng(hDlg);
+            else if (cmd == 2 && !ViewerMarqueeCopy(hScrn)) CopySpriteScreenToClipboard(hDlg);
             return TRUE;
         }
         break;

@@ -91,4 +91,8 @@ void InstallDragPan(HWND canvas,
                     int *scale, int *maxX, int *maxY);
 void UninstallDragPan(HWND canvas);
 
+// The pointers a canvas's InstallDragPan was given; false when it has none.
+struct ViewerView { int *viewX, *viewY, *scale, *maxX, *maxY; };
+bool GetDragPanView(HWND canvas, ViewerView *out);
+
 #endif // DEBUG_VIEWER_COMMON_H

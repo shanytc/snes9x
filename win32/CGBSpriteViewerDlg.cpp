@@ -10,6 +10,7 @@
 #include "CGBSpriteViewerDlg.h"
 #include "debug_viewer_common.h"
 #include "debug_viewer_export.h"
+#include "debug_viewer_marquee.h"
 #include "gb_viewer_common.h"
 #include "wsnes9x.h"
 #include "wlocale.h"
@@ -198,21 +199,28 @@ void ExportToPng(HWND hDlg) {
         MessageBox(hDlg, _T("Failed to save PNG"), _T("Export"), MB_OK | MB_ICONERROR);
 }
 
-// The picture Export to PNG writes, to the clipboard.
-void CopyGBSpritesToClipboard(HWND hDlg) {
+// The picture Export to PNG writes, for the clipboard and the marquee.
+void WithExportPicture(HWND hDlg, const ViewerPictureUse &use) {
     GBSVState *st = GetState(hDlg);
     if (!st || !st->tileBits) return;
     bool savedVp = st->showViewport;
     st->showViewport = false;
     RedrawSprites(hDlg, true);
-    CopyViewerImage(hDlg, st->curSrcW, st->curSrcH, kSrcMax, st->tileBits, "Sprite Viewer");
+    use(ViewerPicture{ st->curSrcW, st->curSrcH, kSrcMax, st->tileBits });
     st->showViewport = savedVp;
     RedrawSprites(hDlg);
 }
 
+void CopyGBSpritesToClipboard(HWND hDlg) {
+    WithExportPicture(hDlg, [hDlg](const ViewerPicture &p) {
+        CopyViewerImage(hDlg, p.w, p.h, p.stride, p.bgra, "Sprite Viewer");
+    });
+}
+
 INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
-        CopyGBSpritesToClipboard(hDlg);
+        if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_GBSV_CANVAS)))
+            CopyGBSpritesToClipboard(hDlg);
         SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);
         return TRUE;
     }
@@ -245,6 +253,7 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         DebugViewers_Register(hDlg, &st->autoUpdate);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBSV_CANVAS),
                        &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH);
+        InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBSV_CANVAS), WithExportPicture, "Sprite Viewer", _T("gb_sprites.png"));
         RedrawSprites(hDlg);
         UpdateSpriteInfo(hDlg, st);
         DlgApplySavedPos(hDlg, GUI.gbSpriteViewerPos);
@@ -272,8 +281,8 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         AppendMenu(hMenu, MF_STRING, 2, _L(_T("Copy to Clipboard")));
         int cmd = TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD, x, y, 0, hDlg, NULL);
         DestroyMenu(hMenu);
-        if (cmd == 1) ExportToPng(hDlg);
-        else if (cmd == 2) CopyGBSpritesToClipboard(hDlg);
+        if (cmd == 1 && !ViewerMarqueeExport(hCanvas)) ExportToPng(hDlg);
+        else if (cmd == 2 && !ViewerMarqueeCopy(hCanvas)) CopyGBSpritesToClipboard(hDlg);
         return TRUE;
     }
 

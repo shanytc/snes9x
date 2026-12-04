@@ -9,6 +9,7 @@
 #include "CVRAMViewerDlg.h"
 #include "debug_viewer_common.h"
 #include "debug_viewer_export.h"
+#include "debug_viewer_marquee.h"
 #include "wsnes9x.h"
 #include "wlocale.h"
 #include "rsrc/resource.h"
@@ -552,22 +553,29 @@ void ExportTilesToPng(HWND hDlg) {
     }
 }
 
-// The picture Export to PNG writes, to the clipboard.
-void CopyTilesToClipboard(HWND hDlg) {
+// The picture Export to PNG writes, for the clipboard and the marquee.
+void WithExportPicture(HWND hDlg, const ViewerPictureUse &use) {
     VRAMState *st = GetState(hDlg);
     if (!st || !st->tileBits) return;
 
     bool savedGrid = st->showGrid;
     st->showGrid = false;
     RedrawTiles(hDlg);
-    CopyViewerImage(hDlg, st->curSrcW, st->curSrcH, kSrcMax, st->tileBits, "Tile Viewer");
+    use(ViewerPicture{ st->curSrcW, st->curSrcH, kSrcMax, st->tileBits });
     st->showGrid = savedGrid;
     RedrawTiles(hDlg);
 }
 
+void CopyTilesToClipboard(HWND hDlg) {
+    WithExportPicture(hDlg, [hDlg](const ViewerPicture &p) {
+        CopyViewerImage(hDlg, p.w, p.h, p.stride, p.bgra, "Tile Viewer");
+    });
+}
+
 INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
-        CopyTilesToClipboard(hDlg);
+        if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_VRAMV_CANVAS)))
+            CopyTilesToClipboard(hDlg);
         SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);
         return TRUE;
     }
@@ -612,6 +620,7 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         InstallDragPan(GetDlgItem(hDlg, IDC_VRAMV_CANVAS),
                        &st->viewX, &st->viewY,
                        &st->zoom, &st->curSrcW, &st->curSrcH);
+        InstallViewerMarquee(GetDlgItem(hDlg, IDC_VRAMV_CANVAS), WithExportPicture, "Tile Viewer", _T("tiles.png"));
         RedrawPalette(hDlg);
         RedrawTiles(hDlg);
         SetWindowSubclass(GetDlgItem(hDlg, IDC_VRAMV_PREV), AutoRepeatBtnProc, 1, 0);
@@ -651,8 +660,8 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
                                  TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
                                  x, y, 0, hDlg, NULL);
         DestroyMenu(hMenu);
-        if (cmd == 1) ExportTilesToPng(hDlg);
-        else if (cmd == 2) CopyTilesToClipboard(hDlg);
+        if (cmd == 1 && !ViewerMarqueeExport(hCanvas)) ExportTilesToPng(hDlg);
+        else if (cmd == 2 && !ViewerMarqueeCopy(hCanvas)) CopyTilesToClipboard(hDlg);
         return TRUE;
     }
 

@@ -9,6 +9,7 @@
 #include "CGBTileViewerDlg.h"
 #include "debug_viewer_common.h"
 #include "debug_viewer_export.h"
+#include "debug_viewer_marquee.h"
 #include "gb_viewer_common.h"
 #include "wsnes9x.h"
 #include "wlocale.h"
@@ -188,21 +189,28 @@ void ExportTilesToPng(HWND hDlg) {
         MessageBox(hDlg, _T("Failed to save PNG"), _T("Export"), MB_OK | MB_ICONERROR);
 }
 
-// The picture Export to PNG writes, to the clipboard.
-void CopyGBTilesToClipboard(HWND hDlg) {
+// The picture Export to PNG writes, for the clipboard and the marquee.
+void WithExportPicture(HWND hDlg, const ViewerPictureUse &use) {
     GBTVState *st = GetState(hDlg);
     if (!st || !st->tileBits) return;
     bool savedGrid = st->showGrid;
     st->showGrid = false;
     RedrawTiles(hDlg);
-    CopyViewerImage(hDlg, st->curSrcW, st->curSrcH, kSrcMax, st->tileBits, "Tile Viewer");
+    use(ViewerPicture{ st->curSrcW, st->curSrcH, kSrcMax, st->tileBits });
     st->showGrid = savedGrid;
     RedrawTiles(hDlg);
 }
 
+void CopyGBTilesToClipboard(HWND hDlg) {
+    WithExportPicture(hDlg, [hDlg](const ViewerPicture &p) {
+        CopyViewerImage(hDlg, p.w, p.h, p.stride, p.bgra, "Tile Viewer");
+    });
+}
+
 INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
-        CopyGBTilesToClipboard(hDlg);
+        if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_GBTV_CANVAS)))
+            CopyGBTilesToClipboard(hDlg);
         SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);
         return TRUE;
     }
@@ -239,6 +247,7 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         DebugViewers_Register(hDlg, &st->autoUpdate);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBTV_CANVAS),
                        &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH);
+        InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBTV_CANVAS), WithExportPicture, "Tile Viewer", _T("gb_tiles.png"));
         RedrawTiles(hDlg);
         DlgApplySavedPos(hDlg, GUI.gbTileViewerPos);
         return TRUE;
@@ -266,8 +275,8 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         int cmd = TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
                                  x, y, 0, hDlg, NULL);
         DestroyMenu(hMenu);
-        if (cmd == 1) ExportTilesToPng(hDlg);
-        else if (cmd == 2) CopyGBTilesToClipboard(hDlg);
+        if (cmd == 1 && !ViewerMarqueeExport(hCanvas)) ExportTilesToPng(hDlg);
+        else if (cmd == 2 && !ViewerMarqueeCopy(hCanvas)) CopyGBTilesToClipboard(hDlg);
         return TRUE;
     }
 

@@ -11,6 +11,7 @@
 #include "CLayerStackList.h"
 #include "debug_viewer_common.h"
 #include "debug_viewer_export.h"
+#include "debug_viewer_marquee.h"
 #include "wsnes9x.h"
 #include "wlocale.h"
 #include "rsrc/resource.h"
@@ -573,22 +574,29 @@ void ExportTilemapToPng(HWND hDlg) {
     }
 }
 
-// The picture Export to PNG writes, to the clipboard.
-void CopyTilemapToClipboard(HWND hDlg) {
+// The picture Export to PNG writes, for the clipboard and the marquee.
+void WithExportPicture(HWND hDlg, const ViewerPictureUse &use) {
     TMVState *st = GetState(hDlg);
     if (!st || !st->bits) return;
 
     bool savedGrid = st->showGrid;
     st->showGrid = false;
     Render(hDlg, true);
-    CopyViewerImage(hDlg, st->curSrcW, st->curSrcH, kSrcMax, st->bits, "Tilemap Viewer");
+    use(ViewerPicture{ st->curSrcW, st->curSrcH, kSrcMax, st->bits });
     st->showGrid = savedGrid;
     Render(hDlg);
 }
 
+void CopyTilemapToClipboard(HWND hDlg) {
+    WithExportPicture(hDlg, [hDlg](const ViewerPicture &p) {
+        CopyViewerImage(hDlg, p.w, p.h, p.stride, p.bgra, "Tilemap Viewer");
+    });
+}
+
 INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
-        CopyTilemapToClipboard(hDlg);
+        if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_TMV_CANVAS)))
+            CopyTilemapToClipboard(hDlg);
         SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);
         return TRUE;
     }
@@ -641,6 +649,7 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         InstallDragPan(GetDlgItem(hDlg, IDC_TMV_CANVAS),
                        &st->viewX, &st->viewY,
                        &st->zoom, &st->curSrcW, &st->curSrcH);
+        InstallViewerMarquee(GetDlgItem(hDlg, IDC_TMV_CANVAS), WithExportPicture, "Tilemap Viewer", _T("tilemap.png"));
         Render(hDlg);
         DlgApplySavedPos(hDlg, GUI.tilemapViewerPos);
         return TRUE;
@@ -687,8 +696,8 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
                                  TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
                                  x, y, 0, hDlg, NULL);
         DestroyMenu(hMenu);
-        if (cmd == 1) ExportTilemapToPng(hDlg);
-        else if (cmd == 2) CopyTilemapToClipboard(hDlg);
+        if (cmd == 1 && !ViewerMarqueeExport(hCanvas)) ExportTilemapToPng(hDlg);
+        else if (cmd == 2 && !ViewerMarqueeCopy(hCanvas)) CopyTilemapToClipboard(hDlg);
         return TRUE;
     }
 

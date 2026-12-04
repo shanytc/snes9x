@@ -422,8 +422,8 @@ struct SSettings
 	// DMG 0 = automatic (default), 1 = DMG-CPU-08. Takes hold at power-on.
 	uint8	GBCgbRevision;
 	uint8	GBDmgRevision;
-	// Toggle Backdrop's checkerboard step (Game Boy): hidden GB layers show 8x8 squares
-	// that scroll with the layer. ForcedBackdrop then holds the colour the SNES side uses.
+	// Toggle Backdrop's checkerboard step: hidden layers show 8x8 squares that scroll with
+	// the layer (SNES: the hidden BG). ForcedBackdrop keeps a colour, the SGB BIOS pane's marker.
 	bool8	ForcedBackdropChecker;
 };
 

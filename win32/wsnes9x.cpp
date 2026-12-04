@@ -1045,7 +1045,7 @@ static bool8 WinScreenshotToClipboard(int width, int height)
 		return FALSE;
 
 	// Toggle Backdrop's checker: a PNG that keeps those squares transparent, beside the DIB.
-	if (S9xSGBScreenHasTransparency())
+	if (S9xScreenHasTransparency())
 	{
 		std::vector<uint32> bgra((size_t)width * height);
 		for (int y = 0; y < height; y++)
@@ -1055,7 +1055,7 @@ static bool8 WinScreenshotToClipboard(int width, int height)
 			{
 				uint32 r, g, b;
 				DECOMPOSE_PIXEL(src[x], r, g, b);
-				const uint32 a = S9xSGBScreenTransparentAt(x, y) ? 0 : 0xFF;
+				const uint32 a = S9xScreenTransparentAt(x, y) ? 0 : 0xFF;
 				bgra[(size_t)y * width + x] = (a << 24) | (((r << 3) | (r >> 2)) << 16) |
 				                              (((g << 3) | (g >> 2)) << 8) | ((b << 3) | (b >> 2));
 			}

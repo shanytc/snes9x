@@ -484,6 +484,34 @@ namespace TileImpl {
 			if (Settings.ForcedBackdrop)
 				GFX.ScreenColors = &Settings.ForcedBackdrop;
 
+			// Toggle Backdrop's checker: 8x8 squares that scroll with the hidden BG (the
+			// lowest-numbered one; BG1 with none). Under the SGB BIOS the GB pane overlay
+			// paints its own and needs the plain forced colour here.
+			if (Settings.ForcedBackdropChecker && !Settings.SGB_BIOSModeActive)
+			{
+				static uint16	checker[2];
+				checker[0] = BUILD_PIXEL(31, 31, 31);
+				checker[1] = BUILD_PIXEL(24, 24, 24);
+				int	bg = 0;
+				while (bg < 3 && !(Settings.BG_Forced & (1 << bg)))
+					bg++;
+				if (!(Settings.BG_Forced & (1 << bg)))
+					bg = 0;
+				const uint32	hofs = PPU.BG[bg].HOffset, vofs = PPU.BG[bg].VOffset;
+
+				OFFSET_IN_LINE;
+				for (l = GFX.StartY; l <= GFX.EndY; l++, Offset += GFX.PPL)
+				{
+					const uint32	row = ((l + vofs) >> 3) & 1;
+					for (x = Left; x < Right; x++)
+					{
+						GFX.ScreenColors = &checker[(((x + hofs) >> 3) & 1) ^ row];
+						DRAW_PIXEL(x, 1);
+					}
+				}
+				return;
+			}
+
 			OFFSET_IN_LINE;
 			for (l = GFX.StartY; l <= GFX.EndY; l++, Offset += GFX.PPL)
 			{

@@ -1388,6 +1388,29 @@ void S9xEndScreenRefresh (void)
 // The brightness and backdrop a line was rendered with, for a compositor that
 // runs after the frame: by then INIDISP may already be force-blanked for
 // VBlank and PPU.Brightness reads 0 (the SGB BIOS does exactly that).
+bool S9xScreenHasTransparency (void)
+{
+	if (!Settings.ForcedBackdropChecker || !GFX.Screen)
+		return false;
+	if (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive)
+		return S9xSGBScreenHasTransparency();
+	return true;
+}
+
+// SNES: the backdrop is drawn last at depth 1, where no layer drew; a checker colour
+// still there (no colour math, OSD) is a checker square.
+bool S9xScreenTransparentAt (int x, int y)
+{
+	if (!S9xScreenHasTransparency())
+		return false;
+	if (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive)
+		return S9xSGBScreenTransparentAt(x, y);
+	const int	zy = GFX.DoInterlace ? (y & ~1) : y;	// both fields share the even rows' depth
+	const uint16	pix = GFX.Screen[y * GFX.RealPPL + x];
+	return GFX.ZBuffer[zy * GFX.RealPPL + x] == 1 &&
+	       (pix == BUILD_PIXEL(31, 31, 31) || pix == BUILD_PIXEL(24, 24, 24));
+}
+
 void S9xGetLineRenderState (int line, uint8 &brightness, uint16 &backdrop)
 {
 	if (line < 0 || line >= 240)

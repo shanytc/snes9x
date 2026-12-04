@@ -2498,15 +2498,10 @@ void S9xApplyCommand (s9xcommand_t cmd, int16 data1, int16 data2)
 							Settings.ForcedBackdrop = 0x07ff;
 							break;
 						default:
-							// Game Boy: then a checkerboard that scrolls with each hidden layer.
-							// The SNES side keeps a forced colour to mark the GB pane's colour 0.
-							if (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive)
-							{
-								Settings.ForcedBackdropChecker = TRUE;
-								Settings.ForcedBackdrop = 0xf81f;
-							}
-							else
-								Settings.ForcedBackdrop = 0;
+							// Then a checkerboard that scrolls with the hidden layer. ForcedBackdrop
+							// keeps a colour: under the SGB BIOS it marks the GB pane's colour 0.
+							Settings.ForcedBackdropChecker = TRUE;
+							Settings.ForcedBackdrop = 0xf81f;
 							break;
 						}
 						if (Settings.ForcedBackdropChecker)

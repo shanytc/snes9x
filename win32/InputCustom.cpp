@@ -1076,6 +1076,9 @@ static void TranslateMultiHotKey(WORD *keys, WORD *mods, int numKeys, char *out)
 }
 
 static bool keyPressLock = false;
+// The field a lone modifier went down in, with no key since: only there does its key-up
+// bind it. A modifier still held from the field that just took a combo doesn't count.
+static HWND pureModField = NULL;
 
 static LRESULT CALLBACK HotInputCustomWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
@@ -1146,6 +1149,14 @@ static LRESULT CALLBACK HotInputCustomWndProc(HWND hwnd, UINT msg, WPARAM wParam
 
 	case WM_SYSKEYDOWN:
 	case WM_KEYDOWN:
+
+		if (wParam == VK_SHIFT || wParam == VK_MENU || wParam == VK_CONTROL)
+		{
+			if (!(lParam & 0x40000000))   // a fresh press, not auto-repeat
+				pureModField = hwnd;
+		}
+		else
+			pureModField = NULL;
 
 		{
 			int count = 0;
@@ -1299,8 +1310,10 @@ static LRESULT CALLBACK HotInputCustomWndProc(HWND hwnd, UINT msg, WPARAM wParam
 
 			if(count <= 1)
 			{
-				if(wParam == VK_SHIFT || wParam == VK_MENU || wParam == VK_CONTROL)
+				if((wParam == VK_SHIFT || wParam == VK_MENU || wParam == VK_CONTROL) &&
+				   pureModField == hwnd)
 				{
+					pureModField = NULL;
 					// Pure modifier key assignment
 					if (icp->maxKeys == 1)
 					{
@@ -1436,6 +1449,7 @@ static LRESULT CALLBACK HotInputCustomWndProc(HWND hwnd, UINT msg, WPARAM wParam
 		selectedItem = hwnd;
 		icp->capturing = true;
 		keyPressLock = false;
+		pureModField = NULL;
 		col = RGB( 0,255,0);
 		icp->crForeGnd = ((~col) & 0x00ffffff);
 		icp->crBackGnd = col;

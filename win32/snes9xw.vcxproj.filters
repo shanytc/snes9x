@@ -498,6 +498,9 @@
     <ClInclude Include="..\common\video\layer_stack.hpp">
       <Filter>GUI</Filter>
     </ClInclude>
+    <ClInclude Include="..\common\video\viewer_source.hpp">
+      <Filter>GUI</Filter>
+    </ClInclude>
     <ClInclude Include="CSpriteViewerDlg.h">
       <Filter>GUI</Filter>
     </ClInclude>

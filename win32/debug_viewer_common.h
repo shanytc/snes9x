@@ -69,13 +69,27 @@ uint32 ViewerBgBGRA(int vbg, bool forExport);
 
 // Viewer registry: per-frame pump from the main emulation loop posts
 // WM_USER_VIEWER_REFRESH to every registered dialog whose auto-update is on.
+// `frozen` is the copy the viewer draws from while auto-update is off.
+struct ViewerFrozen;
 struct ViewerEntry {
     HWND hDlg;
     bool *autoUpdateFlag; // pointer into dialog state
+    const ViewerFrozen *frozen;
 };
-void DebugViewers_Register(HWND hDlg, bool *autoUpdateFlag);
+void DebugViewers_Register(HWND hDlg, bool *autoUpdateFlag, const ViewerFrozen *frozen);
 void DebugViewers_Unregister(HWND hDlg);
 void DebugViewers_OnFrame();
+
+// While alive, viewer reads come from hDlg's frozen copy if its auto-update is off.
+class DebugViewerFrozenScope {
+public:
+    explicit DebugViewerFrozenScope(HWND hDlg);
+    ~DebugViewerFrozenScope();
+    DebugViewerFrozenScope(const DebugViewerFrozenScope &) = delete;
+    DebugViewerFrozenScope &operator=(const DebugViewerFrozenScope &) = delete;
+private:
+    const ViewerFrozen *prev;
+};
 
 // Utility: parse a hex string like "0x1A00" or "1a00" into a uint32.
 // Returns false on malformed input.

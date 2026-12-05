@@ -4,6 +4,7 @@
 #include <windows.h>
 #include "../port.h"
 #include "../sgb/sgb.h"
+#include "../common/video/viewer_source.hpp"
 
 enum GBPalMode {
     GBPAL_AUTO = 0,
@@ -33,11 +34,11 @@ inline void GbGrayPalette4(uint8 reg, uint32 pal[4]) {
 // Fill pal[0..3] (0xAARRGGBB) for the given mode and palette index.
 // GBPAL_AUTO resolves to CGB BG palette 0 on color carts, else DMG BGP.
 inline void GbBuildPalette4(int mode, int palIndex, uint32 pal[4]) {
-    if (mode == GBPAL_AUTO) mode = S9xSGBIsCgb() ? GBPAL_CGB_BG : GBPAL_BGP;
+    if (mode == GBPAL_AUTO) mode = S9xViewGBIsCgb() ? GBPAL_CGB_BG : GBPAL_BGP;
 
     if (mode == GBPAL_CGB_BG || mode == GBPAL_CGB_OBJ) {
-        const uint8 *pr = (mode == GBPAL_CGB_BG) ? S9xSGBGetCgbBgPal()
-                                                 : S9xSGBGetCgbObjPal();
+        const uint8 *pr = (mode == GBPAL_CGB_BG) ? S9xViewGBCgbBgPal()
+                                                 : S9xViewGBCgbObjPal();
         if (pr) {
             int p = palIndex & 7;
             for (int i = 0; i < 4; ++i) {
@@ -47,7 +48,7 @@ inline void GbBuildPalette4(int mode, int palIndex, uint32 pal[4]) {
             return;
         }
     } else if (mode == GBPAL_SGB) {
-        const uint16 *ap = S9xSGBGetActivePalettes();
+        const uint16 *ap = S9xViewGBSgbPalettes();
         if (ap) {
             int p = palIndex & 3;
             for (int i = 0; i < 4; ++i) pal[i] = GbRgb555ToBgra(ap[p * 4 + i]);
@@ -55,7 +56,7 @@ inline void GbBuildPalette4(int mode, int palIndex, uint32 pal[4]) {
         }
     } else {
         SgbPpuRegs r;
-        S9xSGBGetPpuRegs(&r);
+        S9xViewGBPpuRegs(&r);
         uint8 reg = (mode == GBPAL_OBP0) ? r.obp0
                   : (mode == GBPAL_OBP1) ? r.obp1 : r.bgp;
         GbGrayPalette4(reg, pal);

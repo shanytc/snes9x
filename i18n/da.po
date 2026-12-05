@@ -9381,3 +9381,109 @@ msgstr ""
 #: win32/rsrc/snes9x.rc
 msgid "Layer Stack Profile:"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/rsrc/snes9x.rc
+msgid "Backdrop"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Checkerboard"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Chip Revision"
+msgstr ""
+
+#: win32/debug_viewer_marquee.cpp
+msgid "Copy to Clipboard (Ctrl+C)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Enable Color Correction (GBC LCD Colors)"
+msgstr ""
+
+#: qt/src/ColorCorrectionDialog.cpp
+msgid "Enable color correction (GBC LCD colors)"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Gambatte Tests"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Game Boy Color: CPU CGB A"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Game Boy Color: CPU CGB B"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Game Boy Color: CPU CGB C"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Game Boy Color: CPU CGB D"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Game Boy Color: CPU CGB E (default)"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Game Boy: Automatic (default)"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Game Boy: DMG-CPU-08"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Game's Own"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Green"
+msgstr ""
+
+#: win32/debug_viewer_marquee.cpp
+msgid "Hand (H)"
+msgstr ""
+
+#: win32/debug_viewer_marquee.cpp
+msgid "Lasso Select (L): Ctrl+drag adds, Alt+drag removes"
+msgstr ""
+
+#: win32/debug_viewer_marquee.cpp
+msgid "Magic Wand (W): Ctrl+click adds, Alt+click removes"
+msgstr ""
+
+#: win32/debug_viewer_marquee.cpp
+msgid "Rectangle Select (M): Ctrl+drag adds, Alt+drag removes"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Revision: E"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tilt Down:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tilt Left:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tilt Right:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tilt Sensitivity:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tilt Up:"
+msgstr ""

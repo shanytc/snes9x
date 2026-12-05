@@ -28,6 +28,7 @@ struct GBTVState {
     int  zoom;
     bool showGrid;
     bool autoUpdate;
+    ViewerFrozen frozen;      // what it draws while autoUpdate is off
     int  widthTiles;
     int  bank;        // VRAM bank 0/1 (CGB)
     int  palMode;     // GBPalMode
@@ -81,7 +82,7 @@ void RedrawTiles(HWND hDlg) {
     uint32 bg = pal[0];
     for (int i = 0; i < kSrcMax * kSrcMax; ++i) st->tileBits[i] = bg;
 
-    const uint8 *vram = S9xSGBGetVRAM();
+    const uint8 *vram = S9xViewGBVRAM();
     if (vram) {
         for (int t = 0; t < kNumTiles; ++t) DrawTile(st, vram, t, pal);
     }
@@ -208,6 +209,7 @@ void CopyGBTilesToClipboard(HWND hDlg) {
 }
 
 INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
+    DebugViewerFrozenScope frozen(hDlg);
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
         if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_GBTV_CANVAS)))
             CopyGBTilesToClipboard(hDlg);
@@ -244,7 +246,7 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         SendDlgItemMessage(hDlg, IDC_GBTV_PALINDEX_SPIN, UDM_SETRANGE, 0, MAKELPARAM(7, 0));
         SendDlgItemMessage(hDlg, IDC_GBTV_PALINDEX_SPIN, UDM_SETPOS, 0, MAKELPARAM(st->palIndex, 0));
 
-        DebugViewers_Register(hDlg, &st->autoUpdate);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBTV_CANVAS),
                        &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBTV_CANVAS), WithExportPicture, "Tile Viewer", _T("gb_tiles.png"));
@@ -310,8 +312,11 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             return TRUE;
         case IDC_GBTV_AUTOUPDATE:
             st->autoUpdate = (IsDlgButtonChecked(hDlg, IDC_GBTV_AUTOUPDATE) == BST_CHECKED);
+            if (!st->autoUpdate)   // freeze on the current frame
+                SendMessage(hDlg, WM_COMMAND, IDC_GBTV_REFRESH, 0);
             return TRUE;
         case IDC_GBTV_REFRESH:
+            if (!st->autoUpdate) S9xViewFreeze(st->frozen);   // Refresh takes the current frame
             RedrawTiles(hDlg);
             return TRUE;
         case IDC_GBTV_WIDTH:

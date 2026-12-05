@@ -27,6 +27,7 @@ constexpr int kSrcMax = 256;  // OAM coordinate space (sprite drawn at OAM X,Y)
 struct GBSVState {
     int  zoom;
     bool autoUpdate;
+    ViewerFrozen frozen;      // what it draws while autoUpdate is off
     bool showViewport;
     int  bgType;     // ViewerBgColor
     int  selected;   // 0..39
@@ -60,17 +61,17 @@ void RedrawSprites(HWND hDlg, bool forExport = false) {
     GBSVState *st = GetState(hDlg);
     if (!st || !st->tileBits) return;
 
-    const uint8 *vram = S9xSGBGetVRAM();
-    const uint8 *oam  = S9xSGBGetOAM();
+    const uint8 *vram = S9xViewGBVRAM();
+    const uint8 *oam  = S9xViewGBOAM();
     SgbPpuRegs r;
-    S9xSGBGetPpuRegs(&r);
-    bool cgb = S9xSGBIsCgb();
+    S9xViewGBPpuRegs(&r);
+    bool cgb = S9xViewGBIsCgb();
     int  h   = (r.lcdc & 0x04) ? 16 : 8;
 
     uint32 cgbPal[8][4];
     uint32 dmgObp0[4], dmgObp1[4];
     if (cgb) {
-        const uint8 *op = S9xSGBGetCgbObjPal();
+        const uint8 *op = S9xViewGBCgbObjPal();
         if (op) GbBuildCgbPalettes(op, cgbPal);
     } else {
         GbGrayPalette4(r.obp0, dmgObp0);
@@ -122,9 +123,9 @@ void RedrawSprites(HWND hDlg, bool forExport = false) {
 }
 
 void UpdateSpriteInfo(HWND hDlg, GBSVState *st) {
-    const uint8 *oam = S9xSGBGetOAM();
+    const uint8 *oam = S9xViewGBOAM();
     if (!oam) { SetDlgItemText(hDlg, IDC_GBSV_SPRITEINFO, _T("")); return; }
-    bool cgb = S9xSGBIsCgb();
+    bool cgb = S9xViewGBIsCgb();
     int s = st->selected;
     int oy = oam[s * 4 + 0], ox = oam[s * 4 + 1], tile = oam[s * 4 + 2], flags = oam[s * 4 + 3];
     TCHAR buf[200];
@@ -171,7 +172,7 @@ void PopulateZoom(HWND hCombo) {
         _sntprintf(buf, 8, _T("%dx"), i);
         SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)buf);
     }
-    SendMessage(hCombo, CB_SETCURSEL, 1, 0);  // 2x
+    SendMessage(hCombo, CB_SETCURSEL, 2, 0);  // default 3x
 }
 
 void PopulateBg(HWND hCombo) {
@@ -218,6 +219,7 @@ void CopyGBSpritesToClipboard(HWND hDlg) {
 }
 
 INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
+    DebugViewerFrozenScope frozen(hDlg);
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
         if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_GBSV_CANVAS)))
             CopyGBSpritesToClipboard(hDlg);
@@ -228,7 +230,7 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
     case WM_INITDIALOG: {
     	LocalizeDialog(hDlg);
         GBSVState *st = new GBSVState();
-        st->zoom = 2;
+        st->zoom = 3;
         st->autoUpdate = true;
         st->showViewport = true;
         st->bgType = VBG_TRANSPARENT;
@@ -250,7 +252,7 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         SendDlgItemMessage(hDlg, IDC_GBSV_INDEX_SPIN, UDM_SETRANGE, 0, MAKELPARAM(39, 0));
         SendDlgItemMessage(hDlg, IDC_GBSV_INDEX_SPIN, UDM_SETPOS, 0, MAKELPARAM(st->selected, 0));
 
-        DebugViewers_Register(hDlg, &st->autoUpdate);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBSV_CANVAS),
                        &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBSV_CANVAS), WithExportPicture, "Sprite Viewer", _T("gb_sprites.png"));
@@ -299,6 +301,8 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
             return TRUE;
         case IDC_GBSV_AUTOUPDATE:
             st->autoUpdate = (IsDlgButtonChecked(hDlg, IDC_GBSV_AUTOUPDATE) == BST_CHECKED);
+            if (!st->autoUpdate)   // freeze on the current frame
+                SendMessage(hDlg, WM_COMMAND, IDC_GBSV_REFRESH, 0);
             return TRUE;
         case IDC_GBSV_BGCOLOR:
             if (code == CBN_SELCHANGE) {
@@ -319,6 +323,7 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
             RedrawSprites(hDlg);
             return TRUE;
         case IDC_GBSV_REFRESH:
+            if (!st->autoUpdate) S9xViewFreeze(st->frozen);   // Refresh takes the current frame
             RedrawSprites(hDlg);
             UpdateSpriteInfo(hDlg, st);
             return TRUE;

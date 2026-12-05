@@ -5,6 +5,7 @@
 \*****************************************************************************/
 
 #include "layer_stack.hpp"
+#include "viewer_source.hpp"
 
 #include "snes9x.h"
 #include "memmap.h"
@@ -89,11 +90,11 @@ int snes_depth(int mode, int id)
     case 1:
         if (bg == 0) return high ? 15 : 11;
         if (bg == 1) return high ? 14 : 10;
-        if (bg == 2) return high ? ((Memory.FillRAM[0x2105] & 0x08) ? 17 : 7) : 3;
+        if (bg == 2) return high ? ((S9xViewReg(0x2105) & 0x08) ? 17 : 7) : 3;
         return 0;
     case 7:
         if (id == kBG1Low) return 7;
-        if (bg == 1 && (Memory.FillRAM[0x2133] & 0x40)) return high ? 11 : 3;
+        if (bg == 1 && (S9xViewReg(0x2133) & 0x40)) return high ? 11 : 3;
         return 0;
     default:
         if (snes_bpp(mode, bg) == 0) return 0;
@@ -116,19 +117,19 @@ bool resolve_layer(int mode, int bg, SnesLayer &l)
     l.bpp = snes_bpp(mode, bg);
     if (!l.bpp)
         return false;
-    l.tile = PPU.BG[bg].BGSize ? 16 : 8;
-    l.width = ((PPU.BG[bg].SCSize & 1) ? 64 : 32) * l.tile;
-    l.height = ((PPU.BG[bg].SCSize & 2) ? 64 : 32) * l.tile;
-    l.map = (uint32_t)(PPU.BG[bg].SCBase << 1) & 0xFFFF;
-    l.chars = (uint32_t)(PPU.BG[bg].NameBase << 1) & 0xFFFF;
-    l.hofs = PPU.BG[bg].HOffset & 0x3FF;
-    l.vofs = PPU.BG[bg].VOffset & 0x3FF;
+    l.tile = S9xViewPPU().BG[bg].BGSize ? 16 : 8;
+    l.width = ((S9xViewPPU().BG[bg].SCSize & 1) ? 64 : 32) * l.tile;
+    l.height = ((S9xViewPPU().BG[bg].SCSize & 2) ? 64 : 32) * l.tile;
+    l.map = (uint32_t)(S9xViewPPU().BG[bg].SCBase << 1) & 0xFFFF;
+    l.chars = (uint32_t)(S9xViewPPU().BG[bg].NameBase << 1) & 0xFFFF;
+    l.hofs = S9xViewPPU().BG[bg].HOffset & 0x3FF;
+    l.vofs = S9xViewPPU().BG[bg].VOffset & 0x3FF;
     return true;
 }
 
 void decode_planar(uint32_t address, int bpp, uint8_t out[64])
 {
-    const uint8_t *vram = Memory.VRAM;
+    const uint8_t *vram = S9xViewVRAM();
     for (int y = 0; y < 8; y++)
     {
         uint8_t planes[8] = {};
@@ -181,7 +182,7 @@ void draw_snes_layer(int mode, int bg, const SnesLayer &l, const Pixel *palette,
                      std::vector<uint32_t> &buf)
 {
     buf.assign((size_t)l.width * l.height, 0);
-    const uint8_t *vram = Memory.VRAM;
+    const uint8_t *vram = S9xViewVRAM();
     const int screen_px = 32 * l.tile;
     uint32_t screen = l.map;
 
@@ -238,7 +239,7 @@ void draw_mode7_layers(bool bg1, bool bg2, const Pixel *palette, Canvas &out)
     if (bg2)
         out.layer[1].assign((size_t)1024 * 1024, 0);
 
-    const uint8_t *vram = Memory.VRAM;
+    const uint8_t *vram = S9xViewVRAM();
     for (int ty = 0; ty < 128; ty++)
         for (int tx = 0; tx < 128; tx++)
         {
@@ -273,8 +274,8 @@ void draw_snes_sprites(const bool shown[kSnesRowCount], int screen_h, const Pixe
                        std::vector<uint32_t> &obj)
 {
     obj.assign((size_t)256 * screen_h, 0);
-    const uint8_t *oam = PPU.OAMData;
-    const int first = PPU.FirstSprite & 127;
+    const uint8_t *oam = S9xViewPPU().OAMData;
+    const int first = S9xViewPPU().FirstSprite & 127;
 
     for (int i = 0; i < 128; i++)
     {
@@ -293,7 +294,7 @@ void draw_snes_sprites(const bool shown[kSnesRowCount], int screen_h, const Pixe
         const int pal = 128 + ((d3 >> 1) & 7) * 16;
         const bool hflip = (d3 & 0x40) != 0, vflip = (d3 & 0x80) != 0;
         int w, h;
-        snes_sprite_size(PPU.OBJSizeSelect, ((high >> (shift + 1)) & 1) != 0, &w, &h);
+        snes_sprite_size(S9xViewPPU().OBJSizeSelect, ((high >> (shift + 1)) & 1) != 0, &w, &h);
 
         const int across = w / 8, down = h / 8;
         for (int ty = 0; ty < down; ty++)
@@ -303,9 +304,9 @@ void draw_snes_sprites(const bool shown[kSnesRowCount], int screen_h, const Pixe
                 const int dy = vflip ? down - 1 - ty : ty;
                 const uint16_t sub = (uint16_t)((name & 0x100) | ((name + dy * 16) & 0x0F0) |
                                                 ((name + dx) & 0x00F));
-                uint32_t address = PPU.OBJNameBase + (sub & 0x3FF) * 32;
+                uint32_t address = S9xViewPPU().OBJNameBase + (sub & 0x3FF) * 32;
                 if (sub & 0x100)
-                    address += PPU.OBJNameSelect;
+                    address += S9xViewPPU().OBJNameSelect;
                 uint8_t tile[64];
                 decode_planar(address & 0xFFFF, 4, tile);
 
@@ -566,8 +567,8 @@ int render_snes(const SnesParams &params, const Order &order, Canvas &out)
     {
         base = 0;
         width = height = 1024;
-        base_h = ((int)PPU.M7HOFS << 19) >> 19; // 13-bit signed, as tileimpl.h reads it
-        base_v = ((int)PPU.M7VOFS << 19) >> 19;
+        base_h = ((int)S9xViewPPU().M7HOFS << 19) >> 19; // 13-bit signed, as tileimpl.h reads it
+        base_v = ((int)S9xViewPPU().M7VOFS << 19) >> 19;
         for (SnesLayer &l : layer)
             l = SnesLayer();
         layer[0].width = layer[0].height = layer[1].width = layer[1].height = 1024;
@@ -589,7 +590,7 @@ int render_snes(const SnesParams &params, const Order &order, Canvas &out)
                 draw_snes_layer(mode, bg, layer[bg], params.palette, out.layer[bg]);
     }
 
-    const int screen_h = PPU.ScreenHeight > 224 ? 239 : 224;
+    const int screen_h = S9xViewPPU().ScreenHeight > 224 ? 239 : 224;
     const bool sprites = on[kOBJ0] || on[kOBJ1] || on[kOBJ2] || on[kOBJ3];
     if (sprites)
         draw_snes_sprites(on, screen_h, params.palette, out.obj);
@@ -670,10 +671,10 @@ int render_snes(const SnesParams &params, const Order &order, Canvas &out)
 
 std::vector<int> gb_hardware_rows()
 {
-    if (!S9xSGBIsCgb())
+    if (!S9xViewGBIsCgb())
         return { kGbObjAbove, kGbWindow, kGbBg, kGbObjBehind };
     SgbPpuRegs r;
-    S9xSGBGetPpuRegs(&r);
+    S9xViewGBPpuRegs(&r);
     if (r.lcdc & 0x01)
         return { kGbWindowPriority, kGbBgPriority, kGbObjAbove, kGbWindow, kGbBg, kGbObjBehind };
     return { kGbObjAbove, kGbObjBehind, kGbWindowPriority, kGbBgPriority, kGbWindow, kGbBg };
@@ -698,14 +699,14 @@ void render_gb(const GbParams &params, const Order &order, Canvas &out)
     out.width = out.height = 256;
     out.pixels.assign((size_t)256 * 256, params.background);
 
-    const uint8_t *vram = S9xSGBGetVRAM();
-    const uint8_t *oam = S9xSGBGetOAM();
+    const uint8_t *vram = S9xViewGBVRAM();
+    const uint8_t *oam = S9xViewGBOAM();
     if (!vram)
         return;
 
     SgbPpuRegs r;
-    S9xSGBGetPpuRegs(&r);
-    const bool cgb = S9xSGBIsCgb();
+    S9xViewGBPpuRegs(&r);
+    const bool cgb = S9xViewGBIsCgb();
     const std::vector<int> shown = shown_rows(order, gb_hardware_rows());
     bool on[kGbRowCount] = {};
     for (int id : shown)
@@ -714,8 +715,8 @@ void render_gb(const GbParams &params, const Order &order, Canvas &out)
     Pixel bg_pal[8][4], obj_pal[8][4], obp0[4], obp1[4];
     if (cgb)
     {
-        cgb_palettes(S9xSGBGetCgbBgPal(), bg_pal);
-        cgb_palettes(S9xSGBGetCgbObjPal(), obj_pal);
+        cgb_palettes(S9xViewGBCgbBgPal(), bg_pal);
+        cgb_palettes(S9xViewGBCgbObjPal(), obj_pal);
     }
     else
     {
@@ -919,7 +920,7 @@ int gb_profile_system()
 {
     if (Settings.SGB_BIOSModeActive)
         return kProfileSgb;
-    return S9xSGBIsCgb() ? kProfileGbc : kProfileGb;
+    return S9xSGBIsCgb() ? kProfileGbc : kProfileGb; // the game running now, frozen or not
 }
 
 std::string profile_name(const std::string &name)

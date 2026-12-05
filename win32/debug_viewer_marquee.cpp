@@ -1,7 +1,8 @@
 // Selection tools for the debug viewers' canvases, picked from a tool panel left of the canvas.
 // Rectangle: a source-pixel rect that can be moved, scaled and rotated. Lasso: a freehand
-// polygon that can be moved. Copy follows Photoshop: the selection's bounding box, cropped
-// to the picture, alpha 0 outside the shape.
+// polygon that can be moved. Ctrl+drag adds the new shape to the selection, Alt+drag cuts it
+// out; the merged result is a pixel mask. Copy follows Photoshop: the selection's bounding
+// box, cropped to the picture, alpha 0 outside the shape.
 
 #include "debug_viewer_marquee.h"
 #include "debug_viewer_common.h"
@@ -36,6 +37,7 @@ const double kPi = 3.14159265358979323846;
 enum Tool { TOOL_HAND, TOOL_RECT, TOOL_LASSO, TOOL_WAND };
 enum Shape { SHAPE_RECT, SHAPE_LASSO, SHAPE_MASK };
 enum DragKind { DRAG_NONE, DRAG_NEW, DRAG_LASSO, DRAG_MOVE, DRAG_SCALE, DRAG_ROTATE };
+enum Merge { MERGE_NONE, MERGE_ADD, MERGE_SUB };
 
 struct Sel { double cx, cy, w, h, a; };   // centre, size, angle (radians); source px
 struct Pt { double x, y; };
@@ -61,6 +63,12 @@ struct Marquee {
     Sel start;            // selection when the drag began
     std::vector<Pt> lassoStart;
     int oxStart, oyStart;
+    Shape shapeStart;
+    Merge merge;          // the shape being drawn joins (Ctrl) or cuts (Alt) the selection
+    std::vector<uint8> base;    // the selection before that press, picture-sized
+    int baseW, baseH;
+    std::vector<Seg> baseEdges; // its outline
+    bool altMerge;        // Alt was used for a cut: its release must not open the window menu
     bool wandClick;       // wand press inside the selection: a click re-picks, a drag moves
     double ax, ay;        // drag start, source px
     int hx, hy;           // scale handle, -1/0/1 per axis
@@ -185,6 +193,54 @@ void Bounds(const Marquee *m, double *x0, double *y0, double *x1, double *y1) {
     }
 }
 
+// Every pixel of a w x h grid whose centre the selection covers, as Copy crops it.
+template <class F> void ForEachSelPixel(const Marquee *m, int w, int h, F f) {
+    double x0, y0, x1, y1;
+    Bounds(m, &x0, &y0, &x1, &y1);
+    int ix0 = (int)fmin(w, fmax(0, floor(x0))), ix1 = (int)fmax(0, fmin(w, ceil(x1)));
+    int iy0 = (int)fmin(h, fmax(0, floor(y0))), iy1 = (int)fmax(0, fmin(h, ceil(y1)));
+    for (int y = iy0; y < iy1; ++y)
+        for (int x = ix0; x < ix1; ++x)
+            if (InsideSel(m, x + 0.5, y + 0.5)) f((size_t)y * w + x);
+}
+
+// A mask's set pixels: bounding box {x0, y0, x1, y1} and outline, edges merged into runs.
+void MaskOutline(const std::vector<uint8> &mask, int w, int h, int box[4], std::vector<Seg> &edges) {
+    auto at = [&](int x, int y) {
+        return x >= 0 && y >= 0 && x < w && y < h && mask[(size_t)y * w + x] != 0;
+    };
+    int x0 = w, y0 = h, x1 = 0, y1 = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            if (at(x, y)) {
+                if (x < x0) x0 = x;
+                if (x + 1 > x1) x1 = x + 1;
+                if (y < y0) y0 = y;
+                if (y + 1 > y1) y1 = y + 1;
+            }
+    edges.clear();
+    for (int y = y0; y <= y1; ++y)   // horizontal edges
+        for (int x = x0, run = -1; x <= x1; ++x) {
+            bool e = x < x1 && at(x, y) != at(x, y - 1);
+            if (e && run < 0) run = x;
+            if (!e && run >= 0) { edges.push_back({ run, y, x, y }); run = -1; }
+        }
+    for (int x = x0; x <= x1; ++x)   // vertical edges
+        for (int y = y0, run = -1; y <= y1; ++y) {
+            bool e = y < y1 && at(x, y) != at(x - 1, y);
+            if (e && run < 0) run = y;
+            if (!e && run >= 0) { edges.push_back({ x, run, x, y }); run = -1; }
+        }
+    box[0] = x0; box[1] = y0; box[2] = x1; box[3] = y1;
+}
+
+// The modifier held now: Alt cuts, Ctrl adds (and Shift, for the wand).
+Merge HeldMerge(bool shiftAdds) {
+    if (GetKeyState(VK_MENU) < 0) return MERGE_SUB;
+    if (GetKeyState(VK_CONTROL) < 0 || (shiftAdds && GetKeyState(VK_SHIFT) < 0)) return MERGE_ADD;
+    return MERGE_NONE;
+}
+
 bool ShowHandles(const Marquee *m) { return m->tool == TOOL_RECT && m->shape == SHAPE_RECT; }
 
 Hit HitTest(const Marquee *m, int px, int py) {
@@ -288,19 +344,24 @@ HCURSOR CursorFor(const Marquee *m, const Hit &h) {
 }
 
 void Changed(HWND hWnd, Marquee *m) {
-    if (m->has) SetTimer(hWnd, kAntsTimer, kAntsMs, NULL);
+    if (m->has || m->merge != MERGE_NONE) SetTimer(hWnd, kAntsTimer, kAntsMs, NULL);
     else KillTimer(hWnd, kAntsTimer);
     InvalidateRect(hWnd, NULL, FALSE);
+}
+
+// The cursor for the tool and keys now, without waiting for a mouse move.
+void RefreshCursor(HWND canvas) {
+    POINT pt;
+    GetCursorPos(&pt);
+    if (WindowFromPoint(pt) == canvas)
+        SendMessage(canvas, WM_SETCURSOR, (WPARAM)canvas, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
 }
 
 void SetTool(HWND canvas, Marquee *m, Tool t) {
     if (m->tool == t) return;
     m->tool = t;
     if (m->panel) InvalidateRect(m->panel, NULL, FALSE);
-    POINT pt;
-    GetCursorPos(&pt);
-    if (WindowFromPoint(pt) == canvas)   // the new tool's cursor now
-        SendMessage(canvas, WM_SETCURSOR, (WPARAM)canvas, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
+    RefreshCursor(canvas);
     InvalidateRect(canvas, NULL, FALSE);   // handles
 }
 
@@ -367,17 +428,17 @@ void DrawAnts(HDC dc, const std::vector<Pt> &pts, bool closed, int phase) {
     DeleteObject(black);
 }
 
-// The wand's outline: every edge between a selected and an unselected pixel, with the
+// A mask's outline: every edge between a selected and an unselected pixel, with the
 // dashes keyed to screen position so neighbouring edges line up.
-void DrawMaskAnts(HDC dc, const Marquee *m) {
+void DrawEdgeAnts(HDC dc, const Marquee *m, const std::vector<Seg> &edges, int ox, int oy) {
     HPEN white = CreatePen(PS_SOLID, 1, RGB(255, 255, 255));
     HPEN black = CreatePen(PS_SOLID, 1, RGB(0, 0, 0));
     HGDIOBJ oldPen = SelectObject(dc, white);
-    std::vector<Pt> scr(m->edges.size() * 2);
-    for (size_t i = 0; i < m->edges.size(); ++i) {
-        const Seg &e = m->edges[i];
-        ToScreen(m, e.x0 + m->ox, e.y0 + m->oy, &scr[i * 2].x, &scr[i * 2].y);
-        ToScreen(m, e.x1 + m->ox, e.y1 + m->oy, &scr[i * 2 + 1].x, &scr[i * 2 + 1].y);
+    std::vector<Pt> scr(edges.size() * 2);
+    for (size_t i = 0; i < edges.size(); ++i) {
+        const Seg &e = edges[i];
+        ToScreen(m, e.x0 + ox, e.y0 + oy, &scr[i * 2].x, &scr[i * 2].y);
+        ToScreen(m, e.x1 + ox, e.y1 + oy, &scr[i * 2 + 1].x, &scr[i * 2 + 1].y);
         MoveToEx(dc, (int)floor(scr[i * 2].x), (int)floor(scr[i * 2].y), NULL);
         LineTo(dc, (int)floor(scr[i * 2 + 1].x), (int)floor(scr[i * 2 + 1].y));
     }
@@ -390,10 +451,12 @@ void DrawMaskAnts(HDC dc, const Marquee *m) {
 }
 
 void DrawOverlay(HDC dc, const Marquee *m) {
+    if (m->merge != MERGE_NONE)   // the selection the new shape joins or cuts
+        DrawEdgeAnts(dc, m, m->baseEdges, 0, 0);
     if (m->drag == DRAG_LASSO)
         DrawAnts(dc, LassoPath(m), false, m->phase);
     else if (m->has && m->shape == SHAPE_MASK)
-        DrawMaskAnts(dc, m);
+        DrawEdgeAnts(dc, m, m->edges, m->ox, m->oy);
     else if (m->has)
         DrawAnts(dc, m->shape == SHAPE_LASSO ? LassoPath(m) : RectPath(m), true, m->phase);
 
@@ -538,8 +601,11 @@ void Drag(HWND hWnd, Marquee *m, int px, int py, bool shift) {
     Changed(hWnd, m);
 }
 
-void BeginDrag(HWND hWnd, Marquee *m, int px, int py) {
+// merge: a new shape that joins or cuts the selection, drawn even over it.
+void BeginDrag(HWND hWnd, Marquee *m, int px, int py, Merge merge = MERGE_NONE) {
     Hit h = HitTest(m, px, py);
+    if (merge != MERGE_NONE && m->has)
+        h = { m->tool == TOOL_LASSO ? DRAG_LASSO : DRAG_NEW, 0, 0 };
     double x, y;
     ToSource(m, px, py, &x, &y);
     m->drag = h.kind;
@@ -549,8 +615,19 @@ void BeginDrag(HWND hWnd, Marquee *m, int px, int py) {
     m->lassoStart = m->lasso;
     m->oxStart = m->ox;
     m->oyStart = m->oy;
+    m->shapeStart = m->shape;
     m->wandClick = false;
     m->hadSel = m->has;
+    m->merge = MERGE_NONE;
+    int w = m->view.maxX ? *m->view.maxX : 0, hgt = m->view.maxY ? *m->view.maxY : 0;
+    if (merge != MERGE_NONE && m->has && w > 0 && hgt > 0) {
+        m->merge = merge;
+        m->baseW = w; m->baseH = hgt;
+        m->base.assign((size_t)w * hgt, 0);
+        ForEachSelPixel(m, w, hgt, [m](size_t i) { m->base[i] = 1; });
+        int box[4];
+        MaskOutline(m->base, w, hgt, box, m->baseEdges);
+    }
     if (h.kind == DRAG_NEW || h.kind == DRAG_LASSO) {
         m->ax = floor(x + 0.5);
         m->ay = floor(y + 0.5);
@@ -626,11 +703,10 @@ void ExportPicture(HWND canvas, Marquee *m) {
         MessageBox(dlg, _T("Failed to save PNG"), _T("Export"), MB_OK | MB_ICONERROR);
 }
 
-// A deselect also ends the tool: the panel goes back to Hand and a left drag pans again.
+// A deselect keeps the current tool, so the next drag selects again.
 void Deselect(HWND hWnd, Marquee *m) {
     m->has = false;
     m->drag = DRAG_NONE;
-    SetTool(hWnd, m, TOOL_HAND);
     Changed(hWnd, m);
 }
 
@@ -639,36 +715,41 @@ void SetMask(Marquee *m, std::vector<uint8> &mask, int w, int h) {
     m->mask.swap(mask);
     m->maskW = w; m->maskH = h;
     m->ox = m->oy = 0;
-    auto at = [m, w, h](int x, int y) {
-        return x >= 0 && y >= 0 && x < w && y < h && m->mask[(size_t)y * w + x] != 0;
-    };
-    m->mx0 = w; m->my0 = h; m->mx1 = 0; m->my1 = 0;
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x)
-            if (at(x, y)) {
-                if (x < m->mx0) m->mx0 = x;
-                if (x + 1 > m->mx1) m->mx1 = x + 1;
-                if (y < m->my0) m->my0 = y;
-                if (y + 1 > m->my1) m->my1 = y + 1;
-            }
-    m->edges.clear();
-    for (int y = m->my0; y <= m->my1; ++y)   // horizontal edges, merged into runs
-        for (int x = m->mx0, run = -1; x <= m->mx1; ++x) {
-            bool e = x < m->mx1 && at(x, y) != at(x, y - 1);
-            if (e && run < 0) run = x;
-            if (!e && run >= 0) { m->edges.push_back({ run, y, x, y }); run = -1; }
-        }
-    for (int x = m->mx0; x <= m->mx1; ++x)   // vertical edges
-        for (int y = m->my0, run = -1; y <= m->my1; ++y) {
-            bool e = y < m->my1 && at(x, y) != at(x - 1, y);
-            if (e && run < 0) run = y;
-            if (!e && run >= 0) { m->edges.push_back({ x, run, x, y }); run = -1; }
-        }
+    int box[4];
+    MaskOutline(m->mask, w, h, box, m->edges);
+    m->mx0 = box[0]; m->my0 = box[1]; m->mx1 = box[2]; m->my1 = box[3];
 }
 
-// Magic wand: the 4-connected area of the clicked pixel's exact colour. add (Shift) keeps
-// the current selection too. A click off the picture deselects.
-void Wand(HWND hWnd, Marquee *m, double sx, double sy, bool add) {
+// Ends a Ctrl / Alt drag: the shape just drawn joins or cuts the selection from before the
+// press. A press that drew nothing leaves that selection as it was.
+void FinishMerge(HWND hWnd, Marquee *m) {
+    Merge merge = m->merge;
+    m->merge = MERGE_NONE;
+    m->baseEdges.clear();
+    std::vector<uint8> mask;
+    mask.swap(m->base);
+    if (!m->has) {
+        m->shape = m->shapeStart;
+        m->sel = m->start;
+        m->lasso = m->lassoStart;
+        m->has = true;
+        Changed(hWnd, m);
+        return;
+    }
+    uint8 v = merge == MERGE_ADD ? 1 : 0;
+    ForEachSelPixel(m, m->baseW, m->baseH, [&](size_t i) { mask[i] = v; });
+    bool any = false;
+    for (uint8 b : mask) if (b) { any = true; break; }
+    if (!any) { Deselect(hWnd, m); return; }
+    SetMask(m, mask, m->baseW, m->baseH);
+    m->shape = SHAPE_MASK;
+    m->has = true;
+    Changed(hWnd, m);
+}
+
+// Magic wand: the 4-connected area of the clicked pixel's exact colour, joining (Ctrl or
+// Shift) or cut from (Alt) the current selection. A plain click off the picture deselects.
+void Wand(HWND hWnd, Marquee *m, double sx, double sy, Merge merge) {
     int cx = (int)floor(sx), cy = (int)floor(sy);
     std::vector<uint8> mask;
     int w = 0, h = 0;
@@ -693,13 +774,20 @@ void Wand(HWND hWnd, Marquee *m, double sx, double sy, bool add) {
         }
     });
     if (mask.empty()) {
-        if (!add && m->has) Deselect(hWnd, m);
+        if (merge == MERGE_NONE && m->has) Deselect(hWnd, m);
         return;
     }
-    if (add && m->has)
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x)
-                if (InsideSel(m, x + 0.5, y + 0.5)) mask[(size_t)y * w + x] = 1;
+    if (merge == MERGE_SUB && !m->has) return;   // nothing to cut from
+    if (merge != MERGE_NONE && m->has) {
+        std::vector<uint8> old(mask.size(), 0);
+        ForEachSelPixel(m, w, h, [&](size_t i) { old[i] = 1; });
+        bool any = false;
+        for (size_t i = 0; i < mask.size(); ++i) {
+            mask[i] = merge == MERGE_ADD ? (mask[i] | old[i]) : (old[i] && !mask[i]);
+            any = any || mask[i];
+        }
+        if (!any) { Deselect(hWnd, m); return; }
+    }
     SetMask(m, mask, w, h);
     m->shape = SHAPE_MASK;
     m->has = true;
@@ -758,9 +846,9 @@ const int kGroupGap = 9;   // tools to actions, with an etched line
 
 const TCHAR *const kTips[BTN_COUNT] = {
     _T("Hand (H)"),
-    _T("Rectangle Select (M)"),
-    _T("Lasso Select (L)"),
-    _T("Magic Wand (W): Shift+click adds"),
+    _T("Rectangle Select (M): Ctrl+drag adds, Alt+drag removes"),
+    _T("Lasso Select (L): Ctrl+drag adds, Alt+drag removes"),
+    _T("Magic Wand (W): Ctrl+click adds, Alt+click removes"),
     _T("Copy to Clipboard (Ctrl+C)"),
     _T("Export to PNG..."),
 };
@@ -978,6 +1066,7 @@ void PanelActivate(const Panel *p, int b) {
 LRESULT CALLBACK PanelProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     Panel *p = (Panel *)GetWindowLongPtr(hWnd, GWLP_USERDATA);
     if (!p) return DefWindowProc(hWnd, msg, wParam, lParam);
+    DebugViewerFrozenScope frozen(GetParent(p->canvas));   // Copy / Export read the picture
     int x = (short)LOWORD(lParam), y = (short)HIWORD(lParam);
 
     switch (msg) {
@@ -1164,16 +1253,18 @@ bool ViewerMarqueeHook(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESUL
         if (m->tool == TOOL_WAND) {
             double x, y;
             ToSource(m, px, py, &x, &y);
-            bool add = (wParam & MK_SHIFT) != 0;
-            if (m->has && !add && InsideSel(m, x, y)) {
+            Merge merge = HeldMerge(true);
+            if (merge == MERGE_SUB) m->altMerge = true;
+            if (m->has && merge == MERGE_NONE && InsideSel(m, x, y)) {
                 BeginDrag(hWnd, m, px, py);
                 m->wandClick = true;
             } else {
-                Wand(hWnd, m, x, y, add);
+                Wand(hWnd, m, x, y, merge);
             }
             return true;
         }
-        BeginDrag(hWnd, m, px, py);
+        if (HeldMerge(false) == MERGE_SUB) m->altMerge = true;
+        BeginDrag(hWnd, m, px, py, HeldMerge(false));
         return true;
 
     case WM_MBUTTONDOWN:
@@ -1214,11 +1305,13 @@ bool ViewerMarqueeHook(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESUL
                      abs(px - m->downX) <= kClickSlop && abs(py - m->downY) <= kClickSlop;
         bool cleared = (m->drag == DRAG_NEW || m->drag == DRAG_LASSO) && m->hadSel && !m->has;
         bool repick = m->wandClick && abs(px - m->downX) <= kClickSlop && abs(py - m->downY) <= kClickSlop;
+        bool merge = m->merge != MERGE_NONE;
         m->drag = DRAG_NONE;
         m->wandClick = false;
         ReleaseCapture();
-        if (click || cleared) Deselect(hWnd, m);
-        else if (repick) Wand(hWnd, m, m->ax, m->ay, false);
+        if (merge) FinishMerge(hWnd, m);
+        else if (click || cleared) Deselect(hWnd, m);
+        else if (repick) Wand(hWnd, m, m->ax, m->ay, MERGE_NONE);
         else Changed(hWnd, m);
         return true;
     }
@@ -1229,7 +1322,8 @@ bool ViewerMarqueeHook(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESUL
             if (m->drag == DRAG_LASSO)
                 m->has = m->lasso.size() >= 3 && PolyArea(m->lasso) >= 1.0;
             m->drag = DRAG_NONE;
-            Changed(hWnd, m);
+            if (m->merge != MERGE_NONE) FinishMerge(hWnd, m);
+            else Changed(hWnd, m);
         }
         return false;
 
@@ -1238,21 +1332,38 @@ bool ViewerMarqueeHook(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESUL
         if (m->space) { SetCursor(LoadCursor(NULL, IDC_SIZEALL)); *result = TRUE; return true; }
         if (m->tool == TOOL_HAND) return false;
         POINT pt; GetCursorPos(&pt); ScreenToClient(hWnd, &pt);
-        SetCursor(CursorFor(m, HitTest(m, pt.x, pt.y)));
+        Hit h = HitTest(m, pt.x, pt.y);
+        if (m->drag == DRAG_NONE && m->has && HeldMerge(m->tool == TOOL_WAND) != MERGE_NONE)
+            h.kind = DRAG_NEW;   // Ctrl / Alt: a new shape, not a move
+        SetCursor(CursorFor(m, h));
         *result = TRUE;
         return true;
     }
 
     case WM_KEYDOWN:
+        if (wParam == VK_CONTROL || wParam == VK_SHIFT) RefreshCursor(hWnd);
         return OnKey(hWnd, m, wParam);
 
+    case WM_SYSKEYDOWN:
+        if (wParam == VK_MENU) RefreshCursor(hWnd);
+        return false;
+
+    case WM_SYSKEYUP:
+        if (wParam != VK_MENU) return false;
+        RefreshCursor(hWnd);
+        if (!m->altMerge) return false;
+        m->altMerge = false;
+        return true;
+
     case WM_KEYUP:
+        if (wParam == VK_CONTROL || wParam == VK_SHIFT) RefreshCursor(hWnd);
         if (wParam != VK_SPACE) return false;
         m->space = false;
         return true;
 
     case WM_KILLFOCUS:
         m->space = false;
+        m->altMerge = false;
         return false;
 
     case WM_GETDLGCODE:

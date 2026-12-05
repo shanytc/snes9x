@@ -518,6 +518,7 @@
     <ClInclude Include="CGBTilemapViewerDlg.h" />
     <ClInclude Include="CLayerStackList.h" />
     <ClInclude Include="..\common\video\layer_stack.hpp" />
+    <ClInclude Include="..\common\video\viewer_source.hpp" />
     <ClInclude Include="CGBSpriteViewerDlg.h" />
     <ClInclude Include="wbarcodebattler.h" />
     <ClInclude Include="gb_viewer_common.h" />

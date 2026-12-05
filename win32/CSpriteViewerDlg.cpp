@@ -23,6 +23,7 @@
 #include "../snes9x.h"
 #include "../memmap.h"
 #include "../ppu.h"
+#include "../common/video/viewer_source.hpp"
 
 #include <vector>
 
@@ -58,6 +59,7 @@ struct LocalSprite {
 struct SPVState {
     int  selected;
     bool autoUpdate;
+    ViewerFrozen frozen;      // what it draws while autoUpdate is off
     int  zoom;              // preview zoom 1..9
     bool showOutline;
     int  bgType;
@@ -104,10 +106,10 @@ SPVState *GetState(HWND hDlg) {
 // Mirrors bsnes oam-data-model.cpp::refresh() so what we render and what
 // we list are both taken from a single consistent sample of PPU state.
 void SnapshotOAM(SPVState *st) {
-    st->sizeBase    = PPU.OBJSizeSelect & 7;
-    st->firstSprite = PPU.FirstSprite & 127;
+    st->sizeBase    = S9xViewPPU().OBJSizeSelect & 7;
+    st->firstSprite = S9xViewPPU().FirstSprite & 127;
 
-    const uint8 *oam = PPU.OAMData;
+    const uint8 *oam = S9xViewPPU().OAMData;
     for (int i = 0; i < 128; ++i) {
         uint8 d0 = oam[i * 4 + 0];
         uint8 d1 = oam[i * 4 + 1];
@@ -154,8 +156,8 @@ void SpriteDims(int sizeSel, bool isLarge, int *w, int *h) {
 // tileNum * 32 already covers the offset into the second tile table; only
 // the NameSelect gap is added for tiles with bit 8 set.
 uint32 SpriteTileAddr(uint16 tileNum) {
-    uint32 a = PPU.OBJNameBase + (tileNum & 0x3FF) * 32;
-    if (tileNum & 0x100) a += PPU.OBJNameSelect;
+    uint32 a = S9xViewPPU().OBJNameBase + (tileNum & 0x3FF) * 32;
+    if (tileNum & 0x100) a += S9xViewPPU().OBJNameSelect;
     return a & 0xFFFF;
 }
 
@@ -532,7 +534,7 @@ void PopulateZoom(HWND hCombo) {
         _sntprintf(buf, 8, _T("%dx"), i);
         SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)buf);
     }
-    SendMessage(hCombo, CB_SETCURSEL, 0, 0);
+    SendMessage(hCombo, CB_SETCURSEL, 2, 0); // default 3x
 }
 
 constexpr int kRateOptions[] = { 0, 250, 500, 1000, 2000 };
@@ -662,6 +664,7 @@ void CopySpriteScreenToClipboard(HWND hDlg) {
 }
 
 INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
+    DebugViewerFrozenScope frozen(hDlg);
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front: the screen
         if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_SPV_SCREEN)))
             CopySpriteScreenToClipboard(hDlg);
@@ -674,7 +677,7 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         SPVState *st = new SPVState();
         st->selected = 0;
         st->autoUpdate = true;
-        st->zoom = 1;
+        st->zoom = 3;
         st->showOutline = true;
         st->bgType = BG_TRANSPARENT;
         for (int i = 0; i < 128; ++i) st->visible[i] = true;
@@ -716,7 +719,7 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
                        &st->zoom, &st->screenCurW, &st->screenCurH);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_SPV_SCREEN), WithScreenPicture, "Sprite Viewer", _T("sprite_screen.png"));
 
-        DebugViewers_Register(hDlg, &st->autoUpdate);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         Refresh(hDlg);
         DlgApplySavedPos(hDlg, GUI.spriteViewerPos);
         return TRUE;
@@ -894,8 +897,11 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         switch (id) {
         case IDC_SPV_AUTOUPDATE:
             st->autoUpdate = (IsDlgButtonChecked(hDlg, IDC_SPV_AUTOUPDATE) == BST_CHECKED);
+            if (!st->autoUpdate)   // freeze on the current frame
+                SendMessage(hDlg, WM_COMMAND, IDC_SPV_REFRESH, 0);
             return TRUE;
         case IDC_SPV_REFRESH:
+            if (!st->autoUpdate) S9xViewFreeze(st->frozen);   // Refresh takes the current frame
             Refresh(hDlg);
             return TRUE;
         case IDC_SPV_SHOW_OUTLINE:

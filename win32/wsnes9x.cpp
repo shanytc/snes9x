@@ -9846,7 +9846,9 @@ INT_PTR CALLBACK DlgColorCorrectionProc(HWND hDlg, UINT msg, WPARAM wParam, LPAR
 			const TCHAR *name = (system == COLOR_SYSTEM_SNES) ? TEXT("SNES")
 			                  : (system == COLOR_SYSTEM_GBC)  ? TEXT("GBC") : NULL;
 			TCHAR label[128];
-			if (name)
+			if (system == COLOR_SYSTEM_GBC)   // models the GBC's LCD panel, not "true" colors
+				lstrcpy(label, _L(TEXT("Enable Color Correction (GBC LCD Colors)")));
+			else if (name)
 				_stprintf(label, TEXT("Enable Color Correction (accurate %s Colors)"), name);
 			else
 				lstrcpy(label, TEXT("Enable Color Correction"));

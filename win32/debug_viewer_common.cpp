@@ -4,6 +4,7 @@
 #include "../memmap.h"
 #include "../ppu.h"
 #include "../sa1.h"
+#include "../common/video/viewer_source.hpp"
 
 #include <tchar.h>
 #include <vector>
@@ -57,7 +58,7 @@ void DecodeTileBytes8x8(const uint8 *tileBytes, int bpp, uint8 out[64]) {
 }
 
 void DecodeTile8x8(uint32 vramByteAddr, int bpp, uint8 out[64]) {
-    const uint8 *vram = Memory.VRAM;
+    const uint8 *vram = S9xViewVRAM();
     uint8 buf[64];
     int bytes = (bpp == 2) ? 16 : (bpp == 4) ? 32 : 64;
     for (int i = 0; i < bytes; ++i)
@@ -72,19 +73,19 @@ static uint8 ReadViaMap(uint8 * const *map, uint32 addr) {
     int block = addr >> MEMMAP_SHIFT;
     uint8 *p = map[block];
     if (p >= (uint8 *)CMemory::MAP_LAST) {
-        return p[addr & 0xFFFF];
+        return S9xViewByte(p + (addr & 0xFFFF));
     }
     switch ((pint)p) {
     case CMemory::MAP_LOROM_SRAM:
     case CMemory::MAP_SA1RAM:
         if (!Memory.SRAMMask) return 0;
-        return Memory.SRAM[((((addr & 0xff0000) >> 1) | (addr & 0x7fff)) & Memory.SRAMMask)];
+        return S9xViewByte(&Memory.SRAM[((((addr & 0xff0000) >> 1) | (addr & 0x7fff)) & Memory.SRAMMask)]);
     case CMemory::MAP_HIROM_SRAM:
     case CMemory::MAP_RONLY_SRAM:
         if (!Memory.SRAMMask) return 0;
-        return Memory.SRAM[((((addr & 0x7fff) - 0x6000 + ((addr & 0xf0000) >> 3))) & Memory.SRAMMask)];
+        return S9xViewByte(&Memory.SRAM[((((addr & 0x7fff) - 0x6000 + ((addr & 0xf0000) >> 3))) & Memory.SRAMMask)]);
     case CMemory::MAP_BWRAM:
-        return Memory.BWRAM[(addr & 0x7fff) - 0x6000];
+        return S9xViewByte(&S9xViewBWRAM()[(addr & 0x7fff) - 0x6000]);
     default:
         return 0;
     }
@@ -93,10 +94,10 @@ static uint8 ReadViaMap(uint8 * const *map, uint32 addr) {
 uint8 ReadTileSourceByte(int source, uint32 addr) {
     switch (source) {
     case TILE_SRC_VRAM:
-        return Memory.VRAM[addr & 0xFFFF];
+        return S9xViewVRAM()[addr & 0xFFFF];
 
     case TILE_SRC_CPU_BUS:
-        return ReadViaMap(Memory.Map, addr);
+        return ReadViaMap(S9xViewMap(), addr);
 
     case TILE_SRC_CART_ROM: {
         if (Memory.CalculatedSize == 0) return 0;
@@ -105,16 +106,16 @@ uint8 ReadTileSourceByte(int source, uint32 addr) {
 
     case TILE_SRC_CART_RAM:
         if (!Memory.SRAMMask) return 0;
-        return Memory.SRAM[addr & Memory.SRAMMask];
+        return S9xViewByte(&Memory.SRAM[addr & Memory.SRAMMask]);
 
     case TILE_SRC_SA1_BUS:
         if (!Settings.SA1) return 0;
-        return ReadViaMap(SA1.Map, addr);
+        return ReadViaMap(S9xViewSA1Map(), addr);
 
     case TILE_SRC_SFX_BUS:
         // SuperFX shares the CPU memory map; use it as a best-effort source.
         if (!Settings.SuperFX) return 0;
-        return ReadViaMap(Memory.Map, addr);
+        return ReadViaMap(S9xViewMap(), addr);
     }
     return 0;
 }
@@ -147,7 +148,7 @@ void DecodeMode7Tile8x8(uint32 tileIndex, uint8 out[64]) {
     // Mode 7 packs char data in even bytes, screen data in odd. Each tile
     // is 64 bytes of char data (8 rows * 8 bytes at even offsets).
     // Tile N lives at VRAM byte offset (N * 128) with pixels at (offset + pixel*2).
-    const uint8 *vram = Memory.VRAM;
+    const uint8 *vram = S9xViewVRAM();
     uint32 base = (tileIndex * 128) & 0xFFFF;
     for (int y = 0; y < 8; ++y) {
         for (int x = 0; x < 8; ++x) {
@@ -158,7 +159,7 @@ void DecodeMode7Tile8x8(uint32 tileIndex, uint8 out[64]) {
 
 void SnapshotPaletteBGRA(uint32 outBGRA[256]) {
     for (int i = 0; i < 256; ++i) {
-        uint16 bgr = PPU.CGDATA[i];
+        uint16 bgr = S9xViewPPU().CGDATA[i];
         uint32 r = (bgr & 0x001F);
         uint32 g = (bgr & 0x03E0) >> 5;
         uint32 b = (bgr & 0x7C00) >> 10;
@@ -205,9 +206,23 @@ HBITMAP CreateBGRADib(int width, int height, uint32 **outBits) {
     return hbm;
 }
 
-void DebugViewers_Register(HWND hDlg, bool *autoUpdateFlag) {
-    ViewerEntry e{ hDlg, autoUpdateFlag };
+void DebugViewers_Register(HWND hDlg, bool *autoUpdateFlag, const ViewerFrozen *frozen) {
+    ViewerEntry e{ hDlg, autoUpdateFlag, frozen };
     g_viewers.push_back(e);
+}
+
+DebugViewerFrozenScope::DebugViewerFrozenScope(HWND hDlg) : prev(S9xViewFrozenSlot()) {
+    const ViewerFrozen *f = nullptr;
+    for (const auto &e : g_viewers)
+        if (e.hDlg == hDlg) {
+            if (e.autoUpdateFlag && !*e.autoUpdateFlag) f = e.frozen;
+            break;
+        }
+    S9xViewFrozenSlot() = f;
+}
+
+DebugViewerFrozenScope::~DebugViewerFrozenScope() {
+    S9xViewFrozenSlot() = prev;
 }
 
 void DebugViewers_Unregister(HWND hDlg) {
@@ -295,6 +310,7 @@ void ScrollViewTo(HWND hWnd, DragPanState *ps, int bar, int pos) {
 LRESULT CALLBACK DragPanWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     DragPanState *ps = (DragPanState *)GetWindowLongPtr(hWnd, GWLP_USERDATA);
     if (!ps) return DefWindowProc(hWnd, msg, wParam, lParam);
+    DebugViewerFrozenScope frozen(GetParent(hWnd));   // the marquee's picture reads
 
     // The viewers change zoom and source size on their own; catch up here.
     if (msg == WM_PAINT) SyncScrollBars(hWnd, ps);

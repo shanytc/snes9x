@@ -28,6 +28,7 @@ constexpr int kSrcMax = 256;  // 32 tiles * 8 px
 struct GBMVState {
     int  zoom;
     bool autoUpdate;
+    ViewerFrozen frozen;      // what it draws while autoUpdate is off
     bool showGrid;
     bool showViewport;
     int  bgType;     // 0 = palette colour 0, else 1 + ViewerBgColor
@@ -76,10 +77,10 @@ void RedrawMap(HWND hDlg, bool forExport = false) {
     GBMVState *st = GetState(hDlg);
     if (!st || !st->tileBits) return;
 
-    const uint8 *vram = S9xSGBGetVRAM();
+    const uint8 *vram = S9xViewGBVRAM();
     SgbPpuRegs r;
-    S9xSGBGetPpuRegs(&r);
-    bool cgb = S9xSGBIsCgb();
+    S9xViewGBPpuRegs(&r);
+    bool cgb = S9xViewGBIsCgb();
 
     st->stackList.Sync(layerstack::gb_hardware_rows(), GbRowName, 0);
     st->stackList.SetProfileSystem(layerstack::gb_profile_system());
@@ -103,7 +104,7 @@ void RedrawMap(HWND hDlg, bool forExport = false) {
     uint32 pal4[4];
     uint32 cgbPal[8][4];
     if (cgb) {
-        const uint8 *bp = S9xSGBGetCgbBgPal();
+        const uint8 *bp = S9xViewGBCgbBgPal();
         if (bp) GbBuildCgbPalettes(bp, cgbPal);
         else    GbGrayPalette4(0xE4, pal4);
     } else {
@@ -159,9 +160,9 @@ void RedrawMap(HWND hDlg, bool forExport = false) {
 void UpdateTileInfo(HWND hDlg, GBMVState *st) {
     TCHAR buf[160];
     if (st->selectedTile < 0) { SetDlgItemText(hDlg, IDC_GBMV_TILEINFO, _T("")); return; }
-    const uint8 *vram = S9xSGBGetVRAM();
-    SgbPpuRegs r; S9xSGBGetPpuRegs(&r);
-    bool cgb = S9xSGBIsCgb();
+    const uint8 *vram = S9xViewGBVRAM();
+    SgbPpuRegs r; S9xViewGBPpuRegs(&r);
+    bool cgb = S9xViewGBIsCgb();
     uint16 mapBase = (MapShown(st) == 0)
         ? ((r.lcdc & 0x08) ? 0x1C00 : 0x1800)
         : ((r.lcdc & 0x40) ? 0x1C00 : 0x1800);
@@ -218,7 +219,7 @@ void PopulateZoom(HWND hCombo) {
         _sntprintf(buf, 8, _T("%dx"), i);
         SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)buf);
     }
-    SendMessage(hCombo, CB_SETCURSEL, 1, 0);  // 2x
+    SendMessage(hCombo, CB_SETCURSEL, 2, 0);  // default 3x
 }
 
 void PopulateMap(HWND hCombo) {
@@ -292,6 +293,7 @@ void CopyGBTilemapToClipboard(HWND hDlg) {
 }
 
 INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
+    DebugViewerFrozenScope frozen(hDlg);
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
         if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_GBMV_CANVAS)))
             CopyGBTilemapToClipboard(hDlg);
@@ -302,7 +304,7 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
     case WM_INITDIALOG: {
     	LocalizeDialog(hDlg);
         GBMVState *st = new GBMVState();
-        st->zoom = 2;
+        st->zoom = 3;
         st->autoUpdate = true;
         st->showGrid = false;
         st->showViewport = true;
@@ -326,7 +328,7 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         st->stackList.AttachProfiles(GetDlgItem(hDlg, IDC_GBMV_PROFILE), layerstack::gb_profile_system());
         ApplyControlEnableState(hDlg, st);
 
-        DebugViewers_Register(hDlg, &st->autoUpdate);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBMV_CANVAS),
                        &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBMV_CANVAS), WithExportPicture, "Tilemap Viewer", _T("gb_tilemap.png"));
@@ -420,8 +422,11 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         case IDC_GBMV_PROFILE_DELETE: st->stackList.DeleteProfile(); return TRUE;
         case IDC_GBMV_AUTOUPDATE:
             st->autoUpdate = (IsDlgButtonChecked(hDlg, IDC_GBMV_AUTOUPDATE) == BST_CHECKED);
+            if (!st->autoUpdate)   // freeze on the current frame
+                SendMessage(hDlg, WM_COMMAND, IDC_GBMV_REFRESH, 0);
             return TRUE;
         case IDC_GBMV_REFRESH:
+            if (!st->autoUpdate) S9xViewFreeze(st->frozen);   // Refresh takes the current frame
             RedrawMap(hDlg);
             return TRUE;
         case IDC_GBMV_CANVAS:

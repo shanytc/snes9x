@@ -18,6 +18,7 @@
 #include "../snes9x.h"
 #include "../memmap.h"
 #include "../ppu.h"
+#include "../common/video/viewer_source.hpp"
 
 HWND gTilemapViewerHWND = NULL;
 extern HINSTANCE g_hInst;
@@ -34,6 +35,7 @@ struct TMVState {
     bool showGrid;
     int  bgType;              // 0 = backdrop (CGRAM 0), else 1 + ViewerBgColor
     bool autoUpdate;
+    ViewerFrozen frozen;      // what it draws while autoUpdate is off
     bool customScreenMode;
     int  customMode;          // 0..7
     bool overrideTilemap;
@@ -95,7 +97,7 @@ struct Resolved {
 
 void Resolve(const TMVState *st, Resolved *r) {
     r->bg   = st->selectedBG & 3;
-    r->mode = st->customScreenMode ? (st->customMode & 7) : (PPU.BGMode & 7);
+    r->mode = st->customScreenMode ? (st->customMode & 7) : (S9xViewPPU().BGMode & 7);
 
     if (r->mode == 7) {
         r->mode7 = true;
@@ -131,11 +133,11 @@ void Resolve(const TMVState *st, Resolved *r) {
         r->tileAddr = st->overrideTileAddr & 0xFFFF;
     } else {
         r->bpp = BppForMode(r->mode, r->bg);
-        r->tileSizePx  = PPU.BG[r->bg].BGSize ? 16 : 8;
-        r->widthTiles  = (PPU.BG[r->bg].SCSize & 1) ? 64 : 32;
-        r->heightTiles = (PPU.BG[r->bg].SCSize & 2) ? 64 : 32;
-        r->mapAddr  = (PPU.BG[r->bg].SCBase  << 1) & 0xFFFF;
-        r->tileAddr = (PPU.BG[r->bg].NameBase << 1) & 0xFFFF;
+        r->tileSizePx  = S9xViewPPU().BG[r->bg].BGSize ? 16 : 8;
+        r->widthTiles  = (S9xViewPPU().BG[r->bg].SCSize & 1) ? 64 : 32;
+        r->heightTiles = (S9xViewPPU().BG[r->bg].SCSize & 2) ? 64 : 32;
+        r->mapAddr  = (S9xViewPPU().BG[r->bg].SCBase  << 1) & 0xFFFF;
+        r->tileAddr = (S9xViewPPU().BG[r->bg].NameBase << 1) & 0xFFFF;
     }
 }
 
@@ -158,7 +160,7 @@ void Draw8x8TileBGRA(const Resolved *r, uint32 charAddr, unsigned palOffset,
                      bool hFlip, bool vFlip,
                      const uint32 pal[256],
                      uint32 *dstBGRA, int dstStride) {
-    const uint8 *tile = &Memory.VRAM[charAddr & 0xFFFF];
+    const uint8 *tile = &S9xViewVRAM()[charAddr & 0xFFFF];
 
     for (int py = 0; py < 8; ++py) {
         int fpy = vFlip ? (7 - py) : py;
@@ -199,7 +201,7 @@ void Draw8x8TileBGRA(const Resolved *r, uint32 charAddr, unsigned palOffset,
 // Draw a single map cell (one tile entry in VRAM) covering 8x8 or 16x16 px.
 void DrawCell(const Resolved *r, uint32 mapEntryAddr, int dstX, int dstY,
               const uint32 pal[256], uint32 *dstBGRA, unsigned priorities) {
-    const uint8 *vram = Memory.VRAM;
+    const uint8 *vram = S9xViewVRAM();
     uint16 entry = vram[mapEntryAddr] | (vram[(mapEntryAddr + 1) & 0xFFFF] << 8);
     if (!((priorities >> ((entry >> 13) & 1)) & 1)) return; // Priority checkboxes
 
@@ -263,7 +265,7 @@ void DrawScreen32x32(const Resolved *r, uint32 mapAddr, int startX, int startY,
 }
 
 void DrawMode7(const Resolved *r, const uint32 pal[256], uint32 *dstBGRA) {
-    const uint8 *vram = Memory.VRAM;
+    const uint8 *vram = S9xViewVRAM();
     for (int ty = 0; ty < 128; ++ty) {
         for (int tx = 0; tx < 128; ++tx) {
             // Mode 7 map byte lives at even VRAM bytes; tile data at odd.
@@ -298,7 +300,7 @@ uint32 BackgroundColor(const TMVState *st, const uint32 pal[256], bool forExport
 }
 
 int CurrentMode(const TMVState *st) {
-    return st->customScreenMode ? (st->customMode & 7) : (PPU.BGMode & 7);
+    return st->customScreenMode ? (st->customMode & 7) : (S9xViewPPU().BGMode & 7);
 }
 
 // Every layer in the user's order, in the selected BG's map space.
@@ -316,7 +318,7 @@ void RenderStack(HWND hDlg, TMVState *st, const uint32 pal[256], uint32 bg) {
     for (int y = 0; y < c.height; ++y)
         memcpy(st->bits + y * kSrcMax, c.pixels.data() + (size_t)y * c.width, c.width * 4);
     if (st->showGrid)
-        DrawGrid(st->bits, c.width, c.height, (p.mode == 7 || !PPU.BG[base].BGSize) ? 8 : 16);
+        DrawGrid(st->bits, c.width, c.height, (p.mode == 7 || !S9xViewPPU().BG[base].BGSize) ? 8 : 16);
 
     TCHAR info[256];
     if (p.mode == 7)
@@ -324,7 +326,7 @@ void RenderStack(HWND hDlg, TMVState *st, const uint32 pal[256], uint32 bg) {
     else
         _sntprintf(info, 256, _T("Layer stack  Mode %d\nBG%d map  %dx%d px\nScroll %d,%d"),
                    p.mode, base + 1, c.width, c.height,
-                   PPU.BG[base].HOffset & 0x3FF, PPU.BG[base].VOffset & 0x3FF);
+                   S9xViewPPU().BG[base].HOffset & 0x3FF, S9xViewPPU().BG[base].VOffset & 0x3FF);
     SetDlgItemText(hDlg, IDC_TMV_INFO, info);
     InvalidateRect(GetDlgItem(hDlg, IDC_TMV_CANVAS), NULL, FALSE);
 }
@@ -435,7 +437,7 @@ void FillZoomCombo(HWND hCombo) {
         _sntprintf(buf, 8, _T("%dx"), i);
         SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)buf);
     }
-    SendMessage(hCombo, CB_SETCURSEL, 0, 0); // default 1x
+    SendMessage(hCombo, CB_SETCURSEL, 2, 0); // default 3x
 }
 
 void FillBitDepthCombo(HWND hCombo) {
@@ -495,7 +497,7 @@ void ApplyControlEnableState(HWND hDlg, TMVState *st) {
 void SeedAutoFields(HWND hDlg, TMVState *st) {
     if (!st->customScreenMode) {
         TCHAR buf[8];
-        _sntprintf(buf, 8, _T("%d"), PPU.BGMode & 7);
+        _sntprintf(buf, 8, _T("%d"), S9xViewPPU().BGMode & 7);
         SetDlgItemText(hDlg, IDC_TMV_MODE, buf);
     }
     if (!st->overrideTilemap) {
@@ -594,6 +596,7 @@ void CopyTilemapToClipboard(HWND hDlg) {
 }
 
 INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
+    DebugViewerFrozenScope frozen(hDlg);
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
         if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_TMV_CANVAS)))
             CopyTilemapToClipboard(hDlg);
@@ -605,7 +608,7 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
     	LocalizeDialog(hDlg);
         TMVState *st = new TMVState();
         st->selectedBG = 0;
-        st->zoom = 1;
+        st->zoom = 3;
         st->viewX = 0;
         st->viewY = 0;
         st->showGrid = false;
@@ -645,7 +648,7 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         ApplyControlEnableState(hDlg, st);
         SeedAutoFields(hDlg, st);
 
-        DebugViewers_Register(hDlg, &st->autoUpdate);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         InstallDragPan(GetDlgItem(hDlg, IDC_TMV_CANVAS),
                        &st->viewX, &st->viewY,
                        &st->zoom, &st->curSrcW, &st->curSrcH);
@@ -724,7 +727,7 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
                 TCHAR buf[8];
                 GetDlgItemText(hDlg, IDC_TMV_MODE, buf, 8);
                 int m = _ttoi(buf);
-                if (m < 0 || m > 7) { m = PPU.BGMode & 7; _sntprintf(buf, 8, _T("%d"), m); SetDlgItemText(hDlg, IDC_TMV_MODE, buf); }
+                if (m < 0 || m > 7) { m = S9xViewPPU().BGMode & 7; _sntprintf(buf, 8, _T("%d"), m); SetDlgItemText(hDlg, IDC_TMV_MODE, buf); }
                 st->customMode = m;
             }
             Render(hDlg);
@@ -812,9 +815,12 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         case IDC_TMV_AUTOUPDATE:
             st->autoUpdate =
                 (IsDlgButtonChecked(hDlg, IDC_TMV_AUTOUPDATE) == BST_CHECKED);
+            if (!st->autoUpdate)   // freeze on the current frame
+                SendMessage(hDlg, WM_COMMAND, IDC_TMV_REFRESH, 0);
             return TRUE;
 
         case IDC_TMV_REFRESH:
+            if (!st->autoUpdate) S9xViewFreeze(st->frozen);   // Refresh takes the current frame
             Render(hDlg);
             return TRUE;
 

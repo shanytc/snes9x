@@ -16,6 +16,7 @@
 #include "../snes9x.h"
 #include "../memmap.h"
 #include "../ppu.h"
+#include "../common/video/viewer_source.hpp"
 
 HWND gVRAMViewerHWND = NULL;
 extern HINSTANCE g_hInst;
@@ -38,6 +39,7 @@ struct VRAMState {
     bool showGrid;
     bool useCGRAM;
     bool autoUpdate;
+    ViewerFrozen frozen;      // what it draws while autoUpdate is off
     int  paletteOffset;      // 0..255, index into CGRAM for colors-per-tile block
 
     int  selectedTile;       // -1 if none
@@ -167,7 +169,7 @@ void BuildPaletteBGRA(const VRAMState *st, uint32 pal[256]) {
 
 void DrawMode7TilePixel(uint32 *dstBGRA, int dstStride, uint32 tileIdx,
                         bool extbg, const uint32 pal[256]) {
-    const uint8 *vram = Memory.VRAM;
+    const uint8 *vram = S9xViewVRAM();
     for (int py = 0; py < 8; ++py) {
         for (int px = 0; px < 8; ++px) {
             uint8 pix = vram[((tileIdx * 128 + 1) + py * 16 + px * 2) & 0xFFFF];
@@ -303,12 +305,12 @@ void RedrawPalette(HWND hDlg) {
 void RefreshBaseAddresses(HWND hDlg) {
     TCHAR buf[16];
     uint32 addrs[6] = {
-        (uint32)(PPU.BG[0].NameBase << 1) & 0xFFFF,
-        (uint32)(PPU.BG[1].NameBase << 1) & 0xFFFF,
-        (uint32)(PPU.BG[2].NameBase << 1) & 0xFFFF,
-        (uint32)(PPU.BG[3].NameBase << 1) & 0xFFFF,
-        (uint32)PPU.OBJNameBase & 0xFFFF,
-        (uint32)(PPU.OBJNameBase + 0x2000 + PPU.OBJNameSelect) & 0xFFFF,
+        (uint32)(S9xViewPPU().BG[0].NameBase << 1) & 0xFFFF,
+        (uint32)(S9xViewPPU().BG[1].NameBase << 1) & 0xFFFF,
+        (uint32)(S9xViewPPU().BG[2].NameBase << 1) & 0xFFFF,
+        (uint32)(S9xViewPPU().BG[3].NameBase << 1) & 0xFFFF,
+        (uint32)S9xViewPPU().OBJNameBase & 0xFFFF,
+        (uint32)(S9xViewPPU().OBJNameBase + 0x2000 + S9xViewPPU().OBJNameSelect) & 0xFFFF,
     };
     int ids[6] = {
         IDC_VRAMV_BG1_ADDR, IDC_VRAMV_BG2_ADDR,
@@ -431,7 +433,7 @@ void PopulateZoom(HWND hCombo) {
         _sntprintf(buf, 8, _T("%dx"), i);
         SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)buf);
     }
-    SendMessage(hCombo, CB_SETCURSEL, 0, 0); // default 1x
+    SendMessage(hCombo, CB_SETCURSEL, 2, 0); // default 3x
 }
 
 void PopulateSource(HWND hCombo) {
@@ -573,6 +575,7 @@ void CopyTilesToClipboard(HWND hDlg) {
 }
 
 INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
+    DebugViewerFrozenScope frozen(hDlg);
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
         if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_VRAMV_CANVAS)))
             CopyTilesToClipboard(hDlg);
@@ -588,7 +591,7 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         st->layout = TL_NORMAL;
         st->address = 0;
         st->widthTiles = 16;
-        st->zoom = 1;
+        st->zoom = 3;
         st->showGrid = false;
         st->useCGRAM = true;
         st->autoUpdate = true;
@@ -616,7 +619,7 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         UpdateAddressEdit(hDlg, st);
         RefreshBaseAddresses(hDlg);
 
-        DebugViewers_Register(hDlg, &st->autoUpdate);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         InstallDragPan(GetDlgItem(hDlg, IDC_VRAMV_CANVAS),
                        &st->viewX, &st->viewY,
                        &st->zoom, &st->curSrcW, &st->curSrcH);
@@ -689,9 +692,12 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
 
         case IDC_VRAMV_AUTOUPDATE:
             st->autoUpdate = (IsDlgButtonChecked(hDlg, IDC_VRAMV_AUTOUPDATE) == BST_CHECKED);
+            if (!st->autoUpdate)   // freeze on the current frame
+                SendMessage(hDlg, WM_COMMAND, IDC_VRAMV_REFRESH, 0);
             return TRUE;
 
         case IDC_VRAMV_REFRESH:
+            if (!st->autoUpdate) S9xViewFreeze(st->frozen);   // Refresh takes the current frame
             RefreshBaseAddresses(hDlg);
             RedrawPalette(hDlg);
             RedrawTiles(hDlg);
@@ -784,15 +790,15 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         case IDC_VRAMV_OAM2_GOTO: {
             int idx = id - IDC_VRAMV_BG1_GOTO;  // 0..5
             uint32 addr = 0;
-            if (idx < 4)        addr = (uint32)(PPU.BG[idx].NameBase << 1) & 0xFFFF;
-            else if (idx == 4)  addr = (uint32)PPU.OBJNameBase & 0xFFFF;
-            else                addr = (uint32)(PPU.OBJNameBase + 0x2000 + PPU.OBJNameSelect) & 0xFFFF;
+            if (idx < 4)        addr = (uint32)(S9xViewPPU().BG[idx].NameBase << 1) & 0xFFFF;
+            else if (idx == 4)  addr = (uint32)S9xViewPPU().OBJNameBase & 0xFFFF;
+            else                addr = (uint32)(S9xViewPPU().OBJNameBase + 0x2000 + S9xViewPPU().OBJNameSelect) & 0xFFFF;
 
             // OAM targets are always 4bpp, BGs use their live mode's bpp.
             if (idx >= 4) {
                 st->bitDepth = BD_4BPP;
             } else {
-                int mode = PPU.BGMode & 7;
+                int mode = S9xViewPPU().BGMode & 7;
                 if (mode == 7) {
                     st->bitDepth = BD_4BPP; // can't sensibly map BG1..4 in mode 7 here
                 } else {

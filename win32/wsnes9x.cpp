@@ -116,6 +116,7 @@
 
 #include <commctrl.h>
 #include <uxtheme.h>
+#include <vssym32.h>
 #pragma comment(lib, "uxtheme.lib")
 #include <io.h>
 #include <time.h>
@@ -1884,21 +1885,12 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 			hitHotKey = true;
 		}
 
+		// Steps through Emulation Settings' Toggle backdrop list, not every backdrop.
 		if(HKmatch(ToggleBackdrop))
 		{
-			auto cmd = S9xGetCommandT("ToggleBackdrop");
-			S9xApplyCommand(cmd, 1, 0);
+			S9xSetBackdropStep(WinNextBackdropStep(S9xGetBackdropStep()));
 			WinRedrawPausedFrame();
             hitHotKey = true;
-		}
-
-		// The destination, or back to the source once there.
-		if(HKmatch(QuickBackdrop))
-		{
-			const int to = (int)GUI.QuickBackdropTo;
-			S9xSetBackdropStep(S9xGetBackdropStep() == to ? (int)GUI.QuickBackdropFrom : to);
-			WinRedrawPausedFrame();
-			hitHotKey = true;
 		}
 
         if(HKmatch(AspectRatio))
@@ -10331,9 +10323,6 @@ static void InitFFSpeedSlider(HWND hDlg, int sliderId, int textId, unsigned int 
 	ShowFFSpeedStop(hDlg, textId, stop);
 }
 
-// Emulation Settings' Quick Backdrop steps until OK: [0] source, [1] destination.
-static int g_quickBackdropEdit[2];
-
 // A Backdrop step's look: Game's Own is "none" (white, red slash), the checker is the
 // transparency grid in the two greys the PPU draws it with.
 static void PaintBackdropSwatch(HDC dc, const RECT &r, int step)
@@ -10372,127 +10361,322 @@ static void PaintBackdropSwatch(HDC dc, const RECT &r, int step)
 	}
 }
 
-// A colour chip: black outline, then (big chips) a white inner line, then the swatch.
-static void PaintBackdropChip(HDC dc, RECT r, int step, bool innerLine)
+// A colour chip: black outline, then the swatch.
+static void PaintBackdropChip(HDC dc, RECT r, int step)
 {
 	FrameRect(dc, &r, (HBRUSH)GetStockObject(BLACK_BRUSH));
 	InflateRect(&r, -1, -1);
-	if (innerLine)
-	{
-		FrameRect(dc, &r, (HBRUSH)GetStockObject(WHITE_BRUSH));
-		InflateRect(&r, -1, -1);
-	}
 	PaintBackdropSwatch(dc, r, step);
 }
 
-// Photoshop's colour chips: source in front (top left), destination behind (bottom
-// right), the swap arrow top right, the defaults icon bottom left.
-struct QuickBackdropParts { RECT source, dest, swap, defaults; };
-static QuickBackdropParts QuickBackdropLayout(const RECT &rc)
+// Toggle backdrop's cycle: row 0 is Game's Own (pinned, always on), then the user's order.
+struct BackdropCycleList { int step[S9X_BACKDROP_STEPS]; bool on[S9X_BACKDROP_STEPS]; };
+
+static BackdropCycleList DefaultBackdropCycle()
 {
-	const int s = min((int)(rc.right - rc.left), (int)(rc.bottom - rc.top)) * 5 / 8;
-	QuickBackdropParts p;
-	p.source   = { rc.left, rc.top, rc.left + s, rc.top + s };
-	p.dest     = { rc.right - s, rc.bottom - s, rc.right, rc.bottom };
-	p.swap     = { rc.left + s, rc.top, rc.right, rc.bottom - s };
-	p.defaults = { rc.left, rc.top + s, rc.right - s, rc.bottom };
-	return p;
-}
-
-// A quarter-circle arrow with heads pointing left (top) and down (right).
-static void DrawSwapArrow(HDC dc, RECT r)
-{
-	InflateRect(&r, -1, -1);
-	const int a = max(2, (int)min(r.right - r.left, r.bottom - r.top) / 5);
-	const int cx = r.left + a, cy = r.bottom - 1 - a;
-	const int rx = r.right - 1 - a - cx, ry = cy - (r.top + a);
-	if (rx < 2 || ry < 2)
-		return;
-
-	const COLORREF ink = GetSysColor(COLOR_BTNTEXT);
-	HPEN pen = CreatePen(PS_SOLID, 1, ink);
-	HBRUSH brush = CreateSolidBrush(ink);
-	HGDIOBJ oldPen = SelectObject(dc, pen), oldBrush = SelectObject(dc, brush);
-	Arc(dc, cx - rx, cy - ry, cx + rx + 1, cy + ry + 1, cx + rx, cy, cx, cy - ry);
-	const POINT left[3] = { { cx - a, cy - ry }, { cx, cy - ry - a }, { cx, cy - ry + a } };
-	const POINT down[3] = { { cx + rx, cy + a }, { cx + rx - a, cy }, { cx + rx + a, cy } };
-	Polygon(dc, left, 3);
-	Polygon(dc, down, 3);
-	SelectObject(dc, oldPen);
-	SelectObject(dc, oldBrush);
-	DeleteObject(pen);
-	DeleteObject(brush);
-}
-
-static void DrawQuickBackdropChips(const DRAWITEMSTRUCT *dis)
-{
-	HDC dc = dis->hDC;
-	DrawThemeParentBackground(dis->hwndItem, dc, &dis->rcItem);
-	const QuickBackdropParts p = QuickBackdropLayout(dis->rcItem);
-	PaintBackdropChip(dc, p.dest, g_quickBackdropEdit[1], true);
-	PaintBackdropChip(dc, p.source, g_quickBackdropEdit[0], true);
-	DrawSwapArrow(dc, p.swap);
-
-	// The defaults icon: Game's Own in front of Magenta, small.
-	RECT d = p.defaults;
-	InflateRect(&d, -1, -1);
-	const int c = (int)min(d.right - d.left, d.bottom - d.top) * 5 / 8;
-	PaintBackdropChip(dc, { d.right - c, d.bottom - c, d.right, d.bottom }, 1, false);
-	PaintBackdropChip(dc, { d.left, d.top, d.left + c, d.top + c }, 0, false);
-}
-
-// The swatch picker under a chip; menu ids are 100 + step.
-static int PickBackdropStep(HWND hDlg, HWND chips, const RECT &chip, int current)
-{
-	HMENU menu = CreatePopupMenu();
+	BackdropCycleList c;
 	for (int i = 0; i < S9X_BACKDROP_STEPS; i++)
-		AppendMenu(menu, MF_OWNERDRAW, 100 + i, (LPCTSTR)(INT_PTR)i);
-	POINT pt = { chip.left, chip.bottom };
-	ClientToScreen(chips, &pt);
-	const int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN | TPM_LEFTBUTTON,
-	                               pt.x, pt.y, 0, hDlg, NULL);
-	DestroyMenu(menu);
-	return cmd >= 100 ? cmd - 100 : current;
+	{
+		c.step[i] = i;
+		c.on[i] = true;
+	}
+	return c;
 }
 
-// The chips' steps by name, "source <-> destination", in the Backdrop menu's words.
-static void ShowQuickBackdropNames(HWND hDlg)
+// GUI.BackdropCycle's "1,-2,3,4": each step after Game's Own once, '-' = skipped. Bad text gives the default.
+static bool ParseBackdropCycle(const char *p, BackdropCycleList &c)
+{
+	c = DefaultBackdropCycle();
+	BackdropCycleList t = c;
+	int seen = 1;
+	for (int i = 1; i < S9X_BACKDROP_STEPS; i++)
+	{
+		while (*p == ' ') p++;
+		t.on[i] = *p != '-';
+		if (*p == '-') p++;
+		const int step = *p++ - '0';
+		if (step < 1 || step >= S9X_BACKDROP_STEPS || (seen & (1 << step)))
+			return false;
+		seen |= 1 << step;
+		t.step[i] = step;
+		while (*p == ' ') p++;
+		if (*p != (i + 1 < S9X_BACKDROP_STEPS ? ',' : '\0'))
+			return false;
+		if (*p) p++;
+	}
+	c = t;
+	return true;
+}
+
+static void FormatBackdropCycle(const BackdropCycleList &c, char *out, size_t size)
+{
+	size_t n = 0;
+	out[0] = 0;
+	for (int i = 1; i < S9X_BACKDROP_STEPS && n < size; i++)
+		n += snprintf(out + n, size - n, "%s%s%d", i > 1 ? "," : "", c.on[i] ? "" : "-", c.step[i]);
+}
+
+void WinCheckBackdropCycle()
+{
+	BackdropCycleList c;
+	if (!ParseBackdropCycle(GUI.BackdropCycle, c))
+		FormatBackdropCycle(c, GUI.BackdropCycle, sizeof(GUI.BackdropCycle));
+}
+
+// The next ticked step; a step outside the cycle (picked from the menu) goes on from its row.
+int WinNextBackdropStep(int step)
+{
+	BackdropCycleList c;
+	ParseBackdropCycle(GUI.BackdropCycle, c);
+	int at = 0;
+	for (int i = 0; i < S9X_BACKDROP_STEPS; i++)
+		if (c.step[i] == step)
+			at = i;
+	for (int k = 1; k <= S9X_BACKDROP_STEPS; k++)
+	{
+		const int i = (at + k) % S9X_BACKDROP_STEPS;
+		if (c.on[i])
+			return c.step[i];
+	}
+	return 0;
+}
+
+// Emulation Settings' Toggle backdrop list until OK.
+static BackdropCycleList g_backdropCycleEdit;
+static bool g_backdropCycleFilling;
+static bool g_backdropGreyTick;                              // state image 3 was added
+static int g_backdropDragFrom = -1, g_backdropDropAt = -1;   // row dragged, gap it goes before
+static const UINT kBackdropUntickMsg = WM_APP + 0x40;
+
+static void FillBackdropCycleList(HWND list, int select)
 {
 	static const TCHAR *const names[S9X_BACKDROP_STEPS] = {
 		TEXT("Game's Own"), TEXT("Magenta"), TEXT("Green"), TEXT("Cyan"), TEXT("Checkerboard")
 	};
-	TCHAR text[64];
-	_stprintf(text, TEXT("%s <-> %s"), names[g_quickBackdropEdit[0]], names[g_quickBackdropEdit[1]]);
-	SetDlgItemText(hDlg, IDC_LABEL_QUICK_BACKDROP_TEXT, text);
+	g_backdropCycleFilling = true;
+	SendMessage(list, WM_SETREDRAW, FALSE, 0);
+	ListView_DeleteAllItems(list);
+	for (int i = 0; i < S9X_BACKDROP_STEPS; i++)
+	{
+		LVITEM it = {};
+		it.mask = LVIF_TEXT | LVIF_IMAGE;
+		it.iItem = i;
+		it.pszText = (LPTSTR)_L(names[g_backdropCycleEdit.step[i]]);
+		it.iImage = g_backdropCycleEdit.step[i];
+		ListView_InsertItem(list, &it);
+		const int tick = i == 0 ? (g_backdropGreyTick ? 3 : 2) : g_backdropCycleEdit.on[i] ? 2 : 1;
+		ListView_SetItemState(list, i, INDEXTOSTATEIMAGEMASK(tick), LVIS_STATEIMAGEMASK);
+	}
+	if (select >= 0)
+		ListView_SetItemState(list, select, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+	SendMessage(list, WM_SETREDRAW, TRUE, 0);
+	InvalidateRect(list, NULL, TRUE);
+	g_backdropCycleFilling = false;
 }
 
-static void ClickQuickBackdropChips(HWND hDlg)
+// Row 0 (Game's Own) never moves.
+static void MoveBackdropCycleRow(HWND list, int from, int to)
 {
-	HWND chips = GetDlgItem(hDlg, IDC_QUICK_BACKDROP_COLORS);
-	const DWORD pos = GetMessagePos();
-	POINT pt = { (short)LOWORD(pos), (short)HIWORD(pos) };
-	ScreenToClient(chips, &pt);
+	BackdropCycleList &c = g_backdropCycleEdit;
+	if (from < 1 || from >= S9X_BACKDROP_STEPS || to < 1 || to >= S9X_BACKDROP_STEPS || to == from)
+		return;
+	const int step = c.step[from];
+	const bool on = c.on[from];
+	const int dir = to > from ? 1 : -1;
+	for (int i = from; i != to; i += dir)
+	{
+		c.step[i] = c.step[i + dir];
+		c.on[i] = c.on[i + dir];
+	}
+	c.step[to] = step;
+	c.on[to] = on;
+	FillBackdropCycleList(list, to);
+}
+
+// The gap under the cursor: before the row it's over, or after it in the row's lower half.
+static int BackdropDropGap(HWND list, int y)
+{
+	for (int i = 1; i < S9X_BACKDROP_STEPS; i++)
+	{
+		RECT rc;
+		if (ListView_GetItemRect(list, i, &rc, LVIR_BOUNDS) && y < (rc.top + rc.bottom) / 2)
+			return i;
+	}
+	return S9X_BACKDROP_STEPS;
+}
+
+static void EndBackdropDrag(HWND list, bool apply)
+{
+	const int from = g_backdropDragFrom, gap = g_backdropDropAt;
+	g_backdropDragFrom = g_backdropDropAt = -1;
+	if (GetCapture() == list)
+		ReleaseCapture();
+	InvalidateRect(list, NULL, TRUE);
+	if (apply && gap > 0)
+		MoveBackdropCycleRow(list, from, gap > from ? gap - 1 : gap);
+}
+
+static LRESULT CALLBACK BackdropCycleListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR)
+{
+	const bool dragging = g_backdropDragFrom > 0;
+	switch (msg)
+	{
+	case WM_MOUSEMOVE:
+		if (dragging)
+		{
+			const int gap = BackdropDropGap(hwnd, (short)HIWORD(lParam));
+			if (gap != g_backdropDropAt)
+			{
+				g_backdropDropAt = gap;
+				InvalidateRect(hwnd, NULL, FALSE);
+			}
+			SetCursor(LoadCursor(NULL, IDC_SIZENS));
+			return 0;
+		}
+		break;
+	case WM_LBUTTONUP:
+		if (dragging)
+		{
+			EndBackdropDrag(hwnd, true);
+			return 0;
+		}
+		break;
+	case WM_KEYDOWN:
+		if (dragging && wParam == VK_ESCAPE)
+		{
+			EndBackdropDrag(hwnd, false);
+			return 0;
+		}
+		break;
+	case WM_CAPTURECHANGED:
+		if (dragging && (HWND)lParam != hwnd)
+			EndBackdropDrag(hwnd, false);
+		break;
+	case WM_PAINT:
+		if (dragging && g_backdropDropAt > 0)
+		{
+			const LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
+			// The insertion line: top of the row it goes before, or under the last.
+			const bool end = g_backdropDropAt >= S9X_BACKDROP_STEPS;
+			RECT item, client;
+			GetClientRect(hwnd, &client);
+			ListView_GetItemRect(hwnd, end ? S9X_BACKDROP_STEPS - 1 : g_backdropDropAt, &item, LVIR_BOUNDS);
+			const int y = max(0, end ? (int)item.bottom - 2 : (int)item.top);
+			RECT line = { client.left, y, client.right, y + 2 };
+			HDC dc = GetDC(hwnd);
+			FillRect(dc, &line, GetSysColorBrush(COLOR_HIGHLIGHT));
+			ReleaseDC(hwnd, dc);
+			return r;
+		}
+		break;
+	case WM_NCDESTROY:
+		RemoveWindowSubclass(hwnd, BackdropCycleListProc, 0);
+		break;
+	}
+	return DefSubclassProc(hwnd, msg, wParam, lParam);
+}
+
+// State image 3: a greyed tick for Game's Own, drawn like the list's own two.
+static bool AddGreyTickStateImage(HWND list, HDC screen, HDC dc, COLORREF bk)
+{
+	HIMAGELIST states = ListView_GetImageList(list, LVSIL_STATE);
+	int sx = 0, sy = 0;
+	if (!states || ImageList_GetImageCount(states) != 2 || !ImageList_GetIconSize(states, &sx, &sy))
+		return false;
+	HBITMAP bmp = CreateCompatibleBitmap(screen, sx, sy);
+	HGDIOBJ old = SelectObject(dc, bmp);
+	RECT r = { 0, 0, sx, sy };
+	HBRUSH b = CreateSolidBrush(bk);
+	FillRect(dc, &r, b);
+	DeleteObject(b);
+	if (HTHEME theme = OpenThemeData(list, L"BUTTON"))
+	{
+		SIZE box = { 13, 13 };
+		GetThemePartSize(theme, dc, BP_CHECKBOX, CBS_CHECKEDDISABLED, NULL, TS_DRAW, &box);
+		RECT c = { (sx - box.cx) / 2, (sy - box.cy) / 2, 0, 0 };
+		c.right = c.left + box.cx;
+		c.bottom = c.top + box.cy;
+		DrawThemeBackground(theme, dc, BP_CHECKBOX, CBS_CHECKEDDISABLED, &c, NULL);
+		CloseThemeData(theme);
+	}
+	else
+	{
+		InflateRect(&r, -1, -1);
+		DrawFrameControl(dc, &r, DFC_BUTTON, DFCS_BUTTONCHECK | DFCS_CHECKED | DFCS_INACTIVE | DFCS_FLAT);
+	}
+	SelectObject(dc, old);
+	const bool ok = ImageList_AddMasked(states, bmp, bk) >= 0;
+	DeleteObject(bmp);
+	return ok;
+}
+
+static void InitBackdropCycleList(HWND hDlg)
+{
+	HWND list = GetDlgItem(hDlg, IDC_BACKDROP_CYCLE);
+	ListView_SetExtendedListViewStyle(list, LVS_EX_CHECKBOXES | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
 	RECT rc;
-	GetClientRect(chips, &rc);
-	const QuickBackdropParts p = QuickBackdropLayout(rc);
-	int *steps = g_quickBackdropEdit;
-	if (PtInRect(&p.source, pt))
-		steps[0] = PickBackdropStep(hDlg, chips, p.source, steps[0]);
-	else if (PtInRect(&p.dest, pt))
-		steps[1] = PickBackdropStep(hDlg, chips, p.dest, steps[1]);
-	else if (PtInRect(&p.swap, pt))
+	GetClientRect(list, &rc);
+	LVCOLUMN col = {};
+	col.mask = LVCF_WIDTH;
+	col.cx = rc.right - rc.left;
+	ListView_InsertColumn(list, 0, &col);
+
+	// A swatch per step, as the chips looked.
+	HDC screen = GetDC(NULL);
+	HDC dc = CreateCompatibleDC(screen);
+	const COLORREF bk = ListView_GetBkColor(list);
+	const int cx = GetSystemMetrics(SM_CXSMICON), cy = GetSystemMetrics(SM_CYSMICON);
+	HIMAGELIST swatches = ImageList_Create(cx, cy, ILC_COLOR24, S9X_BACKDROP_STEPS, 0);
+	for (int step = 0; step < S9X_BACKDROP_STEPS; step++)
 	{
-		const int s = steps[0];
-		steps[0] = steps[1];
-		steps[1] = s;
+		HBITMAP bmp = CreateCompatibleBitmap(screen, cx, cy);
+		HGDIOBJ old = SelectObject(dc, bmp);
+		RECT r = { 0, 0, cx, cy };
+		HBRUSH b = CreateSolidBrush(bk);
+		FillRect(dc, &r, b);
+		DeleteObject(b);
+		InflateRect(&r, -1, -1);
+		PaintBackdropChip(dc, r, step);
+		SelectObject(dc, old);
+		ImageList_Add(swatches, bmp, NULL);
+		DeleteObject(bmp);
 	}
-	else if (PtInRect(&p.defaults, pt))
+	ListView_SetImageList(list, swatches, LVSIL_SMALL);
+	g_backdropGreyTick = AddGreyTickStateImage(list, screen, dc, bk);
+	DeleteDC(dc);
+	ReleaseDC(NULL, screen);
+
+	ParseBackdropCycle(GUI.BackdropCycle, g_backdropCycleEdit);
+	g_backdropDragFrom = g_backdropDropAt = -1;
+	FillBackdropCycleList(list, 1);
+	SetWindowSubclass(list, BackdropCycleListProc, 0, 0);
+}
+
+// The list's ticks: Game's Own's can't change; past "ticked" the list wraps to the grey tick, so untick instead.
+static bool OnBackdropCycleNotify(HWND hDlg, NMHDR *hdr)
+{
+	if (hdr->idFrom != IDC_BACKDROP_CYCLE || g_backdropCycleFilling)
+		return false;
+	const NMLISTVIEW *nm = (const NMLISTVIEW *)hdr;
+	const bool tick = (nm->uChanged & LVIF_STATE) && ((nm->uOldState ^ nm->uNewState) & LVIS_STATEIMAGEMASK);
+	const UINT newTick = (nm->uNewState & LVIS_STATEIMAGEMASK) >> 12;
+	if (hdr->code == LVN_ITEMCHANGING && tick && (nm->iItem == 0 || newTick == 3))
 	{
-		steps[0] = 0;
-		steps[1] = 1;
+		if (nm->iItem > 0)
+			PostMessage(hDlg, kBackdropUntickMsg, nm->iItem, 0);
+		SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);
+		return true;
 	}
-	InvalidateRect(chips, NULL, FALSE);
-	ShowQuickBackdropNames(hDlg);
+	if (hdr->code == LVN_ITEMCHANGED && tick && nm->iItem > 0 && nm->iItem < S9X_BACKDROP_STEPS)
+		g_backdropCycleEdit.on[nm->iItem] = newTick == 2;
+	else if (hdr->code == LVN_BEGINDRAG && nm->iItem > 0)
+	{
+		g_backdropDragFrom = nm->iItem;
+		g_backdropDropAt = -1;
+		SetCapture(hdr->hwndFrom);
+		SetCursor(LoadCursor(NULL, IDC_SIZENS));
+	}
+	return false;
 }
 
 INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -10547,9 +10731,7 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			LayoutAssocChecks(hDlg, GUI.AddToRegistry);
 			CheckDlgButton(hDlg,IDC_HIRESAVI,GUI.AVIHiRes ? BST_CHECKED : BST_UNCHECKED);
 			CheckDlgButton(hDlg, IDC_CONFIRMSAVELOAD, GUI.ConfirmSaveLoad ? BST_CHECKED : BST_UNCHECKED);
-			g_quickBackdropEdit[0] = (int)GUI.QuickBackdropFrom;
-			g_quickBackdropEdit[1] = (int)GUI.QuickBackdropTo;
-			ShowQuickBackdropNames(hDlg);
+			InitBackdropCycleList(hDlg);
 
 			int inum = 0;
 			lstrcpy(paths[inum++],GUI.RomDir);
@@ -10595,34 +10777,11 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 		else if ((HWND)lParam == GetDlgItem(hDlg, IDC_FF_SPEED_GB))
 			ShowFFSpeedStop(hDlg, IDC_FF_SPEED_GB_TEXT, (int)SendDlgItemMessage(hDlg, IDC_FF_SPEED_GB, TBM_GETPOS, 0, 0));
 		return true;
-	case WM_MEASUREITEM:
-	{
-		// The Quick Backdrop swatch picker's items.
-		MEASUREITEMSTRUCT *mis = (MEASUREITEMSTRUCT *)lParam;
-		if (mis->CtlType != ODT_MENU)
-			return false;
-		RECT u = { 0, 0, 28, 12 };
-		MapDialogRect(hDlg, &u);
-		mis->itemWidth = u.right;
-		mis->itemHeight = u.bottom;
+	case WM_NOTIFY:
+		return OnBackdropCycleNotify(hDlg, (NMHDR *)lParam);
+	case kBackdropUntickMsg:
+		ListView_SetItemState(GetDlgItem(hDlg, IDC_BACKDROP_CYCLE), (int)wParam, INDEXTOSTATEIMAGEMASK(1), LVIS_STATEIMAGEMASK);
 		return true;
-	}
-	case WM_DRAWITEM:
-	{
-		const DRAWITEMSTRUCT *dis = (const DRAWITEMSTRUCT *)lParam;
-		if (dis->CtlType == ODT_STATIC && dis->CtlID == IDC_QUICK_BACKDROP_COLORS)
-			DrawQuickBackdropChips(dis);
-		else if (dis->CtlType == ODT_MENU)
-		{
-			FillRect(dis->hDC, &dis->rcItem, GetSysColorBrush((dis->itemState & ODS_SELECTED) ? COLOR_HIGHLIGHT : COLOR_MENU));
-			RECT r = dis->rcItem;
-			InflateRect(&r, -3, -2);
-			PaintBackdropChip(dis->hDC, r, (int)dis->itemData, false);
-		}
-		else
-			return false;
-		return true;
-	}
 	case WM_COMMAND:
 		{
 			switch(LOWORD(wParam))
@@ -10651,9 +10810,20 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
  					SetDlgItemText(hDlg, IDC_CUSTOM_FOLDER_FIELD, paths[which]);
 				}
 				break;
-			case IDC_QUICK_BACKDROP_COLORS:
-				if (HIWORD(wParam) == STN_CLICKED || HIWORD(wParam) == STN_DBLCLK)
-					ClickQuickBackdropChips(hDlg);
+			case IDC_BACKDROP_CYCLE_UP:
+			case IDC_BACKDROP_CYCLE_DOWN:
+				{
+					HWND list = GetDlgItem(hDlg, IDC_BACKDROP_CYCLE);
+					const int sel = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+					MoveBackdropCycleRow(list, sel, sel + (LOWORD(wParam) == IDC_BACKDROP_CYCLE_UP ? -1 : 1));
+				}
+				break;
+			case IDC_BACKDROP_CYCLE_RESET:
+				{
+					HWND list = GetDlgItem(hDlg, IDC_BACKDROP_CYCLE);
+					g_backdropCycleEdit = DefaultBackdropCycle();
+					FillBackdropCycleList(list, ListView_GetNextItem(list, -1, LVNI_SELECTED));
+				}
 				break;
 			case IDC_ADD_REGISTRY:
 				// reveal the per-type ticks only while the master is on
@@ -10685,8 +10855,7 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 					GUI.CustomRomOpen = (BST_CHECKED==IsDlgButtonChecked(hDlg, IDC_CUSTOMROMOPEN));
 					GUI.AVIHiRes = (BST_CHECKED==IsDlgButtonChecked(hDlg, IDC_HIRESAVI));
 					GUI.ConfirmSaveLoad = (BST_CHECKED == IsDlgButtonChecked(hDlg, IDC_CONFIRMSAVELOAD));
-					GUI.QuickBackdropFrom = (unsigned int)g_quickBackdropEdit[0];
-					GUI.QuickBackdropTo   = (unsigned int)g_quickBackdropEdit[1];
+					FormatBackdropCycle(g_backdropCycleEdit, GUI.BackdropCycle, sizeof(GUI.BackdropCycle));
 					bool AddRegistryChecked = (BST_CHECKED == IsDlgButtonChecked(hDlg, IDC_ADD_REGISTRY));
 					// store first: RegisterExt consults these to decide per type
 					GUI.AssocSfc = (BST_CHECKED == IsDlgButtonChecked(hDlg, IDC_ASSOC_SFC));
@@ -18951,7 +19120,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.ScopeTurbo,  &CustomKeysExtra.ScopeTurbo,  HOTKEYS_LABEL_3_13 },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
-    // Tab 2: Display & Tools (18 items in 2 columns of 9)
+    // Tab 2: Display & Tools (17 items in 2 columns of 9 + 8)
     {
         // Column 1
         { &CustomKeys.BGL1,              &CustomKeysExtra.BGL1,              HOTKEYS_LABEL_2_1 },
@@ -18962,7 +19131,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.ClippingWindows,   &CustomKeysExtra.ClippingWindows,   HOTKEYS_LABEL_2_6 },
         { &CustomKeys.Transparency,      &CustomKeysExtra.Transparency,      HOTKEYS_LABEL_2_7 },
         { &CustomKeys.ToggleBackdrop,    &CustomKeysExtra.ToggleBackdrop,    HOTKEYS_LABEL_2_8 },
-        { &CustomKeys.QuickBackdrop,     &CustomKeysExtra.QuickBackdrop,     HOTKEYS_QUICK_BACKDROP },
+        { &CustomKeys.AspectRatio,       &CustomKeysExtra.AspectRatio,       HOTKEYS_SWITCH_ASPECT_RATIO },
         // Column 2
         { &CustomKeys.ScopePause,        &CustomKeysExtra.ScopePause,        HOTKEYS_LABEL_2_9 },
         { &CustomKeys.SwitchControllers, &CustomKeysExtra.SwitchControllers, HOTKEYS_LABEL_2_10 },
@@ -18972,7 +19141,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.ReadOnly,          &CustomKeysExtra.ReadOnly,          HOTKEYS_LABEL_2_14 },
         { &CustomKeys.CheatEditorDialog, &CustomKeysExtra.CheatEditorDialog, HOTKEYS_CHEAT_EDITOR_DIALOG },
         { &CustomKeys.CheatSearchDialog, &CustomKeysExtra.CheatSearchDialog, HOTKEYS_CHEAT_SEARCH_DIALOG },
-        { &CustomKeys.AspectRatio,       &CustomKeysExtra.AspectRatio,       HOTKEYS_SWITCH_ASPECT_RATIO },
+        { NULL, NULL, _T("") },
     },
     // Tab 4: SFC Box front-panel controls. Always visible; the hotkeys
     // themselves only act while a Super Famicom Box cart/BIOS is loaded.

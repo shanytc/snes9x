@@ -404,13 +404,17 @@ struct sGUI {
 	// How far a Game Boy tilt hotkey tilts the console, in percent of 1 g.
 	unsigned int GBTiltSensitivity;
 
-	// Quick Backdrop hotkey: the two S9xSetBackdropStep steps it flips between.
-	unsigned int QuickBackdropFrom;
-	unsigned int QuickBackdropTo;
+	// Toggle backdrop's cycle after Game's Own: "1,-2,3,4" = steps in order, '-' skipped.
+	char BackdropCycle[16];
 };
 
 // The fast-forward cap for the loaded system: SNES or Game Boy.
 unsigned int WinFastForwardSpeed();
+
+// Resets GUI.BackdropCycle to the default order if it does not parse.
+void WinCheckBackdropCycle();
+// The Toggle backdrop hotkey's step after `step`.
+int WinNextBackdropStep(int step);
 
 //TURBO masks
 #define TURBO_A_MASK 0x0001
@@ -528,7 +532,6 @@ struct SCustomKeys {
 	SCustomKey BarcodeScan;
 	SCustomKey BarcodeRescan;
 	SCustomKey GBTilt[4];            // MBC7 accelerometer: left, right, up, down (S9X_GB_TILT_* bit order)
-	SCustomKey QuickBackdrop;        // flips between GUI.QuickBackdropFrom and To
 };
 
 struct SCustomKeyExtra {
@@ -607,7 +610,6 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra BarcodeScan;
 	SCustomKeyExtra BarcodeRescan;
 	SCustomKeyExtra GBTilt[4];
-	SCustomKeyExtra QuickBackdrop;
 };
 
 struct SJoypad {

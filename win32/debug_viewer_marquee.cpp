@@ -1178,6 +1178,40 @@ HWND CreatePanel(HWND canvas) {
     return panel;
 }
 
+// Grows a tall canvas into a square 25% taller than the .rc one (capped to the screen); the
+// dialog and the canvas's group box grow with it. Wide canvases have controls below: left alone.
+void SquareCanvas(HWND canvas) {
+    HWND dlg = GetParent(canvas);
+    RECT cr, dr;
+    GetWindowRect(canvas, &cr);
+    GetWindowRect(dlg, &dr);
+    int w = cr.right - cr.left, h = cr.bottom - cr.top;
+    if (h <= w) return;
+    int side = h + h / 4;
+    MONITORINFO mi = { sizeof(mi) };
+    if (GetMonitorInfo(MonitorFromWindow(dlg, MONITOR_DEFAULTTONEAREST), &mi)) {
+        int roomW = (mi.rcWork.right - mi.rcWork.left) - (dr.right - dr.left);
+        int roomH = (mi.rcWork.bottom - mi.rcWork.top) - (dr.bottom - dr.top);
+        if (side > w + roomW) side = w + roomW;
+        if (side > h + roomH) side = h + roomH;
+    }
+    int dw = side > w ? side - w : 0, dh = side > h ? side - h : 0;
+    if (!dw && !dh) return;
+    for (HWND c = GetWindow(dlg, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
+        RECT r;
+        GetWindowRect(c, &r);
+        TCHAR cls[16];
+        bool box = GetClassName(c, cls, 16) && !lstrcmpi(cls, WC_BUTTON) &&
+                   (GetWindowLong(c, GWL_STYLE) & BS_TYPEMASK) == BS_GROUPBOX &&
+                   r.left <= cr.left && r.top <= cr.top && r.right >= cr.right && r.bottom >= cr.bottom;
+        if (c == canvas || box)
+            SetWindowPos(c, NULL, 0, 0, r.right - r.left + dw, r.bottom - r.top + dh,
+                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    SetWindowPos(dlg, NULL, 0, 0, dr.right - dr.left + dw, dr.bottom - dr.top + dh,
+                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
 } // anonymous namespace
 
 void InstallViewerMarquee(HWND canvas, ViewerPictureFn picture, const char *what, const TCHAR *exportName) {
@@ -1190,6 +1224,7 @@ void InstallViewerMarquee(HWND canvas, ViewerPictureFn picture, const char *what
     m->drag = DRAG_NONE;
     SetProp(canvas, kProp, (HANDLE)m);
     m->panel = CreatePanel(canvas);
+    SquareCanvas(canvas);
 }
 
 void ViewerMarqueeRemove(HWND canvas) {

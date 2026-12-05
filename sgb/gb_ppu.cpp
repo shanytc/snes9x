@@ -2516,7 +2516,7 @@ static bool PpuIdleDots(Ppu &p, int32_t n)
 		// OAM scan: short of the STAT flip, off the end of the mode-2 pulse
 		// and off the WY samples.
 		if (c + n >= MODE2_DOTS + (p.lcdon_first ? kScanLcdOn : p.cgb ? kScanXvc : kScanXv)) return false;
-		if ((p.stat & 0x20) && hits(OAM_IRQ_DOTS)) return false;
+		if (hits(OAM_IRQ_DOTS)) return false;
 		if (WyFixedPoints(p))
 		{
 			const int w = kWywe.at(p);

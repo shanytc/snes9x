@@ -2116,7 +2116,7 @@ uint8_t SerialReadSC(const Serial &s, const Memory &mem)
 {
 	// Unused bits read back as 1. Bit 1 is only a real bit in CGB mode, so
 	// on DMG and in DMG compatibility mode it joins the open-bit mask.
-	static const int scf = AcidKnob("ACID_SCFAST", 0);
+	static ACID_CONST int scf = AcidKnob("ACID_SCFAST", 0);
 	const bool fast_bit = scf && s.cgb && !(mem.ppu && mem.ppu->dmg_compat);
 	const uint8_t used = fast_bit ? 0x83 : 0x81;
 	return static_cast<uint8_t>((mem.serial_control & used) |
@@ -2334,7 +2334,7 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 		if ((value & 0x81) == 0x81)
 		{
 			if (mem.serial_cb) mem.serial_cb(mem.serial_user, mem.serial_data);
-			static const int s256 = AcidKnob("ACID_SER256", 0);
+			static ACID_CONST int s256 = AcidKnob("ACID_SER256", 0);
 			mem.serial_half  = s256 != 0;
 			mem.serial_bits  = mem.serial_half ? 16 : 8;  // clocked off DIV in TimerStep
 			mem.serial_guard = 0;

@@ -716,7 +716,7 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
         InstallDragPan(GetDlgItem(hDlg, IDC_SPV_SCREEN),
                        &st->screenViewX, &st->screenViewY,
-                       &st->zoom, &st->screenCurW, &st->screenCurH);
+                       &st->zoom, &st->screenCurW, &st->screenCurH, IDC_SPV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_SPV_SCREEN), WithScreenPicture, "Sprite Viewer", _T("sprite_screen.png"));
 
         DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);

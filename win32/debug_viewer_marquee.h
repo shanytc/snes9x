@@ -18,8 +18,10 @@ typedef void (*ViewerPictureFn)(HWND hDlg, const ViewerPictureUse &use);
 // Rectangle Select, Lasso, Magic Wand, Copy, Export to PNG) takes the left of the canvas's rect and the
 // canvas shrinks to make room. Rectangle: a left drag draws, moves, scales (handles) or
 // rotates (just outside a corner) the selection. Lasso: a left drag draws a freehand
-// selection, a drag inside moves it. Magic Wand: a click selects the touching pixels of
-// that colour, Shift+click adds. Space+drag and middle drag still pan.
+// selection, a drag inside moves it. Ctrl+drag adds a shape, Alt+drag cuts one. Magic
+// Wand: a click selects the touching pixels of that colour, a click inside the selection
+// deselects and a drag moves it; Ctrl/Shift+click adds, Alt+click cuts. Space+drag and
+// middle drag still pan.
 // UninstallDragPan removes it. exportName: Export's file name with no selection.
 void InstallViewerMarquee(HWND canvas, ViewerPictureFn picture, const char *what, const TCHAR *exportName);
 

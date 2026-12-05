@@ -330,7 +330,7 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
 
         DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBMV_CANVAS),
-                       &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH);
+                       &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH, IDC_GBMV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBMV_CANVAS), WithExportPicture, "Tilemap Viewer", _T("gb_tilemap.png"));
         RedrawMap(hDlg);
         DlgApplySavedPos(hDlg, GUI.gbTilemapViewerPos);

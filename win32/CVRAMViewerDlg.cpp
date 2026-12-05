@@ -622,7 +622,7 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         InstallDragPan(GetDlgItem(hDlg, IDC_VRAMV_CANVAS),
                        &st->viewX, &st->viewY,
-                       &st->zoom, &st->curSrcW, &st->curSrcH);
+                       &st->zoom, &st->curSrcW, &st->curSrcH, IDC_VRAMV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_VRAMV_CANVAS), WithExportPicture, "Tile Viewer", _T("tiles.png"));
         RedrawPalette(hDlg);
         RedrawTiles(hDlg);

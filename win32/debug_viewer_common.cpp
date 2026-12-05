@@ -6,6 +6,7 @@
 #include "../sa1.h"
 #include "../common/video/viewer_source.hpp"
 
+#include <math.h>
 #include <tchar.h>
 #include <vector>
 
@@ -256,6 +257,8 @@ struct DragPanState {
     WNDPROC origProc;
     int  barSrc[2], barVis[2], barPos[2];   // last values given to SB_HORZ / SB_VERT
     bool syncing;
+    int  zoomComboId;   // the dialog's 1x..9x combo, 0 = none
+    int  wheelZoom;     // Ctrl+wheel delta short of a notch
 };
 
 const int kScrollLine = 8;   // one tile, in source pixels
@@ -303,6 +306,28 @@ void ScrollViewTo(HWND hWnd, DragPanState *ps, int bar, int pos) {
     int *view = bar == 0 ? ps->viewX : ps->viewY;
     if (pos == *view) return;
     *view = pos;
+    SyncScrollBars(hWnd, ps);   // clamps
+    InvalidateRect(hWnd, NULL, FALSE);
+}
+
+// Ctrl+wheel: picks the zoom in the dialog's combo, so its own handler runs, and keeps
+// the source pixel under (cx, cy) where it is.
+void ZoomAt(HWND hWnd, DragPanState *ps, int zoom, int cx, int cy) {
+    HWND dlg = GetParent(hWnd);
+    HWND combo = ps->zoomComboId ? GetDlgItem(dlg, ps->zoomComboId) : NULL;
+    int maxZoom = combo ? (int)SendMessage(combo, CB_GETCOUNT, 0, 0) : 9;
+    zoom = zoom < 1 ? 1 : zoom > maxZoom ? maxZoom : zoom;
+    int old = PanScale(ps);
+    if (zoom == old || zoom < 1) return;
+    double sx = *ps->viewX + (double)cx / old, sy = *ps->viewY + (double)cy / old;
+    if (combo) {
+        SendMessage(combo, CB_SETCURSEL, zoom - 1, 0);
+        SendMessage(dlg, WM_COMMAND, MAKEWPARAM(ps->zoomComboId, CBN_SELCHANGE), (LPARAM)combo);
+    } else if (ps->scale) {
+        *ps->scale = zoom;
+    }
+    *ps->viewX = (int)floor(sx - (double)cx / zoom + 0.5);
+    *ps->viewY = (int)floor(sy - (double)cy / zoom + 0.5);
     SyncScrollBars(hWnd, ps);   // clamps
     InvalidateRect(hWnd, NULL, FALSE);
 }
@@ -359,6 +384,17 @@ LRESULT CALLBACK DragPanWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
 
     case WM_MOUSEWHEEL:
     case WM_MOUSEHWHEEL: {
+        if (msg == WM_MOUSEWHEEL && (GET_KEYSTATE_WPARAM(wParam) & MK_CONTROL)) {   // zoom
+            ps->wheelZoom += GET_WHEEL_DELTA_WPARAM(wParam);
+            int notches = ps->wheelZoom / WHEEL_DELTA;
+            ps->wheelZoom -= notches * WHEEL_DELTA;
+            if (notches) {
+                POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };   // screen
+                ScreenToClient(hWnd, &pt);
+                ZoomAt(hWnd, ps, PanScale(ps) + notches, pt.x, pt.y);
+            }
+            return 0;
+        }
         // Wheel scrolls down, Shift+wheel or tilt scrolls across.
         int bar = (msg == WM_MOUSEHWHEEL || (GET_KEYSTATE_WPARAM(wParam) & MK_SHIFT)) ? 0 : 1;
         if (ps->barSrc[bar] <= ps->barVis[bar]) break;   // nothing to scroll: the dialog's
@@ -432,7 +468,7 @@ LRESULT CALLBACK DragPanWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
 } // anonymous namespace
 
 void InstallDragPan(HWND canvas, int *viewX, int *viewY,
-                    int *scale, int *maxX, int *maxY) {
+                    int *scale, int *maxX, int *maxY, int zoomComboId) {
     DragPanState *ps = new DragPanState();
     ps->dragging = false;
     ps->dragStartX = ps->dragStartY = 0;
@@ -445,6 +481,8 @@ void InstallDragPan(HWND canvas, int *viewX, int *viewY,
     for (int bar = 0; bar < 2; ++bar)
         ps->barSrc[bar] = ps->barVis[bar] = ps->barPos[bar] = -1;
     ps->syncing = false;
+    ps->zoomComboId = zoomComboId;
+    ps->wheelZoom = 0;
     ps->origProc = (WNDPROC)GetWindowLongPtr(canvas, GWLP_WNDPROC);
     SetWindowLongPtr(canvas, GWLP_USERDATA, (LONG_PTR)ps);
     SetWindowLongPtr(canvas, GWLP_WNDPROC, (LONG_PTR)DragPanWndProc);

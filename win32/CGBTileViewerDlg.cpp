@@ -248,7 +248,7 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
         DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBTV_CANVAS),
-                       &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH);
+                       &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH, IDC_GBTV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBTV_CANVAS), WithExportPicture, "Tile Viewer", _T("gb_tiles.png"));
         RedrawTiles(hDlg);
         DlgApplySavedPos(hDlg, GUI.gbTileViewerPos);

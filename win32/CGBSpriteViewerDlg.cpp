@@ -254,7 +254,7 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
 
         DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBSV_CANVAS),
-                       &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH);
+                       &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH, IDC_GBSV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBSV_CANVAS), WithExportPicture, "Sprite Viewer", _T("gb_sprites.png"));
         RedrawSprites(hDlg);
         UpdateSpriteInfo(hDlg, st);

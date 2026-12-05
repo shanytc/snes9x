@@ -651,7 +651,7 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         InstallDragPan(GetDlgItem(hDlg, IDC_TMV_CANVAS),
                        &st->viewX, &st->viewY,
-                       &st->zoom, &st->curSrcW, &st->curSrcH);
+                       &st->zoom, &st->curSrcW, &st->curSrcH, IDC_TMV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_TMV_CANVAS), WithExportPicture, "Tilemap Viewer", _T("tilemap.png"));
         Render(hDlg);
         DlgApplySavedPos(hDlg, GUI.tilemapViewerPos);

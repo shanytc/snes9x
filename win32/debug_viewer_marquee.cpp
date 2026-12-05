@@ -69,7 +69,7 @@ struct Marquee {
     int baseW, baseH;
     std::vector<Seg> baseEdges; // its outline
     bool altMerge;        // Alt was used for a cut: its release must not open the window menu
-    bool wandClick;       // wand press inside the selection: a click re-picks, a drag moves
+    bool wandClick;       // wand press inside the selection: a click deselects, a drag moves
     double ax, ay;        // drag start, source px
     int hx, hy;           // scale handle, -1/0/1 per axis
     bool panning;         // middle or Space drag, handed to the pan
@@ -1299,19 +1299,17 @@ bool ViewerMarqueeHook(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESUL
         }
         if (m->drag == DRAG_LASSO)
             m->has = m->lasso.size() >= 3 && PolyArea(m->lasso) >= 1.0;
-        // A click in a corner's rotate zone is still a click outside, and a press that left
-        // no selection where there was one is a deselect.
-        bool click = m->drag == DRAG_ROTATE &&
-                     abs(px - m->downX) <= kClickSlop && abs(py - m->downY) <= kClickSlop;
+        // A click in a corner's rotate zone is still a click outside, a press that left no
+        // selection where there was one is a deselect, and so is a wand click inside it.
+        bool still = abs(px - m->downX) <= kClickSlop && abs(py - m->downY) <= kClickSlop;
+        bool click = (m->drag == DRAG_ROTATE || m->wandClick) && still;
         bool cleared = (m->drag == DRAG_NEW || m->drag == DRAG_LASSO) && m->hadSel && !m->has;
-        bool repick = m->wandClick && abs(px - m->downX) <= kClickSlop && abs(py - m->downY) <= kClickSlop;
         bool merge = m->merge != MERGE_NONE;
         m->drag = DRAG_NONE;
         m->wandClick = false;
         ReleaseCapture();
         if (merge) FinishMerge(hWnd, m);
         else if (click || cleared) Deselect(hWnd, m);
-        else if (repick) Wand(hWnd, m, m->ax, m->ay, MERGE_NONE);
         else Changed(hWnd, m);
         return true;
     }

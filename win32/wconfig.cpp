@@ -756,6 +756,8 @@ void WinPostLoad(ConfigFile& conf)
 	if(GUI.FastForwardSpeedGB && GUI.FastForwardSpeedGB < 100) GUI.FastForwardSpeedGB = 100;
 	if(GUI.GBTiltSensitivity < 10) GUI.GBTiltSensitivity = 10;
 	if(GUI.GBTiltSensitivity > 200) GUI.GBTiltSensitivity = 200;
+	if(GUI.QuickBackdropFrom >= (unsigned)S9X_BACKDROP_STEPS) GUI.QuickBackdropFrom = 0;
+	if(GUI.QuickBackdropTo >= (unsigned)S9X_BACKDROP_STEPS) GUI.QuickBackdropTo = 1;
 	bool gap = false;
 	for(i=0;i<MAX_RECENT_GAMES_LIST_SIZE;i++) // remove gaps in recent games list
 	{
@@ -999,6 +1001,8 @@ void WinRegisterConfigItems()
 	AddUIntC("FastForwardSpeed", GUI.FastForwardSpeed, 400, "fast-forward speed cap in percent of normal speed (e.g. 400 = 4x), 0 = unlimited");
 	AddUIntC("FastForwardSpeedGB", GUI.FastForwardSpeedGB, 400, "the same cap for Game Boy games (GB, GBC, Super Game Boy)");
 	AddUIntC("GBTiltSensitivity", GUI.GBTiltSensitivity, 100, "how far a Game Boy tilt hotkey tilts the console, in percent of 1 g (10-200)");
+	AddUIntC("QuickBackdropFrom", GUI.QuickBackdropFrom, 0, "Quick Backdrop hotkey's source: 0=game's own, 1=magenta, 2=green, 3=cyan, 4=checkerboard");
+	AddUIntC("QuickBackdropTo", GUI.QuickBackdropTo, 1, "Quick Backdrop hotkey's destination, same values as QuickBackdropFrom");
 	AddUInt("AutoSaveDelay", Settings.AutoSaveDelay, 30);
 	AddBool("BlockInvalidVRAMAccess", Settings.BlockInvalidVRAMAccessMaster, true);
 	AddBool2C("SnapshotScreenshots", Settings.SnapshotScreenshots, true, "on to save the screenshot in each snapshot, for loading-when-paused display");
@@ -1282,6 +1286,7 @@ void WinRegisterConfigItems()
 	ADD(BarcodeConnect); ADD(BarcodeScan); ADD(BarcodeRescan);
 	ADDN(GBTilt[0],GBTiltLeft);      ADDN(GBTilt[1],GBTiltRight);
 	ADDN(GBTilt[2],GBTiltUp);        ADDN(GBTilt[3],GBTiltDown);
+	ADD(QuickBackdrop);
 #undef ADD
 #undef ADDN
 
@@ -1329,6 +1334,7 @@ void WinRegisterConfigItems()
 	ADDXALL(BarcodeConnect); ADDXALL(BarcodeScan); ADDXALL(BarcodeRescan);
 	ADDXALLN(GBTilt[0],GBTiltLeft);      ADDXALLN(GBTilt[1],GBTiltRight);
 	ADDXALLN(GBTilt[2],GBTiltUp);        ADDXALLN(GBTilt[3],GBTiltDown);
+	ADDXALL(QuickBackdrop);
 #undef ADDX
 #undef ADDXN
 #undef ADDXALL

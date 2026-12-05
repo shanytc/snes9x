@@ -1031,6 +1031,9 @@
 #define IDC_GB_TILT_SENS                3738
 #define IDC_GB_TILT_SENS_TEXT           3739
 #define IDC_LABEL_GB_TILT_SENS          3740
+#define IDC_QUICK_BACKDROP_COLORS       3741
+#define IDC_LABEL_QUICK_BACKDROP        3742
+#define IDC_LABEL_QUICK_BACKDROP_TEXT   3743
 #define IDC_BILINEAR_MODE7              3703
 
 #define ID_SOUND_AUDIOWAVEFORM          40198
@@ -1094,7 +1097,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        203
 #define _APS_NEXT_COMMAND_VALUE         44525
-#define _APS_NEXT_CONTROL_VALUE         3741
+#define _APS_NEXT_CONTROL_VALUE         3744
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

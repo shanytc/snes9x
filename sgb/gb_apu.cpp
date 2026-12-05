@@ -71,27 +71,6 @@ inline uint8_t NoiseOut(const Apu &a)
 	return a.ch4.current_lfsr_sample ? a.ch4.current_volume : 0;
 }
 
-inline uint8_t ChannelOut(const Apu &a, int ch)
-{
-	switch (ch)
-	{
-		case 0: case 1: return SquareOut(a, ch);
-		case 2:         return WaveOut(a);
-		default:        return NoiseOut(a);
-	}
-}
-
-inline bool DacEnabled(const Apu &a, int ch)
-{
-	switch (ch)
-	{
-		case 0: return (a.ch1.nrx2 & 0xF8) != 0;
-		case 1: return (a.ch2.nrx2 & 0xF8) != 0;
-		case 2: return a.ch3.enable;
-		default: return (a.ch4.nr42 & 0xF8) != 0;
-	}
-}
-
 // A powered DAC maps digital 0..15 to a bipolar -15..+15 (non-zero DC
 // even at digital 0 — digitized-voice players depend on it). A depowered
 // DAC contributes nothing.
@@ -683,22 +662,25 @@ int     g_ch_wpos = 0;
 
 void Mix(const Apu &a, int32_t &out_l, int32_t &out_r, int32_t *ch_out = nullptr)
 {
-	int32_t levels[4];
-	for (int ch = 0; ch < 4; ++ch)
-		levels[ch] = a.master_enabled
-			? DacAnalog(DacEnabled(a, ch), ChannelOut(a, ch)) : 0;
-
-	int32_t l = 0, r = 0;
-	for (int ch = 0; ch < 4; ++ch)
+	// Runs for every machine cycle: straight-line, no per-channel dispatch.
+	int32_t levels[4] = { 0, 0, 0, 0 };
+	if (a.master_enabled)
 	{
-		if (ch_out)
-			ch_out[ch] = (g_host_channel_mask & (1 << ch)) ? levels[ch] : 0;
-		if (!(g_host_channel_mask & (1 << ch)))
-			continue;
-		const int32_t lvl = levels[ch];
-		if (a.nr51 & (1 << ch))       r += lvl;
-		if (a.nr51 & (1 << (ch + 4))) l += lvl;
+		levels[0] = DacAnalog((a.ch1.nrx2 & 0xF8) != 0, SquareOut(a, 0));
+		levels[1] = DacAnalog((a.ch2.nrx2 & 0xF8) != 0, SquareOut(a, 1));
+		levels[2] = DacAnalog(a.ch3.enable, WaveOut(a));
+		levels[3] = DacAnalog((a.ch4.nr42 & 0xF8) != 0, NoiseOut(a));
 	}
+
+	const unsigned on = g_host_channel_mask & 0x0Fu;
+	if (ch_out)
+		for (int ch = 0; ch < 4; ++ch)
+			ch_out[ch] = ((on >> ch) & 1) ? levels[ch] : 0;
+	const unsigned rm = a.nr51 & on, lm = (a.nr51 >> 4) & on;
+	const int32_t r = ((rm & 1) ? levels[0] : 0) + ((rm & 2) ? levels[1] : 0) +
+	                  ((rm & 4) ? levels[2] : 0) + ((rm & 8) ? levels[3] : 0);
+	const int32_t l = ((lm & 1) ? levels[0] : 0) + ((lm & 2) ? levels[1] : 0) +
+	                  ((lm & 4) ? levels[2] : 0) + ((lm & 8) ? levels[3] : 0);
 
 	const int32_t vol_r = static_cast<int32_t>(a.nr50 & 0x07) + 1;         // 1..8
 	const int32_t vol_l = static_cast<int32_t>((a.nr50 >> 4) & 0x07) + 1;  // 1..8
@@ -841,7 +823,7 @@ void ApuPowerOnInit(Apu &a, uint16_t div_counter, bool double_speed)
 	// the first divider event.
 	// The bit counts as set from a cycle before it rises (Gambatte hwtests
 	// sound/ch2_late_reset_nr52_*).
-	static const int ponk = AcidKnob("ACID_PONK", 0);
+	static ACID_CONST int ponk = AcidKnob("ACID_PONK", 0);
 	if (static_cast<uint16_t>(div_counter + ponk) & (double_speed ? 0x2000 : 0x1000))
 	{
 		a.skip_div_event = 1;
@@ -851,7 +833,7 @@ void ApuPowerOnInit(Apu &a, uint16_t div_counter, bool double_speed)
 	a.ch2.sample_countdown = 0xFFFF;
 	// Power-on sets the 2 MHz clock against the CPU cycle: odd dots in single
 	// speed, the cycle's first edge in double speed.
-	static const int par = AcidKnob("ACID_APUPAR", 0);
+	static ACID_CONST int par = AcidKnob("ACID_APUPAR", 0);
 	if (par) a.apu_tick_parity = double_speed ? 0 : 1;
 }
 
@@ -865,8 +847,8 @@ void ApuPowerOnInit(Apu &a, uint16_t div_counter, bool double_speed)
 // it (Gambatte hwtests sound/*_init_reset_*_counter_timing_*); knob = T-cycles.
 static bool TrigLookahead(const Apu &a, int mask, const char *)
 {
-	static const int sw = AcidKnob("ACID_SWLA", 0), sw_d = AcidKnob("ACID_SWLA_D", 0);
-	static const int en = AcidKnob("ACID_ENVLA", 0), en_d = AcidKnob("ACID_ENVLA_D", 0);
+	static ACID_CONST int sw = AcidKnob("ACID_SWLA", 0), sw_d = AcidKnob("ACID_SWLA_D", 0);
+	static ACID_CONST int en = AcidKnob("ACID_ENVLA", 0), en_d = AcidKnob("ACID_ENVLA_D", 0);
 	const int la = mask == 3 ? (a.cgb ? sw : sw_d) : (a.cgb ? en : en_d);
 	if (la <= 0 || a.skip_div_event == 1) return false;
 	const int next = a.div_divider + (a.skip_div_event == 2 ? 0 : 1);
@@ -1201,7 +1183,7 @@ void ApuReset(Apu &a, bool cgb, bool post_boot)
 	// CPU CGB D/E quirks; ACID_CGBREV=0 selects CPU CGB C, whose APU behaves
 	// like the DMG's in these respects (SameBoy model <= GB_MODEL_CGB_C).
 	{
-		static const RevKnob rev("ACID_CGBREV", 1, 0);
+		static ACID_CONST RevKnob rev("ACID_CGBREV", 1, 0);
 		a.cgb_de = cgb && rev.at(a.rev_cgb_c) != 0;
 	}
 	a.nr50 = 0;
@@ -1216,7 +1198,7 @@ void ApuReset(Apu &a, bool cgb, bool post_boot)
 	// The 2 MHz clock ticks on the odd dots of a CPU cycle (Gambatte hwtests
 	// speedchange/*_ch1_duty0_pos6_to_pos7_timing_*).
 	{
-		static const int par = AcidKnob("ACID_APUPAR", 0);
+		static ACID_CONST int par = AcidKnob("ACID_APUPAR", 0);
 		a.apu_tick_parity = static_cast<uint8_t>(par ? 1 : 0);
 	}
 
@@ -1552,24 +1534,24 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 						}
 					}
 					{
-						static const int sqd = AcidKnob("ACID_SQD_DS", 1);
+						static ACID_CONST int sqd = AcidKnob("ACID_SQD_DS", 1);
 						int d = 6 - a.lf_div;
 						if (a.ds && !a.cgb_de)
 							d = sqd == 1 ? 6 + a.lf_div : sqd == 2 ? 6 : sqd == 3 ? 5 : sqd == 4 ? 7 :
 							    sqd == 5 ? 4 + a.lf_div : sqd == 6 ? 4 - a.lf_div : sqd == 7 ? 3 :
 							    sqd == 8 ? 4 : sqd == 9 ? 5 - a.lf_div : sqd == 10 ? 3 + a.lf_div : d;
 						// CPU CGB C: the first step comes a 2 MHz tick sooner.
-						static const int sqm = AcidKnob("ACID_SQM", 0);
+						static ACID_CONST int sqm = AcidKnob("ACID_SQM", 0);
 						if (a.cgb && !a.cgb_de) d -= sqm;
 						// ... or aligned to the 1 MHz phase as the clock stands
 						// against the CPU (ACID_SQG).
-						static const RevKnob sqg("ACID_SQG", 0, 1);
+						static ACID_CONST RevKnob sqg("ACID_SQG", 0, 1);
 						if (sqg.at(a.rev_cgb_c) && a.cgb && !a.cgb_de)
 						{
-							static const int d0 = AcidKnob("ACID_SQG_D0", 5);
-							static const int ks = AcidKnob("ACID_SQG_KS", 0);
-							static const int kd = AcidKnob("ACID_SQG_KD", 1);
-							static const int up = AcidKnob("ACID_SQG_UP", 1);
+							static ACID_CONST int d0 = AcidKnob("ACID_SQG_D0", 5);
+							static ACID_CONST int ks = AcidKnob("ACID_SQG_KS", 0);
+							static ACID_CONST int kd = AcidKnob("ACID_SQG_KD", 1);
+							static ACID_CONST int up = AcidKnob("ACID_SQG_UP", 1);
 							const int ph = a.ds ? (a.lf_div ^ (up ? a.apu_tick_parity : 0) ^ kd)
 							                    : (a.lf_div ^ ks);
 							d = d0 - (ph & 1);
@@ -1599,20 +1581,20 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 					// If already active, sound starts 2 (2 MHz) ticks earlier.
 					c.delay = static_cast<uint8_t>(4 - a.lf_div + extra_delay);
 					{
-						static const int sqa = AcidKnob("ACID_SQA_DS", 0);
+						static ACID_CONST int sqa = AcidKnob("ACID_SQA_DS", 0);
 						if (sqa && a.ds && !a.cgb_de)
 							c.delay = static_cast<uint8_t>(sqa == 1 ? 2 - a.lf_div : sqa == 2 ? 3 - a.lf_div :
 							                               sqa == 3 ? 2 + a.lf_div : sqa == 4 ? 3 + a.lf_div :
 							                               sqa == 5 ? 3 : sqa == 6 ? 2 : 4);
-						static const int sqm = AcidKnob("ACID_SQM", 0);
+						static ACID_CONST int sqm = AcidKnob("ACID_SQM", 0);
 						if (a.cgb && !a.cgb_de && c.delay > sqm) c.delay = static_cast<uint8_t>(c.delay - sqm);
-						static const RevKnob sqg("ACID_SQG", 0, 1);
+						static ACID_CONST RevKnob sqg("ACID_SQG", 0, 1);
 						if (sqg.at(a.rev_cgb_c) && a.cgb && !a.cgb_de)
 						{
-							static const int d0 = AcidKnob("ACID_SQG_D0", 5);
-							static const int ks = AcidKnob("ACID_SQG_KS", 0);
-							static const int kd = AcidKnob("ACID_SQG_KD", 1);
-							static const int up = AcidKnob("ACID_SQG_UP", 1);
+							static ACID_CONST int d0 = AcidKnob("ACID_SQG_D0", 5);
+							static ACID_CONST int ks = AcidKnob("ACID_SQG_KS", 0);
+							static ACID_CONST int kd = AcidKnob("ACID_SQG_KD", 1);
+							static ACID_CONST int up = AcidKnob("ACID_SQG_UP", 1);
 							const int ph = a.ds ? (a.lf_div ^ (up ? a.apu_tick_parity : 0) ^ kd)
 							                    : (a.lf_div ^ ks);
 							c.delay = static_cast<uint8_t>(d0 - 2 - (ph & 1) + extra_delay);
@@ -1624,7 +1606,7 @@ void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
 				{
 					// CPU CGB D/E re-latch the duty at a trigger; older chips
 					// keep the output level until the next step.
-					static const int dutl = AcidKnob("ACID_DUTL", 0);
+					static ACID_CONST int dutl = AcidKnob("ACID_DUTL", 0);
 					if (!dutl || a.cgb_de)
 						c.duty_latched = static_cast<uint8_t>((c.nrx1 >> 6) & 3);
 				}

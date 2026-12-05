@@ -55,7 +55,7 @@ void Cpu::Step(Memory &mem)
 		uint8_t pending = mem.ie & mem.if_ & IRQ_ALL;
 		// ACID_HALTW_D: DMG - an interrupt raised during HALT's own cycle is
 		// only seen one cycle later (Gambatte hwtests halt/late_m0*_scx3_2b).
-		static const int haltw_d = AcidKnob("ACID_HALTW_D", 0);
+		static ACID_CONST int haltw_d = AcidKnob("ACID_HALTW_D", 0);
 		if (haltw_d && !mem.cgb_hw && pending && mem.ppu && mem.ppu->dot_time - mem.halt_dot < haltw_d &&
 		    mem.ppu_irq_dot > mem.halt_dot && !(pending & ~(IRQ_VBLANK | IRQ_LCDSTAT)))
 			pending = 0;
@@ -63,26 +63,26 @@ void Cpu::Step(Memory &mem)
 		{
 			state_.halted = false;
 			// CGB takes one more cycle to leave HALT (Gambatte hwtests halt/).
-			static const int hwc = AcidKnob("ACID_HWC", 0);
-			static const int hwc_d = AcidKnob("ACID_HWC_D", 0);
+			static ACID_CONST int hwc = AcidKnob("ACID_HWC", 0);
+			static ACID_CONST int hwc_d = AcidKnob("ACID_HWC_D", 0);
 			// DMG (hwc_d == 2): only when the interrupt arrived in the last
 			// two dots before this cycle; a display interrupt can be earlier.
 			bool extra = (mem.cgb_hw ? hwc : hwc_d) != 0;
 			if (!mem.cgb_hw && hwc_d == 2 && mem.ppu &&
 			    !(pending & ~(IRQ_VBLANK | IRQ_LCDSTAT)))
 			{
-				static const int hww_d = AcidKnob("ACID_HWW_D", 2);   // dots that count as "just arrived"
+				static ACID_CONST int hww_d = AcidKnob("ACID_HWW_D", 2);   // dots that count as "just arrived"
 				extra = mem.ppu->dot_time - mem.ppu_irq_dot < hww_d;
 			}
 			if (extra)
 			{
 				// OAM DMA is still stopped for the wake-up cycle.
-				static const int hw = AcidKnob("ACID_DMAHW", 1);
+				static ACID_CONST int hw = AcidKnob("ACID_DMAHW", 1);
 				mem.dma_hold = hw != 0;
 				TickM(state_, mem);
 				mem.dma_hold = false;
 			}
-			static const int dsk = AcidKnob("ACID_DMASKIP", 1);
+			static ACID_CONST int dsk = AcidKnob("ACID_DMASKIP", 1);
 			mem.dma_skip = dsk != 0;
 			MemHdmaUnhalt(mem);
 			if (mem.dma_stall > 0)
@@ -179,16 +179,16 @@ int Cpu::ServiceInterrupts(Memory &mem)
 	// Late layout (Gambatte hwtests irq_precedence/): three internal cycles,
 	// then the two pushes; the flag is acknowledged after the PCL push, and
 	// takes with it a display flag raised again in that cycle's first dots.
-	static const int idp   = AcidKnob("ACID_IDP", 0);
-	static const int idp_d = AcidKnob("ACID_IDP_D", idp);
-	static const int idw   = AcidKnob("ACID_IDW", 3);
-	static const int idw_d = AcidKnob("ACID_IDW_D", idw);
-	static const int idw_ds = AcidKnob("ACID_IDW_DS", idw);
-	static const int idwv_ds = AcidKnob("ACID_IDWV_DS", idw_ds);   // VBlank flag: stamped a dot earlier than the STAT events
-	static const int idt   = AcidKnob("ACID_IDT", 0);
-	static const int idt_d = AcidKnob("ACID_IDT_D", idt);
-	static const int ids   = AcidKnob("ACID_IDS", 0);
-	static const int ids_d = AcidKnob("ACID_IDS_D", 0);
+	static ACID_CONST int idp = AcidKnob("ACID_IDP", 0);
+	static ACID_CONST int idp_d = AcidKnob("ACID_IDP_D", idp);
+	static ACID_CONST int idw = AcidKnob("ACID_IDW", 3);
+	static ACID_CONST int idw_d = AcidKnob("ACID_IDW_D", idw);
+	static ACID_CONST int idw_ds = AcidKnob("ACID_IDW_DS", idw);
+	static ACID_CONST int idwv_ds = AcidKnob("ACID_IDWV_DS", idw_ds);   // VBlank flag: stamped a dot earlier than the STAT events
+	static ACID_CONST int idt = AcidKnob("ACID_IDT", 0);
+	static ACID_CONST int idt_d = AcidKnob("ACID_IDT_D", idt);
+	static ACID_CONST int ids = AcidKnob("ACID_IDS", 0);
+	static ACID_CONST int ids_d = AcidKnob("ACID_IDS_D", 0);
 	const bool late = (mem.cgb_hw ? idp : idp_d) != 0;
 	TickM(state_, mem);
 	TickM(state_, mem);

@@ -744,8 +744,8 @@ void Emulator::Reset()
 	// resets DIV to 8; mooneye boot_div-dmgABCmgb measures it at handoff).
 	// With the CGB's cycle-start register sampling (ACID_TMC) the same
 	// instant reads one M-cycle further on, which is SameBoy's 8.
-	static const int tmc = AcidKnob("ACID_TMC", 0);
-	static const int tmc_d = AcidKnob("ACID_TMC_D", 0);
+	static ACID_CONST int tmc = AcidKnob("ACID_TMC", 0);
+	static ACID_CONST int tmc_d = AcidKnob("ACID_TMC_D", 0);
 	const uint16_t div_lead = (impl_->CgbActive() ? tmc : tmc_d) ? 4 : 0;
 	if (impl_->boot_rom_loaded) impl_->timer.div_counter = static_cast<uint16_t>(4 + div_lead);
 	JoypadReset(impl_->joypad);
@@ -886,7 +886,7 @@ void Emulator::Reset()
 		// step and timers, and the frame sequencer's phase (measured by
 		// running the real boot ROMs on this core; Gambatte hwtests
 		// sound/ch1_init_pos_*, ch2_init_env_counter_timing_*).
-		static const int pba = AcidKnob("ACID_PBA", 0);
+		static ACID_CONST int pba = AcidKnob("ACID_PBA", 0);
 		if (pba)
 		{
 			struct Seed { uint8_t idx; uint16_t cd; uint8_t vcd1, vcd24, divd, swcd, align; };
@@ -914,7 +914,7 @@ void Emulator::Reset()
 		// ... and with the display where the boot ROM leaves it: the DMG
 		// late in line 153 (LY already reads 0), the CGB early in VBlank
 		// (measured by running the real boot ROMs on this core).
-		static const int pbs = AcidKnob("ACID_PBS", 0);
+		static ACID_CONST int pbs = AcidKnob("ACID_PBS", 0);
 		if (pbs)
 		{
 			Ppu &p = impl_->ppu;
@@ -4093,6 +4093,7 @@ bool Emulator::StateLoad(const uint8_t *buffer, size_t size)
 
 	IoCtx c{nullptr, buffer + 12, 0, plen, IoMode::Load, true, version};
 	VisitState(*impl_, c);
+	impl_->ppu.hist_run = 4;
 	if (!c.ok) return false;
 	if (version < 11)
 		DefaultUnsavedState(*impl_);

@@ -39,24 +39,24 @@ inline void TickM(CpuState &s, Memory &mem)
 inline uint8_t BusRead(CpuState &s, Memory &mem, uint16_t addr)
 {
 	// (each of these has a DMG twin, NAME_D, for the DMG's dot-exact grid)
-	static const int rdc_c = AcidKnob("ACID_RDC", 0);
-	static const int rdc_d = AcidKnob("ACID_RDC_D", 0);
+	static ACID_CONST int rdc_c = AcidKnob("ACID_RDC", 0);
+	static ACID_CONST int rdc_d = AcidKnob("ACID_RDC_D", 0);
 	const int rdc = mem.cgb_hw ? rdc_c : rdc_d;
 	if (rdc && (addr == 0xFF41 || addr == 0xFF44 || (rdc > 1 && addr == 0xFF0F)))
 	{
 		// CGB samples these at the start of the cycle; STAT's mode bits
 		// settle a few T-cycles in (RPS), which is what shows mode 0 just
 		// ahead of the pixel pipeline finishing.
-		static const int rps = AcidKnob("ACID_RPS", 0);
-		static const int rps_ds = AcidKnob("ACID_RPS_DS", rps);
-		static const int rps_d = AcidKnob("ACID_RPS_D", rps);
+		static ACID_CONST int rps = AcidKnob("ACID_RPS", 0);
+		static ACID_CONST int rps_ds = AcidKnob("ACID_RPS_DS", rps);
+		static ACID_CONST int rps_d = AcidKnob("ACID_RPS_D", rps);
 		const int ph = (addr != 0xFF41) ? 0 : !mem.cgb_hw ? rps_d : mem.double_speed ? rps_ds : rps;
 		if (ph <= 0)
 		{
 			const uint8_t v = MemRead(mem, addr);
 			TickM(s, mem);
 			// Only the display's flags are early; the rest of IF reads as before.
-			static const int rdi = AcidKnob("ACID_RDI", 0);
+			static ACID_CONST int rdi = AcidKnob("ACID_RDI", 0);
 			if (addr == 0xFF0F && rdi)
 				return static_cast<uint8_t>((MemRead(mem, addr) & ~0x03) | (v & 0x03));
 			return v;
@@ -69,8 +69,8 @@ inline uint8_t BusRead(CpuState &s, Memory &mem, uint16_t addr)
 	}
 	// CGB: timer and serial registers are sampled at the cycle start too,
 	// which is what keeps them in step with the HALT wake cycle (ACID_HWC).
-	static const int tmc_c = AcidKnob("ACID_TMC", 0);
-	static const int tmc_d = AcidKnob("ACID_TMC_D", 0);
+	static ACID_CONST int tmc_c = AcidKnob("ACID_TMC", 0);
+	static ACID_CONST int tmc_d = AcidKnob("ACID_TMC_D", 0);
 	const int tmc = mem.cgb_hw ? tmc_c : tmc_d;
 	if (tmc &&
 	    (((tmc & 1) && addr >= 0xFF04 && addr <= 0xFF07) ||
@@ -84,8 +84,8 @@ inline uint8_t BusRead(CpuState &s, Memory &mem, uint16_t addr)
 		return v;
 	}
 	// CGB: the VRAM / OAM / colour-RAM locks are judged at the cycle start.
-	static const int cgbacc = AcidKnob("ACID_CGBACC", 0);
-	static const int dmgacc = AcidKnob("ACID_DMGACC", 0);
+	static ACID_CONST int cgbacc = AcidKnob("ACID_CGBACC", 0);
+	static ACID_CONST int dmgacc = AcidKnob("ACID_DMGACC", 0);
 	if ((mem.cgb_hw ? cgbacc : dmgacc) &&
 	    ((addr >= 0x8000 && addr < 0xA000) || (addr >= 0xFE00 && addr < 0xFF00) ||
 	     addr == 0xFF69 || addr == 0xFF6B) &&
@@ -111,8 +111,8 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 	// the rest of the core is calibrated against.
 	const bool disp_reg = (addr >= 0xFF40 && addr <= 0xFF4B) ||
 	                      (addr >= 0xFF68 && addr <= 0xFF6B);
-	static const int tmcw_c = AcidKnob("ACID_TMC", 0);
-	static const int tmcw_d = AcidKnob("ACID_TMC_D", 0);
+	static ACID_CONST int tmcw_c = AcidKnob("ACID_TMC", 0);
+	static ACID_CONST int tmcw_d = AcidKnob("ACID_TMC_D", 0);
 	const int tmcw = mem.cgb_hw ? tmcw_c : tmcw_d;
 	if ((((tmcw & 4) && addr >= 0xFF04 && addr <= 0xFF07) ||
 	     ((tmcw & 8) && (addr == 0xFF01 || addr == 0xFF02)) ||
@@ -131,15 +131,15 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 		// CGB hardware uses its own conflict map: palette writes land a dot
 		// into the next cycle, even in compatibility mode (daid
 		// ppu_scanline_bgp on GBC, on the grid the boot ROM's LCD-on leaves).
-		static const int wph = AcidKnob("ACID_WPH", 3);
-		static const int cpph = AcidKnob("ACID_CPPH", 5);
-		static const int lwpc = AcidKnob("ACID_LWPC", 1);
-		static const int lwpc_ds = AcidKnob("ACID_LWPC_DS", lwpc);
+		static ACID_CONST int wph = AcidKnob("ACID_WPH", 3);
+		static ACID_CONST int cpph = AcidKnob("ACID_CPPH", 5);
+		static ACID_CONST int lwpc = AcidKnob("ACID_LWPC", 1);
+		static ACID_CONST int lwpc_ds = AcidKnob("ACID_LWPC_DS", lwpc);
 		int phase = (addr == 0xFF4B) ? wph
 		          : (mem.cgb_hw && addr == 0xFF40) ? (mem.double_speed ? lwpc_ds : lwpc) : 1;
 		if (mem.cgb_hw && addr >= 0xFF47 && addr <= 0xFF49)
 			phase = cpph;
-		static const int cscy = AcidKnob("ACID_CSCY", 1);
+		static ACID_CONST int cscy = AcidKnob("ACID_CSCY", 1);
 		if (mem.cgb_hw && (addr == 0xFF42 || addr == 0xFF43))
 			phase = cscy;
 		// Changing LCDC.4 on CGB re-steers the tile-data address mid-fetch:
@@ -148,38 +148,38 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 		// CGB: shift where display-register writes land against the pixel
 		// clock (WSC), and STAT/LYC writes against the IRQ line (SWC). An
 		// LCDC write that toggles the LCD keeps its own phase (lwpc).
-		static const int wsc = AcidKnob("ACID_WSC", 0);
-		static const int wsc_ds = AcidKnob("ACID_WSC_DS", wsc);
-		static const int swc = AcidKnob("ACID_SWC", 0);
-		static const int swc_ds = AcidKnob("ACID_SWC_DS", swc);
+		static ACID_CONST int wsc = AcidKnob("ACID_WSC", 0);
+		static ACID_CONST int wsc_ds = AcidKnob("ACID_WSC_DS", wsc);
+		static ACID_CONST int swc = AcidKnob("ACID_SWC", 0);
+		static ACID_CONST int swc_ds = AcidKnob("ACID_SWC_DS", swc);
 		if (mem.cgb_hw && disp_reg)
 		{
 			if (addr == 0xFF41 || addr == 0xFF45)
 				phase += mem.double_speed ? swc_ds : swc;
 			else if (addr == 0xFF40 && !((mem.ppu->lcdc ^ v) & 0x80))
 			{
-				static const int wsl = AcidKnob("ACID_WSL", wsc);
-				static const int wsl_ds = AcidKnob("ACID_WSL_DS", wsc_ds);
+				static ACID_CONST int wsl = AcidKnob("ACID_WSL", wsc);
+				static ACID_CONST int wsl_ds = AcidKnob("ACID_WSL_DS", wsc_ds);
 				phase += mem.double_speed ? wsl_ds : wsl;
 			}
 			else if (addr != 0xFF46 && addr != 0xFF40)
 				phase += mem.double_speed ? wsc_ds : wsc;
 			// Colour palette data reaches the pixel a little after the rest.
-			static const int pwc = AcidKnob("ACID_PWC", 0);
-			static const int pwc_ds = AcidKnob("ACID_PWC_DS", pwc);
+			static ACID_CONST int pwc = AcidKnob("ACID_PWC", 0);
+			static ACID_CONST int pwc_ds = AcidKnob("ACID_PWC_DS", pwc);
 			if (addr == 0xFF69 || addr == 0xFF6B)
 				phase += mem.double_speed ? pwc_ds : pwc;
 			// Window registers on CGB: own phases (absolute), when set.
-			static const int wxpc = AcidKnob("ACID_WXPC", -1);
-			static const int wxpc_ds = AcidKnob("ACID_WXPC_DS", wxpc);
-			static const int wypc = AcidKnob("ACID_WYPC", -1);
-			static const int wypc_ds = AcidKnob("ACID_WYPC_DS", wypc);
-			static const int scyc = AcidKnob("ACID_SCYC", -1);
-			static const int scyc_ds = AcidKnob("ACID_SCYC_DS", scyc);
-			static const int scxc_ds = AcidKnob("ACID_SCXC_DS", -1);
+			static ACID_CONST int wxpc = AcidKnob("ACID_WXPC", -1);
+			static ACID_CONST int wxpc_ds = AcidKnob("ACID_WXPC_DS", wxpc);
+			static ACID_CONST int wypc = AcidKnob("ACID_WYPC", -1);
+			static ACID_CONST int wypc_ds = AcidKnob("ACID_WYPC_DS", wypc);
+			static ACID_CONST int scyc = AcidKnob("ACID_SCYC", -1);
+			static ACID_CONST int scyc_ds = AcidKnob("ACID_SCYC_DS", scyc);
+			static ACID_CONST int scxc_ds = AcidKnob("ACID_SCXC_DS", -1);
 			if (addr == 0xFF42 && (mem.double_speed ? scyc_ds : scyc) >= 0)
 				phase = mem.double_speed ? scyc_ds : scyc;
-			static const int scxc = AcidKnob("ACID_SCXC", -1);
+			static ACID_CONST int scxc = AcidKnob("ACID_SCXC", -1);
 			if (addr == 0xFF43 && (mem.double_speed ? scxc_ds : scxc) >= 0)
 				phase = mem.double_speed ? scxc_ds : scxc;
 			if (addr == 0xFF4B && (mem.double_speed ? wxpc_ds : wxpc) >= 0)
@@ -189,12 +189,12 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 			if (phase < 0) phase = 0;
 		}
 		// The DMG on its dot-exact grid: the same kind of shifts, own values.
-		static const int dmgx  = AcidKnob("ACID_DMGX", 0);
-		static const int wsc_d = AcidKnob("ACID_WSC_D", 0);
-		static const int wsl_d = AcidKnob("ACID_WSL_D", wsc_d);
-		static const int swc_d = AcidKnob("ACID_SWC_D", 0);
-		static const int wxc_d = AcidKnob("ACID_WXC_D", wsc_d);
-		static const int pwc_d = AcidKnob("ACID_PALC_D", wsc_d);
+		static ACID_CONST int dmgx = AcidKnob("ACID_DMGX", 0);
+		static ACID_CONST int wsc_d = AcidKnob("ACID_WSC_D", 0);
+		static ACID_CONST int wsl_d = AcidKnob("ACID_WSL_D", wsc_d);
+		static ACID_CONST int swc_d = AcidKnob("ACID_SWC_D", 0);
+		static ACID_CONST int wxc_d = AcidKnob("ACID_WXC_D", wsc_d);
+		static ACID_CONST int pwc_d = AcidKnob("ACID_PALC_D", wsc_d);
 		if (!mem.cgb_hw && dmgx && disp_reg)
 		{
 			if (addr == 0xFF41 || addr == 0xFF45)        phase += swc_d;
@@ -204,15 +204,15 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 			else if (addr != 0xFF46)                     phase += wsc_d;
 			if (phase < 0) phase = 0;
 		}
-		static const RevKnob tsgk("ACID_TSG", 2, -1);
+		static ACID_CONST RevKnob tsgk("ACID_TSG", 2, -1);
 		const int tsg = tsgk.at(mem.rev_cgb_c);
 		// ACID_TSGUP=0: only clearing the bit glitches (CPU CGB C; Gambatte
 		// hwtests bgtiledata/).
-		static const int tsgup = AcidKnob("ACID_TSGUP", 1);
+		static ACID_CONST int tsgup = AcidKnob("ACID_TSGUP", 1);
 		const bool sel_glitch = mem.cgb_hw && addr == 0xFF40 && tsg >= 0 &&
 		                        ((mem.ppu->lcdc ^ v) & 0x10) != 0 &&
 		                        (tsgup || !(v & 0x10));
-		static const int cgbacc_w = AcidKnob("ACID_CGBACC", 0);
+		static ACID_CONST int cgbacc_w = AcidKnob("ACID_CGBACC", 0);
 		if (cgbacc_w && mem.cgb_hw && (addr == 0xFF69 || addr == 0xFF6B))
 			mem.cram_gate = MemCgbCramBlocked(mem) ? 1 : 0;
 		s.t_cycles += 4;
@@ -226,8 +226,8 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 			// of them, so the cycle still costs exactly what it should.
 			// ACID_TDL: LCDC.4 reaches the tile fetch that many dots ahead
 			// of the rest of the write (Gambatte hwtests bgtiledata/).
-			static const RevKnob tdl("ACID_TDL", 0, 1);
-			static const RevKnob tdl_ds("ACID_TDL_DS", tdl.std_v, getenv("ACID_TDL") ? tdl.alt_v : 2);
+			static ACID_CONST RevKnob tdl("ACID_TDL", 0, 1);
+			static ACID_CONST RevKnob tdl_ds("ACID_TDL_DS", tdl.std_v, RevKnob::AcidKnobSet("ACID_TDL") ? tdl.alt_v : 2);
 			const int lead = (mem.double_speed ? tdl_ds : tdl).at(mem.rev_cgb_c);
 			for (int d = 0; d < 4; ++d)
 			{
@@ -243,16 +243,16 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 		{
 			// CGB: the mode-3 timing logic sees a window-enable / WX write
 			// a few dots before the pixels do.
-			static const int wte = AcidKnob("ACID_WTE", -1);
-			static const int wte_ds = AcidKnob("ACID_WTE_DS", wte);
-			static const int wtx = AcidKnob("ACID_WTX", -1);
-			static const int wtx_ds = AcidKnob("ACID_WTX_DS", wtx);
+			static ACID_CONST int wte = AcidKnob("ACID_WTE", -1);
+			static ACID_CONST int wte_ds = AcidKnob("ACID_WTE_DS", wte);
+			static ACID_CONST int wtx = AcidKnob("ACID_WTX", -1);
+			static ACID_CONST int wtx_ds = AcidKnob("ACID_WTX_DS", wtx);
 			int done = 0;
-			static const int wte_d = AcidKnob("ACID_WTE_D", -1);
-			static const int wtx_d = AcidKnob("ACID_WTX_D", -1);
-			static const int wts = AcidKnob("ACID_WTS", -1);
-			static const int wts_ds = AcidKnob("ACID_WTS_DS", wts);
-			static const int wts_d = AcidKnob("ACID_WTS_D", -1);
+			static ACID_CONST int wte_d = AcidKnob("ACID_WTE_D", -1);
+			static ACID_CONST int wtx_d = AcidKnob("ACID_WTX_D", -1);
+			static ACID_CONST int wts = AcidKnob("ACID_WTS", -1);
+			static ACID_CONST int wts_ds = AcidKnob("ACID_WTS_DS", wts);
+			static ACID_CONST int wts_d = AcidKnob("ACID_WTS_D", -1);
 			const int early = !mem.cgb_hw ? (addr == 0xFF40 ? wte_d : addr == 0xFF4B ? wtx_d
 			                                 : addr == 0xFF43 ? wts_d : -1)
 			                : addr == 0xFF40 ? (mem.double_speed ? wte_ds : wte)
@@ -270,8 +270,8 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 				// Lands phase-4 dots into the next machine cycle.
 				// ACID_TDL: LCDC.4 reaches the tile fetch that many dots
 				// ahead of the rest (Gambatte hwtests bgtiledata/).
-				static const RevKnob tdl2("ACID_TDL", 0, 1);
-				static const RevKnob tdl2_ds("ACID_TDL_DS", tdl2.std_v, getenv("ACID_TDL") ? tdl2.alt_v : 2);
+				static ACID_CONST RevKnob tdl2("ACID_TDL", 0, 1);
+				static ACID_CONST RevKnob tdl2_ds("ACID_TDL_DS", tdl2.std_v, RevKnob::AcidKnobSet("ACID_TDL") ? tdl2.alt_v : 2);
 				const int lead2 = (mem.double_speed ? tdl2_ds : tdl2).at(mem.rev_cgb_c);
 				const int at = phase - lead2;        // dot of this cycle the bit counts from
 				if (mem.cgb_hw && addr == 0xFF40 && lead2 > 0 && ((mem.ppu->lcdc ^ v) & 0x10) &&
@@ -295,8 +295,8 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 			}
 			else
 			{
-				static const RevKnob tdl3("ACID_TDL", 0, 1);
-				static const RevKnob tdl3_ds("ACID_TDL_DS", tdl3.std_v, getenv("ACID_TDL") ? tdl3.alt_v : 2);
+				static ACID_CONST RevKnob tdl3("ACID_TDL", 0, 1);
+				static ACID_CONST RevKnob tdl3_ds("ACID_TDL_DS", tdl3.std_v, RevKnob::AcidKnobSet("ACID_TDL") ? tdl3.alt_v : 2);
 				const int lead3 = (mem.double_speed ? tdl3_ds : tdl3).at(mem.rev_cgb_c);
 				const int at3 = phase - lead3;
 				if (mem.cgb_hw && addr == 0xFF40 && lead3 > 0 && ((mem.ppu->lcdc ^ v) & 0x10) &&
@@ -319,13 +319,13 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 	{
 		// IF is written at the start of the cycle: a flag raised later in
 		// the same cycle survives the write (Gambatte hwtests *_ifw_*).
-		static const int ifw = AcidKnob("ACID_IFW", 0);
+		static ACID_CONST int ifw = AcidKnob("ACID_IFW", 0);
 		if (addr == 0xFF0F && ifw && (mem.cgb_hw || ifw > 1))
 		{
 			// ... one dot in: a flag raised on the cycle's first dot is
 			// still overwritten (Gambatte hwtests *_ifw_*).
-			static const int ifwd   = AcidKnob("ACID_IFWD", 0);
-			static const int ifwd_d = AcidKnob("ACID_IFWD_D", ifwd);
+			static ACID_CONST int ifwd = AcidKnob("ACID_IFWD", 0);
+			static ACID_CONST int ifwd_d = AcidKnob("ACID_IFWD_D", ifwd);
 			const int dots = mem.cgb_hw ? ifwd : ifwd_d;
 			if (dots > 0)
 			{
@@ -340,8 +340,8 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 			TickM(s, mem);
 			return;
 		}
-		static const int cgbacc_v = AcidKnob("ACID_CGBACC", 0);
-		static const int dmgacc_v = AcidKnob("ACID_DMGACC", 0);
+		static ACID_CONST int cgbacc_v = AcidKnob("ACID_CGBACC", 0);
+		static ACID_CONST int dmgacc_v = AcidKnob("ACID_DMGACC", 0);
 		if ((mem.cgb_hw ? cgbacc_v : dmgacc_v) &&
 		    ((addr >= 0x8000 && addr < 0xA000) || (addr >= 0xFE00 && addr < 0xFF00)) &&
 		    !mem.dma_active && mem.dma_setup == 0)

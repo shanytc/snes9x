@@ -1244,6 +1244,7 @@ Result RunOneTest(SGB::Emulator &emu, const std::string &dir, const Test &t,
 std::string EnvOverrides()
 {
 	std::string out;
+#ifdef SGB_ACID_TUNE   // only a tuning build reads them (gb_knob.h)
 	char **env = ACID_ENVIRON;
 	for (; env && *env; ++env)
 	{
@@ -1251,6 +1252,7 @@ std::string EnvOverrides()
 		if (!out.empty()) out += ' ';
 		out += *env;
 	}
+#endif
 	return out;
 }
 

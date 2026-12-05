@@ -8,29 +8,31 @@
 #define _SGB_GB_KNOB_H_
 
 #include <cstdlib>
-#include <cstring>
+#include <string>
 
 namespace SGB {
 
-// Reads an ACID_* timing override once, for the accuracy knobs the GB core
-// is tuned with. Always call it through a function-local
+// The accuracy knobs the GB core is tuned with. Each is read through a
+// function-local
 //
-//     static const int x = AcidKnob("ACID_X", default);
+//     static ACID_CONST int x = AcidKnob("ACID_X", default);
 //
-// so C++ guarantees a single, thread-safe initialisation. The older form
-//
-//     static int x = -1;
-//     if (x < 0) { x = getenv(...); y = getenv(...); }
-//
-// was wrong on two counts once several cores ran tests at the same time: a
-// second core could see the guard already written while the rest of the
-// block was still filling in, and it read back a sentinel; and a knob whose
-// default was itself negative never stopped satisfying its own guard, so it
-// called getenv on every single call.
+// In the emulator the values are compile-time constants, so the timing rules
+// they select cost nothing at run time: the core calls these on every dot.
+// Build with SGB_ACID_TUNE to read ACID_* environment overrides instead (a
+// tuning build, noticeably slower).
+#ifdef SGB_ACID_TUNE
+#define ACID_CONST const
+#define ACID_CONSTEXPR inline
+#else
+#define ACID_CONST constexpr
+#define ACID_CONSTEXPR constexpr
+#endif
+
 // The tuned timing: the values Gambatte's hwtests and the acid suites pass
 // with. A knob not listed keeps its call-site default.
 struct AcidDefault { const char *name; int value; };
-inline const AcidDefault kAcidDefaults[] = {
+inline constexpr AcidDefault kAcidDefaults[] = {
 	{ "ACID_RDC", 2 }, { "ACID_L0C", 1 }, { "ACID_LEADC", 3 }, { "ACID_VLYC", 4 }, { "ACID_V3C", 4 },
 	{ "ACID_MSKC", 2 }, { "ACID_M1C", 8 }, { "ACID_CMP1C", 6 }, { "ACID_CMP2C", 2 },
 	{ "ACID_LYKC", 4 }, { "ACID_LYG", 1 }, { "ACID_L153C", 2 }, { "ACID_Z0C", 1 }, { "ACID_C0C", 1 },
@@ -77,30 +79,46 @@ inline const AcidDefault kAcidDefaults[] = {
 	{ "ACID_OMDISC_D", 1 },
 };
 
-// An ACID_* environment variable still overrides the built-in value.
-inline int AcidKnob(const char *name, int def)
+// name + suf against a table entry; suf picks a knob's _DS / _D twin.
+constexpr bool AcidKnobEq(const char *a, const char *name, const char *suf)
 {
-	if (const char *e = getenv(name))
+	while (*a && *name && *a == *name) { ++a; ++name; }
+	if (*name) return false;
+	while (*a && *suf && *a == *suf) { ++a; ++suf; }
+	return !*a && !*suf;
+}
+
+ACID_CONSTEXPR int AcidKnob(const char *name, int def, const char *suf = "")
+{
+#ifdef SGB_ACID_TUNE
+	if (const char *e = getenv((std::string(name) + suf).c_str()))
 		return atoi(e);
+#endif
 	for (const AcidDefault &d : kAcidDefaults)
-		if (strcmp(d.name, name) == 0)
+		if (AcidKnobEq(d.name, name, suf))
 			return d.value;
 	return def;
 }
 
 // A knob whose built-in value depends on the chip revision: std for the
-// default units, alt for CPU CGB C / DMG-CPU-08. An ACID_* env value wins
-// for both, so the test configs keep working.
+// default units, alt for CPU CGB C / DMG-CPU-08. A tuning build's ACID_*
+// value wins for both.
 struct RevKnob
 {
 	int std_v, alt_v;
-	RevKnob(const char *name, int std_def, int alt_def)
+	ACID_CONSTEXPR RevKnob(const char *name, int std_def, int alt_def)
+		: std_v(AcidKnob(name, std_def)), alt_v(AcidKnobSet(name) ? std_v : alt_def) {}
+	constexpr int at(bool alt) const { return alt ? alt_v : std_v; }
+
+	// Whether a tuning build's environment sets the knob.
+	static ACID_CONSTEXPR bool AcidKnobSet(const char *name)
 	{
-		const char *e = getenv(name);
-		std_v = e ? atoi(e) : AcidKnob(name, std_def);
-		alt_v = e ? atoi(e) : alt_def;
+#ifdef SGB_ACID_TUNE
+		return getenv(name) != nullptr;
+#else
+		return (void)name, false;
+#endif
 	}
-	int at(bool alt) const { return alt ? alt_v : std_v; }
 };
 
 } // namespace SGB

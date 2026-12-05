@@ -371,6 +371,9 @@ struct Ppu
 	uint8_t  lcdc_early = 0, wx_early = 0, scx_early = 0;
 	bool     lcdc_early_on = false, wx_early_on = false, scx_early_on = false;
 	uint8_t  wy_d1 = 0, wy_d2 = 0, wy_d3 = 0, wy_d4 = 0;   // WY a few dots ago
+	// Dots the LCDC / WX / WY histories still have to shift before every
+	// stage holds the register again. Transient; a state load restarts it.
+	uint8_t  hist_run = 4;
 	int64_t  obj_size_dot = -1000;  // dot_time LCDC.2 last changed (per-slot scan height)
 	WinSnap  wsnap[2];              // [0] timing machine, [1] output machine
 	StatEv   sev;

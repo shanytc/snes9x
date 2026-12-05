@@ -150,6 +150,18 @@ static const uint16_t kCgbCompatPalettes[128] = {
 	0x7FFF, 0x7FEA, 0x7D5F, 0x0000, 0x4778, 0x3290, 0x1D87, 0x0861
 };
 
+// The Color boot ROM's licensee check on a mono cart takes a few cycles more
+// or less by the branch it leaves through, and DIV at hand-off follows
+// (measured on the boot ROM; mooneye boot_div-cgbABCDE has the $33 header).
+// Cycles against a cart with a plain old licensee code. A Nintendo cart goes
+// on to the title lookup, which is not modelled here.
+static int CgbCompatBootDivSkew(const uint8_t *rom, size_t size)
+{
+	if (size < 0x150 || rom[0x14B] != 0x33) return 0;
+	if (rom[0x144] != '0') return -4;
+	return rom[0x145] != '1' ? 32 : 0;
+}
+
 // Pick the boot ROM's palette combination for a mono cart: OBJ0/OBJ1/BG as
 // byte offsets into kCgbCompatPalettes. Non-Nintendo carts get combination 0.
 static const uint8_t *CgbCompatCombo(const uint8_t *rom, size_t size)
@@ -877,7 +889,8 @@ void Emulator::Reset()
 	{
 		if (impl_->cgb_mode)
 			impl_->timer.div_counter = static_cast<uint16_t>(impl_->dmg_compat_cgb
-				? 0x2674 + div_lead + AcidKnob("ACID_DIVS_C", 0)
+				? 0x2674 + div_lead + AcidKnob("ACID_DIVS_C", 0) +
+				  (impl_->sgbc ? 0 : CgbCompatBootDivSkew(impl_->cart.rom.data(), impl_->cart.rom.size()))
 				: 0x1E74 + div_lead + AcidKnob("ACID_DIVS", 0));
 		else
 			impl_->timer.div_counter = static_cast<uint16_t>(0xABC8 + div_lead + AcidKnob("ACID_DIVS_D", 0));

@@ -66,7 +66,7 @@ void TimerReset(Timer &t)
 // bit 3 with the CGB's fast-clock select (SC bit 1).
 static inline uint8_t SerialTap(const Memory &mem)
 {
-	static const int scf = AcidKnob("ACID_SCFAST", 0);
+	static ACID_CONST int scf = AcidKnob("ACID_SCFAST", 0);
 	const uint8_t tap = (scf && mem.ppu && mem.ppu->cgb && !mem.ppu->dmg_compat &&
 	                     (mem.serial_control & 0x02)) ? 3 : 8;
 	// Half-clock mode: the bit clock is two ticks of the next divider bit
@@ -104,9 +104,38 @@ void TimerStep(Timer &t, Memory &mem, int32_t tcycles)
 	// The serial clock taps DIV one M-cycle ahead under the end-of-cycle
 	// register convention; with cycle-start sampling (ACID_TMC) the divider
 	// itself already sits there.
-	static const int tmc_c = AcidKnob("ACID_TMC", 0);
-	static const int tmc_d = AcidKnob("ACID_TMC_D", 0);
+	static ACID_CONST int tmc_c = AcidKnob("ACID_TMC", 0);
+	static ACID_CONST int tmc_d = AcidKnob("ACID_TMC_D", 0);
 	const uint16_t ser_lead = (mem.cgb_hw ? tmc_c : tmc_d) ? 0 : 4;
+
+	// The usual case: no reload, serial bit, TIMA tick or DIV-APU edge falls
+	// inside these cycles, so only the divider and the countdowns move.
+	if (tcycles > 0 && !t.tima_overflow_pending && mem.serial_bits == 0 && !mem.apu_div_fresh)
+	{
+		const uint32_t n = static_cast<uint32_t>(tcycles);
+		bool quiet = true;
+		if (t.tac & 0x04)
+		{
+			// TIMA ticks when the bits up to its tap roll over.
+			const uint32_t m = (2u << TIMA_BIT[t.tac & 0x03]) - 1;
+			quiet = (t.div_counter & m) + n <= m;
+		}
+		if (quiet && mem.apu)
+		{
+			// Either DIV-APU edge: the bits below its tap roll over.
+			const uint32_t m = (1u << (mem.double_speed ? 13 : 12)) - 1;
+			quiet = (static_cast<uint16_t>(t.div_counter - ApuDivLag(mem)) & m) + n <= m;
+		}
+		if (quiet)
+		{
+			if (t.reload_just > 0)
+				t.reload_just = static_cast<int8_t>(t.reload_just > tcycles ? t.reload_just - tcycles : 0);
+			mem.serial_guard = static_cast<uint8_t>(mem.serial_guard > n ? mem.serial_guard - n : 0);
+			t.div_counter    = static_cast<uint16_t>(t.div_counter + n);
+			return;
+		}
+	}
+
 	for (int32_t i = 0; i < tcycles; ++i)
 	{
 		if (t.reload_just > 0) --t.reload_just;
@@ -166,9 +195,9 @@ void TimerStep(Timer &t, Memory &mem, int32_t tcycles)
 // speedchange/*_ch2_nr52_*).
 static uint16_t ApuDivLag(const Memory &mem)
 {
-	static const int advd = AcidKnob("ACID_ADVD", 0);
-	static const int advp = AcidKnob("ACID_ADVP", 0);
-	static const int advs = AcidKnob("ACID_ADVS", 0);
+	static ACID_CONST int advd = AcidKnob("ACID_ADVD", 0);
+	static ACID_CONST int advp = AcidKnob("ACID_ADVP", 0);
+	static ACID_CONST int advs = AcidKnob("ACID_ADVS", 0);
 	if (!mem.apu) return 0;
 	// Latched at the last DIV reset / speed-up: one tick on the odd phase.
 	return static_cast<uint16_t>((mem.double_speed ? advd : 0) +
@@ -193,7 +222,7 @@ void TimerResetDiv(Timer &t, Memory &mem, int tima_lead, bool speed_switch)
 	// ACID_STDG: at a speed switch a fast clock (TAC 5-7) first moves the
 	// TIMA phase 4 on (a tick if that wraps); the reset then ticks from
 	// 3 cycles before the half period (Gambatte Tima::speedChange/divReset).
-	static const int stdg = AcidKnob("ACID_STDG", 0);
+	static ACID_CONST int stdg = AcidKnob("ACID_STDG", 0);
 	if (speed_switch && stdg && (t.tac & 0x04))
 	{
 		const uint32_t period = 2u << TIMA_BIT[t.tac & 0x03];
@@ -208,7 +237,7 @@ void TimerResetDiv(Timer &t, Memory &mem, int tima_lead, bool speed_switch)
 		ClockTima(t);
 	// The serial clock sees the same falling edge (Gambatte hwtests
 	// serial/*late_div_write*).
-	static const int sdr = AcidKnob("ACID_SERDIV", 0);
+	static ACID_CONST int sdr = AcidKnob("ACID_SERDIV", 0);
 	if (sdr && mem.serial_bits > 0 && mem.serial_guard == 0 && DivBit(old, SerialTap(mem)))
 		SerialClockBit(mem);
 	if (mem.apu)
@@ -217,7 +246,7 @@ void TimerResetDiv(Timer &t, Memory &mem, int tima_lead, bool speed_switch)
 		// ACID_ADVSW: switching out of double speed, the frame sequencer judges
 		// the reset that many cycles ahead on one 2 MHz phase (Gambatte
 		// PSG::divReset, lastUpdate_ & ds); negative = the other phase.
-		static const int advsw = AcidKnob("ACID_ADVSW", 0);
+		static ACID_CONST int advsw = AcidKnob("ACID_ADVSW", 0);
 		int ahead = 0;
 		if (speed_switch && mem.double_speed && advsw)
 			ahead = ((advsw > 0) == (mem.apu->apu_tick_parity != 0)) ? (advsw > 0 ? advsw : -advsw) : 0;

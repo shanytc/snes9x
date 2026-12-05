@@ -26,7 +26,7 @@ namespace {
 // the dot-exact grid starts the pixel clock a few dots ahead.
 static inline int ScanClk(const Memory &m)
 {
-	static const int adj = AcidKnob("ACID_SCLK_D", 0);
+	static ACID_CONST int adj = AcidKnob("ACID_SCLK_D", 0);
 	return m.ppu->mode_clock - (m.ppu->cgb ? 0 : PpuCgbLead(*m.ppu, false) + adj);
 }
 // ... and for the OAM-bug row, as of the end of the access cycle.
@@ -39,7 +39,7 @@ static inline int BugClk(const Memory &m)
 // dots, like the STAT mode bits (mooneye lcdon_timing access tables).
 inline bool CpuVisibleMode0(const Memory &m)
 {
-	static const int ub = AcidKnob("ACID_UB", 0);
+	static ACID_CONST int ub = AcidKnob("ACID_UB", 0);
 	return ub > 0 && !m.ppu->cgb && !m.ppu->lcdon_line &&
 	       m.ppu->tm.lcd_x >= GB_SCREEN_WIDTH - ub;
 }
@@ -56,8 +56,8 @@ inline bool PpuStillRendering(const Memory &m)
 enum class CgbLock : uint8_t { Vram, VramWrite, OamRead, OamWrite, Cram };
 static bool CgbAccessRules(const Memory &m)
 {
-	static const int on   = AcidKnob("ACID_CGBACC", 0);
-	static const int on_d = AcidKnob("ACID_DMGACC", 0);
+	static ACID_CONST int on = AcidKnob("ACID_CGBACC", 0);
+	static ACID_CONST int on_d = AcidKnob("ACID_DMGACC", 0);
 	return (m.ppu->cgb ? on : on_d) != 0;
 }
 static bool CgbBlocked(const Memory &m, CgbLock what)
@@ -72,7 +72,7 @@ static bool CgbBlocked(const Memory &m, CgbLock what)
 			// ACID_ACCLOE_DS: CGB double speed - OAM writes lock this many dots into
 			// the enable line, before its mode 3 (Gambatte hwtests
 			// enable_display/ly0_late_oamw_ds_*).
-			static const int loe = AcidKnob("ACID_ACCLOE_DS", 0);
+			static ACID_CONST int loe = AcidKnob("ACID_ACCLOE_DS", 0);
 			return loe > 0 && p.cgb && ds && what == CgbLock::OamWrite &&
 			       p.mode_clock >= loe;
 		}
@@ -80,11 +80,11 @@ static bool CgbBlocked(const Memory &m, CgbLock what)
 		{
 			// DMG: VRAM reads lock three dots before writes do, and OAM
 			// takes one write just before mode 3.
-			static const int ow  = AcidKnob("ACID_AOW_D", 3);
-			static const int ow1 = AcidKnob("ACID_AOW1_D", 82);
-			static const int vr  = AcidKnob("ACID_AVR_D", 82);
-			static const int vw  = AcidKnob("ACID_AVW_D", 85);
-			static const int orr = AcidKnob("ACID_AOR_D", 2);
+			static ACID_CONST int ow = AcidKnob("ACID_AOW_D", 3);
+			static ACID_CONST int ow1 = AcidKnob("ACID_AOW1_D", 82);
+			static ACID_CONST int vr = AcidKnob("ACID_AVR_D", 82);
+			static ACID_CONST int vw = AcidKnob("ACID_AVW_D", 85);
+			static ACID_CONST int orr = AcidKnob("ACID_AOR_D", 2);
 			switch (what)
 			{
 			case CgbLock::OamRead:   return p.mode_clock >= orr;
@@ -104,18 +104,18 @@ static bool CgbBlocked(const Memory &m, CgbLock what)
 	case PpuMode::Transfer:
 	{
 		// The enable line reaches mode 3 early on our pipeline.
-		static const int accl = AcidKnob("ACID_ACCL_D", 4);
+		static ACID_CONST int accl = AcidKnob("ACID_ACCL_D", 4);
 		if (!p.cgb && p.lcdon_line) return p.mode_clock >= accl;
 		if (p.cgb && p.lcdon_line)
 		{
 			// Same on the CGB, each bus at its own dot (Gambatte hwtests
 			// enable_display/ly0_late_*).
-			static const int lv  = AcidKnob("ACID_ACCLV", 0);     // VRAM read
-			static const int lvw = AcidKnob("ACID_ACCLVW", lv);   // VRAM write
-			static const int lv_ds = AcidKnob("ACID_ACCLV_DS", lv);
-			static const int lc  = AcidKnob("ACID_ACCLC", 0);     // colour RAM
-			static const int lo  = AcidKnob("ACID_ACCLO", 0);     // OAM
-			static const int lds = AcidKnob("ACID_ACCL_DS", 0);   // double-speed adjust
+			static ACID_CONST int lv = AcidKnob("ACID_ACCLV", 0);     // VRAM read
+			static ACID_CONST int lvw = AcidKnob("ACID_ACCLVW", lv);   // VRAM write
+			static ACID_CONST int lv_ds = AcidKnob("ACID_ACCLV_DS", lv);
+			static ACID_CONST int lc = AcidKnob("ACID_ACCLC", 0);     // colour RAM
+			static ACID_CONST int lo = AcidKnob("ACID_ACCLO", 0);     // OAM
+			static ACID_CONST int lds = AcidKnob("ACID_ACCL_DS", 0);   // double-speed adjust
 			const int adj = m.double_speed ? lds : 0;
 			switch (what)
 			{
@@ -153,7 +153,7 @@ inline bool VramBlocked(const Memory &m, bool write = false)
 	if (write) return false;
 	// The lock engages a few dots before the machine's mode-3 entry, in
 	// step with the visible STAT flip (mooneye lcdon_timing VRAM table).
-	static const int vlk = AcidKnob("ACID_VLK", 5);
+	static ACID_CONST int vlk = AcidKnob("ACID_VLK", 5);
 	return vlk > 0 && !m.ppu->cgb && m.ppu->mode == PpuMode::OamScan &&
 	       !m.ppu->lcdon_first && ScanClk(m) >= 87 - vlk;
 }
@@ -168,7 +168,7 @@ inline bool OamBlocked(const Memory &m)
 	if (PpuStillRendering(m)) return !CpuVisibleMode0(m);
 	// The glitched first line after LCD enable never locks OAM until its
 	// (early) mode 3 (mooneye lcdon_write_timing).
-	static const int oe = AcidKnob("ACID_OE", 1);
+	static ACID_CONST int oe = AcidKnob("ACID_OE", 1);
 	return m.ppu->mode == PpuMode::OamScan && !m.ppu->lcdon_first &&
 	       ScanClk(m) >= oe;
 }
@@ -218,7 +218,7 @@ static int AccessedOamRow(const Memory &m)
 	const Ppu *p = m.ppu;
 	if (!p || p->cgb || !(p->lcdc & 0x80)) return -1;
 	if (p->mode != PpuMode::OamScan || p->lcdon_first) return -1;
-	static const int obw = AcidKnob("ACID_OBW", -4);
+	static ACID_CONST int obw = AcidKnob("ACID_OBW", -4);
 	const int d = BugClk(m) + obw;       // true line dot on our -4 grid
 	if (d < 0 || d >= 82) return -1;
 	if (d < 2)  return 0;
@@ -292,8 +292,8 @@ static bool OamWriteBlocked(const Memory &m)
 	if (p.cgb) return OamBlocked(m);
 	if (PpuStillRendering(m)) return !CpuVisibleMode0(m);
 	if (p.mode != PpuMode::OamScan || p.lcdon_first) return false;
-	static const int oew = AcidKnob("ACID_OEW", 5);
-	static const int owf = AcidKnob("ACID_OWF", 82);
+	static ACID_CONST int oew = AcidKnob("ACID_OEW", 5);
+	static ACID_CONST int owf = AcidKnob("ACID_OWF", 82);
 	if (owf > 0 && ScanClk(m) >= owf && ScanClk(m) < owf + 4) return false;
 	return ScanClk(m) >= oew;
 }
@@ -325,7 +325,7 @@ void MemReset(Memory &m, bool cgb)
 	std::memset(m.hram, 0, sizeof m.hram);
 	// ACID_WRPAT_D: DMG work RAM powers up in 256-byte 00/FF stripes
 	// (Gambatte hwtests oamdma_srcFE00_*).
-	static const RevKnob wrpat("ACID_WRPAT_D", 0, 1);
+	static ACID_CONST RevKnob wrpat("ACID_WRPAT_D", 0, 1);
 	if (wrpat.at(m.rev_dmg_08) && !cgb)
 		for (uint32_t a = 0; a < 0x2000; a += 0x100)
 			std::memset(m.wram + a, (((a >> 8) ^ (a >> 11)) & 1) ? 0xFF : 0x00, 0x100);
@@ -475,7 +475,7 @@ static uint8_t VramDmaSource(Memory &m, uint16_t addr, uint32_t index);
 
 static bool DmaCpuRules(const Memory &m)
 {
-	static const int on = AcidKnob("ACID_DMAHALT", 0);
+	static ACID_CONST int on = AcidKnob("ACID_DMAHALT", 0);
 	return on != 0;
 }
 
@@ -709,7 +709,7 @@ void MemWrite(Memory &m, uint16_t addr, uint8_t value)
 	// OAM byte being written instead of at its address.
 	if (DmaConflict(m, addr))
 	{
-		static const int mbcw = AcidKnob("ACID_DMAMBC", 0);
+		static ACID_CONST int mbcw = AcidKnob("ACID_DMAMBC", 0);
 		const DmaSrc src = DmaSrcOf(m);
 		uint8_t &cell = m.ppu->oam[m.dma_index - 1];
 		if (!m.cgb_hw)
@@ -771,7 +771,7 @@ void MemWrite(Memory &m, uint16_t addr, uint8_t value)
 		{
 			// The scan's row reads finish a few dots before mode 2 ends; a
 			// store landing after that goes through normally.
-			static const int kw = AcidKnob("ACID_KW", 76);
+			static ACID_CONST int kw = AcidKnob("ACID_KW", 76);
 			if (BugClk(m) < kw)
 			{
 				OamBugWriteCorrupt(m);
@@ -827,7 +827,7 @@ static uint8_t ReadIO(Memory &m, uint16_t addr)
 		case 0xFF02:
 		{
 			// CGB mode also keeps bit 1, the fast-clock select.
-			static const int scf = AcidKnob("ACID_SCFAST", 0);
+			static ACID_CONST int scf = AcidKnob("ACID_SCFAST", 0);
 			if (scf && m.ppu && m.ppu->cgb && !m.ppu->dmg_compat)
 				return static_cast<uint8_t>((m.serial_control & 0x83) | 0x7C);
 			return static_cast<uint8_t>((m.serial_control & 0x81) | 0x7E);
@@ -908,7 +908,7 @@ static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 			if ((value & 0x81) == 0x81)
 			{
 				if (m.serial_cb) m.serial_cb(m.serial_user, m.serial_data);
-				static const int s256 = AcidKnob("ACID_SER256", 0);
+				static ACID_CONST int s256 = AcidKnob("ACID_SER256", 0);
 				m.serial_half  = s256 != 0;
 				m.serial_bits  = m.serial_half ? 16 : 8;  // clocked off DIV in TimerStep
 				m.serial_guard = 0;
@@ -1001,8 +1001,8 @@ static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 // only the hold is timed.
 static void HdmaStall(Memory &m, uint32_t blocks)
 {
-	static const int ovh = AcidKnob("ACID_DMAOVH", 4);
-	static const int ovh_ds = AcidKnob("ACID_DMAOVH_DS", 8);
+	static ACID_CONST int ovh = AcidKnob("ACID_DMAOVH", 4);
+	static ACID_CONST int ovh_ds = AcidKnob("ACID_DMAOVH_DS", 8);
 	const int32_t per_block = m.double_speed ? 64 : 32;
 	m.dma_stall += static_cast<int32_t>(blocks) * per_block + (m.double_speed ? ovh_ds : ovh);
 }
@@ -1013,7 +1013,7 @@ static void HdmaStall(Memory &m, uint32_t blocks)
 // hwtests dma/dma_*_read).
 static uint8_t VramDmaSource(Memory &m, uint16_t addr, uint32_t index)
 {
-	static const int on = AcidKnob("ACID_HDMAX", 0);
+	static ACID_CONST int on = AcidKnob("ACID_HDMAX", 0);
 	if (on && m.cgb_hw && ((addr >= 0x8000 && addr < 0xA000) || addr >= 0xE000))
 	{
 		if (m.double_speed && index < 2 && m.cpu && m.cart)
@@ -1030,7 +1030,7 @@ static void DoGdma(Memory &m, uint16_t src, uint16_t dst, uint16_t blocks)
 	MemPrefetch(m);
 	if (DmaCpuRules(m) && (m.dma_active || m.dma_setup > 0))
 	{
-		static const int hijw = AcidKnob("ACID_DMAHIJW", 1);
+		static ACID_CONST int hijw = AcidKnob("ACID_DMAHIJW", 1);
 		m.dma_hij_left = static_cast<int32_t>(n) / (m.double_speed ? 1 : 2);
 		m.dma_hij_src  = src;
 		m.dma_hij_i    = 0;
@@ -1050,9 +1050,9 @@ static void DoGdma(Memory &m, uint16_t src, uint16_t dst, uint16_t blocks)
 // CPU's register access (Gambatte hwtests sound/*_ds_*, speedchange/).
 void MemApuPre(Memory &m)
 {
-	static const int pre0  = AcidKnob("ACID_APUPRE", 0);        // double speed, phase 0
-	static const int pre1  = AcidKnob("ACID_APUPRE1", pre0);    // double speed, phase 1
-	static const int pres1 = AcidKnob("ACID_APUPRE_S1", 0);     // single speed, phase 1
+	static ACID_CONST int pre0 = AcidKnob("ACID_APUPRE", 0);        // double speed, phase 0
+	static ACID_CONST int pre1 = AcidKnob("ACID_APUPRE1", pre0);    // double speed, phase 1
+	static ACID_CONST int pres1 = AcidKnob("ACID_APUPRE_S1", 0);     // single speed, phase 1
 	const int pre = m.double_speed ? (m.apu_phase ? pre1 : pre0) : (m.apu_phase ? pres1 : 0);
 	if (pre <= 0 || !m.apu || m.apu_credit) return;
 	ApuStep(*m.apu, pre);
@@ -1061,8 +1061,8 @@ void MemApuPre(Memory &m)
 
 void MemApuSpeedSlip(Memory &m, bool up)
 {
-	static const int slip_up = AcidKnob("ACID_APUUP", 0);
-	static const int slip_dn = AcidKnob("ACID_APUDN", 0);
+	static ACID_CONST int slip_up = AcidKnob("ACID_APUUP", 0);
+	static ACID_CONST int slip_dn = AcidKnob("ACID_APUDN", 0);
 	const int n = up ? slip_up : slip_dn;
 	if (n > 0 && m.apu) ApuStep(*m.apu, n);
 	if (!up) m.apu_phase ^= 1;
@@ -1071,7 +1071,7 @@ void MemApuSpeedSlip(Memory &m, bool up)
 
 static bool PrefetchRules(const Memory &m)
 {
-	static const int on = AcidKnob("ACID_HALTP", 0);
+	static ACID_CONST int on = AcidKnob("ACID_HALTP", 0);
 	return on != 0 && m.cgb_hw;
 }
 
@@ -1086,13 +1086,13 @@ static void HdmaTransferBlock(Memory &m)
 {
 	MemPrefetch(m);
 	// A request raised while the block moves is lost.
-	static const int busy = AcidKnob("ACID_HDBUSY", 0);
+	static ACID_CONST int busy = AcidKnob("ACID_HDBUSY", 0);
 	if (m.ppu && busy) m.hdma_busy_until = m.ppu->dot_time + busy;
 	if (DmaCpuRules(m) && (m.dma_active || m.dma_setup > 0) && !m.dma_hold)
 	{
-		static const int hij0 = AcidKnob("ACID_DMAHIJ0", 0);
+		static ACID_CONST int hij0 = AcidKnob("ACID_DMAHIJ0", 0);
 		m.dma_hij_i = static_cast<uint32_t>(hij0);
-		static const int hijw = AcidKnob("ACID_DMAHIJW", 1);
+		static ACID_CONST int hijw = AcidKnob("ACID_DMAHIJW", 1);
 		m.dma_hij_left = m.double_speed ? 16 : 8;
 		m.dma_hij_src  = m.hdma_src;
 		m.dma_hij_wait = static_cast<uint8_t>(hijw);
@@ -1125,7 +1125,7 @@ static void HdmaTransferBlock(Memory &m)
 
 static bool HdmaRules(const Memory &m)
 {
-	static const int on = AcidKnob("ACID_HDMAX", 0);
+	static ACID_CONST int on = AcidKnob("ACID_HDMAX", 0);
 	return on != 0 && m.cgb_hw;
 }
 
@@ -1196,7 +1196,7 @@ void MemHdmaUnhalt(Memory &m, bool from_stop)
 	if (!HdmaRules(m) || !m.ppu) return;
 	const bool late = m.halt_hdma == 2;
 	// A request that came due before the wake was lost to the HALT.
-	static const int uhd = AcidKnob("ACID_UHDROP", 0);
+	static ACID_CONST int uhd = AcidKnob("ACID_UHDROP", 0);
 	if (uhd && m.hdma_req_at && m.ppu->dot_time - (uhd - 1) >= m.hdma_req_at)
 		m.hdma_req_at = 0;
 	if ((m.hdma_active && HdmaPeriod(m) && m.halt_hdma == 0) || late)
@@ -1206,7 +1206,7 @@ void MemHdmaUnhalt(Memory &m, bool from_stop)
 	// A request caught by the HALT itself runs one cycle sooner, and the
 	// opcode after the HALT had been fetched without advancing PC.
 	if (late && m.dma_stall >= 4) m.dma_stall -= 4;
-	static const int haltp = AcidKnob("ACID_HALTP", 0);
+	static ACID_CONST int haltp = AcidKnob("ACID_HALTP", 0);
 	if (late && haltp && !from_stop) m.halt_rewind = 2;
 }
 
@@ -1259,7 +1259,7 @@ static void HdmaTrigger(Memory &m, uint8_t value)
 	{
 		// ACID_DSTWRAP: the destination counter keeps all 16 bits; a transfer
 		// reaching 0x10000 stops there (Gambatte hwtests dma/dma_dst_wrap_*).
-		static const int dwrap = AcidKnob("ACID_DSTWRAP", 0);
+		static ACID_CONST int dwrap = AcidKnob("ACID_DSTWRAP", 0);
 		const uint32_t full = static_cast<uint32_t>((m.hdma3 << 8) | m.hdma4) & 0xFFF0u;
 		uint16_t run = blocks;
 		if (dwrap && full + blocks * 0x10u > 0x10000u) run = static_cast<uint16_t>((0x10000u - full) >> 4);

@@ -7,8 +7,10 @@
 #include "gtk_ppu_viewer.h"
 #include "gtk_s9x.h"
 #include "gtk_s9xwindow.h"
+#include "fscompat.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 namespace
@@ -241,7 +243,7 @@ void PPUViewerWindow::export_image(const ppuviewer::Image &image, const char *de
     dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
     dialog.add_button(_("_Save"), Gtk::RESPONSE_ACCEPT);
     dialog.set_do_overwrite_confirmation(true);
-    dialog.set_current_name(default_name);
+    S9xNumberExportDialog(dialog, default_name);
 
     auto filter = Gtk::FileFilter::create();
     filter->set_name(_("PNG Image"));
@@ -253,6 +255,7 @@ void PPUViewerWindow::export_image(const ppuviewer::Image &image, const char *de
 
     std::string filename = dialog.get_filename();
     dialog.hide();
+    S9xRememberExportDir(filename);
 
     if (filename.size() < 4 ||
         filename.compare(filename.size() - 4, 4, ".png") != 0)
@@ -309,6 +312,36 @@ bool PPURepeatButton::on_button_release_event(GdkEventButton *event)
 {
     repeat.disconnect();
     return Gtk::Button::on_button_release_event(event);
+}
+
+/* Where the last export went; the next one starts there. */
+static std::string export_dir;
+
+void S9xNumberExportDialog(Gtk::FileChooserDialog &dialog, const char *default_name)
+{
+    if (export_dir.empty())
+        export_dir = S9xGetDirectory(SCREENSHOT_DIR);
+    const std::string name = default_name;
+    const size_t dot = name.rfind('.');
+    const std::string stem = name.substr(0, dot);
+    const std::string ext = dot == std::string::npos ? "" : name.substr(dot);
+    std::string numbered = name;
+    for (int n = 1; n < 100000; n++)
+    {
+        char suffix[16];
+        snprintf(suffix, sizeof(suffix), "_%03d", n);
+        numbered = stem + suffix + ext;
+        if (!Glib::file_test(Glib::build_filename(export_dir, numbered), Glib::FILE_TEST_EXISTS))
+            break;
+    }
+    if (!export_dir.empty())
+        dialog.set_current_folder(export_dir);
+    dialog.set_current_name(numbered);
+}
+
+void S9xRememberExportDir(const std::string &filename)
+{
+    export_dir = Glib::path_get_dirname(filename);
 }
 
 void S9xFillZoomCombo(Gtk::ComboBoxText &combo, int zoom)

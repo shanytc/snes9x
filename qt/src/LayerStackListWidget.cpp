@@ -54,7 +54,7 @@ LayerStackListWidget::LayerStackListWidget(layerstack::Order *order_, NameFn nam
     layout->setContentsMargins(0, 0, 0, 0);
 
     list = new QListWidget;
-    list->setSelectionMode(QAbstractItemView::SingleSelection);
+    list->setSelectionMode(QAbstractItemView::ExtendedSelection);
     list->setDragDropMode(QAbstractItemView::InternalMove);
     list->setDefaultDropAction(Qt::MoveAction);
     list->setMinimumHeight(list->fontMetrics().height() * 9);
@@ -125,15 +125,16 @@ void LayerStackListWidget::sync(const std::vector<int> &hw, int mode_)
     if (rows == listed && mode_ == mode && order->hidden == listed_hidden)
         return;
     mode = mode_;
-    const int keep = selectedId();
+    const std::vector<int> keep = selectedIds();
     listed = rows;
     rebuild(keep);
 }
 
-void LayerStackListWidget::rebuild(int select_id)
+void LayerStackListWidget::rebuild(const std::vector<int> &select_ids)
 {
     rebuilding = true;
     list->clear();
+    bool current = false;
     for (int id : listed)
     {
         auto item = new QListWidgetItem(tr(name(id, mode)));
@@ -142,17 +143,26 @@ void LayerStackListWidget::rebuild(int select_id)
                        Qt::ItemIsDragEnabled);
         item->setCheckState(layerstack::row_visible(*order, id) ? Qt::Checked : Qt::Unchecked);
         list->addItem(item);
-        if (id == select_id)
-            list->setCurrentItem(item);
+        if (std::find(select_ids.begin(), select_ids.end(), id) != select_ids.end())
+        {
+            if (!current)
+                list->setCurrentItem(item); // the first of them takes the focus
+            current = true;
+            item->setSelected(true);
+        }
     }
     listed_hidden = order->hidden;
     rebuilding = false;
 }
 
-int LayerStackListWidget::selectedId() const
+/* The selected rows, top to bottom. */
+std::vector<int> LayerStackListWidget::selectedIds() const
 {
-    const QListWidgetItem *item = list->currentItem();
-    return item ? item->data(Qt::UserRole).toInt() : -1;
+    std::vector<int> ids;
+    for (int i = 0; i < list->count(); i++)
+        if (list->item(i)->isSelected())
+            ids.push_back(list->item(i)->data(Qt::UserRole).toInt());
+    return ids;
 }
 
 void LayerStackListWidget::scheduleRead()
@@ -166,8 +176,8 @@ void LayerStackListWidget::scheduleRead()
     });
 }
 
-/* A drag moves one row: find it, then put it in front of its new neighbour
- * through move_row, which makes the order the user's. */
+/* A drag moves the selected rows: take the list's new order as the user's,
+ * back to front through move_row. */
 void LayerStackListWidget::readDroppedOrder()
 {
     if (rebuilding)
@@ -183,40 +193,35 @@ void LayerStackListWidget::readDroppedOrder()
     if (a != b)
         return; // mid-drop; a later model signal reads it again
 
-    for (size_t at = 0; at < now.size(); at++)
+    const std::vector<int> keep = selectedIds();
+    int before = -1;
+    for (auto it = now.rbegin(); it != now.rend(); ++it)
     {
-        const int id = now[at];
-        std::vector<int> before_drop = listed, after_drop = now;
-        before_drop.erase(std::find(before_drop.begin(), before_drop.end(), id));
-        after_drop.erase(after_drop.begin() + at);
-        if (before_drop != after_drop)
-            continue;
-        layerstack::move_row(*order, hardware, id, at + 1 < now.size() ? now[at + 1] : -1);
-        listed = layerstack::rows(*order, hardware);
-        rebuild(id);
-        Q_EMIT changed();
-        return;
+        layerstack::move_row(*order, hardware, *it, before);
+        before = *it;
     }
-    rebuild(selectedId()); // not a single move: show the order as it stands
+    listed = layerstack::rows(*order, hardware);
+    rebuild(keep);
+    Q_EMIT changed();
 }
 
 void LayerStackListWidget::step(int delta)
 {
-    const int id = selectedId();
-    if (id < 0)
+    const std::vector<int> ids = selectedIds();
+    if (ids.empty())
         return;
-    layerstack::step_row(*order, hardware, id, delta);
+    layerstack::step_rows(*order, hardware, ids, delta);
     listed = layerstack::rows(*order, hardware);
-    rebuild(id);
+    rebuild(ids);
     Q_EMIT changed();
 }
 
 void LayerStackListWidget::reset()
 {
-    const int id = selectedId();
+    const std::vector<int> ids = selectedIds();
     layerstack::reset(*order);
     listed = layerstack::rows(*order, hardware);
-    rebuild(id);
+    rebuild(ids);
     Q_EMIT changed();
 }
 
@@ -268,10 +273,10 @@ bool LayerStackListWidget::loadNamed(const std::string &profile)
     {
         if (p.name != profile)
             continue;
-        const int id = selectedId();
+        const std::vector<int> ids = selectedIds();
         *order = p.order;
         listed = layerstack::rows(*order, hardware);
-        rebuild(id);
+        rebuild(ids);
         Q_EMIT changed();
         return true;
     }

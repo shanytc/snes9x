@@ -14,7 +14,8 @@
 
 /* The tilemap viewers' Layer stack list, as win32's CLayerStackList: a row per
  * layer and priority with a checkbox to show it, dragged (or stepped with
- * Up/Down) into a new order, and named orders saved to the Profiles folder. */
+ * Up/Down, several at once if several are selected) into a new order, and
+ * named orders saved to the Profiles folder. */
 class PPULayerStackList : public Gtk::Box
 {
   public:
@@ -48,8 +49,8 @@ class PPULayerStackList : public Gtk::Box
         }
     };
 
-    void rebuild(int select_id);
-    int selected_id();
+    void rebuild(const std::vector<int> &select_ids);
+    std::vector<int> selected_ids();
     void step(int delta);
     void reset();
     bool apply_drop();

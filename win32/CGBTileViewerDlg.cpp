@@ -210,6 +210,11 @@ void CopyGBTilesToClipboard(HWND hDlg) {
 
 INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
     DebugViewerFrozenScope frozen(hDlg);
+    if (msg == ViewerSaveMessage()) {   // the Save screenshot hotkey with this viewer in front
+        ViewerMarqueeSave(GetDlgItem(hDlg, IDC_GBTV_CANVAS));
+        SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);
+        return TRUE;
+    }
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
         if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_GBTV_CANVAS)))
             CopyGBTilesToClipboard(hDlg);

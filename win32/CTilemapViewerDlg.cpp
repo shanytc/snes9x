@@ -437,7 +437,7 @@ void FillZoomCombo(HWND hCombo) {
         _sntprintf(buf, 8, _T("%dx"), i);
         SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)buf);
     }
-    SendMessage(hCombo, CB_SETCURSEL, 2, 0); // default 3x
+    SendMessage(hCombo, CB_SETCURSEL, 0, 0);  // default 1x
 }
 
 void FillBitDepthCombo(HWND hCombo) {
@@ -597,6 +597,11 @@ void CopyTilemapToClipboard(HWND hDlg) {
 
 INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
     DebugViewerFrozenScope frozen(hDlg);
+    if (msg == ViewerSaveMessage()) {   // the Save screenshot hotkey with this viewer in front
+        ViewerMarqueeSave(GetDlgItem(hDlg, IDC_TMV_CANVAS));
+        SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);
+        return TRUE;
+    }
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
         if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_TMV_CANVAS)))
             CopyTilemapToClipboard(hDlg);
@@ -608,7 +613,7 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
     	LocalizeDialog(hDlg);
         TMVState *st = new TMVState();
         st->selectedBG = 0;
-        st->zoom = 3;
+        st->zoom = 1;
         st->viewX = 0;
         st->viewY = 0;
         st->showGrid = false;

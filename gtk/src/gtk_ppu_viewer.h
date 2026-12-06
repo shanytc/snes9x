@@ -137,3 +137,9 @@ class PPURepeatButton : public Gtk::Button
 
 /* Adds "1x".."9x" to a combo and selects `zoom`. */
 void S9xFillZoomCombo(Gtk::ComboBoxText &combo, int zoom);
+
+/* Exports are numbered: opens the dialog in the folder the last export went to (the
+ * screenshots folder at first) with `default_name` ("tiles.png") as the first free
+ * "tiles_NNN.png" there. Call S9xRememberExportDir with each file that was saved. */
+void S9xNumberExportDialog(Gtk::FileChooserDialog &dialog, const char *default_name);
+void S9xRememberExportDir(const std::string &filename);

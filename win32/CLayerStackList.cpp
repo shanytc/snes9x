@@ -6,6 +6,7 @@
 #include <tchar.h>
 #include <stdio.h>
 #include <string.h>
+#include <algorithm>
 #include <string>
 
 #include "wsnes9x.h"
@@ -37,12 +38,13 @@ void LayerStackList::Sync(const std::vector<int> &hw, NameFn fn, int m) {
     if (rows == listed && fn == name && m == mode && order->hidden == listedHidden) return;
     name = fn;
     mode = m;
-    int keep = SelectedId();
+    std::vector<int> keep = SelectedIds();
     listed = rows;
     Rebuild(keep);
 }
 
-void LayerStackList::Rebuild(int selectId) {
+void LayerStackList::Rebuild(const std::vector<int> &selectIds) {
+    bool focused = false;
     rebuilding = true;
     SendMessage(list, WM_SETREDRAW, FALSE, 0);
     ListView_DeleteAllItems(list);
@@ -56,9 +58,12 @@ void LayerStackList::Rebuild(int selectId) {
         lv.lParam = listed[i];
         ListView_InsertItem(list, &lv);
         ListView_SetCheckState(list, (int)i, layerstack::row_visible(*order, listed[i]));
-        if (listed[i] == selectId)
-            ListView_SetItemState(list, (int)i, LVIS_SELECTED | LVIS_FOCUSED,
-                                  LVIS_SELECTED | LVIS_FOCUSED);
+        if (std::find(selectIds.begin(), selectIds.end(), listed[i]) != selectIds.end()) {
+            // The focus goes to the first of them only.
+            UINT state = LVIS_SELECTED | (focused ? 0 : LVIS_FOCUSED);
+            ListView_SetItemState(list, (int)i, state, LVIS_SELECTED | LVIS_FOCUSED);
+            focused = true;
+        }
     }
     listedHidden = order->hidden;
     SendMessage(list, WM_SETREDRAW, TRUE, 0);
@@ -66,10 +71,14 @@ void LayerStackList::Rebuild(int selectId) {
     rebuilding = false;
 }
 
-int LayerStackList::SelectedId() const {
-    if (!list) return -1;
-    int i = ListView_GetNextItem(list, -1, LVNI_SELECTED);
-    return (i >= 0 && i < (int)listed.size()) ? listed[i] : -1;
+// The selected rows, top to bottom.
+std::vector<int> LayerStackList::SelectedIds() const {
+    std::vector<int> ids;
+    if (!list) return ids;
+    for (int i = ListView_GetNextItem(list, -1, LVNI_SELECTED); i >= 0;
+         i = ListView_GetNextItem(list, i, LVNI_SELECTED))
+        if (i < (int)listed.size()) ids.push_back(listed[i]);
+    return ids;
 }
 
 void LayerStackList::Changed() {
@@ -102,19 +111,19 @@ bool LayerStackList::OnNotify(NMHDR *hdr) {
 }
 
 void LayerStackList::Step(int delta) {
-    int id = SelectedId();
-    if (id < 0) return;
-    layerstack::step_row(*order, hardware, id, delta);
+    std::vector<int> ids = SelectedIds();
+    if (ids.empty()) return;
+    layerstack::step_rows(*order, hardware, ids, delta);
     listed = layerstack::rows(*order, hardware);
-    Rebuild(id);
+    Rebuild(ids);
     Changed();
 }
 
 void LayerStackList::Reset() {
-    int id = SelectedId();
+    std::vector<int> ids = SelectedIds();
     layerstack::reset(*order);
     listed = layerstack::rows(*order, hardware);
-    Rebuild(id);
+    Rebuild(ids);
     Changed();
 }
 
@@ -172,10 +181,10 @@ std::string LayerStackList::ComboName() const {
 bool LayerStackList::LoadNamed(const std::string &name) {
     for (const layerstack::Profile &p : layerstack::parse_profiles(ProfileText(), profileSystem)) {
         if (p.name != name) continue;
-        int id = SelectedId();
+        std::vector<int> ids = SelectedIds();
         *order = p.order;
         listed = layerstack::rows(*order, hardware);
-        Rebuild(id);
+        Rebuild(ids);
         Changed();
         return true;
     }
@@ -257,13 +266,21 @@ void LayerStackList::FinishDrag(bool apply) {
     dragItem = dropIndex = -1;
     if (GetCapture() == list) ReleaseCapture();
     InvalidateRect(list, NULL, TRUE);
-    if (!apply || from < 0 || to < 0 || to == from || to == from + 1) return;
+    if (!apply || from < 0 || from >= (int)listed.size() || to < 0) return;
 
-    int id = listed[from];
-    int before = to < (int)listed.size() ? listed[to] : -1;
-    layerstack::move_row(*order, hardware, id, before);
+    // A dragged row that is part of the selection takes the whole selection along,
+    // in its order, to land together at the gap.
+    std::vector<int> ids = SelectedIds();
+    if (std::find(ids.begin(), ids.end(), listed[from]) == ids.end())
+        ids.assign(1, listed[from]);
+    if (ids.size() == 1 && (to == from || to == from + 1)) return;
+    int before = -1;
+    for (int i = to; i < (int)listed.size(); ++i)
+        if (std::find(ids.begin(), ids.end(), listed[i]) == ids.end()) { before = listed[i]; break; }
+    for (int id : ids)
+        layerstack::move_row(*order, hardware, id, before);
     listed = layerstack::rows(*order, hardware);
-    Rebuild(id);
+    Rebuild(ids);
     Changed();
 }
 

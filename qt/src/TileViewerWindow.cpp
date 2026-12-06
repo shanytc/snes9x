@@ -46,7 +46,7 @@ void TileViewerWindow::createWidgets()
     auto top_row = new QHBoxLayout;
     top_row->addWidget(new QLabel(tr("Zoom:")));
     auto zoom_combo = new QComboBox;
-    ppuFillZoomCombo(zoom_combo, 1);
+    ppuFillZoomCombo(zoom_combo, 3);
     connect(zoom_combo, &QComboBox::currentIndexChanged, this,
             [this](int index) { canvas->setZoom(index + 1); });
     top_row->addWidget(zoom_combo);
@@ -213,6 +213,7 @@ void TileViewerWindow::createWidgets()
     auto canvas_layout = new QVBoxLayout(canvas_box);
     canvas_layout->setContentsMargins(4, 4, 4, 4);
     canvas = new PPUImageView;
+    canvas->setZoom(3);
     connect(canvas, &PPUImageView::clicked, this, [this](int x, int y) {
         const int tile = pv::tile_at_pixel(state, x, y);
         if (tile < 0)

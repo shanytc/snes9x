@@ -7,6 +7,7 @@
 
 #include "../unzip/zip.h"
 #include "../snes9x.h"   // S9xMessage
+#include "../fscompat.h" // S9xGetDirectory
 
 namespace {
 
@@ -203,14 +204,61 @@ UINT ViewerCopyMessage() {
     return msg;
 }
 
+UINT ViewerSaveMessage() {
+    static const UINT msg = RegisterWindowMessage(_T("SuperSnes9xViewerSaveScreenshot"));
+    return msg;
+}
+
+// The screenshots folder, as a full path.
+static void ScreenshotDir(TCHAR *out, int outLen) {
+    Utf8ToWide dir(S9xGetDirectory(SCREENSHOT_DIR).c_str());
+    if (!GetFullPathName(dir, outLen, out, NULL)) out[0] = 0;
+}
+
+// "<dir>\<stem>_NNN<ext>" for the first NNN from 001 with no such file; `name` is
+// "<stem><ext>". The file name alone starts at the returned offset.
+static int NumberedPath(const TCHAR *dir, const TCHAR *name, TCHAR *out, int outLen) {
+    const TCHAR *dot = _tcsrchr(name, _T('.'));
+    const int stem = dot ? (int)(dot - name) : (int)_tcslen(name);
+    const int at = (int)_tcslen(dir) + 1;
+    for (int n = 1; n < 100000; ++n) {
+        _sntprintf(out, outLen, _T("%s\\%.*s_%03d%s"), dir, stem, name, n, dot ? dot : _T(""));
+        out[outLen - 1] = 0;
+        if (GetFileAttributes(out) == INVALID_FILE_ATTRIBUTES) break;
+    }
+    return at < outLen ? at : 0;
+}
+
+bool SaveViewerImage(HWND owner, int w, int h, int stridePixels, const uint32 *bgra,
+                     const TCHAR *name) {
+    TCHAR dir[MAX_PATH], path[MAX_PATH];
+    ScreenshotDir(dir, MAX_PATH);
+    const int at = NumberedPath(dir, name, path, MAX_PATH);
+    if (!dir[0] || !WritePngFile(path, w, h, stridePixels, bgra)) {
+        MessageBox(owner, _T("Failed to save PNG"), _T("Save screenshot"), MB_OK | MB_ICONERROR);
+        return false;
+    }
+    char msg[MAX_PATH + 16];
+    _snprintf(msg, sizeof(msg), "Saved %s", (const char *)WideToUtf8(path + at));
+    msg[sizeof(msg) - 1] = '\0';
+    S9xMessage(S9X_INFO, 0, msg);
+    return true;
+}
+
+// Where the last export went: the next one starts there, on the next free number.
+static TCHAR s_exportDir[MAX_PATH] = {};
+
 bool ShowSaveDialog(HWND parent, TCHAR *outPath, int outPathLen,
                     const TCHAR *defaultName, const TCHAR *filter,
                     const TCHAR *defaultExt) {
+    if (!s_exportDir[0])
+        ScreenshotDir(s_exportDir, MAX_PATH);
+    outPath[0] = 0;
     if (defaultName) {
-        _tcsncpy(outPath, defaultName, outPathLen - 1);
+        TCHAR full[MAX_PATH];
+        const int at = NumberedPath(s_exportDir, defaultName, full, MAX_PATH);
+        _tcsncpy(outPath, full + at, outPathLen - 1);
         outPath[outPathLen - 1] = 0;
-    } else {
-        outPath[0] = 0;
     }
 
     OPENFILENAME ofn = {};
@@ -220,7 +268,14 @@ bool ShowSaveDialog(HWND parent, TCHAR *outPath, int outPathLen,
     ofn.lpstrFile   = outPath;
     ofn.nMaxFile    = outPathLen;
     ofn.lpstrDefExt = defaultExt;
+    ofn.lpstrInitialDir = s_exportDir[0] ? s_exportDir : NULL;
     ofn.Flags       = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST |
                       OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
-    return GetSaveFileName(&ofn) != 0;
+    if (!GetSaveFileName(&ofn))
+        return false;
+    if (ofn.nFileOffset > 0 && ofn.nFileOffset < MAX_PATH) {
+        _tcsncpy(s_exportDir, outPath, ofn.nFileOffset - 1);
+        s_exportDir[ofn.nFileOffset - 1] = 0;
+    }
+    return true;
 }

@@ -44,6 +44,9 @@ void move_row(Order &order, const std::vector<int> &hardware, int id, int before
 
 /* One place forward (delta -1) or back (+1) among the listed rows. */
 void step_row(Order &order, const std::vector<int> &hardware, int id, int delta);
+/* Steps several rows at once: each moves one place unless it is at the end or
+ * held up by another of them, so a group stopped at an end closes up. */
+void step_rows(Order &order, const std::vector<int> &hardware, const std::vector<int> &ids, int delta);
 
 /* Hardware order, every row shown. */
 void reset(Order &order);

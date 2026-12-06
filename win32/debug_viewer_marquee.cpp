@@ -677,24 +677,30 @@ void CopyPicture(HWND canvas, Marquee *m) {
     });
 }
 
+// The pixels Export and the Save hotkey write: the selection, or the whole picture.
+bool ExportPixels(HWND canvas, Marquee *m, std::vector<uint32> &px, int *w, int *h, const TCHAR **name) {
+    HWND dlg = GetParent(canvas);
+    *name = _T("selection.png");
+    if (m->has)
+        return CropSelection(canvas, m, px, w, h);
+    *name = m->exportName.c_str();
+    m->picture(dlg, [&](const ViewerPicture &p) {
+        if (p.w <= 0 || p.h <= 0) return;
+        *w = p.w; *h = p.h;
+        px.resize((size_t)p.w * p.h);
+        for (int y = 0; y < p.h; ++y)
+            memcpy(&px[(size_t)y * p.w], p.bgra + (size_t)y * p.stride, (size_t)p.w * 4);
+    });
+    if (px.empty()) { MessageBeep(MB_ICONWARNING); return false; }
+    return true;
+}
+
 void ExportPicture(HWND canvas, Marquee *m) {
     HWND dlg = GetParent(canvas);
     std::vector<uint32> px;
     int w = 0, h = 0;
-    const TCHAR *name = _T("selection.png");
-    if (m->has) {
-        if (!CropSelection(canvas, m, px, &w, &h)) return;
-    } else {
-        name = m->exportName.c_str();
-        m->picture(dlg, [&](const ViewerPicture &p) {
-            if (p.w <= 0 || p.h <= 0) return;
-            w = p.w; h = p.h;
-            px.resize((size_t)w * h);
-            for (int y = 0; y < h; ++y)
-                memcpy(&px[(size_t)y * w], p.bgra + (size_t)y * p.stride, (size_t)w * 4);
-        });
-        if (px.empty()) { MessageBeep(MB_ICONWARNING); return; }
-    }
+    const TCHAR *name;
+    if (!ExportPixels(canvas, m, px, &w, &h, &name)) return;
     TCHAR path[MAX_PATH];
     if (!ShowSaveDialog(dlg, path, MAX_PATH, name,
                         _T("PNG Image (*.png)\0*.png\0All Files (*.*)\0*.*\0\0"), _T("png")))
@@ -1243,6 +1249,17 @@ bool ViewerMarqueeCopy(HWND canvas) {
     int w, h;
     if (CropSelection(canvas, m, px, &w, &h))
         CopyViewerImage(GetParent(canvas), w, h, w, px.data(), (m->what + " selection").c_str());
+    return true;
+}
+
+bool ViewerMarqueeSave(HWND canvas) {
+    Marquee *m = Get(canvas);
+    if (!m) return false;
+    std::vector<uint32> px;
+    int w = 0, h = 0;
+    const TCHAR *name;
+    if (ExportPixels(canvas, m, px, &w, &h, &name))
+        SaveViewerImage(GetParent(canvas), w, h, w, px.data(), name);
     return true;
 }
 

@@ -45,7 +45,7 @@
 #include "AcidTestsDlg.h"
 #include "CGBTilemapViewerDlg.h"
 #include "CGBSpriteViewerDlg.h"
-#include "debug_viewer_export.h"   // ViewerCopyMessage
+#include "debug_viewer_export.h"   // ViewerCopyMessage, ViewerSaveMessage
 #include "debug_viewer_common.h"
 #include "win32_webcam.h"
 #include "wbarcodebattler.h"
@@ -1177,9 +1177,21 @@ static void WinCopyScreenshotHotkey()
 	WinRequestClipboardScreenshot();
 }
 
+// The Save screenshot hotkey, the same way: a viewer in front saves its selection (or
+// its whole picture) to the screenshots folder; otherwise the game's screenshot.
+static void WinSaveScreenshotHotkey()
+{
+	HWND front = GetForegroundWindow();
+	DWORD pid = 0;
+	if (front && front != GUI.hWnd && GetWindowThreadProcessId(front, &pid) && pid == GetCurrentProcessId()
+		&& SendMessage(front, ViewerSaveMessage(), 0, 0))
+		return;
+	WinRequestScreenshot();
+}
+
 // A key pressed in a debug viewer goes to the viewer, never to HandleKeyMessage, unless
 // background input polls it there with background keyboard hotkeys on; otherwise the viewer
-// takes the Copy screenshot hotkey here. A plain key typed into an edit box stays text.
+// takes the Copy and Save screenshot hotkeys here. A plain key typed into an edit box stays text.
 static bool WinViewerTakesHotkey(const MSG &msg)
 {
 	const bool polled = GUI.BackgroundInput && !GUI.InactivePause && GUI.BackgroundKeyHotkeys;
@@ -1196,14 +1208,15 @@ static bool WinViewerTakesHotkey(const MSG &msg)
 		modifiers |= CUSTKEY_CTRL_MASK;
 	if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
 		modifiers |= CUSTKEY_SHIFT_MASK;
-	if (!MatchesHotkeyBinding((WORD)msg.wParam, modifiers, &CustomKeys.CopyScreenShot, &CustomKeysExtra.CopyScreenShot))
+	const bool copy = MatchesHotkeyBinding((WORD)msg.wParam, modifiers, &CustomKeys.CopyScreenShot, &CustomKeysExtra.CopyScreenShot);
+	if (!copy && !MatchesHotkeyBinding((WORD)msg.wParam, modifiers, &CustomKeys.SaveScreenShot, &CustomKeysExtra.SaveScreenShot))
 		return false;
 
 	TCHAR cls[16] = {};
 	GetClassName(msg.hwnd, cls, 16);
 	if (!(modifiers & (CUSTKEY_ALT_MASK | CUSTKEY_CTRL_MASK)) && !lstrcmpi(cls, TEXT("Edit")))
 		return false;
-	return SendMessage(root, ViewerCopyMessage(), 0, 0) != 0;
+	return SendMessage(root, copy ? ViewerCopyMessage() : ViewerSaveMessage(), 0, 0) != 0;
 }
 
 // SFC-Box keyswitch rows follow the physical panel left-to-right; values are
@@ -1667,7 +1680,7 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 		}
 		if(HKmatch(SaveScreenShot))
 		{
-			WinRequestScreenshot();
+			WinSaveScreenshotHotkey();
 		}
 		if(HKmatch(CopyScreenShot))
 		{

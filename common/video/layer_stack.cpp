@@ -502,6 +502,30 @@ void step_row(Order &order, const std::vector<int> &hardware, int id, int delta)
         move_row(order, hardware, id, at + 2 < n ? listed[at + 2] : -1);
 }
 
+void step_rows(Order &order, const std::vector<int> &hardware, const std::vector<int> &ids, int delta)
+{
+    std::vector<int> listed = rows(order, hardware);
+    const int n = (int)listed.size();
+    if (delta < 0)
+    {
+        for (int at = 1; at < n; at++)
+            if (contains(ids, listed[at]) && !contains(ids, listed[at - 1]))
+            {
+                move_row(order, hardware, listed[at], listed[at - 1]);
+                std::swap(listed[at], listed[at - 1]);
+            }
+    }
+    else if (delta > 0)
+    {
+        for (int at = n - 2; at >= 0; at--)
+            if (contains(ids, listed[at]) && !contains(ids, listed[at + 1]))
+            {
+                move_row(order, hardware, listed[at], at + 2 < n ? listed[at + 2] : -1);
+                std::swap(listed[at], listed[at + 1]);
+            }
+    }
+}
+
 void reset(Order &order)
 {
     order.custom = false;

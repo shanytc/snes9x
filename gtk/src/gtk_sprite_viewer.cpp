@@ -527,7 +527,7 @@ void Snes9xSpriteViewer::export_selected()
     dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
     dialog.add_button(_("_Save"), Gtk::RESPONSE_ACCEPT);
     dialog.set_do_overwrite_confirmation(true);
-    dialog.set_current_name("sprites.zip");
+    S9xNumberExportDialog(dialog, "sprites.zip");
 
     auto filter = Gtk::FileFilter::create();
     filter->set_name(_("ZIP Archive"));
@@ -539,6 +539,7 @@ void Snes9xSpriteViewer::export_selected()
 
     std::string filename = dialog.get_filename();
     dialog.hide();
+    S9xRememberExportDir(filename);
     if (filename.size() < 4 || filename.compare(filename.size() - 4, 4, ".zip") != 0)
         filename += ".zip";
 

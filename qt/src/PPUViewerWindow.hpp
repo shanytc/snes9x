@@ -109,3 +109,9 @@ class PPUViewerWindow : public QWidget
 /* A zoom combo carrying 1x..9x, with `zoom` selected. */
 class QComboBox;
 void ppuFillZoomCombo(QComboBox *combo, int zoom);
+
+/* Exports are numbered: `default_name` ("tiles.png") comes back as the first free
+ * "tiles_NNN.png" in the folder the last export went to (the screenshots folder
+ * at first). Call ppuRememberExportDir with each file that was saved. */
+QString ppuNumberedExportPath(const QString &default_name);
+void ppuRememberExportDir(const QString &filename);

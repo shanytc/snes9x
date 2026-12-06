@@ -447,10 +447,11 @@ void SpriteViewerWindow::exportSelected()
         return;
 
     const QString filename = QFileDialog::getSaveFileName(this, tr("Export Selected to PNG"),
-                                                          QStringLiteral("sprites.zip"),
+                                                          ppuNumberedExportPath(QStringLiteral("sprites.zip")),
                                                           tr("ZIP Archive (*.zip)"));
     if (filename.isEmpty())
         return;
+    ppuRememberExportDir(filename);
     if (!pv::write_zip(filename.toStdString(), entries))
         QMessageBox::warning(this, tr("Export"), tr("Failed to save ZIP."));
 }

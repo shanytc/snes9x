@@ -219,7 +219,7 @@ void PopulateZoom(HWND hCombo) {
         _sntprintf(buf, 8, _T("%dx"), i);
         SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)buf);
     }
-    SendMessage(hCombo, CB_SETCURSEL, 2, 0);  // default 3x
+    SendMessage(hCombo, CB_SETCURSEL, 0, 0);  // default 1x
 }
 
 void PopulateMap(HWND hCombo) {
@@ -294,6 +294,11 @@ void CopyGBTilemapToClipboard(HWND hDlg) {
 
 INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
     DebugViewerFrozenScope frozen(hDlg);
+    if (msg == ViewerSaveMessage()) {   // the Save screenshot hotkey with this viewer in front
+        ViewerMarqueeSave(GetDlgItem(hDlg, IDC_GBMV_CANVAS));
+        SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);
+        return TRUE;
+    }
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front
         if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_GBMV_CANVAS)))
             CopyGBTilemapToClipboard(hDlg);
@@ -304,7 +309,7 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
     case WM_INITDIALOG: {
     	LocalizeDialog(hDlg);
         GBMVState *st = new GBMVState();
-        st->zoom = 3;
+        st->zoom = 1;
         st->autoUpdate = true;
         st->showGrid = false;
         st->showViewport = true;

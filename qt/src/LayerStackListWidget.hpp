@@ -10,7 +10,8 @@ class QListWidget;
 class QPushButton;
 
 /* The tilemap viewers' priority list: layerstack rows as checkable items the
- * user drags (or steps with Up/Down) into a new order, plus named profiles
+ * user drags (or steps with Up/Down) into a new order, several at once if
+ * several are selected, plus named profiles
  * kept in the Profiles folder. Mirrors win32's CLayerStackList; the window
  * owns the Order and re-renders on changed(). */
 class LayerStackListWidget : public QWidget
@@ -35,8 +36,8 @@ class LayerStackListWidget : public QWidget
     void changed(); // the order or a checkbox
 
   private:
-    void rebuild(int select_id);
-    int selectedId() const;
+    void rebuild(const std::vector<int> &select_ids);
+    std::vector<int> selectedIds() const;
     void readDroppedOrder();
     void scheduleRead();
     void step(int delta);

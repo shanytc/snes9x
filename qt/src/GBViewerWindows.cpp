@@ -257,7 +257,7 @@ GBTilemapViewerWindow::GBTilemapViewerWindow(EmuMainWindow *parent, EmuApplicati
         state.show_grid = checked;
         refresh();
     });
-    addUpdateRows(this, side, canvas, 2, grid_check, &auto_update, [this] { refresh(); });
+    addUpdateRows(this, side, canvas, 1, grid_check, &auto_update, [this] { refresh(); });
 
     auto form = new QGridLayout;
     form->setHorizontalSpacing(6);
@@ -438,7 +438,7 @@ GBSpriteViewerWindow::GBSpriteViewerWindow(EmuMainWindow *parent, EmuApplication
         state.show_viewport = checked;
         refresh();
     });
-    addUpdateRows(this, side, canvas, 2, viewport_check, &auto_update, [this] { refresh(); });
+    addUpdateRows(this, side, canvas, 1, viewport_check, &auto_update, [this] { refresh(); });
 
     auto form = new QGridLayout;
     form->setHorizontalSpacing(6);

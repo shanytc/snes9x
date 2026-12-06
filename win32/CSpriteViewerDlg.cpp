@@ -534,7 +534,7 @@ void PopulateZoom(HWND hCombo) {
         _sntprintf(buf, 8, _T("%dx"), i);
         SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)buf);
     }
-    SendMessage(hCombo, CB_SETCURSEL, 2, 0); // default 3x
+    SendMessage(hCombo, CB_SETCURSEL, 0, 0);  // default 1x
 }
 
 constexpr int kRateOptions[] = { 0, 250, 500, 1000, 2000 };
@@ -665,6 +665,11 @@ void CopySpriteScreenToClipboard(HWND hDlg) {
 
 INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
     DebugViewerFrozenScope frozen(hDlg);
+    if (msg == ViewerSaveMessage()) {   // the Save screenshot hotkey with this viewer in front
+        ViewerMarqueeSave(GetDlgItem(hDlg, IDC_SPV_SCREEN));
+        SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);
+        return TRUE;
+    }
     if (msg == ViewerCopyMessage()) {   // the Copy screenshot hotkey with this viewer in front: the screen
         if (!ViewerMarqueeCopy(GetDlgItem(hDlg, IDC_SPV_SCREEN)))
             CopySpriteScreenToClipboard(hDlg);
@@ -677,7 +682,7 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         SPVState *st = new SPVState();
         st->selected = 0;
         st->autoUpdate = true;
-        st->zoom = 3;
+        st->zoom = 1;
         st->showOutline = true;
         st->bgType = BG_TRANSPARENT;
         for (int i = 0; i < 128; ++i) st->visible[i] = true;

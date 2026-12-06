@@ -20,6 +20,7 @@ PPULayerStackList::PPULayerStackList(layerstack::Order &order, int profile_syste
     view.set_model(store);
     view.set_headers_visible(false);
     view.set_reorderable(true);
+    view.get_selection()->set_mode(Gtk::SELECTION_MULTIPLE);
 
     auto toggle = Gtk::manage(new Gtk::CellRendererToggle());
     toggle->set_activatable(true);
@@ -99,12 +100,12 @@ void PPULayerStackList::sync(const std::vector<int> &hw, NameFn fn, int m)
         return;
     name = fn;
     mode = m;
-    const int keep = selected_id();
+    const std::vector<int> keep = selected_ids();
     listed = rows;
     rebuild(keep);
 }
 
-void PPULayerStackList::rebuild(int select_id)
+void PPULayerStackList::rebuild(const std::vector<int> &select_ids)
 {
     rebuilding = true;
     store->clear();
@@ -116,38 +117,45 @@ void PPULayerStackList::rebuild(int select_id)
         const char *text = name ? name(id, mode) : "";
         row[columns.name] = *text ? _(text) : ""; // gettext("") is the catalog header
         row[columns.id] = id;
-        if (id == select_id)
+        if (std::find(select_ids.begin(), select_ids.end(), id) != select_ids.end())
             view.get_selection()->select(it);
     }
     listed_hidden = order.hidden;
     rebuilding = false;
 }
 
-int PPULayerStackList::selected_id()
+/* The selected rows. */
+std::vector<int> PPULayerStackList::selected_ids()
 {
-    auto it = view.get_selection()->get_selected();
-    if (!it)
-        return -1;
-    return (*it)[columns.id];
+    std::vector<int> ids;
+    for (const Gtk::TreeModel::Path &path : view.get_selection()->get_selected_rows())
+    {
+        auto it = store->get_iter(path);
+        if (!it)
+            continue;
+        const int id = (*it)[columns.id];
+        ids.push_back(id);
+    }
+    return ids;
 }
 
 void PPULayerStackList::step(int delta)
 {
-    const int id = selected_id();
-    if (id < 0)
+    const std::vector<int> ids = selected_ids();
+    if (ids.empty())
         return;
-    layerstack::step_row(order, hardware, id, delta);
+    layerstack::step_rows(order, hardware, ids, delta);
     listed = layerstack::rows(order, hardware);
-    rebuild(id);
+    rebuild(ids);
     signal_changed.emit();
 }
 
 void PPULayerStackList::reset()
 {
-    const int id = selected_id();
+    const std::vector<int> ids = selected_ids();
     layerstack::reset(order);
     listed = layerstack::rows(order, hardware);
-    rebuild(id);
+    rebuild(ids);
     signal_changed.emit();
 }
 
@@ -164,7 +172,7 @@ bool PPULayerStackList::apply_drop()
     if (dropped == listed)
         return false;
     if (!std::is_permutation(dropped.begin(), dropped.end(), listed.begin(), listed.end()))
-        rebuild(selected_id()); // not a plain move: put the list back
+        rebuild(selected_ids()); // not a plain move: put the list back
     else
     {
         int before = -1;
@@ -174,7 +182,7 @@ bool PPULayerStackList::apply_drop()
             before = *it;
         }
         listed = layerstack::rows(order, hardware);
-        rebuild(selected_id());
+        rebuild(selected_ids());
         signal_changed.emit();
     }
     return false; // one shot
@@ -233,10 +241,10 @@ bool PPULayerStackList::load_named(const std::string &name)
     {
         if (profile.name != name)
             continue;
-        const int id = selected_id();
+        const std::vector<int> ids = selected_ids();
         order = profile.order;
         listed = layerstack::rows(order, hardware);
-        rebuild(id);
+        rebuild(ids);
         signal_changed.emit();
         return true;
     }

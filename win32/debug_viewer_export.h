@@ -33,9 +33,20 @@ bool CopyViewerImage(HWND owner, int w, int h, int stridePixels, const uint32 *b
 // and returns TRUE (via DWLP_MSGRESULT). Any other window returns 0.
 UINT ViewerCopyMessage();
 
+// Sent to a debug viewer by the Save screenshot hotkey: it saves its selection, or
+// with none its main picture, and returns TRUE (via DWLP_MSGRESULT).
+UINT ViewerSaveMessage();
+
+// Save a picture to the screenshots folder as "<name>_NNN.png", the first number
+// that is free. Reports the result: a message in the main window, or a box on failure.
+bool SaveViewerImage(HWND owner, int w, int h, int stridePixels, const uint32 *bgra,
+                     const TCHAR *name);
+
 // Present a standard Save-As dialog. Returns true if the user chose a path
 // (and it has been written into outPath). filter is a double-null-terminated
 // GetSaveFileName filter string (e.g. "PNG (*.png)\0*.png\0\0").
+// defaultName is offered numbered ("tiles.png" -> "tiles_001.png", the first free
+// number in the folder the dialog opens in: the last one used, or the screenshots folder).
 bool ShowSaveDialog(HWND parent, TCHAR *outPath, int outPathLen,
                     const TCHAR *defaultName, const TCHAR *filter,
                     const TCHAR *defaultExt);

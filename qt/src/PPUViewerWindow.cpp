@@ -2,11 +2,14 @@
 #include "EmuApplication.hpp"
 #include "EmuMainWindow.hpp"
 #include "lua/lua_engine.h"
+#include "fscompat.h"
 
 #include <QApplication>
 #include <QComboBox>
 #include <QContextMenuEvent>
+#include <QDir>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
@@ -251,13 +254,40 @@ void PPUViewerWindow::exportImage(const ppuviewer::Image &image, const QString &
         return;
 
     const QString filename = QFileDialog::getSaveFileName(this, tr("Export to PNG"),
-                                                          default_name,
+                                                          ppuNumberedExportPath(default_name),
                                                           tr("PNG Image (*.png)"));
     if (filename.isEmpty())
         return;
+    ppuRememberExportDir(filename);
 
     if (!ppuviewer::write_png(filename.toStdString(), image))
         QMessageBox::warning(this, tr("Export"), tr("Failed to save PNG."));
+}
+
+/* Where the last export went; the next one starts there. */
+static QString export_dir;
+
+QString ppuNumberedExportPath(const QString &default_name)
+{
+    if (export_dir.isEmpty())
+        export_dir = QString::fromStdString(S9xGetDirectory(SCREENSHOT_DIR));
+    const QDir dir(export_dir);
+    const QFileInfo info(default_name);
+    for (int n = 1; n < 100000; n++)
+    {
+        const QString path = dir.filePath(QStringLiteral("%1_%2.%3")
+                                              .arg(info.completeBaseName())
+                                              .arg(n, 3, 10, QLatin1Char('0'))
+                                              .arg(info.suffix()));
+        if (!QFileInfo::exists(path))
+            return path;
+    }
+    return dir.filePath(default_name);
+}
+
+void ppuRememberExportDir(const QString &filename)
+{
+    export_dir = QFileInfo(filename).absolutePath();
 }
 
 void ppuFillZoomCombo(QComboBox *combo, int zoom)

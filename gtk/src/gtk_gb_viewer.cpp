@@ -330,7 +330,7 @@ Snes9xGBTilemapViewer::Snes9xGBTilemapViewer()
         state.show_grid = grid_check.get_active();
         refresh();
     });
-    side.pack_start(*make_update_rows(zoom_combo, 2, canvas, auto_update_check, auto_update,
+    side.pack_start(*make_update_rows(zoom_combo, 1, canvas, auto_update_check, auto_update,
                                       refresh_button, [this] { refresh(); }, &grid_check),
                     Gtk::PACK_SHRINK);
 
@@ -547,7 +547,7 @@ Snes9xGBSpriteViewer::Snes9xGBSpriteViewer()
         state.show_viewport = viewport_check.get_active();
         refresh();
     });
-    side.pack_start(*make_update_rows(zoom_combo, 2, canvas, auto_update_check, auto_update,
+    side.pack_start(*make_update_rows(zoom_combo, 1, canvas, auto_update_check, auto_update,
                                       refresh_button, [this] { refresh(); }, &viewport_check),
                     Gtk::PACK_SHRINK);
 

@@ -76,7 +76,8 @@ Snes9xTileViewer::Snes9xTileViewer()
 
     auto top_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
     top_row->pack_start(*Gtk::manage(new Gtk::Label(_("Zoom:"))), Gtk::PACK_SHRINK);
-    S9xFillZoomCombo(zoom_combo, 1);
+    S9xFillZoomCombo(zoom_combo, 3);
+    canvas.set_zoom(3);
     zoom_combo.signal_changed().connect([this] {
         const int index = zoom_combo.get_active_row_number();
         if (index >= 0)

@@ -10,7 +10,8 @@
 #define WM_USER_LAYERSTACK_CHANGED  (WM_USER + 0x202)
 
 // The tilemap viewers' priority list: a checkbox ListView of layerstack rows
-// that the user drags (or steps with Up/Down) into a new order.
+// that the user drags (or steps with Up/Down) into a new order. Several rows
+// can be selected and moved together.
 class LayerStackList {
 public:
     typedef const char *(*NameFn)(int id, int mode);
@@ -21,7 +22,7 @@ public:
     void Sync(const std::vector<int> &hardware, NameFn name, int mode);
     // WM_NOTIFY from the list; true when it was ours.
     bool OnNotify(NMHDR *hdr);
-    void Step(int delta);   // the selected row, -1 forward / +1 back
+    void Step(int delta);   // the selected rows, -1 forward / +1 back
     void Reset();
 
     // Saved orders in the Profiles folder: an editable combo of names for
@@ -36,8 +37,8 @@ public:
 
 private:
     static LRESULT CALLBACK Proc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
-    void Rebuild(int selectId);
-    int SelectedId() const;
+    void Rebuild(const std::vector<int> &selectIds);
+    std::vector<int> SelectedIds() const;
     int DropIndexAt(int y) const;
     void FinishDrag(bool apply);
     void Changed();

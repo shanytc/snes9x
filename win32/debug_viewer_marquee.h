@@ -28,6 +28,9 @@ void InstallViewerMarquee(HWND canvas, ViewerPictureFn picture, const char *what
 // Copy / save the selection; false when there is none.
 bool ViewerMarqueeCopy(HWND canvas);
 bool ViewerMarqueeExport(HWND canvas);
+// The Save screenshot hotkey: the selection, or the whole picture with none, straight
+// to a numbered PNG in the screenshots folder. False when the canvas has no marquee.
+bool ViewerMarqueeSave(HWND canvas);
 
 // For the drag-pan subclass: the marquee sees each canvas message first (true = handled).
 bool ViewerMarqueeHook(HWND canvas, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT *result);

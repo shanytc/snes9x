@@ -403,6 +403,9 @@ struct sGUI {
 
 	// How far a Game Boy tilt hotkey tilts the console, in percent of 1 g.
 	unsigned int GBTiltSensitivity;
+	// What tilts it besides the tilt hotkeys: 0 = nothing, 1 = a gamepad's left
+	// stick, 2 = a gamepad's motion sensor.
+	unsigned int GBTiltSource;
 
 	// Toggle backdrop's cycle after Game's Own: "1,-2,3,4" = steps in order, '-' skipped.
 	char BackdropCycle[16];
@@ -532,6 +535,8 @@ struct SCustomKeys {
 	SCustomKey BarcodeScan;
 	SCustomKey BarcodeRescan;
 	SCustomKey GBTilt[4];            // MBC7 accelerometer: left, right, up, down (S9X_GB_TILT_* bit order)
+	SCustomKey GBTiltFlip;           // the flick that pops Kirby into the air
+	SCustomKey GBTiltSens[2];        // tilt sensitivity up, down
 };
 
 struct SCustomKeyExtra {
@@ -610,6 +615,8 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra BarcodeScan;
 	SCustomKeyExtra BarcodeRescan;
 	SCustomKeyExtra GBTilt[4];
+	SCustomKeyExtra GBTiltFlip;
+	SCustomKeyExtra GBTiltSens[2];
 };
 
 struct SJoypad {

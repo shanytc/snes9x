@@ -985,6 +985,18 @@ static SuperDiscHotkeyGate g_superDiscGate[2];
 // Game Boy tilt keys held (S9X_GB_TILT_* bits): set on key-down, cleared when
 // the chord breaks, fed to the core each frame.
 static unsigned g_gbTiltHeld = 0;
+// Tilt Flip and Tilt Sensitivity +/-: one step a press, re-armed when the chord breaks.
+static bool g_gbTiltOnce[3] = {};
+
+static void StepTiltSensitivity(int step)
+{
+	int v = (int)GUI.GBTiltSensitivity + step;
+	v = v < 10 ? 10 : v > 200 ? 200 : v;
+	GUI.GBTiltSensitivity = (unsigned int)v;
+	char text[40];
+	snprintf(text, sizeof text, "Tilt sensitivity: %d%%", v);
+	S9xSetInfoString(text);
+}
 
 static bool SuperDiscHotkeyShouldFire(int which)
 {
@@ -1951,6 +1963,26 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
             g_gbTiltHeld |= 1u << t;
             hitHotKey = true;
         }
+        if(HKmatch(GBTiltFlip))
+        {
+            if(!g_gbTiltOnce[0])
+            {
+                g_gbTiltOnce[0] = true;
+                S9xSGBTiltFlip();
+            }
+            hitHotKey = true;
+        }
+        for(int d = 0; d < 2; d++)
+        {
+            if(!HKmatch(GBTiltSens[d]))
+                continue;
+            if(!g_gbTiltOnce[1 + d])
+            {
+                g_gbTiltOnce[1 + d] = true;
+                StepTiltSensitivity(d == 0 ? 10 : -10);
+            }
+            hitHotKey = true;
+        }
         if(HKmatch(CheatSearchDialog))
         {
             // update menu state
@@ -2626,6 +2658,11 @@ LRESULT CALLBACK WinProc(
 			for(int t = 0; t < 4; t++)
 				if(HotkeyChordBroken((WORD)wParam, &CustomKeys.GBTilt[t], &CustomKeysExtra.GBTilt[t]))
 					g_gbTiltHeld &= ~(1u << t);
+			if(HotkeyChordBroken((WORD)wParam, &CustomKeys.GBTiltFlip, &CustomKeysExtra.GBTiltFlip))
+				g_gbTiltOnce[0] = false;
+			for(int d = 0; d < 2; d++)
+				if(HotkeyChordBroken((WORD)wParam, &CustomKeys.GBTiltSens[d], &CustomKeysExtra.GBTiltSens[d]))
+					g_gbTiltOnce[1 + d] = false;
 
 		}
 		break;
@@ -5786,6 +5823,17 @@ static void WinEmulateFrame (void)
 
 		ProcessInput();
 		S9xSGBSetTiltKeys(g_gbTiltHeld, GUI.GBTiltSensitivity);
+		{
+			// Besides the keys: a stick tilts by how far it is pushed, a motion
+			// sensor by how the controller itself is held.
+			float tx = 0.0f, ty = 0.0f;
+			int source = S9X_GB_TILT_SRC_KEYS;
+			if (GUI.GBTiltSource == 1 && SDLInput_GetTiltStick(&tx, &ty))
+				source = S9X_GB_TILT_SRC_STICK;
+			else if (GUI.GBTiltSource == 2 && SDLInput_GetTiltMotion(&tx, &ty))
+				source = S9X_GB_TILT_SRC_MOTION;
+			S9xSGBSetTiltAnalog(source, tx, ty);
+		}
 
 		if (GUI.rewindBufferSize
 #ifdef NETPLAY_SUPPORT
@@ -19164,7 +19212,8 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
     },
     // Tab 5: Game Boy. Column 1 = Emulation -> Game Boy Model, each picking the
     // console the menu entry picks (reloading the cart on it), in menu order.
-    // Column 2 = the MBC7 tilt keys; the sensitivity slider sits in slot 13.
+    // Column 2 = the MBC7 tilt keys; the sensitivity slider and the tilt source
+    // sit in its last two slots.
     {
         { &CustomKeys.GBModel[0], &CustomKeysExtra.GBModel[0], HOTKEYS_GBMODEL_GB },
         { &CustomKeys.GBModel[1], &CustomKeysExtra.GBModel[1], HOTKEYS_GBMODEL_GBC },
@@ -19178,7 +19227,9 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.GBTilt[1], &CustomKeysExtra.GBTilt[1], HOTKEYS_GB_TILT_RIGHT },
         { &CustomKeys.GBTilt[2], &CustomKeysExtra.GBTilt[2], HOTKEYS_GB_TILT_UP },
         { &CustomKeys.GBTilt[3], &CustomKeysExtra.GBTilt[3], HOTKEYS_GB_TILT_DOWN },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { &CustomKeys.GBTiltFlip,    &CustomKeysExtra.GBTiltFlip,    HOTKEYS_GB_TILT_FLIP },
+        { &CustomKeys.GBTiltSens[0], &CustomKeysExtra.GBTiltSens[0], HOTKEYS_GB_TILT_SENS_UP },
+        { &CustomKeys.GBTiltSens[1], &CustomKeysExtra.GBTiltSens[1], HOTKEYS_GB_TILT_SENS_DOWN },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
     // Tab 6: Emulation -> Nintendo Super System, the arcade front panel. The
@@ -19379,7 +19430,8 @@ static void set_hotkeyinfo(HWND hDlg, bool layoutChanged)
 	}
 
 	const int gbFlag = (index == HOTKEY_TAB_GBMODEL) ? SW_SHOWNOACTIVATE : SW_HIDE;
-	for (int id : { IDC_LABEL_GB_TILT_SENS, IDC_GB_TILT_SENS, IDC_GB_TILT_SENS_TEXT })
+	for (int id : { IDC_LABEL_GB_TILT_SENS, IDC_GB_TILT_SENS, IDC_GB_TILT_SENS_TEXT,
+	                IDC_LABEL_GB_TILT_SOURCE, IDC_GB_TILT_SOURCE })
 		ShowWindow(GetDlgItem(hDlg, id), gbFlag);
 
 	// Always push current bindings into every Save States control so its display
@@ -19532,6 +19584,9 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 		SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETTICFREQ, 4, 0);
 		SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETPOS, TRUE, GUI.GBTiltSensitivity / 5);
 		ShowTiltSensitivity(hDlg);
+		for (const TCHAR *name : { GB_TILT_SOURCE_KEYS, GB_TILT_SOURCE_STICK, GB_TILT_SOURCE_MOTION })
+			SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_ADDSTRING, 0, (LPARAM)name);
+		SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_SETCURSEL, GUI.GBTiltSource, 0);
 
 		set_hotkeyinfo(hDlg, true);
 
@@ -19672,6 +19727,10 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			GUI.AllowMultipleHotkeyBindings = GUI.HotkeyMultiBindingMode && (IsDlgButtonChecked(hDlg, IDC_ALLOWMULTIBIND_HK) != 0);
 			GUI.MasterHotkeyEnabled = (IsDlgButtonChecked(hDlg, IDC_MASTERHOTKEY_ENABLE) != 0);
 			GUI.GBTiltSensitivity = (unsigned int)SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_GETPOS, 0, 0) * 5;
+			{
+				const LRESULT source = SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_GETCURSEL, 0, 0);
+				if (source >= 0 && source <= 2) GUI.GBTiltSource = (unsigned int)source;
+			}
 			WinSaveConfigFile();
 			EndDialog(hDlg,0);
 			break;

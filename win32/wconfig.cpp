@@ -756,6 +756,7 @@ void WinPostLoad(ConfigFile& conf)
 	if(GUI.FastForwardSpeedGB && GUI.FastForwardSpeedGB < 100) GUI.FastForwardSpeedGB = 100;
 	if(GUI.GBTiltSensitivity < 10) GUI.GBTiltSensitivity = 10;
 	if(GUI.GBTiltSensitivity > 200) GUI.GBTiltSensitivity = 200;
+	if(GUI.GBTiltSource > 2) GUI.GBTiltSource = 0;
 	WinCheckBackdropCycle();
 	bool gap = false;
 	for(i=0;i<MAX_RECENT_GAMES_LIST_SIZE;i++) // remove gaps in recent games list
@@ -1000,6 +1001,7 @@ void WinRegisterConfigItems()
 	AddUIntC("FastForwardSpeed", GUI.FastForwardSpeed, 400, "fast-forward speed cap in percent of normal speed (e.g. 400 = 4x), 0 = unlimited");
 	AddUIntC("FastForwardSpeedGB", GUI.FastForwardSpeedGB, 400, "the same cap for Game Boy games (GB, GBC, Super Game Boy)");
 	AddUIntC("GBTiltSensitivity", GUI.GBTiltSensitivity, 100, "how far a Game Boy tilt hotkey tilts the console, in percent of 1 g (10-200)");
+	AddUIntC("GBTiltSource", GUI.GBTiltSource, 0, "what tilts the Game Boy besides the tilt hotkeys: 0=nothing, 1=a gamepad's left stick (a full push = the sensitivity), 2=a gamepad's motion sensor");
 	AddAStringC("BackdropCycle", GUI.BackdropCycle, sizeof(GUI.BackdropCycle), "1,2,3,4", "the colors the Toggle backdrop hotkey steps through after Game's Own, in order: 1=magenta, 2=green, 3=cyan, 4=checkerboard; a leading - skips one");
 	AddUInt("AutoSaveDelay", Settings.AutoSaveDelay, 30);
 	AddBool("BlockInvalidVRAMAccess", Settings.BlockInvalidVRAMAccessMaster, true);
@@ -1284,6 +1286,8 @@ void WinRegisterConfigItems()
 	ADD(BarcodeConnect); ADD(BarcodeScan); ADD(BarcodeRescan);
 	ADDN(GBTilt[0],GBTiltLeft);      ADDN(GBTilt[1],GBTiltRight);
 	ADDN(GBTilt[2],GBTiltUp);        ADDN(GBTilt[3],GBTiltDown);
+	ADD(GBTiltFlip);
+	ADDN(GBTiltSens[0],GBTiltSensUp); ADDN(GBTiltSens[1],GBTiltSensDown);
 #undef ADD
 #undef ADDN
 
@@ -1331,6 +1335,8 @@ void WinRegisterConfigItems()
 	ADDXALL(BarcodeConnect); ADDXALL(BarcodeScan); ADDXALL(BarcodeRescan);
 	ADDXALLN(GBTilt[0],GBTiltLeft);      ADDXALLN(GBTilt[1],GBTiltRight);
 	ADDXALLN(GBTilt[2],GBTiltUp);        ADDXALLN(GBTilt[3],GBTiltDown);
+	ADDXALL(GBTiltFlip);
+	ADDXALLN(GBTiltSens[0],GBTiltSensUp); ADDXALLN(GBTiltSens[1],GBTiltSensDown);
 #undef ADDX
 #undef ADDXN
 #undef ADDXALL

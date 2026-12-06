@@ -582,6 +582,59 @@ void SDLInput_InitBindingState()
     }
 }
 
+bool SDLInput_GetTiltStick(float *x, float *y)
+{
+    // Inside the dead zone the stick reads level; past it the push is rescaled to 0..1.
+    constexpr float kDead = 0.12f;
+    bool  found = false;
+    float best = -1.0f;
+    for (auto &pair : s_devices)
+    {
+        SDLDeviceInfo &dev = pair.second;
+        if (!dev.gamepad)
+            continue;
+        found = true;
+        const float sx = SDL_GetGamepadAxis(dev.gamepad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
+        const float sy = SDL_GetGamepadAxis(dev.gamepad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.0f;
+        const float len = SDL_sqrtf(sx * sx + sy * sy);
+        if (len <= best)
+            continue;
+        best = len;
+        if (len <= kDead)
+        {
+            *x = *y = 0.0f;
+            continue;
+        }
+        const float scale = SDL_min(1.0f, (len - kDead) / (1.0f - kDead)) / len;
+        *x = -sx * scale;   // stick right = right side down
+        *y = -sy * scale;   // stick down  = bottom side down
+    }
+    return found;
+}
+
+bool SDLInput_GetTiltMotion(float *x, float *y)
+{
+    for (auto &pair : s_devices)
+    {
+        SDLDeviceInfo &dev = pair.second;
+        if (!dev.gamepad || !SDL_GamepadHasSensor(dev.gamepad, SDL_SENSOR_ACCEL))
+            continue;
+        if (!SDL_GamepadSensorEnabled(dev.gamepad, SDL_SENSOR_ACCEL) &&
+            !SDL_SetGamepadSensorEnabled(dev.gamepad, SDL_SENSOR_ACCEL, true))
+            continue;
+        float a[3];
+        if (!SDL_GetGamepadSensorData(dev.gamepad, SDL_SENSOR_ACCEL, a, 3))
+            continue;
+        // SDL: +x right, +y up, +z toward the player, gravity included, in m/s^2.
+        // Held flat, lowering the left side shows on +x and lowering the far
+        // edge on +z: the two axes the cartridge's own sensor measures.
+        *x = a[0] / SDL_STANDARD_GRAVITY;
+        *y = a[2] / SDL_STANDARD_GRAVITY;
+        return true;
+    }
+    return false;
+}
+
 std::string SDLInput_GetDeviceName(int slot)
 {
     // Route through the list so duplicate-name suffixes match the UI

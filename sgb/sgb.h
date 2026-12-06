@@ -537,6 +537,17 @@ bool S9xSGBIsActive(void);
 #define S9X_GB_TILT_UP    0x04
 #define S9X_GB_TILT_DOWN  0x08
 void S9xSGBSetTiltKeys(unsigned dirs, int percent);
+// What tilts the console besides the keys: nothing, an analog stick
+// (x, y in -1..1, a full push = `percent` of 1 g) or a controller's
+// accelerometer (x, y in g, passed through). +x = left side down,
+// +y = top side down.
+#define S9X_GB_TILT_SRC_KEYS   0
+#define S9X_GB_TILT_SRC_STICK  1
+#define S9X_GB_TILT_SRC_MOTION 2
+void S9xSGBSetTiltAnalog(int source, float x, float y);
+// The flick that pops Kirby into the air: the top edge snapped up for a
+// moment, on top of whatever tilt is held.
+void S9xSGBTiltFlip(void);
 // Once per frame: feeds the keys' tilt to the cart.
 void S9xSGBTiltFrame(void);
 

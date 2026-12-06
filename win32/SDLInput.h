@@ -76,6 +76,12 @@ void SDLInput_Rumble(int slot, uint16_t low, uint16_t high);
 // Returns true if the device is a gamepad and mapping was successful.
 bool SDLInput_AutoMapGamepad(int slot, SJoypad &out);
 
+// Game Boy tilt from a gamepad, as +x = left side down, +y = top side down.
+// The stick is the left stick of whichever gamepad is pushed furthest, -1..1.
+// Motion is the first gamepad accelerometer, in g. False with no such device.
+bool SDLInput_GetTiltStick(float *x, float *y);
+bool SDLInput_GetTiltMotion(float *x, float *y);
+
 // Force SDL to process any pending device-change messages and drain events.
 // Call from the main window's WM_DEVICECHANGE handler for instant hot-plug response.
 void SDLInput_OnDeviceChange();

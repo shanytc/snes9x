@@ -1046,64 +1046,68 @@ static uint8_t VfzReplyFor(const MbcUnl &u)
 
 uint8_t MbcRead(MbcState &s, const std::vector<uint8_t> &rom, const std::vector<uint8_t> &sram, uint16_t addr, bool mbc1_multicart, MbcUnl *unl)
 {
-	if (s.type == MbcType::MBC6)
-		return Mbc6Read(s, rom, sram, addr);
-	// Zook Z: the chip answers a challenge at $Ax80; the read closes the
-	// sequence so the game's trailing $31 write starts nothing.
-	if (s.type == MbcType::Vf001 && unl && unl->vfz_on)
+	// The plain Nintendo mappers skip every special case below in one test.
+	if (static_cast<uint8_t>(s.type) > static_cast<uint8_t>(MbcType::MBC5))
 	{
-		if ((addr & 0xF0FF) == 0xA080)
+		if (s.type == MbcType::MBC6)
+			return Mbc6Read(s, rom, sram, addr);
+		// Zook Z: the chip answers a challenge at $Ax80; the read closes the
+		// sequence so the game's trailing $31 write starts nothing.
+		if (s.type == MbcType::Vf001 && unl && unl->vfz_on)
 		{
-			unl->vfz_after_read = 1;
-			return VfzReplyFor(*unl);
+			if ((addr & 0xF0FF) == 0xA080)
+			{
+				unl->vfz_after_read = 1;
+				return VfzReplyFor(*unl);
+			}
+			// Nothing resets the code shift register: every transfer is exactly
+			// four writes, and both helpers run with interrupts enabled while the
+			// VBlank handler reads the bank marker at $7FFF, so a reset keyed on
+			// that read would land mid-transfer and mangle the code.
 		}
-		// Nothing resets the code shift register: every transfer is exactly
-		// four writes, and both helpers run with interrupts enabled while the
-		// VBlank handler reads the bank marker at $7FFF, so a reset keyed on
-		// that read would land mid-transfer and mangle the code.
-	}
-	// Vast Fame protection: an armed byte sequence hijacks ROM reads once
-	// its trigger address is read, and the bank-0 overlay window shadows
-	// part of $0000-$3FFF from another bank.
-	if (s.type == MbcType::Vf001 && unl && addr < 0x8000)
-	{
-		MbcUnl &u = *unl;
-		const bool trigger_zone =
-			(u.vf_seq_bank == 0 && addr < 0x4000) ||
-			(u.vf_seq_bank == s.rom_bank && addr >= 0x4000);
-		if (trigger_zone && addr == u.vf_seq_addr &&
-		    u.vf_seq_left == 0 && u.vf_seq_len)
-			u.vf_seq_left = u.vf_seq_len;
-		if (u.vf_seq_left > 0)
+		// Vast Fame protection: an armed byte sequence hijacks ROM reads once
+		// its trigger address is read, and the bank-0 overlay window shadows
+		// part of $0000-$3FFF from another bank.
+		if (s.type == MbcType::Vf001 && unl && addr < 0x8000)
 		{
-			--u.vf_seq_left;
-			return u.vf_seq[u.vf_seq_len - u.vf_seq_left - 1];
+			MbcUnl &u = *unl;
+			const bool trigger_zone =
+				(u.vf_seq_bank == 0 && addr < 0x4000) ||
+				(u.vf_seq_bank == s.rom_bank && addr >= 0x4000);
+			if (trigger_zone && addr == u.vf_seq_addr &&
+			    u.vf_seq_left == 0 && u.vf_seq_len)
+				u.vf_seq_left = u.vf_seq_len;
+			if (u.vf_seq_left > 0)
+			{
+				--u.vf_seq_left;
+				return u.vf_seq[u.vf_seq_len - u.vf_seq_left - 1];
+			}
+			if (u.vf_repl_on && addr >= u.vf_repl_addr && addr < 0x4000)
+				return static_cast<uint8_t>(ReadRom(rom,
+					(static_cast<uint32_t>(u.vf_repl_bank) << 14) + addr));
 		}
-		if (u.vf_repl_on && addr >= u.vf_repl_addr && addr < 0x4000)
-			return static_cast<uint8_t>(ReadRom(rom,
-				(static_cast<uint32_t>(u.vf_repl_bank) << 14) + addr));
-	}
-	if (s.type == MbcType::NewGbHk && addr >= 0x4000 && addr < 0x8000 && s.rom_bank >= 0x80)
-		return NewGbHkRead(addr);
-	// Makon NT-new split mode: each 8K half of the switchable window banks
-	// independently once its register has been written.
-	if (s.type == MbcType::NtNew && unl && unl->mode &&
-	    addr >= 0x4000 && addr < 0x8000)
-	{
-		const bool low = addr < 0x6000;
-		if (low ? unl->xors[2] : unl->xors[3])
+		if (s.type == MbcType::NewGbHk && addr >= 0x4000 && addr < 0x8000 && s.rom_bank >= 0x80)
+			return NewGbHkRead(addr);
+		// Makon NT-new split mode: each 8K half of the switchable window banks
+		// independently once its register has been written.
+		if (s.type == MbcType::NtNew && unl && unl->mode &&
+		    addr >= 0x4000 && addr < 0x8000)
 		{
-			uint32_t off = static_cast<uint32_t>(low ? unl->xors[0] : unl->xors[1]) << 13;
-			if (!rom.empty()) off %= rom.size();
-			if (off < 0x4000) off += 0x4000;   // banks 0-1 not selectable
-			return static_cast<uint8_t>(ReadRom(rom, off + (addr & 0x1FFFu)));
+			const bool low = addr < 0x6000;
+			if (low ? unl->xors[2] : unl->xors[3])
+			{
+				uint32_t off = static_cast<uint32_t>(low ? unl->xors[0] : unl->xors[1]) << 13;
+				if (!rom.empty()) off %= rom.size();
+				if (off < 0x4000) off += 0x4000;   // banks 0-1 not selectable
+				return static_cast<uint8_t>(ReadRom(rom, off + (addr & 0x1FFFu)));
+			}
 		}
-	}
-	if ((s.type == MbcType::M161 || s.type == MbcType::WisdomTree) && addr < 0x8000)
-	{
-		// One 32 KiB page covers the whole $0000-$7FFF window.
-		const uint32_t page = s.rom_bank & (s.type == MbcType::M161 ? 0x07 : 0x0F);
-		return static_cast<uint8_t>(ReadRom(rom, (page << 15) | (addr & 0x7FFF)));
+		if ((s.type == MbcType::M161 || s.type == MbcType::WisdomTree) && addr < 0x8000)
+		{
+			// One 32 KiB page covers the whole $0000-$7FFF window.
+			const uint32_t page = s.rom_bank & (s.type == MbcType::M161 ? 0x07 : 0x0F);
+			return static_cast<uint8_t>(ReadRom(rom, (page << 15) | (addr & 0x7FFF)));
+		}
 	}
 	if (addr < 0x4000)
 	{

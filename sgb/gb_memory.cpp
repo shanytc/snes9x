@@ -550,6 +550,12 @@ static void DmaTickM(Memory &m)
 	}
 }
 
+// Nothing staged, running or owed: DmaTickM would return without touching anything.
+static inline bool DmaIdle(const Memory &m)
+{
+	return !m.dma_active && m.dma_setup <= 0 && !m.dma_skip && m.dma_hij_left <= 0 && !m.dma_grace;
+}
+
 void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 {
 	// A write deferred into this cycle lands after its dots; the rest of
@@ -589,7 +595,7 @@ void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 
 	// One DMA byte per 4 CPU T-cycles (a split write cycle ticks DMA only
 	// in its first half so the engine still sees whole M-cycles).
-	if (!stopped && tick_dma)
+	if (!stopped && tick_dma && !DmaIdle(m))
 		for (int32_t t = 0; t < tcycles; t += 4)
 			DmaTickM(m);
 
@@ -611,7 +617,7 @@ void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 			m.apu_credit = static_cast<uint8_t>(m.apu_credit - c);
 		}
 		if (art > 0 && m.apu && !(stopped && !m.cgb_hw)) ApuStep(*m.apu, art);
-		if (m.cart) MbcTickRtc(m.cart->mbc, rt);
+		if (m.cart && MbcHasClock(m.cart->mbc)) MbcTickRtc(m.cart->mbc, rt);
 	}
 }
 

@@ -151,6 +151,15 @@ void MbcUnlReset(Cart &c);
 // (a minute per 60 of those) by `tcycles` real-time T-cycles. No-op for carts
 // without one, with the MBC3 halt bit set, or with the TAMA5 timer stopped.
 void MbcTickRtc(MbcState &s, int32_t tcycles);
+
+// The mappers MbcTickRtc acts on; the per-cycle caller skips the call for the rest.
+inline bool MbcHasClock(const MbcState &s)
+{
+	constexpr uint32_t clocked =
+		(1u << static_cast<int>(MbcType::MBC3))  | (1u << static_cast<int>(MbcType::HuC3)) |
+		(1u << static_cast<int>(MbcType::TAMA5)) | (1u << static_cast<int>(MbcType::Camera));
+	return ((clocked >> static_cast<uint8_t>(s.type)) & 1u) != 0;
+}
 // The same clocks run forward by `seconds` at once: the time that passed while
 // the battery save sat on disk.
 void MbcRtcAdvance(MbcState &s, int64_t seconds);

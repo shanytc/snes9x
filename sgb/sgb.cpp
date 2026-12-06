@@ -1194,7 +1194,9 @@ static uint8_t IcdMltMask(uint8_t mlt_players)
 
 static void IcdSetMltMode(Emulator::Impl::Icd2 &icd, uint8_t mode)
 {
-	return mlt_players == 2 ? 1 : mlt_players >= 3 ? 3 : 0;
+	icd.mlt_players = static_cast<uint8_t>(mode + 1);
+	icd.input_index = (mode == 2) ? static_cast<uint8_t>((icd.input_index + 1) & 2)
+	                              : static_cast<uint8_t>(icd.input_index & mode);
 }
 
 // A completed 16-byte packet fills the single $7000 buffer and raises $6002 (the GB's
@@ -2445,6 +2447,7 @@ void Emulator::SetICD2(uint8_t value, uint16_t addr)
 			// is POWER-ON-RESET. On 1→0 we just freeze the GB in reset.
 			const bool was_released = (icd.control & 0x80) != 0;
 			const bool now_released = (value & 0x80) != 0;
+			const uint8_t old_mlt   = static_cast<uint8_t>(icd.control & 0x30);
 			icd.ctrl_writes++;
 
 			icd.control = value;

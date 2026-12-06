@@ -23820,7 +23820,8 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
     // Tab 5: Game Boy. Column 1 = Emulation -> Game Boy Model, each picking the
     // console the menu entry picks (reloading the cart on it), in menu order,
     // then the MBC7 tilt keys. Column 2 = Emulation -> Game Boy Link, the
-    // session controls; the tilt sensitivity slider sits in slot 16.
+    // session controls, then the tilt flip and sensitivity keys; the sensitivity
+    // slider and the tilt source sit on a row of their own under the slots.
     {
         { &CustomKeys.GBModel[0], &CustomKeysExtra.GBModel[0], HOTKEYS_GBMODEL_GB },
         { &CustomKeys.GBModel[1], &CustomKeysExtra.GBModel[1], HOTKEYS_GBMODEL_GBC },
@@ -23837,7 +23838,9 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.LinkSplitToggle, &CustomKeysExtra.LinkSplitToggle, HOTKEYS_LINK_SPLIT },
         { &CustomKeys.LinkOtherGame,   &CustomKeysExtra.LinkOtherGame,   HOTKEYS_LINK_OTHER },
         { &CustomKeys.LinkEnd,         &CustomKeysExtra.LinkEnd,         HOTKEYS_LINK_END },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { &CustomKeys.GBTiltFlip,    &CustomKeysExtra.GBTiltFlip,    HOTKEYS_GB_TILT_FLIP },
+        { &CustomKeys.GBTiltSens[0], &CustomKeysExtra.GBTiltSens[0], HOTKEYS_GB_TILT_SENS_UP },
+        { &CustomKeys.GBTiltSens[1], &CustomKeysExtra.GBTiltSens[1], HOTKEYS_GB_TILT_SENS_DOWN },
     },
     // Tab 6: Emulation -> Nintendo Super System, the arcade front panel. The
     // slots fill a column at a time (0-8 left, 9-17 right), so the coin door

@@ -395,6 +395,9 @@ int GetNumHotKeysAssignedTo (WORD Key, int modifiers)
 		if(MATCHES_KEY(BarcodeRescan))     count++;
 		for(int i = 0 ; i < 4 ; i++)
 			if(MATCHES_KEY(GBTilt[i]))      count++;
+		if(MATCHES_KEY(GBTiltFlip))        count++;
+		for(int i = 0 ; i < 2 ; i++)
+			if(MATCHES_KEY(GBTiltSens[i]))  count++;
 		for(int i = 0 ; i < TVREMOTE_HOTKEYS ; i++)
 			if(MATCHES_KEY(TvRemote[i]))       count++;
 

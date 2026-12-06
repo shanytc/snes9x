@@ -1433,6 +1433,8 @@ void WinRegisterConfigItems()
 	ADD(BarcodeConnect); ADD(BarcodeScan); ADD(BarcodeRescan);
 	ADDN(GBTilt[0],GBTiltLeft);      ADDN(GBTilt[1],GBTiltRight);
 	ADDN(GBTilt[2],GBTiltUp);        ADDN(GBTilt[3],GBTiltDown);
+	ADD(GBTiltFlip);
+	ADDN(GBTiltSens[0],GBTiltSensUp); ADDN(GBTiltSens[1],GBTiltSensDown);
 	ADDN(TvRemote[0],TvRemotePower); ADDN(TvRemote[1],TvRemoteMute); ADDN(TvRemote[2],TvRemoteKey1); ADDN(TvRemote[3],TvRemoteKey2); ADDN(TvRemote[4],TvRemoteKey3); ADDN(TvRemote[5],TvRemoteKey4);
 	ADDN(TvRemote[6],TvRemoteKey5); ADDN(TvRemote[7],TvRemoteKey6); ADDN(TvRemote[8],TvRemoteKey7); ADDN(TvRemote[9],TvRemoteKey8); ADDN(TvRemote[10],TvRemoteKey9); ADDN(TvRemote[11],TvRemoteKey10);
 	ADDN(TvRemote[12],TvRemoteKey11); ADDN(TvRemote[13],TvRemoteKey12); ADDN(TvRemote[14],TvRemoteChannelUp); ADDN(TvRemote[15],TvRemoteChannelDown); ADDN(TvRemote[16],TvRemoteVolumeUp); ADDN(TvRemote[17],TvRemoteVolumeDown);
@@ -1485,6 +1487,8 @@ void WinRegisterConfigItems()
 	ADDXALL(BarcodeConnect); ADDXALL(BarcodeScan); ADDXALL(BarcodeRescan);
 	ADDXALLN(GBTilt[0],GBTiltLeft);      ADDXALLN(GBTilt[1],GBTiltRight);
 	ADDXALLN(GBTilt[2],GBTiltUp);        ADDXALLN(GBTilt[3],GBTiltDown);
+	ADDXALL(GBTiltFlip);
+	ADDXALLN(GBTiltSens[0],GBTiltSensUp); ADDXALLN(GBTiltSens[1],GBTiltSensDown);
 	ADDXALLN(TvRemote[0],TvRemotePower); ADDXALLN(TvRemote[1],TvRemoteMute); ADDXALLN(TvRemote[2],TvRemoteKey1); ADDXALLN(TvRemote[3],TvRemoteKey2); ADDXALLN(TvRemote[4],TvRemoteKey3); ADDXALLN(TvRemote[5],TvRemoteKey4);
 	ADDXALLN(TvRemote[6],TvRemoteKey5); ADDXALLN(TvRemote[7],TvRemoteKey6); ADDXALLN(TvRemote[8],TvRemoteKey7); ADDXALLN(TvRemote[9],TvRemoteKey8); ADDXALLN(TvRemote[10],TvRemoteKey9); ADDXALLN(TvRemote[11],TvRemoteKey10);
 	ADDXALLN(TvRemote[12],TvRemoteKey11); ADDXALLN(TvRemote[13],TvRemoteKey12); ADDXALLN(TvRemote[14],TvRemoteChannelUp); ADDXALLN(TvRemote[15],TvRemoteChannelDown); ADDXALLN(TvRemote[16],TvRemoteVolumeUp); ADDXALLN(TvRemote[17],TvRemoteVolumeDown);

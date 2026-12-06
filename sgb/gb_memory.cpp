@@ -567,6 +567,12 @@ static void SpeakerRequest(Memory &m, uint8_t req)
 	else                            ApuSpeakerStart(*m.apu, static_cast<uint8_t>(req - 1));
 }
 
+// Nothing staged, running or owed: DmaTickM would return without touching anything.
+static inline bool DmaIdle(const Memory &m)
+{
+	return !m.dma_active && m.dma_setup <= 0 && !m.dma_skip && m.dma_hij_left <= 0 && !m.dma_grace;
+}
+
 void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 {
 	// A write deferred into this cycle lands after its dots; the rest of
@@ -630,34 +636,37 @@ void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 			m.apu_credit = static_cast<uint8_t>(m.apu_credit - c);
 		}
 		if (art > 0 && m.apu && !(stopped && !m.cgb_hw)) ApuStep(*m.apu, art);
-		if (m.cart && m.cart->mbc.type == MbcType::HuC3)
+		if (m.cart && MbcHasClock(m.cart->mbc))
 		{
-			// A minute on: an alarm slot due now sounds the cart's speaker.
-			const uint16_t minute = MbcHuc3Minutes(m.cart->mbc);
-			MbcTickRtc(m.cart->mbc, rt);
-			if (m.apu && MbcHuc3Minutes(m.cart->mbc) != minute)
-				if (const uint8_t due = MbcHuc3AlarmDue(*m.cart))
-					SpeakerRequest(m, due);
-		}
-		else if (m.cart && m.cart->mbc.type == MbcType::TAMA5)
-		{
-			// A minute on: the last minute's chirp ends, an entry due now starts one.
-			const uint8_t minute = MbcTama6Reg(m.cart->mbc, 0x2);
-			MbcTickRtc(m.cart->mbc, rt);
-			if (m.apu && MbcTama6Reg(m.cart->mbc, 0x2) != minute)
+			if (m.cart->mbc.type == MbcType::HuC3)
 			{
-				ApuSpeakerStop(*m.apu);
-				if (const uint8_t pattern = MbcTama6AlarmDue(*m.cart))
+				// A minute on: an alarm slot due now sounds the cart's speaker.
+				const uint16_t minute = MbcHuc3Minutes(m.cart->mbc);
+				MbcTickRtc(m.cart->mbc, rt);
+				if (m.apu && MbcHuc3Minutes(m.cart->mbc) != minute)
+					if (const uint8_t due = MbcHuc3AlarmDue(*m.cart))
+						SpeakerRequest(m, due);
+			}
+			else if (m.cart->mbc.type == MbcType::TAMA5)
+			{
+				// A minute on: the last minute's chirp ends, an entry due now starts one.
+				const uint8_t minute = MbcTama6Reg(m.cart->mbc, 0x2);
+				MbcTickRtc(m.cart->mbc, rt);
+				if (m.apu && MbcTama6Reg(m.cart->mbc, 0x2) != minute)
 				{
-					uint8_t prog[24];   // the chip's two RAM pages hold the patterns
-					std::memcpy(prog, m.cart->tama6_pages[1], 12);
-					std::memcpy(prog + 12, m.cart->tama6_pages[2], 12);
-					ApuSpeakerStartTama(*m.apu, pattern, prog);
+					ApuSpeakerStop(*m.apu);
+					if (const uint8_t pattern = MbcTama6AlarmDue(*m.cart))
+					{
+						uint8_t prog[24];   // the chip's two RAM pages hold the patterns
+						std::memcpy(prog, m.cart->tama6_pages[1], 12);
+						std::memcpy(prog + 12, m.cart->tama6_pages[2], 12);
+						ApuSpeakerStartTama(*m.apu, pattern, prog);
+					}
 				}
 			}
+			else
+				MbcTickRtc(m.cart->mbc, rt);
 		}
-		else if (m.cart)
-			MbcTickRtc(m.cart->mbc, rt);
 	}
 }
 

@@ -3445,10 +3445,14 @@ void VisitState(Emulator::Impl &impl, IoCtx &c)
 	// ----- Cart MBC + SRAM (ROM is static, not serialized) -----
 	IoField(c, impl.cart.mbc);
 
-	uint32_t sram_size = static_cast<uint32_t>(impl.cart.sram.size());
+	const size_t cart_sram = impl.cart.sram.size();
+	uint32_t sram_size = static_cast<uint32_t>(cart_sram);
 	IoField(c, sram_size);
 	if (c.mode == IoMode::Load) impl.cart.sram.resize(sram_size);
 	if (sram_size > 0) IoBytes(c, impl.cart.sram.data(), sram_size);
+	// A state from before Command Master had its 93LC66 holds half the EEPROM.
+	if (c.mode == IoMode::Load && impl.cart.mbc.type == MbcType::MBC7 && impl.cart.sram.size() < cart_sram)
+		impl.cart.sram.resize(cart_sram, 0xFF);
 
 	// ----- PPU -----
 	IoBytes(c, impl.ppu.vram, 0x2000);   // legacy bank 0; CGB bank 1 in v4 block

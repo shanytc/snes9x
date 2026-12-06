@@ -749,7 +749,11 @@ bool CartLoad(Cart &c, const uint8_t *data, size_t size, const char *path)
 	}
 	else if (c.mbc.type == MbcType::MBC7)
 	{
-		c.sram.assign(0x100, 0xFF);
+		// A 93LC56 (128 words), or the 93LC66 (256) on Command Master, whose save
+		// writes words $80-$9D: the smaller chip would fold them onto $00-$1D.
+		const bool lc66 = c.rom.size() >= 0x150 &&
+		                  std::memcmp(&c.rom[0x134], "CMASTER\0\0\0\0KCEJ", 15) == 0;
+		c.sram.assign(lc66 ? 0x200 : 0x100, 0xFF);
 	}
 	else if (h.ram_size > 0)
 	{

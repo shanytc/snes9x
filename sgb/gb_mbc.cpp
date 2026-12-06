@@ -768,22 +768,28 @@ inline void Tama5Trigger(Cart &c)
 	}
 }
 
+// The chip's word count: 128 on a 93LC56 (address bit 7 ignored), 256 on a 93LC66.
+inline uint32_t Mbc7EepromWords(const std::vector<uint8_t> &sram)
+{
+	return sram.size() >= 0x200 ? 0x100u : 0x80u;
+}
+
 inline uint16_t Mbc7EepromWord(const std::vector<uint8_t> &sram, uint8_t word)
 {
-	const uint32_t off = static_cast<uint32_t>(word & 0x7F) * 2u;
+	const uint32_t off = (word & (Mbc7EepromWords(sram) - 1)) * 2u;
 	return static_cast<uint16_t>(ReadSram(sram, off) | (ReadSram(sram, off + 1) << 8));
 }
 
 inline void Mbc7EepromSetWord(Cart &c, uint8_t word, uint16_t value)
 {
-	const uint32_t off = static_cast<uint32_t>(word & 0x7F) * 2u;
+	const uint32_t off = (word & (Mbc7EepromWords(c.sram) - 1)) * 2u;
 	WriteSram(c, off,     static_cast<uint8_t>(value));
 	WriteSram(c, off + 1, static_cast<uint8_t>(value >> 8));
 }
 
 inline void Mbc7EepromFill(Cart &c, uint16_t value)
 {
-	for (uint8_t w = 0; w < 0x80; ++w) Mbc7EepromSetWord(c, w, value);
+	for (uint32_t w = 0; w < Mbc7EepromWords(c.sram); ++w) Mbc7EepromSetWord(c, static_cast<uint8_t>(w), value);
 }
 
 void Mbc7EepromClock(Cart &c, uint8_t value)
@@ -795,6 +801,7 @@ void Mbc7EepromClock(Cart &c, uint8_t value)
 	const bool clk_prev = (s.rtc_select & 0x40) != 0;
 	bool do_bit = (s.rtc_select & 0x01) != 0;
 
+	if (!cs) s.mmm01_rom_bank_mid = 0;   // dropping CS ends a read
 	if (cs && clk && !clk_prev)
 	{
 		uint16_t read_bits = static_cast<uint16_t>(s.rtc_regs[1] | (s.rtc_regs[2] << 8));
@@ -804,17 +811,27 @@ void Mbc7EepromClock(Cart &c, uint8_t value)
 
 		do_bit    = (read_bits >> 15) & 1;
 		read_bits = static_cast<uint16_t>((read_bits << 1) | 1);
+		// Sequential read (93LCx6): with CS held, the next word follows the last bit.
+		// mmm01_rom_bank_low = the word being read, mmm01_rom_bank_mid = its bits left.
+		if (s.mmm01_rom_bank_mid && --s.mmm01_rom_bank_mid == 0)
+		{
+			read_bits = Mbc7EepromWord(c.sram, ++s.mmm01_rom_bank_low);
+			s.mmm01_rom_bank_mid = 16;
+		}
 
 		if (args_left == 0)
 		{
 			command = static_cast<uint16_t>(((command << 1) | (di ? 1 : 0)) & 0x7FF);
 			if (command & 0x400)
 			{
-				const uint8_t word = static_cast<uint8_t>(command & 0x7F);
+				const uint8_t word = static_cast<uint8_t>(command);   // all 8 address bits; the helpers mask
+				s.mmm01_rom_bank_mid = 0;
 				switch ((command >> 6) & 0xF)
 				{
 					case 0x8: case 0x9: case 0xA: case 0xB:
 						read_bits = Mbc7EepromWord(c.sram, word);
+						s.mmm01_rom_bank_low = word;
+						s.mmm01_rom_bank_mid = 16;
 						command = 0;
 						break;
 					case 0x3: we = true;  command = 0; break;
@@ -847,13 +864,16 @@ void Mbc7EepromClock(Cart &c, uint8_t value)
 				const uint16_t bit = static_cast<uint16_t>(1u << args_left);
 				if (command & 0x100)
 				{
-					const uint8_t w = static_cast<uint8_t>(command & 0x7F);
+					const uint8_t w = static_cast<uint8_t>(command);
 					Mbc7EepromSetWord(c, w, static_cast<uint16_t>(Mbc7EepromWord(c.sram, w) | bit));
 				}
 				else
 				{
-					for (uint8_t w = 0; w < 0x80; ++w)
+					for (uint32_t i = 0; i < Mbc7EepromWords(c.sram); ++i)
+					{
+						const uint8_t w = static_cast<uint8_t>(i);
 						Mbc7EepromSetWord(c, w, static_cast<uint16_t>(Mbc7EepromWord(c.sram, w) | bit));
+					}
 				}
 			}
 			if (args_left == 0) { command = 0; read_bits = 0x3FFF; }

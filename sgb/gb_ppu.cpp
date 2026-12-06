@@ -2159,7 +2159,8 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 	{
 	case PpuMode::OamScan:
 		// Pulse over: let the line fall so a later source can edge again.
-		if (p.mode_clock == OAM_IRQ_DOTS) RecomputeStatLine(p, mem, true);
+		// With the source off the line cannot change here.
+		if (p.mode_clock == OAM_IRQ_DOTS && (p.stat & 0x20)) RecomputeStatLine(p, mem, true);
 		// The WY comparator runs continuously while the window is enabled,
 		// so a brief mode-2 enable pulse still arms it (m2_win_en_toggle).
 		if (WyFixedPoints(p))
@@ -2516,7 +2517,7 @@ static bool PpuIdleDots(Ppu &p, int32_t n)
 		// OAM scan: short of the STAT flip, off the end of the mode-2 pulse
 		// and off the WY samples.
 		if (c + n >= MODE2_DOTS + (p.lcdon_first ? kScanLcdOn : p.cgb ? kScanXvc : kScanXv)) return false;
-		if (hits(OAM_IRQ_DOTS)) return false;
+		if ((p.stat & 0x20) && hits(OAM_IRQ_DOTS)) return false;
 		if (WyFixedPoints(p))
 		{
 			const int w = kWywe.at(p);

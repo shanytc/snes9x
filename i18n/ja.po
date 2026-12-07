@@ -8065,7 +8065,7 @@ msgstr "ZIPの保存に失敗しました。"
 
 #: win32/wsnes9x.cpp
 msgid "Fast (chip accurate)"
-msgstr "高速（チップ精度）
+msgstr "高速（チップ精度）"
 
 #: qt/src/EmuCanvasQt.cpp
 msgid "Fast Forwarding"
@@ -9701,7 +9701,7 @@ msgstr "イメージから(_I)…"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "GB _Sprite Viewer..."
-msgstr "ゲームボーイスプライトビューア(_S)...""
+msgstr "ゲームボーイスプライトビューア(_S)..."
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "GB _Tile Viewer..."

@@ -9496,3 +9496,45 @@ msgstr ""
 #: win32/wlanguage.h
 msgid "Tilt Up:"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wlanguage.h
+msgid "Analog stick"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Keys only"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Motion controls"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "The hotkey steps through the ticked colors in this order. Drag or use Up/Down to reorder."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tilt Flip:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tilt mode (GBC):"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tilt Mode:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tilt sensitivity (GBC):"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tilt Sensitivity +:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tilt Sensitivity -:"
+msgstr ""

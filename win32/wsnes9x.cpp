@@ -985,8 +985,8 @@ static SuperDiscHotkeyGate g_superDiscGate[2];
 // Game Boy tilt keys held (S9X_GB_TILT_* bits): set on key-down, cleared when
 // the chord breaks, fed to the core each frame.
 static unsigned g_gbTiltHeld = 0;
-// Tilt Flip and Tilt Sensitivity +/-: one step a press, re-armed when the chord breaks.
-static bool g_gbTiltOnce[3] = {};
+// Tilt Flip, Tilt Sensitivity +/- and Tilt Mode: one step a press, re-armed when the chord breaks.
+static bool g_gbTiltOnce[4] = {};
 
 static void StepTiltSensitivity(int step)
 {
@@ -996,6 +996,24 @@ static void StepTiltSensitivity(int step)
 	char text[40];
 	snprintf(text, sizeof text, "Tilt sensitivity: %d%%", v);
 	S9xSetInfoString(text);
+}
+
+// Keys only -> analog stick -> motion controls -> keys only.
+static void StepTiltMode()
+{
+	static const char *const names[3] = { "Keys only", "Analog stick", "Motion controls" };
+	GUI.GBTiltSource = (GUI.GBTiltSource + 1) % 3;
+	char text[40];
+	snprintf(text, sizeof text, "Tilt mode: %s", names[GUI.GBTiltSource]);
+	S9xSetInfoString(text);
+}
+
+// Emulator Settings' tilt sensitivity slider: 10-200% of 1 g in 5% steps.
+static void ShowTiltSensitivity(HWND hDlg)
+{
+	TCHAR text[16];
+	wsprintf(text, TEXT("%d%%"), (int)SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_GETPOS, 0, 0) * 5);
+	SetDlgItemText(hDlg, IDC_GB_TILT_SENS_TEXT, text);
 }
 
 static bool SuperDiscHotkeyShouldFire(int which)
@@ -1996,6 +2014,15 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
             }
             hitHotKey = true;
         }
+        if(HKmatch(GBTiltMode))
+        {
+            if(!g_gbTiltOnce[3])
+            {
+                g_gbTiltOnce[3] = true;
+                StepTiltMode();
+            }
+            hitHotKey = true;
+        }
         if(HKmatch(CheatSearchDialog))
         {
             // update menu state
@@ -2676,6 +2703,8 @@ LRESULT CALLBACK WinProc(
 			for(int d = 0; d < 2; d++)
 				if(HotkeyChordBroken((WORD)wParam, &CustomKeys.GBTiltSens[d], &CustomKeysExtra.GBTiltSens[d]))
 					g_gbTiltOnce[1 + d] = false;
+			if(HotkeyChordBroken((WORD)wParam, &CustomKeys.GBTiltMode, &CustomKeysExtra.GBTiltMode))
+				g_gbTiltOnce[3] = false;
 
 		}
 		break;
@@ -10771,6 +10800,13 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			SendDlgItemMessage(hDlg, IDC_SPIN_TURBO_SKIP,UDM_SETPOS,0, Settings.TurboSkipFrames);
 			InitFFSpeedSlider(hDlg, IDC_FF_SPEED, IDC_FF_SPEED_TEXT, GUI.FastForwardSpeed);
 			InitFFSpeedSlider(hDlg, IDC_FF_SPEED_GB, IDC_FF_SPEED_GB_TEXT, GUI.FastForwardSpeedGB);
+			SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETRANGE, TRUE, MAKELONG(2, 40));
+			SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETTICFREQ, 4, 0);
+			SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETPOS, TRUE, GUI.GBTiltSensitivity / 5);
+			ShowTiltSensitivity(hDlg);
+			for (const TCHAR *name : { GB_TILT_SOURCE_KEYS, GB_TILT_SOURCE_STICK, GB_TILT_SOURCE_MOTION })
+				SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_ADDSTRING, 0, (LPARAM)name);
+			SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_SETCURSEL, GUI.GBTiltSource, 0);
             SendDlgItemMessage(hDlg, IDC_REWIND_BUFFER_SPIN, UDM_SETRANGE, 0, MAKELPARAM((short)4000, (short)0));
             SendDlgItemMessage(hDlg, IDC_REWIND_BUFFER_SPIN,UDM_SETPOS,0, GUI.rewindBufferSize);
             SendDlgItemMessage(hDlg, IDC_REWIND_GRANULARITY_SPIN, UDM_SETRANGE, 0, MAKELPARAM((short)300, (short)1));
@@ -10837,6 +10873,8 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			ShowFFSpeedStop(hDlg, IDC_FF_SPEED_TEXT, (int)SendDlgItemMessage(hDlg, IDC_FF_SPEED, TBM_GETPOS, 0, 0));
 		else if ((HWND)lParam == GetDlgItem(hDlg, IDC_FF_SPEED_GB))
 			ShowFFSpeedStop(hDlg, IDC_FF_SPEED_GB_TEXT, (int)SendDlgItemMessage(hDlg, IDC_FF_SPEED_GB, TBM_GETPOS, 0, 0));
+		else if ((HWND)lParam == GetDlgItem(hDlg, IDC_GB_TILT_SENS))
+			ShowTiltSensitivity(hDlg);
 		return true;
 	case WM_NOTIFY:
 		return OnBackdropCycleNotify(hDlg, (NMHDR *)lParam);
@@ -10943,6 +10981,11 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 					Settings.TurboSkipFrames=SendDlgItemMessage(hDlg, IDC_SPIN_TURBO_SKIP, UDM_GETPOS, 0,0);
 					GUI.FastForwardSpeed = kFFSpeedStops[SendDlgItemMessage(hDlg, IDC_FF_SPEED, TBM_GETPOS, 0, 0)];
 					GUI.FastForwardSpeedGB = kFFSpeedStops[SendDlgItemMessage(hDlg, IDC_FF_SPEED_GB, TBM_GETPOS, 0, 0)];
+					GUI.GBTiltSensitivity = (unsigned int)SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_GETPOS, 0, 0) * 5;
+					{
+						const LRESULT source = SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_GETCURSEL, 0, 0);
+						if (source >= 0 && source <= 2) GUI.GBTiltSource = (unsigned int)source;
+					}
 					Settings.AutoMaxSkipFrames=SendDlgItemMessage(hDlg, IDC_SPIN_MAX_SKIP, UDM_GETPOS, 0,0);
 					Settings.AutoSaveDelay=SendDlgItemMessage(hDlg, IDC_SRAM_SPIN, UDM_GETPOS, 0,0);
                     GUI.rewindGranularity = SendDlgItemMessage(hDlg, IDC_REWIND_GRANULARITY_SPIN, UDM_GETPOS, 0,0);
@@ -19225,8 +19268,8 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
     },
     // Tab 5: Game Boy. Column 1 = Emulation -> Game Boy Model, each picking the
     // console the menu entry picks (reloading the cart on it), in menu order.
-    // Column 2 = the MBC7 tilt keys; the sensitivity slider and the tilt source
-    // sit in its last two slots.
+    // Column 2 = the MBC7 tilt keys; the sensitivity slider and the tilt mode
+    // list are in Emulator Settings.
     {
         { &CustomKeys.GBModel[0], &CustomKeysExtra.GBModel[0], HOTKEYS_GBMODEL_GB },
         { &CustomKeys.GBModel[1], &CustomKeysExtra.GBModel[1], HOTKEYS_GBMODEL_GBC },
@@ -19243,7 +19286,8 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.GBTiltFlip,    &CustomKeysExtra.GBTiltFlip,    HOTKEYS_GB_TILT_FLIP },
         { &CustomKeys.GBTiltSens[0], &CustomKeysExtra.GBTiltSens[0], HOTKEYS_GB_TILT_SENS_UP },
         { &CustomKeys.GBTiltSens[1], &CustomKeysExtra.GBTiltSens[1], HOTKEYS_GB_TILT_SENS_DOWN },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { &CustomKeys.GBTiltMode,    &CustomKeysExtra.GBTiltMode,    HOTKEYS_GB_TILT_MODE },
+        { NULL, NULL, _T("") },
     },
     // Tab 6: Emulation -> Nintendo Super System, the arcade front panel. The
     // slots fill a column at a time (0-8 left, 9-17 right), so the coin door
@@ -19442,11 +19486,6 @@ static void set_hotkeyinfo(HWND hDlg, bool layoutChanged)
 		ShowWindow(GetDlgItem(hDlg, g_savestatesControls[i].label_idc), ssFlag);
 	}
 
-	const int gbFlag = (index == HOTKEY_TAB_GBMODEL) ? SW_SHOWNOACTIVATE : SW_HIDE;
-	for (int id : { IDC_LABEL_GB_TILT_SENS, IDC_GB_TILT_SENS, IDC_GB_TILT_SENS_TEXT,
-	                IDC_LABEL_GB_TILT_SOURCE, IDC_GB_TILT_SOURCE })
-		ShowWindow(GetDlgItem(hDlg, id), gbFlag);
-
 	// Always push current bindings into every Save States control so its display
 	// matches the in-memory state on first show.
 	for (int i = 0; i < SAVE_SLOTS_PER_BANK; i++)
@@ -19514,14 +19553,6 @@ static void StackHotkeyTabs(HWND hDlg, HWND hTabs)
 	RECT dlg;
 	GetWindowRect(hDlg, &dlg);
 	SetWindowPos(hDlg, NULL, dlg.left, dlg.top - extra / 2, dlg.right - dlg.left, dlg.bottom - dlg.top + extra, SWP_NOZORDER | SWP_NOACTIVATE);
-}
-
-// The Game Boy tab's Tilt Sensitivity slider: 10-200% of 1 g in 5% steps.
-static void ShowTiltSensitivity(HWND hDlg)
-{
-	TCHAR text[16];
-	wsprintf(text, TEXT("%d%%"), (int)SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_GETPOS, 0, 0) * 5);
-	SetDlgItemText(hDlg, IDC_GB_TILT_SENS_TEXT, text);
 }
 
 // DlgHotkeyConfig
@@ -19593,14 +19624,6 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
 		SetDlgItemText(hDlg,IDC_LABEL_BLUE,HOTKEYS_LABEL_BLUE);
 
-		SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETRANGE, TRUE, MAKELONG(2, 40));
-		SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETTICFREQ, 4, 0);
-		SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETPOS, TRUE, GUI.GBTiltSensitivity / 5);
-		ShowTiltSensitivity(hDlg);
-		for (const TCHAR *name : { GB_TILT_SOURCE_KEYS, GB_TILT_SOURCE_STICK, GB_TILT_SOURCE_MOTION })
-			SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_ADDSTRING, 0, (LPARAM)name);
-		SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_SETCURSEL, GUI.GBTiltSource, 0);
-
 		set_hotkeyinfo(hDlg, true);
 
 		SetFocus(GetDlgItem(hDlg,IDC_HOTKEY_TABS));
@@ -19628,10 +19651,6 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 		// refresh command, for clicking away from a selected field
 		set_hotkeyinfo(hDlg, false);
 		return TRUE;
-	case WM_HSCROLL:
-		if ((HWND)lParam == GetDlgItem(hDlg, IDC_GB_TILT_SENS))
-			ShowTiltSensitivity(hDlg);
-		return FALSE;
 	case WM_USER+43:
 	{
 		which = GetDlgCtrlID((HWND)lParam);
@@ -19739,11 +19758,6 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			GUI.HotkeyMultiBindingMode = (SendDlgItemMessage(hDlg, IDC_BINDINGCOMBO_HK, CB_GETCURSEL, 0, 0) == 1);
 			GUI.AllowMultipleHotkeyBindings = GUI.HotkeyMultiBindingMode && (IsDlgButtonChecked(hDlg, IDC_ALLOWMULTIBIND_HK) != 0);
 			GUI.MasterHotkeyEnabled = (IsDlgButtonChecked(hDlg, IDC_MASTERHOTKEY_ENABLE) != 0);
-			GUI.GBTiltSensitivity = (unsigned int)SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_GETPOS, 0, 0) * 5;
-			{
-				const LRESULT source = SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_GETCURSEL, 0, 0);
-				if (source >= 0 && source <= 2) GUI.GBTiltSource = (unsigned int)source;
-			}
 			WinSaveConfigFile();
 			EndDialog(hDlg,0);
 			break;

@@ -1000,7 +1000,7 @@ void WinRegisterConfigItems()
 	AddUIntC("TurboFrameSkip", Settings.TurboSkipFrames, 15, "how many frames to skip when in fast-forward mode");
 	AddUIntC("FastForwardSpeed", GUI.FastForwardSpeed, 400, "fast-forward speed cap in percent of normal speed (e.g. 400 = 4x), 0 = unlimited");
 	AddUIntC("FastForwardSpeedGB", GUI.FastForwardSpeedGB, 400, "the same cap for Game Boy games (GB, GBC, Super Game Boy)");
-	AddUIntC("GBTiltSensitivity", GUI.GBTiltSensitivity, 100, "how far a Game Boy tilt hotkey tilts the console, in percent of 1 g (10-200)");
+	AddUIntC("GBTiltSensitivity", GUI.GBTiltSensitivity, 50, "how far a Game Boy tilt hotkey tilts the console, in percent of 1 g (10-200)");
 	AddUIntC("GBTiltSource", GUI.GBTiltSource, 0, "what tilts the Game Boy besides the tilt hotkeys: 0=nothing, 1=a gamepad's left stick (a full push = the sensitivity), 2=a gamepad's motion sensor");
 	AddAStringC("BackdropCycle", GUI.BackdropCycle, sizeof(GUI.BackdropCycle), "1,2,3,4", "the colors the Toggle backdrop hotkey steps through after Game's Own, in order: 1=magenta, 2=green, 3=cyan, 4=checkerboard; a leading - skips one");
 	AddUInt("AutoSaveDelay", Settings.AutoSaveDelay, 30);
@@ -1288,6 +1288,7 @@ void WinRegisterConfigItems()
 	ADDN(GBTilt[2],GBTiltUp);        ADDN(GBTilt[3],GBTiltDown);
 	ADD(GBTiltFlip);
 	ADDN(GBTiltSens[0],GBTiltSensUp); ADDN(GBTiltSens[1],GBTiltSensDown);
+	ADD(GBTiltMode);
 #undef ADD
 #undef ADDN
 
@@ -1337,6 +1338,7 @@ void WinRegisterConfigItems()
 	ADDXALLN(GBTilt[2],GBTiltUp);        ADDXALLN(GBTilt[3],GBTiltDown);
 	ADDXALL(GBTiltFlip);
 	ADDXALLN(GBTiltSens[0],GBTiltSensUp); ADDXALLN(GBTiltSens[1],GBTiltSensDown);
+	ADDXALL(GBTiltMode);
 #undef ADDX
 #undef ADDXN
 #undef ADDXALL

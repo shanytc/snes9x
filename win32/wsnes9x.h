@@ -537,6 +537,7 @@ struct SCustomKeys {
 	SCustomKey GBTilt[4];            // MBC7 accelerometer: left, right, up, down (S9X_GB_TILT_* bit order)
 	SCustomKey GBTiltFlip;           // the flick that pops Kirby into the air
 	SCustomKey GBTiltSens[2];        // tilt sensitivity up, down
+	SCustomKey GBTiltMode;           // keys only -> analog stick -> motion controls
 };
 
 struct SCustomKeyExtra {
@@ -617,6 +618,7 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra GBTilt[4];
 	SCustomKeyExtra GBTiltFlip;
 	SCustomKeyExtra GBTiltSens[2];
+	SCustomKeyExtra GBTiltMode;
 };
 
 struct SJoypad {

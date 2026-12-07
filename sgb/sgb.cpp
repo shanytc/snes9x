@@ -4259,7 +4259,7 @@ static int      g_tilt_percent = 100;
 static int      g_tilt_source  = S9X_GB_TILT_SRC_KEYS;
 static float    g_tilt_ax = 0.0f, g_tilt_ay = 0.0f;   // the stick's or the accelerometer's reading
 static float    g_tilt_x = 0.0f, g_tilt_y = 0.0f;
-static int      g_tilt_flip = 0;                       // frames of flick still to send
+static int      g_tilt_flip = 0;                       // 1 = flick due, 2 = lifted, the drop comes next
 
 void S9xSGBSetTiltKeys(unsigned dirs, int percent)
 {
@@ -4311,11 +4311,17 @@ void S9xSGBTiltFrame(void)
 		g_tilt_y = TiltSlew(g_tilt_y, ty);
 	}
 	float y = g_tilt_y;
-	if (g_tilt_flip > 0)
+	if (g_tilt_flip == 1)
 	{
-		// The top edge snapped up: a 1 g drop the slew above never makes.
-		--g_tilt_flip;
-		y -= 1.0f;
+		// The top edge snapped up: a 1 g drop the slew above never makes. Held
+		// too far down for it to fit above the sensor's -2 g floor, it lifts first.
+		if (y - 1.0f >= -2.0f) { y -= 1.0f; g_tilt_flip = 0; }
+		else                   { y = -1.0f; g_tilt_flip = 2; }
+	}
+	else if (g_tilt_flip == 2)
+	{
+		y = -2.0f;
+		g_tilt_flip = 0;
 	}
 	SGB::Instance().SetTilt(g_tilt_x, y);
 }

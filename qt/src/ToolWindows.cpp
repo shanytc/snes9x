@@ -579,13 +579,13 @@ bool ToolWindows::eventFilter(QObject *object, QEvent *event)
         return false;
     if (w->isWindow())
         savePlace(t);
-    else if (state[t].docked && !moving && !closing_host && host && host->isVisible() && tabs &&
-             tabs->currentWidget() == w)
+    else if (state[t].docked && !moving && !closing_host && host && host->isVisible() && tabs)
     {
-        // The tool hid itself (a dialog's Close button): its tab goes.
+        // The tool hid itself (a dialog's Close button): its tab goes. Switching
+        // tabs hides the old page too, but then it is no longer the current one.
         QTimer::singleShot(0, this, [this, t] {
             QWidget *tool = window(t);
-            if (tool && state[t].docked && tool->isHidden())
+            if (tool && state[t].docked && tool->isHidden() && tabs && tabs->currentWidget() == tool)
                 undock(t);
         });
     }

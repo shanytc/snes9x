@@ -691,10 +691,6 @@ msgstr "1_0×"
 msgid "_Options"
 msgstr "_Opcje"
 
-#: src/snes9x.ui:1996
-msgid "_Cheats…"
-msgstr "_Cheaty…"
-
 #: src/snes9x.ui:2010
 msgid "_Shader Parameters…"
 msgstr "_Parametry cieniowania…"
@@ -2120,14 +2116,6 @@ msgstr "Wprowadzanie i edytor cheatów"
 msgid "Cheat Search"
 msgstr "Wyszukiwanie cheatów"
 
-#: win32/wlanguage.h
-msgid "Cheats Editor Dialog:"
-msgstr "Okno edytora cheatów:"
-
-#: win32/wlanguage.h
-msgid "Cheats Search Dialog:"
-msgstr "Okno wyszukiwania cheatów:"
-
 #: win32/rsrc/snes9x.rc
 msgid "Choose Icon"
 msgstr "Wybierz ikonę"
@@ -3381,10 +3369,6 @@ msgid "Search Database"
 msgstr "Przeszukaj bazę danych"
 
 #: win32/rsrc/snes9x.rc
-msgid "Search for New Cheats"
-msgstr "Wyszukaj nowe cheaty"
-
-#: win32/rsrc/snes9x.rc
 msgid "seconds after last change (0 disables auto-save)"
 msgstr "sekund po ostatniej zmianie (0 wyłącza automatyczny zapis)"
 
@@ -3705,10 +3689,6 @@ msgid "Spin4"
 msgstr "Spin4"
 
 #: win32/rsrc/snes9x.rc
-msgid "Sprite Viewer"
-msgstr "Podgląd spriteów"
-
-#: win32/rsrc/snes9x.rc
 msgid "Sprite:"
 msgstr "Sprite:"
 
@@ -3845,16 +3825,8 @@ msgid "Tile Size:"
 msgstr "Rozmiar kafelka:"
 
 #: win32/rsrc/snes9x.rc
-msgid "Tile Viewer"
-msgstr "Podgląd kafelków"
-
-#: win32/rsrc/snes9x.rc
 msgid "Tilemap"
 msgstr "Mapa kafelków"
-
-#: win32/rsrc/snes9x.rc
-msgid "Tilemap Viewer"
-msgstr "Podgląd mapy kafelków"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tiles"
@@ -6187,10 +6159,6 @@ msgid "_Color Correction…"
 msgstr ""
 
 #: gtk/src/snes9x.ui
-msgid "_RetroAchievements"
-msgstr ""
-
-#: gtk/src/snes9x.ui
 msgid "_Enabled"
 msgstr ""
 
@@ -7606,10 +7574,6 @@ msgstr ""
 msgid "Log message:"
 msgstr ""
 
-#: win32/rsrc/snes9x.rc
-msgid "Lua"
-msgstr ""
-
 #: qt/src/LuaScriptWindow.cpp
 msgid "Lua 5.4 Manual"
 msgstr ""
@@ -8702,10 +8666,6 @@ msgstr ""
 msgid "_Lock Screen Resize"
 msgstr ""
 
-#: gtk/src/snes9x.ui
-msgid "_Lua…"
-msgstr ""
-
 #: gtk/src/gtk_lua_window.cpp
 msgid "_New Script"
 msgstr ""
@@ -8786,20 +8746,8 @@ msgstr ""
 msgid "_Service Credit"
 msgstr ""
 
-#: gtk/src/snes9x.ui
-msgid "_Sprite Viewer..."
-msgstr ""
-
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Stop"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Stop All Scripts"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Tile Viewer..."
 msgstr ""
 
 #: gtk/src/gtk_lua_window.cpp
@@ -8950,18 +8898,6 @@ msgstr ""
 msgid "From _Image…"
 msgstr ""
 
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "GB _Sprite Viewer..."
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "GB _Tile Viewer..."
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "GB Tile_map Viewer..."
-msgstr ""
-
 #: gtk/src/snes9x.ui
 msgid "Graphics Layer _1"
 msgstr ""
@@ -9090,10 +9026,6 @@ msgstr ""
 msgid "Scanned {}."
 msgstr ""
 
-#: gtk/src/snes9x.ui
-msgid "Scr_ipt"
-msgstr ""
-
 #: gtk/src/gtk_lua_window.cpp
 msgid "Script output. Double-click an error to jump to its line."
 msgstr ""
@@ -9156,10 +9088,6 @@ msgstr ""
 
 #: gtk/src/snes9x.ui
 msgid "The controller Auto-Assign maps onto this joypad"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Tile_map Viewer..."
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
@@ -9592,4 +9520,186 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Tilt the controller."
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wlanguage.h
+msgid "Cheat Editor:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Cheat Search:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "GB Sprite Viewer:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "GB Tile Viewer:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "GB Tilemap Viewer:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Lua Scripting:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Move Out of Tool Window"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Move to Tool Window"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tool Window"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tool Window Tabs"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tool Window:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tools"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "SNES Sprite Viewer"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "SNES Sprite Viewer:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "SNES Tile Viewer"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "SNES Tile Viewer:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "SNES Tilemap Viewer"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "SNES Tilemap Viewer:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Reopen Tool Window at Game Load"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tool Window Always on Top"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tools: Cheat Editor"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tools: GB Sprite Viewer"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tools: GB Tile Viewer"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tools: GB Tilemap Viewer"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tools: Lua Scripting"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tools: SNES Sprite Viewer"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tools: SNES Tile Viewer"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tools: SNES Tilemap Viewer"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tools: Tool Window"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "_Cheat Editor..."
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "_Lua Scripting..."
+msgstr ""
+
+#: gtk/src/snes9x.ui
+msgid "_Netplay"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "_Tools"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "GB Sp_rite Viewer..."
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "GB T_ile Viewer..."
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "GB Tilem_ap Viewer..."
+msgstr ""
+
+#: gtk/src/snes9x.ui
+msgid "Re_troAchievements"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "Reopen Tool Window at _Game Load"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "SNES _Sprite Viewer..."
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "SNES _Tile Viewer..."
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "SNES Tile_map Viewer..."
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "Stop All Scri_pts"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "Tool _Window"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "Tool Window Always _on Top"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "Tool Window Ta_bs"
 msgstr ""

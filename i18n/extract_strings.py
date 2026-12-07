@@ -77,6 +77,8 @@ DYNAMIC_OK = {
     "win32/wsnes9x.cpp": {"m", "kBiosChipModes", "Utf8ToWide", "item"},
     "win32/CLayerStackList.cpp": {"text"},
     "win32/debug_viewer_marquee.cpp": {"kTips"},
+    "win32/tool_windows.cpp": {"kTools", "TOOLS_MOVE_TO_TOOL_WINDOW", "TOOLS_MOVE_OUT_OF_TOOL_WINDOW",
+                               "TOOLS_CLOSE", "TOOLS_WINDOW_TITLE"},
     "qt/src/BiosManagerDialog.cpp": {"const", "text", "m", "S9xGetBiosFamily", "S9xBiosGroupName", "n", "note"},
     "qt/src/EmuPoTranslator.cpp": {"const"},
     "qt/src/EmuPoTranslator.hpp": {"const"},
@@ -89,6 +91,7 @@ DYNAMIC_OK = {
     "qt/src/SpriteViewerWindow.cpp": {"rate", "name"},
     "qt/src/TileViewerWindow.cpp": {"pv", "base_labels"},
     "qt/src/TilemapViewerWindow.cpp": {"pv"},
+    "qt/src/ToolWindows.cpp": {"kTools", "d"},
     "gtk/src/gtk_binding.cpp": {"String"},
     "gtk/src/gtk_bios_manager.cpp": {"m", "note", "S9xGetBiosFamily", "S9xBiosGroupName", "n"},
     "gtk/src/gtk_gb_viewer.cpp": {"gv", "pv"},
@@ -96,6 +99,7 @@ DYNAMIC_OK = {
     "gtk/src/gtk_sprite_viewer.cpp": {"rate", "name"},
     "gtk/src/gtk_tile_viewer.cpp": {"pv"},
     "gtk/src/gtk_tilemap_viewer.cpp": {"pv"},
+    "gtk/src/gtk_tool_windows.cpp": {"kTools", "d"},
 }
 
 # Translation calls: name -> (msgctxt arg, msgid arg, msgid_plural arg).

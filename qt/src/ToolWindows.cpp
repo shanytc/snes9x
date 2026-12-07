@@ -334,10 +334,11 @@ void ToolWindows::openOne(int t, bool activate)
 
 void ToolWindows::showTool(int t, bool activate)
 {
-    // A tool in the Tool Window brings its tab group with it.
+    // A tool in the Tool Window brings its tab group with it, in Tools menu
+    // order so the first tab is in front; activated, it comes to the front instead.
     if (inToolWindow(t))
         for (int o = 0; o < Count; o++)
-            if (o != t && inToolWindow(o) && !isOpen(o) && opensQuietly(o))
+            if (inToolWindow(o) && !isOpen(o) && opensQuietly(o))
                 openOne(o, false);
     openOne(t, activate);
 }

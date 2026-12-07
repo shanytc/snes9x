@@ -258,7 +258,7 @@ void OpenOne(int t, bool activate)
     if (w && (s.docked || w->get_visible()))
     {
         if (s.docked)
-            Dock(t, activate);   // selects its tab
+            Dock(t, activate);   // selects its tab when activated
         else
             BringUp(w, activate);
         return;
@@ -280,12 +280,13 @@ void OpenOne(int t, bool activate)
     BringUp(w, activate);
 }
 
-// A tab opens with the rest of the Tool Window, itself in front.
+// A tab opens with the rest of the Tool Window, in Tools menu order so the
+// first tab is in front; activated, it comes to the front instead.
 void ShowTool(int t, bool activate)
 {
     if (InToolWindow(t))
         for (int o = 0; o < TOOL_COUNT; o++)
-            if (o != t && InToolWindow(o) && !IsOpen(o) && OpensQuietly(o))
+            if (InToolWindow(o) && !IsOpen(o) && OpensQuietly(o))
                 OpenOne(o, false);
     OpenOne(t, activate);
 }
@@ -519,7 +520,9 @@ void Dock(int t, bool activate)
         if (fresh)
             PlaceHost(w);
     }
-    SelectTab(t);
+    // Opened quietly with the rest, it leaves the tab in front as it is.
+    if (activate || s_host->notebook.get_n_pages() == 1)
+        SelectTab(t);
     BringUp(s_host.get(), activate);
 }
 

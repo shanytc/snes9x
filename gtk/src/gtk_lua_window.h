@@ -8,12 +8,16 @@
 
 #include <string>
 
-/* File > Script > Lua: the script editor. The engine (lua/) runs on this, the
+namespace Gtk { class Window; }
+
+/* Tools > Lua Scripting: the script editor. The engine (lua/) runs on this, the
  * GTK main thread, so the window calls it directly. */
 
 // Hands the engine its pause, reset and debugger callbacks.
 void S9xLuaInstallFrontend();
 void S9xShowLuaWindow();
+// The editor window if it has been made (it hides on close), or nullptr.
+Gtk::Window *S9xLuaWindow();
 // Runs a script file from the command line, with or without the window.
 void S9xRunLuaScriptFile(const std::string &path);
 // Asks about unsaved scripts; false when the user cancelled quitting.

@@ -330,6 +330,8 @@ list(APPEND SOURCES
     src/gtk_gb_viewer.cpp
     src/gtk_lua_window.cpp
     src/gtk_lua_window.h
+    src/gtk_tool_windows.cpp
+    src/gtk_tool_windows.h
     ../lua/lua_core.cpp
     ../lua/lua_engine.cpp
     ../lua/lua_cpuops.cpp

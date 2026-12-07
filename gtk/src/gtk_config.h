@@ -107,7 +107,7 @@ class Snes9xConfig
     std::string last_directory;
     std::string last_shader_directory;
 
-    /* File > Script > Lua editor */
+    /* Tools > Lua Scripting editor */
     std::string lua_last_directory;
     std::vector<std::string> lua_recent_scripts;
     std::vector<std::string> lua_open_scripts;

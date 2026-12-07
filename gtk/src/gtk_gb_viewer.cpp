@@ -126,7 +126,7 @@ const char *stack_row_name(int id, int)
 
 /* ---- GB Tile Viewer ------------------------------------------------------ */
 
-/* Emulation > GB-PPU > GB Tile Viewer, as win32's CGBTileViewerDlg offers it:
+/* Tools > GB Tile Viewer, as win32's CGBTileViewerDlg offers it:
  * the 384 tiles of one VRAM bank through a DMG, CGB or SGB palette. */
 class Snes9xGBTileViewer : public PPUViewerWindow
 {
@@ -163,7 +163,7 @@ class Snes9xGBTileViewer : public PPUViewerWindow
 Snes9xGBTileViewer::Snes9xGBTileViewer()
     : PPUViewerWindow(_("GB Tile Viewer"))
 {
-    set_default_size(640, 620);
+    set_default_size(670, 540);
 
     grid_check.signal_toggled().connect([this] {
         state.show_grid = grid_check.get_active();
@@ -248,7 +248,7 @@ Snes9xGBTileViewer::Snes9xGBTileViewer()
         return true;
     });
 
-    show_all();
+    outer.show_all();   // the window itself is shown by gtk_tool_windows.cpp
     refresh();
 }
 
@@ -281,7 +281,7 @@ void Snes9xGBTileViewer::export_tiles()
 
 /* ---- GB Tilemap Viewer --------------------------------------------------- */
 
-/* Emulation > GB-PPU > GB Tilemap Viewer, as win32's CGBTilemapViewerDlg
+/* Tools > GB Tilemap Viewer, as win32's CGBTilemapViewerDlg
  * offers it: the BG or window map, with the screen the game is scrolled to. */
 class Snes9xGBTilemapViewer : public PPUViewerWindow
 {
@@ -324,7 +324,7 @@ class Snes9xGBTilemapViewer : public PPUViewerWindow
 Snes9xGBTilemapViewer::Snes9xGBTilemapViewer()
     : PPUViewerWindow(_("GB Tilemap Viewer"))
 {
-    set_default_size(800, 600);
+    set_default_size(670, 600);
 
     grid_check.signal_toggled().connect([this] {
         state.show_grid = grid_check.get_active();
@@ -420,7 +420,7 @@ Snes9xGBTilemapViewer::Snes9xGBTilemapViewer()
         return true;
     });
 
-    show_all();
+    outer.show_all();   // the window itself is shown by gtk_tool_windows.cpp
     refresh();
 }
 
@@ -502,7 +502,7 @@ void Snes9xGBTilemapViewer::export_map()
 
 /* ---- GB Sprite Viewer ---------------------------------------------------- */
 
-/* Emulation > GB-PPU > GB Sprite Viewer, as win32's CGBSpriteViewerDlg offers
+/* Tools > GB Sprite Viewer, as win32's CGBSpriteViewerDlg offers
  * it: all 40 objects where OAM puts them, the visible screen outlined, and one
  * picked out for its attributes. */
 class Snes9xGBSpriteViewer : public PPUViewerWindow
@@ -540,7 +540,7 @@ class Snes9xGBSpriteViewer : public PPUViewerWindow
 Snes9xGBSpriteViewer::Snes9xGBSpriteViewer()
     : PPUViewerWindow(_("GB Sprite Viewer"))
 {
-    set_default_size(800, 600);
+    set_default_size(670, 480);
 
     viewport_check.set_active(state.show_viewport);
     viewport_check.signal_toggled().connect([this] {
@@ -613,7 +613,7 @@ Snes9xGBSpriteViewer::Snes9xGBSpriteViewer()
         return true;
     });
 
-    show_all();
+    outer.show_all();   // the window itself is shown by gtk_tool_windows.cpp
     refresh();
 }
 
@@ -675,25 +675,40 @@ void close_viewer(std::unique_ptr<Viewer> &viewer)
 
 } // namespace
 
-void S9xShowGBTileViewer()
+Gtk::Window *S9xCreateGBTileViewer()
 {
     if (!gb_tile_viewer)
         gb_tile_viewer = std::make_unique<Snes9xGBTileViewer>();
-    gb_tile_viewer->present();
+    return gb_tile_viewer.get();
 }
 
-void S9xShowGBTilemapViewer()
+Gtk::Window *S9xGBTileViewerWindow()
+{
+    return gb_tile_viewer.get();
+}
+
+Gtk::Window *S9xCreateGBTilemapViewer()
 {
     if (!gb_tilemap_viewer)
         gb_tilemap_viewer = std::make_unique<Snes9xGBTilemapViewer>();
-    gb_tilemap_viewer->present();
+    return gb_tilemap_viewer.get();
 }
 
-void S9xShowGBSpriteViewer()
+Gtk::Window *S9xGBTilemapViewerWindow()
+{
+    return gb_tilemap_viewer.get();
+}
+
+Gtk::Window *S9xCreateGBSpriteViewer()
 {
     if (!gb_sprite_viewer)
         gb_sprite_viewer = std::make_unique<Snes9xGBSpriteViewer>();
-    gb_sprite_viewer->present();
+    return gb_sprite_viewer.get();
+}
+
+Gtk::Window *S9xGBSpriteViewerWindow()
+{
+    return gb_sprite_viewer.get();
 }
 
 void S9xCloseGBTileViewer()

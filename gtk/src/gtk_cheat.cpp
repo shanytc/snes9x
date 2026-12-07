@@ -6,6 +6,7 @@
 
 #include "gtk_s9x.h"
 #include "gtk_cheat.h"
+#include "gtk_tool_windows.h"
 #include "cheats.h"
 
 enum {
@@ -24,12 +25,30 @@ static void display_errorbox(const char *error)
 }
 
 static Snes9xCheats *cheats_dialog = nullptr;
-void open_snes9x_cheats_dialog()
+
+Gtk::Window *S9xCreateCheatsWindow()
 {
     if (!cheats_dialog)
         cheats_dialog = new Snes9xCheats;
+    cheats_dialog->reload();
+    return cheats_dialog->window.get();
+}
 
-    cheats_dialog->show();
+Gtk::Window *S9xCheatsWindow()
+{
+    return cheats_dialog ? cheats_dialog->window.get() : nullptr;
+}
+
+void S9xCloseCheatsWindow()
+{
+    if (cheats_dialog)
+        cheats_dialog->window->hide();
+}
+
+void S9xCheatsRefresh()
+{
+    if (cheats_dialog)
+        cheats_dialog->reload();
 }
 
 Snes9xCheats::Snes9xCheats()
@@ -92,6 +111,15 @@ Snes9xCheats::Snes9xCheats()
     get_object<Gtk::Button>("delete_all_cheats_button")->signal_clicked().connect(sigc::mem_fun(*this, &Snes9xCheats::delete_all_cheats));
     get_object<Gtk::Button>("cheat_search_button")->signal_clicked().connect(sigc::mem_fun(*this, &Snes9xCheats::search_database));
 
+    // Modeless: Close and the title bar close it as a tool, out of the Tool Window first.
+    Glib::RefPtr<Gtk::Dialog>::cast_static(window)->signal_response().connect([](int) {
+        S9xToolWindowsClose(TOOL_CHEAT_EDITOR);
+    });
+    window->signal_delete_event().connect([](GdkEventAny *) {
+        S9xToolWindowsClose(TOOL_CHEAT_EDITOR);
+        return true;
+    }, false);
+
     gtk_widget_realize(GTK_WIDGET(window->gobj()));
 }
 
@@ -109,17 +137,13 @@ void Snes9xCheats::enable_dnd(bool enable)
     }
 }
 
-void Snes9xCheats::show()
+// The list of the game running now; an empty one clears the last game's.
+void Snes9xCheats::reload()
 {
-    top_level->pause_from_focus_change();
-
-    window->set_transient_for(*top_level->window.get());
-
-    refresh_tree_view();
-    Glib::RefPtr<Gtk::Dialog>::cast_static(window)->run();
-    window->hide();
-
-    top_level->unpause_from_focus_change();
+    if (Cheat.group.empty())
+        store->clear();
+    else
+        refresh_tree_view();
 }
 
 static void cheat_move(int src, int dst)

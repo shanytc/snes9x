@@ -21,6 +21,8 @@
 #include "gtk_audio_waveform.h"
 #include "gtk_barcode_battler.h"
 #include "gtk_ppu_viewer.h"
+#include "gtk_cheat.h"
+#include "gtk_tool_windows.h"
 #include "gtk_display.h"
 #include "gtk_netplay.h"
 #include "gtk_retroachievements.h"
@@ -131,6 +133,8 @@ int main(int argc, char *argv[])
     Settings.Paused = true;
     S9xNoROMLoaded();
     S9xLuaInstallFrontend();
+    // Last session's tools: the Lua editor now, the rest once a game is loaded.
+    S9xToolWindowsInit();
 
     if (rom_filename)
     {
@@ -232,6 +236,9 @@ void S9xROMLoaded()
 #ifdef RETROACHIEVEMENTS_SUPPORT
     RA_OnLoadROM();
 #endif
+
+    S9xCheatsRefresh();
+    S9xToolWindowsOnContentChanged();
 
     if (gui_config->full_screen_on_open)
     {
@@ -777,6 +784,7 @@ void S9xExit()
     S9xAVIStop();
     S9xGBCameraStop();
     S9xCloseAudioWaveformWindow();
+    S9xToolWindowsShutdown();   // notes what is open for next time first
     S9xClosePPUViewers();
     S9xLuaWindowShutdown();
 

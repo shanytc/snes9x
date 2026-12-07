@@ -9,6 +9,7 @@
 #include "gtk_s9x.h"
 #include "gtk_s9xwindow.h"
 #include "gtk_sound.h"
+#include "gtk_tool_windows.h"
 
 #include <algorithm>
 #include <cstring>
@@ -1138,8 +1139,8 @@ bool quitting = false; // a stop now ends its script
 LuaWindow::LuaWindow()
 {
     set_title(_("Lua Scripting"));
-    if (top_level && top_level->window)
-        set_transient_for(*top_level->window.get());
+    if (Gtk::Window *owner = S9xToolWindowsOwner())
+        set_transient_for(*owner);
     set_default_size(gui_config->lua_window_width > 0 ? gui_config->lua_window_width : 900,
                      gui_config->lua_window_height > 0 ? gui_config->lua_window_height : 650);
     font_size = gui_config->lua_font_size;
@@ -2928,6 +2929,11 @@ void S9xShowLuaWindow()
     if (!lua_window)
         lua_window = new LuaWindow;
     lua_window->present();
+}
+
+Gtk::Window *S9xLuaWindow()
+{
+    return lua_window;
 }
 
 void S9xRunLuaScriptFile(const std::string &path)

@@ -7,6 +7,7 @@
 #include "gtk_ppu_viewer.h"
 #include "gtk_s9x.h"
 #include "gtk_s9xwindow.h"
+#include "gtk_tool_windows.h"
 #include "fscompat.h"
 
 #include <algorithm>
@@ -198,8 +199,8 @@ bool PPUPaletteArea::on_button_press_event(GdkEventButton *event)
 PPUViewerWindow::PPUViewerWindow(const char *title)
 {
     set_title(title);
-    if (top_level && top_level->window)
-        set_transient_for(*top_level->window.get());
+    if (Gtk::Window *owner = S9xToolWindowsOwner())
+        set_transient_for(*owner);
     set_update_interval(interval);
 }
 
@@ -223,11 +224,8 @@ void PPUViewerWindow::set_update_interval(int milliseconds)
 
 bool PPUViewerWindow::tick()
 {
-    if (!auto_update)
-        return true;
-
-    auto gdk_window = get_window();
-    if (gdk_window && (gdk_window->get_state() & Gdk::WINDOW_STATE_ICONIFIED))
+    // Not while frozen, a background tab or minimized; the next tick on screen catches up.
+    if (!auto_update || !S9xToolWindowsShowing(this))
         return true;
 
     refresh();
@@ -239,7 +237,8 @@ void PPUViewerWindow::export_image(const ppuviewer::Image &image, const char *de
     if (image.empty())
         return;
 
-    Gtk::FileChooserDialog dialog(*this, _("Export to PNG..."), Gtk::FILE_CHOOSER_ACTION_SAVE);
+    Gtk::Window &parent = *S9xToolWindowsDialogParent(this);
+    Gtk::FileChooserDialog dialog(parent, _("Export to PNG..."), Gtk::FILE_CHOOSER_ACTION_SAVE);
     dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
     dialog.add_button(_("_Save"), Gtk::RESPONSE_ACCEPT);
     dialog.set_do_overwrite_confirmation(true);
@@ -262,7 +261,7 @@ void PPUViewerWindow::export_image(const ppuviewer::Image &image, const char *de
         filename += ".png";
 
     if (!ppuviewer::write_png(filename, image))
-        Gtk::MessageDialog(*this, _("Failed to save PNG."), false, Gtk::MESSAGE_ERROR,
+        Gtk::MessageDialog(parent, _("Failed to save PNG."), false, Gtk::MESSAGE_ERROR,
                            Gtk::BUTTONS_CLOSE, true)
             .run();
 }

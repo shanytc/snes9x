@@ -7,7 +7,12 @@
 #pragma once
 #include "gtk_builder_window.h"
 
-void open_snes9x_cheats_dialog();
+/* Tools > Cheat Editor: modeless; gtk_tool_windows.cpp shows it, on its own or
+ * as a tab of the Tool Window. */
+Gtk::Window *S9xCreateCheatsWindow();   // made hidden, or the one there is; its list re-read
+Gtk::Window *S9xCheatsWindow();         // the one there is, or nullptr
+void S9xCloseCheatsWindow();            // hides it
+void S9xCheatsRefresh();                // after a load: the running game's cheats
 
 enum {
     TYPE_GAME_GENIE = 0,
@@ -19,7 +24,7 @@ class Snes9xCheats : public GtkBuilderWindow
 {
   public:
     Snes9xCheats();
-    void show();
+    void reload();
     void add_code();
     void remove_code();
     void search_database();

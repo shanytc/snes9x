@@ -13,6 +13,7 @@
 #include "gtk_config.h"
 #include "gtk_s9x.h"
 #include "gtk_display.h"
+#include "gtk_tool_windows.h"
 #include "conffile.h"
 #include "memmap.h"
 #include "biosmanager.h"
@@ -452,6 +453,16 @@ int Snes9xConfig::save_config_file()
     else
         outbool("Fullscreen", fullscreen);
 
+    // The Tools menu's windows: places, what was open, the Tool Window's tabs.
+    section = "Tools";
+    for (auto &item : S9xToolWindowsConfigItems())
+    {
+        if (item.bool_value)
+            outbool(item.name, *item.bool_value, item.comment);
+        else
+            outint(item.name, *item.int_value, item.comment);
+    }
+
     section = "Netplay";
     outbool("ActAsServer", netplay_is_server, "true to host the session, false to join one");
     outbool("UseResetToSync", netplay_sync_reset, "Reset the game when players connect so everyone starts in sync");
@@ -759,6 +770,15 @@ int Snes9xConfig::load_config_file()
     inbool("WriteIconToLauncher", write_icon_to_launcher);
     inbool("AlwaysOnTop", always_on_top);
     inbool("DisableResize", lock_screen_resize);
+
+    section = "Tools";
+    for (auto &item : S9xToolWindowsConfigItems())
+    {
+        if (item.bool_value)
+            inbool(item.name, *item.bool_value);
+        else
+            inint(item.name, *item.int_value);
+    }
 
     section = "Netplay";
     inbool("ActAsServer", netplay_is_server);

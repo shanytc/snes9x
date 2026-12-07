@@ -11,21 +11,28 @@
 
 #include <functional>
 
-/* Emulation > S-PPU: the three PPU inspectors win32 puts at the top of that
- * menu. One window each; asking for one that is already open brings it
- * forward instead of making a second. */
-void S9xShowTileViewer();
-void S9xShowTilemapViewer();
-void S9xShowSpriteViewer();
+/* Tools > SNES Tile/Tilemap/Sprite Viewer. One window each: Create makes it
+ * hidden (or returns the open one) and gtk_tool_windows.cpp shows it, on its
+ * own or as a tab; Window is the open one, or nullptr. */
+Gtk::Window *S9xCreateTileViewer();
+Gtk::Window *S9xCreateTilemapViewer();
+Gtk::Window *S9xCreateSpriteViewer();
+Gtk::Window *S9xTileViewerWindow();
+Gtk::Window *S9xTilemapViewerWindow();
+Gtk::Window *S9xSpriteViewerWindow();
 
 void S9xCloseTileViewer();
 void S9xCloseTilemapViewer();
 void S9xCloseSpriteViewer();
 
-/* Emulation > GB-PPU: the same three for the Game Boy core (gtk_gb_viewer.cpp). */
-void S9xShowGBTileViewer();
-void S9xShowGBTilemapViewer();
-void S9xShowGBSpriteViewer();
+/* Tools > GB Tile/Tilemap/Sprite Viewer: the same three for the Game Boy core
+ * (gtk_gb_viewer.cpp). */
+Gtk::Window *S9xCreateGBTileViewer();
+Gtk::Window *S9xCreateGBTilemapViewer();
+Gtk::Window *S9xCreateGBSpriteViewer();
+Gtk::Window *S9xGBTileViewerWindow();
+Gtk::Window *S9xGBTilemapViewerWindow();
+Gtk::Window *S9xGBSpriteViewerWindow();
 
 void S9xCloseGBTileViewer();
 void S9xCloseGBTilemapViewer();
@@ -88,10 +95,9 @@ class PPUPaletteArea : public Gtk::DrawingArea
     int selected = 0;
 };
 
-/* What the three viewer windows share: a title, a place beside the main
- * window, and a timer that re-reads the PPU while Auto update is on. The GTK
- * port runs the core on this same main loop, so a render here always sees a
- * settled frame. */
+/* What the viewer windows share: a title, and a timer that re-reads the PPU
+ * while Auto update is on and the viewer is on screen. The GTK port runs the
+ * core on this same main loop, so a render here always sees a settled frame. */
 class PPUViewerWindow : public Gtk::Window
 {
   public:

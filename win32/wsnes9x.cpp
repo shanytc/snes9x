@@ -23821,7 +23821,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
     // console the menu entry picks (reloading the cart on it), in menu order,
     // then the MBC7 tilt keys. Column 2 = Emulation -> Game Boy Link, the
     // session controls, then the tilt flip and sensitivity keys; the sensitivity
-    // slider and the tilt source sit on a row of their own under the slots.
+    // slider and the tilt mode list are in Emulator Settings.
     {
         { &CustomKeys.GBModel[0], &CustomKeysExtra.GBModel[0], HOTKEYS_GBMODEL_GB },
         { &CustomKeys.GBModel[1], &CustomKeysExtra.GBModel[1], HOTKEYS_GBMODEL_GBC },

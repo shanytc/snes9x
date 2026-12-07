@@ -49,6 +49,9 @@ struct PacketLog
 };
 static PacketLog g_pkt_log;
 
+#ifdef _MSC_VER
+#pragma code_seg(push, ".text$x_gbdebug")
+#endif
 static void PacketLogPush(const uint8_t *pkt, uint64_t t_cycle)
 {
 	PacketLog::Entry &e = g_pkt_log.entries[g_pkt_log.head % 128];
@@ -56,6 +59,9 @@ static void PacketLogPush(const uint8_t *pkt, uint64_t t_cycle)
 	e.t_cycle = t_cycle;
 	g_pkt_log.head++;
 }
+#ifdef _MSC_VER
+#pragma code_seg(pop)
+#endif
 
 namespace SGB {
 
@@ -678,7 +684,8 @@ void Emulator::ColdReset()
 	impl_->cached_count = 0;
 	impl_->cache_valid  = false;
 	impl_->replays_done = 0;
-	g_pkt_log.head      = 0;   // fresh packet trace per cold reset
+	if (this == &Instance())
+		g_pkt_log.head = 0;   // fresh packet trace per cold reset
 	Reset();
 }
 
@@ -1623,16 +1630,6 @@ bool Emulator::GetLayerEnabled(int layer) const
 	return true;
 }
 
-// Side-effect-free read of the GB I/O register block (0xFF00-0xFF7F) for
-// the debugger's memory peek. Delegates to the CPU's own ReadIO dispatch
-// (every branch of which is a pure register composition), so the debugger
-// always shows exactly what a CPU read would return — including the CGB
-// set (KEY1/VBK/HDMA5/BCPS/OCPS/SVBK) the old mirror here didn't cover.
-static uint8_t PeekIO(Emulator::Impl &impl, uint16_t a)
-{
-	return MemPeekIO(impl.mem, a);
-}
-
 uint8_t Emulator::PeekRAByte(uint32_t addr) const
 {
 	if (!impl_->has_rom) return 0;
@@ -1643,13 +1640,11 @@ uint8_t Emulator::PeekRAByte(uint32_t addr) const
 	if (addr < 0x10000)
 	{
 		const uint16_t a = static_cast<uint16_t>(addr);
-		if (impl_->mem.boot_rom_enabled && a < 0x0100)
-			return impl_->mem.boot_rom[a];
 		if (a < 0x8000)
 			return MbcRead(const_cast<MbcState &>(impl_->cart.mbc),
 			               impl_->cart.rom, impl_->cart.sram, a, impl_->cart.mbc1_multicart);
-		if (a < 0xA000)        // VRAM 0x8000-0x9FFF
-			return impl_->ppu.vram[a - 0x8000];
+		if (a < 0xA000)        // VRAM — not exposed (would need PPU sync)
+			return 0;
 		if (a < 0xC000)        // External cart RAM (current bank)
 			return MbcRead(const_cast<MbcState &>(impl_->cart.mbc),
 			               impl_->cart.rom, impl_->cart.sram, a, impl_->cart.mbc1_multicart);
@@ -1657,12 +1652,12 @@ uint8_t Emulator::PeekRAByte(uint32_t addr) const
 			return impl_->mem.wram[a - 0xC000];
 		if (a < 0xFE00)        // Echo RAM mirrors C000-DDFF
 			return impl_->mem.wram[a - 0xE000];
-		if (a < 0xFEA0)        // OAM 0xFE00-0xFE9F
-			return impl_->ppu.oam[a - 0xFE00];
+		if (a < 0xFEA0)        // OAM — not exposed
+			return 0;
 		if (a < 0xFF00)        // Unusable
 			return 0;
-		if (a < 0xFF80)            // Hardware I/O — read-only mirrors of the
-			return PeekIO(*impl_, a);  // backing registers (side-effect-free)
+		if (a < 0xFF80)        // Hardware I/O — skip (side-effecting)
+			return 0;
 		if (a < 0xFFFF)        // HRAM 0xFF80-0xFFFE
 			return impl_->mem.hram[a - 0xFF80];
 		return impl_->mem.ie;  // 0xFFFF interrupt enable
@@ -2019,6 +2014,43 @@ static void DecodeBorderCapture(const uint8_t *raw_fb, uint8_t *out_4kb)
 	}
 }
 
+// Instructions up to target_t. The debugger's copy (debugger = true) stops on
+// a break and steps the CPU's hooked copy; the plain copy carries neither.
+template <bool debugger>
+static SGB_FORCEINLINE void RunSteps(Emulator::Impl &impl, int64_t target_t)
+{
+	while (impl.ppu.t_cycles < target_t)
+	{
+		if (debugger && g_dbg_break_requested)
+			break;
+
+		const bool was_boot = impl.mem.boot_rom_enabled;
+		if constexpr (debugger)
+			impl.cpu.StepDebug(impl.mem);
+		else
+			impl.cpu.Step(impl.mem);
+
+		if (was_boot && !impl.mem.boot_rom_enabled &&
+		    !impl.boot_handoff_captured)
+		{
+			// Super Game Boy Color: the SGB boot ROM hands off DMG-style
+			// register state, so patch in what a Color hands the cart. The
+			// boot ROM itself must still run — the BIOS validates the cart
+			// from the logo it scrolls.
+			if (impl.sgbc && impl.cgb_mode)
+				impl.SgbcHandoff();
+			impl.boot_handoff_captured = true;
+			impl.boot_handoff_regs     = impl.cpu.State().r;
+		}
+	}
+}
+
+// The debugger's loop, out of RunCycles and the plain core's code.
+static SGB_DEBUG_CODE void RunStepsDebug(Emulator::Impl &impl, int64_t target_t)
+{
+	RunSteps<true>(impl, target_t);
+}
+
 void Emulator::RunCycles(int32_t tcycles)
 {
 	if (!impl_->has_rom) return;
@@ -2076,27 +2108,11 @@ void Emulator::RunCycles(int32_t tcycles)
 	int64_t target_t = impl_->run_target + tcycles;
 	impl_->run_target = target_t;
 
-	while (impl_->ppu.t_cycles < target_t)
-	{
-		if (g_dbg_break_requested)
-			break;
-
-		const bool was_boot = impl_->mem.boot_rom_enabled;
-		impl_->cpu.Step(impl_->mem);
-
-		if (was_boot && !impl_->mem.boot_rom_enabled &&
-		    !impl_->boot_handoff_captured)
-		{
-			// Super Game Boy Color: the SGB boot ROM hands off DMG-style
-			// register state, so patch in what a Color hands the cart. The
-			// boot ROM itself must still run — the BIOS validates the cart
-			// from the logo it scrolls.
-			if (impl_->sgbc && impl_->cgb_mode)
-				impl_->SgbcHandoff();
-			impl_->boot_handoff_captured = true;
-			impl_->boot_handoff_regs     = impl_->cpu.State().r;
-		}
-	}
+	// Only a core with a debugger attached (the session's) runs the checked loop.
+	if (impl_->cpu.Debugging())
+		RunStepsDebug(*impl_, target_t);
+	else
+		RunSteps<false>(*impl_, target_t);
 
 	if (impl_->sgbc && impl_->ppu.cgb)
 	{
@@ -3369,7 +3385,7 @@ void Emulator::OnJoyserWrite(uint8_t value)
 	impl_->joypad.sgb_index = impl_->icd2.input_index;
 
 	// A game packet completed this write: log it for the Packet trace window.
-	if (impl_->icd2.packets_received > pre_received)
+	if (impl_->icd2.packets_received > pre_received && this == &Instance())
 		PacketLogPush(impl_->icd2.assembly_buf,
 		              static_cast<uint64_t>(impl_->ppu.t_cycles));
 }
@@ -4551,13 +4567,18 @@ void S9xSGBGetStatus(char *buf, size_t cap)
 	SGB::Instance().GetStatus(buf, cap);
 }
 
+// The debugger API: cold, so out of the plain core's code (gb_cpu.h).
+#ifdef _MSC_VER
+#pragma code_seg(push, ".text$x_gbdebug")
+#endif
 namespace {
 S9xSGBDebuggerHook g_user_dbg_hook = nullptr;
 
-void DebuggerTraceShim(uint16_t pc, uint8_t opcode, const SGB::CpuState &)
+// The session core's stop check: the debugger decides, the break flag says.
+bool DebuggerStopShim(uint16_t pc, uint8_t opcode)
 {
-	if (g_user_dbg_hook)
-		g_user_dbg_hook(pc, opcode);
+	g_user_dbg_hook(pc, opcode);
+	return g_dbg_break_requested;
 }
 }
 
@@ -4569,7 +4590,20 @@ bool S9xSGBDebuggerBreakRequested()
 void S9xSGBSetDebuggerHook(S9xSGBDebuggerHook hook)
 {
 	g_user_dbg_hook = hook;
-	SGB::Cpu::SetTraceHook(hook ? DebuggerTraceShim : nullptr);
+	// The session's core only: Acid Tests workers run cores of their own.
+	SGB::Instance().DebugImpl()->cpu.SetDebugHook(hook ? DebuggerStopShim : nullptr);
+}
+
+void S9xSGBSetDebuggerMemHook(S9xSGBDebuggerMemHook hook)
+{
+	SGB::Instance().DebugImpl()->cpu.SetDebugMemHook(hook);
+}
+
+uint8_t S9xSGBPeekCpuByte(uint32_t addr)
+{
+	SGB::Emulator::Impl *impl = SGB::Instance().DebugImpl();
+	if (!impl || !impl->has_rom) return 0;
+	return SGB::MemPeek(impl->mem, static_cast<uint16_t>(addr & 0xFFFF));
 }
 
 void S9xSGBRequestDebuggerBreak(void)
@@ -4622,41 +4656,41 @@ bool S9xSGBGetApuState(SgbApuInfo *out)
 	out->master_enabled = a.master_enabled ? 1 : 0;
 	out->nr50           = a.nr50;
 	out->nr51           = a.nr51;
-	out->frame_seq_step = a.frame_seq_step;
+	out->frame_seq_step = static_cast<uint8_t>(a.div_divider & 7);   // DIV-APU phase
 
-	// CH1 / CH2 — square.
+	// CH1 / CH2 — square. DAC on = NRx2 bits 3-7 (as the mixer tests it).
 	const SGB::ApuSquare *sq[2] = { &a.ch1, &a.ch2 };
 	for (int i = 0; i < 2; ++i)
 	{
-		out->ch[i].enabled        = sq[i]->enabled ? 1 : 0;
-		out->ch[i].dac_enabled    = sq[i]->dac_enabled ? 1 : 0;
+		out->ch[i].enabled        = a.is_active[i] ? 1 : 0;
+		out->ch[i].dac_enabled    = (sq[i]->nrx2 & 0xF8) ? 1 : 0;
 		out->ch[i].length_enabled = sq[i]->length_enabled ? 1 : 0;
-		out->ch[i].length         = sq[i]->length;
-		out->ch[i].freq           = sq[i]->freq;
-		out->ch[i].volume         = sq[i]->env_volume;
+		out->ch[i].length         = sq[i]->pulse_length;
+		out->ch[i].freq           = sq[i]->sample_length;
+		out->ch[i].volume         = sq[i]->current_volume;
 		out->ch[i].trigger_count  = a.dbg_trigger_count[i];
 	}
 
 	// CH3 — wave. volume reported as the NR32 volume code (0..3).
 	const uint8_t ch3_vol_code = static_cast<uint8_t>((a.ch3.nr32 >> 5) & 0x03);
-	out->ch[2].enabled        = a.ch3.enabled ? 1 : 0;
-	out->ch[2].dac_enabled    = a.ch3.dac_enabled ? 1 : 0;
+	out->ch[2].enabled        = a.is_active[2] ? 1 : 0;
+	out->ch[2].dac_enabled    = a.ch3.enable ? 1 : 0;
 	out->ch[2].length_enabled = a.ch3.length_enabled ? 1 : 0;
-	out->ch[2].length         = a.ch3.length;
-	out->ch[2].freq           = a.ch3.freq;
+	out->ch[2].length         = a.ch3.pulse_length;
+	out->ch[2].freq           = a.ch3.sample_length;
 	out->ch[2].volume         = ch3_vol_code;
 	out->ch[2].trigger_count  = a.dbg_trigger_count[2];
 
 	// CH4 — noise (no 11-bit frequency).
-	out->ch[3].enabled        = a.ch4.enabled ? 1 : 0;
-	out->ch[3].dac_enabled    = a.ch4.dac_enabled ? 1 : 0;
+	out->ch[3].enabled        = a.is_active[3] ? 1 : 0;
+	out->ch[3].dac_enabled    = (a.ch4.nr42 & 0xF8) ? 1 : 0;
 	out->ch[3].length_enabled = a.ch4.length_enabled ? 1 : 0;
-	out->ch[3].length         = a.ch4.length;
+	out->ch[3].length         = a.ch4.pulse_length;
 	out->ch[3].freq           = 0;
-	out->ch[3].volume         = a.ch4.env_volume;
+	out->ch[3].volume         = a.ch4.current_volume;
 	out->ch[3].trigger_count  = a.dbg_trigger_count[3];
 
-	out->wave_pos        = a.ch3.pos;
+	out->wave_pos        = a.ch3.current_sample_index;
 	out->ch3_volume_code = ch3_vol_code;
 	std::memcpy(out->wave_ram, a.ch3.ram, 16);
 
@@ -4722,7 +4756,8 @@ uint8_t S9xSGBPeekBootROMByte(uint32_t off)
 
 uint32_t S9xSGBGetBootROMSize(void)
 {
-	return 256u;
+	const SGB::Emulator::Impl *impl = SGB::Instance().DebugImpl();
+	return impl ? impl->mem.boot_rom_size : 0u;   // a CGB boot ROM is 0x900
 }
 
 uint64_t S9xSGBGetGbTCycles(void)
@@ -4769,6 +4804,9 @@ void S9xSGBGetCpuRegs(uint16_t *pc, uint16_t *sp, uint16_t *af,
 	if (if_) *if_ = impl->mem.if_;
 	if (t_cycles) *t_cycles = (uint64_t)s.t_cycles;
 }
+#ifdef _MSC_VER
+#pragma code_seg(pop)
+#endif
 
 bool S9xSGBLoadStateFromFile(const char *filename)
 {

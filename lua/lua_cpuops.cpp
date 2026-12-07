@@ -6,7 +6,8 @@
 
 // The 65816's opcode handlers built a second time with the Lua memory hooks in
 // their bus accesses, as sa1cpu.cpp builds them for the SA-1. The CPU switches
-// to these tables only while a script has a memory hook.
+// to these tables only while a script has a memory hook, or while the win32
+// debugger watches the bus (breakpoints, heatmap).
 
 #include <array>
 #include <utility>
@@ -15,6 +16,9 @@
 #include "memmap.h"
 #include "getset.h"
 #include "lua/lua_hooks.h"
+#ifdef __WIN32__
+#include "win32/debugger_hook.h"
+#endif
 
 namespace
 {
@@ -25,8 +29,30 @@ void FixCyclesNormal (void)
 	S9xFixCycles();
 }
 
+// The win32 debugger's breakpoints and heatmap: each byte an access moves.
+inline void DebuggerBus (uint32 address, uint8 value, bool write)
+{
+#ifdef __WIN32__
+	if (S9xLuaHookMask & S9X_LUA_HOOK_DEBUGGER)
+		S9xDebuggerOnSnesMemAccess(address & 0xffffff, value, write);
+#else
+	(void) address; (void) value; (void) write;
+#endif
+}
+
+// A word's second byte, wrapped the way S9xGetWord and S9xSetWord wrap it.
+inline uint32 SecondByte (uint32 address, enum s9xwrap_t w)
+{
+	if (w == WRAP_PAGE)
+		return (address & 0xffff00) | ((address + 1) & 0xff);
+	if (w == WRAP_BANK)
+		return (address & 0xff0000) | ((address + 1) & 0xffff);
+	return address + 1;
+}
+
 inline uint8 HookedGetByte (uint32 address)
 {
+	DebuggerBus(address, 0, false);
 	uint8	value = S9xGetByte(address);
 	if (S9xLuaHookMask & S9X_LUA_HOOK_READ)
 		value = S9xLuaHookRead(address, value);
@@ -35,6 +61,8 @@ inline uint8 HookedGetByte (uint32 address)
 
 inline uint16 HookedGetWord (uint32 address, enum s9xwrap_t w = WRAP_NONE)
 {
+	DebuggerBus(address, 0, false);
+	DebuggerBus(SecondByte(address, w), 0, false);
 	uint16	value = S9xGetWord(address, w);
 	if (S9xLuaHookMask & S9X_LUA_HOOK_READ)
 		value = S9xLuaHookReadWord(address, w, value);
@@ -45,6 +73,7 @@ inline void HookedSetByte (uint8 value, uint32 address)
 {
 	if (S9xLuaHookMask & S9X_LUA_HOOK_WRITE)
 		value = S9xLuaHookWrite(address, value);
+	DebuggerBus(address, value, true);
 	S9xSetByte(value, address);
 }
 
@@ -52,6 +81,8 @@ inline void HookedSetWord (uint16 value, uint32 address, enum s9xwrap_t w = WRAP
 {
 	if (S9xLuaHookMask & S9X_LUA_HOOK_WRITE)
 		value = S9xLuaHookWriteWord(address, w, value);
+	DebuggerBus(address, (uint8) value, true);
+	DebuggerBus(SecondByte(address, w), (uint8) (value >> 8), true);
 	S9xSetWord(value, address, w, o);
 }
 

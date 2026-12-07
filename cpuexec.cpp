@@ -45,6 +45,10 @@ void S9xMainLoop (void)
 	if (S9xLuaActive)
 		S9xLuaFrameStart();
 #endif
+#ifdef __WIN32__
+	if (g_debugger_active)
+		S9xDebuggerFrameStart();	// re-arms what a load or reset cleared
+#endif
 
 	// Super Game Boy mode — run the GB core for one frame and return.
 	// The 65816 loop below is bypassed entirely; snes9x's frontends
@@ -323,10 +327,26 @@ void S9xMainLoop (void)
 		}
 	#endif
 
+#ifdef __WIN32__
+		// The frame's end and the debugger's stop check share one test; its bit
+		// is set only while a debugger is attached.
+		if (CPU.Flags & (SCAN_KEYS_FLAG | DEBUGGER_STOP_FLAG))
+		{
+			if (CPU.Flags & SCAN_KEYS_FLAG)
+				break;
+			if (!CPU.WaitingForInterrupt)
+			{
+				S9xDebuggerOnSnesPreInstruction();	// before this instruction's hooks and fetch
+				if (CPU.Flags & SCAN_KEYS_FLAG)
+					break;
+			}
+		}
+#else
 		if (CPU.Flags & SCAN_KEYS_FLAG)
 		{
 			break;
 		}
+#endif
 		if (CPU.WaitingForInterrupt)
 		{
 			S9xCPUBusCycleStart(ONE_CYCLE);
@@ -422,15 +442,6 @@ void S9xMainLoop (void)
 				#endif
 				}
 			}
-
-#ifdef __WIN32__
-			if (g_debugger_attached)
-			{
-				S9xDebuggerOnSnesPreInstruction();
-				if (CPU.Flags & SCAN_KEYS_FLAG)
-					break;
-			}
-#endif
 
 			Registers.PCw++;
 			(*Opcodes[Op].S9xOpcode)();

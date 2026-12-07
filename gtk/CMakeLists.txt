@@ -407,6 +407,7 @@ list(APPEND SOURCES
     ../sgb/gb_cpu.cpp
     ../sgb/gb_ops.cpp
     ../sgb/gb_ops_cb.cpp
+    ../sgb/gb_ops_debug.cpp
     ../sgb/gb_memory.cpp
     ../sgb/gb_mbc.cpp
     ../sgb/gb_ppu.cpp

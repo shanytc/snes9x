@@ -16,7 +16,8 @@ enum
 {
 	S9X_LUA_HOOK_READ  = 1,
 	S9X_LUA_HOOK_WRITE = 2,
-	S9X_LUA_HOOK_EXEC  = 4
+	S9X_LUA_HOOK_EXEC  = 4,
+	S9X_LUA_HOOK_DEBUGGER = 8	// not a script's: the win32 debugger's bus hooks (CDebugger.cpp)
 };
 
 extern uint8	S9xLuaActive;	// a script is loaded: frame hooks run
@@ -34,7 +35,8 @@ void S9xLuaFrameEnd (void);
 bool S9xLuaDeferPresent (bool partial = false);
 
 // While S9xLuaHookMask is set the 65816 runs a hooked copy of its opcode
-// handlers (lua_cpuops.cpp), so the normal ones carry no Lua code at all.
+// handlers (lua_cpuops.cpp), so the normal ones carry no Lua code at all. The
+// win32 debugger's bus hooks ride the same copy.
 struct SOpcodes;
 void S9xLuaSelectOpcodes (void);			// after S9xLuaHookMask or the CPU state changes
 struct SOpcodes *S9xLuaSlowOpcodes (void);	// the hooked S9xOpcodesSlow

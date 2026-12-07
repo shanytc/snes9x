@@ -208,6 +208,10 @@ void MemHdmaLcdOff(Memory &m);
 // CPU's read path uses — every branch of it is a pure register composition.
 uint8_t MemPeekIO(Memory &m, uint16_t addr);
 
+// Debugger CPU view: the byte a CPU read at addr maps to now, with no bus
+// conflict, OAM bug, PPU blocking or mapper read trigger.
+uint8_t MemPeek(Memory &m, uint16_t addr);
+
 void SetSerialCallback(Memory &m, SerialByteCallback cb, void *user = nullptr);
 
 } // namespace SGB

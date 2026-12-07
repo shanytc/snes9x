@@ -93,7 +93,7 @@ static const MemRegion kSnesRegions[] =
 };
 
 static uint32_t GbCpuBusSize() { return 0x10000u; }
-static uint8_t  GbCpuBusRead(uint32_t a) { return S9xSGBPeekRAByte(a & 0xFFFFu); }
+static uint8_t  GbCpuBusRead(uint32_t a) { return S9xSGBPeekCpuByte(a & 0xFFFFu); }
 static uint32_t GbCpuBusAddr(uint32_t off) { return off & 0xFFFFu; }
 
 static uint32_t GbRomSize() { return S9xSGBGetROMSize(); }
@@ -102,7 +102,7 @@ static uint8_t  GbRomRead(uint32_t off) { return S9xSGBPeekROMByte(off); }
 static uint32_t GbWramSize() { return 0x2000u; }
 static uint8_t  GbWramRead(uint32_t off)
 {
-	if (off < 0x2000u) return S9xSGBPeekRAByte(0xC000u + off);
+	if (off < 0x2000u) return S9xSGBPeekCpuByte(0xC000u + off);
 	return 0;
 }
 static uint32_t GbWramAddr(uint32_t off)
@@ -114,7 +114,7 @@ static uint32_t GbWramAddr(uint32_t off)
 static uint32_t GbVramSize() { return 0x2000u; }
 static uint8_t  GbVramRead(uint32_t off)
 {
-	if (off < 0x2000u) return S9xSGBPeekRAByte(0x8000u + off);
+	if (off < 0x2000u) return S9xSGBPeekCpuByte(0x8000u + off);
 	return 0;
 }
 static uint32_t GbVramAddr(uint32_t off)
@@ -126,7 +126,7 @@ static uint32_t GbVramAddr(uint32_t off)
 static uint32_t GbOamSize() { return 0xA0u; }
 static uint8_t  GbOamRead(uint32_t off)
 {
-	if (off < 0xA0u) return S9xSGBPeekRAByte(0xFE00u + off);
+	if (off < 0xA0u) return S9xSGBPeekCpuByte(0xFE00u + off);
 	return 0;
 }
 static uint32_t GbOamAddr(uint32_t off)
@@ -138,7 +138,7 @@ static uint32_t GbOamAddr(uint32_t off)
 static uint32_t GbHramSize() { return 0x7Fu; }
 static uint8_t  GbHramRead(uint32_t off)
 {
-	if (off < 0x7Fu) return S9xSGBPeekRAByte(0xFF80u + off);
+	if (off < 0x7Fu) return S9xSGBPeekCpuByte(0xFF80u + off);
 	return 0;
 }
 static uint32_t GbHramAddr(uint32_t off)
@@ -153,7 +153,7 @@ static uint8_t  GbBootRomRead(uint32_t off) { return S9xSGBPeekBootROMByte(off);
 static uint32_t GbIoSize() { return 0x80u; }
 static uint8_t  GbIoRead(uint32_t off)
 {
-	if (off < 0x80u) return S9xSGBPeekRAByte(0xFF00u + off);
+	if (off < 0x80u) return S9xSGBPeekCpuByte(0xFF00u + off);
 	return 0;
 }
 static uint32_t GbIoAddr(uint32_t off)
@@ -165,7 +165,7 @@ static uint32_t GbIoAddr(uint32_t off)
 static uint32_t GbSramSize() { return 0x2000u; }
 static uint8_t  GbSramRead(uint32_t off)
 {
-	if (off < 0x2000u) return S9xSGBPeekRAByte(0xA000u + off);
+	if (off < 0x2000u) return S9xSGBPeekCpuByte(0xA000u + off);
 	return 0;
 }
 static uint32_t GbSramAddr(uint32_t off)

@@ -123,6 +123,7 @@
 #define SCAN_KEYS_FLAG		(1 <<  4)	// CPU
 #define HALTED_FLAG			(1 << 12)	// APU
 #define FRAME_ADVANCE_FLAG	(1 <<  9)
+#define DEBUGGER_STOP_FLAG	(1 << 14)	// win32 debugger: stop check before each instruction
 
 #define ROM_NAME_LEN	23
 #define AUTO_FRAMERATE	200

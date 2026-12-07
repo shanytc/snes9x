@@ -15,10 +15,6 @@
 #include "gb_mbc.h"
 #include "sgb.h"
 
-#ifdef __WIN32__
-#include "../win32/debugger_hook.h"
-#endif
-
 #include <cstring>
 
 namespace SGB {
@@ -628,9 +624,6 @@ void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 
 uint8_t MemRead(Memory &m, uint16_t addr)
 {
-#ifdef __WIN32__
-	if (g_debugger_check_rw | g_debugger_heatmap_active) S9xDebuggerOnGbMemAccess(addr, 0, false);
-#endif
 	// OAM DMA bus conflict: a CPU read on the transfer's bus sees the OAM
 	// byte being written (OAM itself reads $FF, handled below).
 	if (DmaConflict(m, addr))
@@ -718,9 +711,6 @@ uint8_t MemRead(Memory &m, uint16_t addr)
 
 void MemWrite(Memory &m, uint16_t addr, uint8_t value)
 {
-#ifdef __WIN32__
-	if (g_debugger_check_rw | g_debugger_heatmap_active) S9xDebuggerOnGbMemAccess(addr, value, true);
-#endif
 	// OAM DMA bus conflict: a CPU write on the transfer's bus lands in the
 	// OAM byte being written instead of at its address.
 	if (DmaConflict(m, addr))
@@ -899,10 +889,46 @@ static uint8_t ReadIO(Memory &m, uint16_t addr)
 	return 0xFF;
 }
 
+// The debugger's peeks: out of the plain core's code (gb_cpu.h).
+#ifdef _MSC_VER
+#pragma code_seg(push, ".text$x_gbdebug")
+#endif
 uint8_t MemPeekIO(Memory &m, uint16_t addr)
 {
 	return ReadIO(m, addr);
 }
+
+uint8_t MemPeek(Memory &m, uint16_t addr)
+{
+	if (m.boot_rom_enabled &&
+	    (addr < 0x0100 || (addr >= 0x0200 && addr < m.boot_rom_size)))
+		return m.boot_rom[addr];
+	if (m.boot_rom_enabled && m.cart)
+	{
+		uint8_t logo;
+		if (SachenBootLogoByte(*m.cart, addr, logo)) return logo;
+		if (m.boot_rom_size > 0x100 && RocketBootLogoByte(*m.cart, addr, logo)) return logo;
+	}
+	if (addr < 0x8000 || (addr >= 0xA000 && addr < 0xC000))
+	{
+		if (!m.cart) return 0xFF;
+		MbcUnl unl = m.cart->unl;   // a copy: Vast Fame reads advance the real one
+		return MbcRead(m.cart->mbc, m.cart->rom, m.cart->sram, addr, m.cart->mbc1_multicart, &unl);
+	}
+	if (addr < 0xA000) return m.ppu ? m.ppu->vram[(addr - 0x8000) + VramBankBase(m)] : 0xFF;
+	if (addr < 0xD000) return m.wram[addr - 0xC000];
+	if (addr < 0xE000) return m.wram[WramBankBase(m) + (addr - 0xD000)];
+	if (addr < 0xF000) return m.wram[addr - 0xE000];
+	if (addr < 0xFE00) return m.wram[WramBankBase(m) + (addr - 0xF000)];
+	if (addr < 0xFEA0) return m.ppu ? m.ppu->oam[addr - 0xFE00] : 0xFF;
+	if (addr < 0xFF00) return m.cgb_hw ? m.oam_ext[((addr - 0xFE00) & 0xE7) - 0xA0] : 0x00;
+	if (addr < 0xFF80) return ReadIO(m, addr);
+	if (addr < 0xFFFF) return m.hram[addr - 0xFF80];
+	return m.ie;
+}
+#ifdef _MSC_VER
+#pragma code_seg(pop)
+#endif
 
 static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 {

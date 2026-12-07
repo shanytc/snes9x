@@ -11,11 +11,38 @@
 #include "../65c816.h"
 #include "../ppu.h"
 #include "../sgb/sgb.h"
+#ifdef LUA_SUPPORT
+#include "../lua/lua_hooks.h"
+#endif
 
 CDebugger gDebugger;
 
 bool g_debugger_attached = false;
 bool g_debugger_check_rw = false;
+bool g_debugger_mem_hooks = false;
+bool g_debugger_active = false;
+
+void S9xDebuggerSyncMemHooks(void)
+{
+	g_debugger_mem_hooks = g_debugger_check_rw || g_debugger_heatmap_active;
+	g_debugger_active    = g_debugger_attached || g_debugger_mem_hooks;
+	S9xSGBSetDebuggerMemHook(g_debugger_mem_hooks ? &S9xDebuggerOnGbMemAccess : nullptr);
+	S9xDebuggerFrameStart();
+}
+
+void S9xDebuggerFrameStart(void)
+{
+	if (g_debugger_attached) CPU.Flags |= DEBUGGER_STOP_FLAG;
+	else                     CPU.Flags &= ~DEBUGGER_STOP_FLAG;
+#ifdef LUA_SUPPORT
+	// The 65816's bus hooks ride Lua's hooked opcode copy (lua_cpuops.cpp).
+	const uint8 had = S9xLuaHookMask;
+	if (g_debugger_mem_hooks) S9xLuaHookMask |= S9X_LUA_HOOK_DEBUGGER;
+	else                      S9xLuaHookMask &= ~S9X_LUA_HOOK_DEBUGGER;
+	if (S9xLuaHookMask != had || g_debugger_mem_hooks)
+		S9xLuaSelectOpcodes();
+#endif
+}
 
 static bool BpsHaveAnyRW(const std::vector<DbgBreakpoint> &bps)
 {
@@ -31,6 +58,7 @@ void CDebugger::RecomputeAttached()
 {
 	g_debugger_attached = snes_attached_ || gb_attached_;
 	g_debugger_check_rw = g_debugger_attached && BpsHaveAnyRW(bps_);
+	S9xDebuggerSyncMemHooks();
 }
 
 void CDebugger::AttachSnes(HWND dlg)
@@ -198,27 +226,27 @@ void CDebugger::UnwindGbCallStack()
 	for (int slots = 0; slots < 256 && a + 1 <= 0xFFFE && found.size() < 32;
 	     ++slots, a += 2)
 	{
-		const uint16_t v = (uint16_t)(S9xSGBPeekRAByte(a) |
-		                              (S9xSGBPeekRAByte(a + 1) << 8));
+		const uint16_t v = (uint16_t)(S9xSGBPeekCpuByte(a) |
+		                              (S9xSGBPeekCpuByte(a + 1) << 8));
 
 		uint16_t caller = 0, target = 0;
 		bool is_frame = false;
 
 		if (v >= 3)
 		{
-			const uint8_t op = S9xSGBPeekRAByte((uint16_t)(v - 3));
+			const uint8_t op = S9xSGBPeekCpuByte((uint16_t)(v - 3));
 			if (op == 0xCD || op == 0xC4 || op == 0xCC ||
 			    op == 0xD4 || op == 0xDC)            // CALL nn / CALL cc,nn
 			{
 				caller   = (uint16_t)(v - 3);
-				target   = (uint16_t)(S9xSGBPeekRAByte((uint16_t)(v - 2)) |
-				                      (S9xSGBPeekRAByte((uint16_t)(v - 1)) << 8));
+				target   = (uint16_t)(S9xSGBPeekCpuByte((uint16_t)(v - 2)) |
+				                      (S9xSGBPeekCpuByte((uint16_t)(v - 1)) << 8));
 				is_frame = true;
 			}
 		}
 		if (!is_frame && v >= 1)
 		{
-			const uint8_t op = S9xSGBPeekRAByte((uint16_t)(v - 1));
+			const uint8_t op = S9xSGBPeekCpuByte((uint16_t)(v - 1));
 			if ((op & 0xC7) == 0xC7)                 // RST n
 			{
 				caller   = (uint16_t)(v - 1);
@@ -638,6 +666,7 @@ void CDebugger::RunToRamDisable(DbgSystem sys)
 	// Force the memory-access hook on so OnGbMemAccess fires on every write,
 	// even with no R/W breakpoint set.
 	g_debugger_check_rw    = true;
+	S9xDebuggerSyncMemHooks();
 	S9xSGBClearDebuggerBreak();
 	Settings.Paused        = false;
 }
@@ -833,6 +862,7 @@ void CDebugger::OnBpsChanged()
 {
 	bps_version_++;
 	g_debugger_check_rw = g_debugger_attached && BpsHaveAnyRW(bps_);
+	S9xDebuggerSyncMemHooks();
 }
 
 bool CDebugger::HasRWBreakpoint(DbgSystem sys, uint8_t bank, uint16_t addr, bool is_write) const
@@ -905,8 +935,14 @@ void CDebugger::RefreshGb()
 		PostMessage(gb_dlg_, WM_USER_DEBUGGER_REFRESH, 0, 0);
 }
 
-void S9xDebuggerOnSnesPreInstruction(void)
+// Off the main loop's hot path: called only while DEBUGGER_STOP_FLAG is set.
+__declspec(noinline) void S9xDebuggerOnSnesPreInstruction(void)
 {
+	if (!g_debugger_attached)
+	{
+		CPU.Flags &= ~DEBUGGER_STOP_FLAG;   // a stale bit, e.g. from a savestate
+		return;
+	}
 	gDebugger.OnSnesPreInstruction();
 }
 

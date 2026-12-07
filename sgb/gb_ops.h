@@ -36,6 +36,11 @@ inline void TickM(CpuState &s, Memory &mem)
 	MemTick(mem, 4);
 }
 
+#ifdef SGB_OPS_HOOKED_BUS
+// gb_ops_debug.cpp's opcode copy: the debugger's hook, then the plain access.
+uint8_t BusRead(CpuState &s, Memory &mem, uint16_t addr);
+void    BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v);
+#else
 inline uint8_t BusRead(CpuState &s, Memory &mem, uint16_t addr)
 {
 	// (each of these has a DMG twin, NAME_D, for the DMG's dot-exact grid)
@@ -356,6 +361,7 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 		MemWrite(mem, addr, v);
 	}
 }
+#endif
 
 // Fetch helpers — post-increment PC.
 inline uint8_t Fetch8(CpuState &s, Memory &mem)

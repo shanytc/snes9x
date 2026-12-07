@@ -1,4 +1,5 @@
 #include "CMemHeatmap.h"
+#include "debugger_hook.h"
 #include <algorithm>
 #include <vector>
 
@@ -63,6 +64,7 @@ void Acquire()
 	{
 		EnsureCapacity();
 		g_debugger_heatmap_active = true;
+		S9xDebuggerSyncMemHooks();
 	}
 	g_acquire_count++;
 }
@@ -74,6 +76,7 @@ void Release()
 	if (g_acquire_count == 0)
 	{
 		g_debugger_heatmap_active = false;
+		S9xDebuggerSyncMemHooks();
 		ClearCounters_();
 	}
 }

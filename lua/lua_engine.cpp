@@ -791,6 +791,7 @@ void LuaRebuildHooks (void)
 			mask |= 1 << slot;
 		}
 	}
+	mask |= S9xLuaHookMask & S9X_LUA_HOOK_DEBUGGER;	// the debugger's, not the scripts'
 	if (S9xLuaHookMask != mask)
 	{
 		S9xLuaHookMask = mask;

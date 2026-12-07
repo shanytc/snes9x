@@ -14,7 +14,7 @@
 // Build (from repo root):
 //   g++ -O2 -std=c++17 -Isgb docs/debugger/gb-headless-harness/gb_regress.cpp \
 //     sgb/gb_apu.cpp sgb/gb_cart.cpp sgb/gb_cpu.cpp sgb/gb_joypad.cpp \
-//     sgb/gb_mbc.cpp sgb/gb_memory.cpp sgb/gb_ops.cpp sgb/gb_ops_cb.cpp \
+//     sgb/gb_mbc.cpp sgb/gb_memory.cpp sgb/gb_ops.cpp sgb/gb_ops_cb.cpp sgb/gb_ops_debug.cpp \
 //     sgb/gb_ppu.cpp sgb/gb_timer.cpp -o /tmp/gb_regress
 //
 // Usage:  gb_regress <rom.gb|.gbc> [frames=1500]

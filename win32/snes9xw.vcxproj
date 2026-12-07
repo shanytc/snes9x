@@ -584,6 +584,7 @@
     <ClCompile Include="..\sgb\gb_cpu.cpp" />
     <ClCompile Include="..\sgb\gb_ops.cpp" />
     <ClCompile Include="..\sgb\gb_ops_cb.cpp" />
+    <ClCompile Include="..\sgb\gb_ops_debug.cpp" />
     <ClCompile Include="..\sgb\gb_memory.cpp" />
     <ClCompile Include="..\sgb\gb_mbc.cpp" />
     <ClCompile Include="..\sgb\gb_ppu.cpp" />

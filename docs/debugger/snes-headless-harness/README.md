@@ -25,7 +25,7 @@ printf '%s\n' \
   cpu.cpp cpuexec.cpp cpuops.cpp crosshairs.cpp dma.cpp dsp.cpp dsp1.cpp dsp2.cpp dsp3.cpp dsp4.cpp \
   fxinst.cpp fxemu.cpp gfx.cpp globals.cpp memmap.cpp obc1.cpp msu1.cpp ppu.cpp stream.cpp \
   sa1.cpp sa1cpu.cpp screenshot.cpp sdd1.cpp sdd1emu.cpp seta.cpp seta010.cpp seta011.cpp seta018.cpp \
-  sgb/sgb.cpp sgb/sgb_packet.cpp sgb/sgb_state.cpp sgb/gb_cpu.cpp sgb/gb_ops.cpp sgb/gb_ops_cb.cpp \
+  sgb/sgb.cpp sgb/sgb_packet.cpp sgb/sgb_state.cpp sgb/gb_cpu.cpp sgb/gb_ops.cpp sgb/gb_ops_cb.cpp sgb/gb_ops_debug.cpp \
   sgb/gb_memory.cpp sgb/gb_mbc.cpp sgb/gb_ppu.cpp sgb/gb_apu.cpp sgb/gb_timer.cpp sgb/gb_joypad.cpp sgb/gb_cart.cpp \
   snapshot.cpp snes9x.cpp spc7110.cpp srtc.cpp tile.cpp tileimpl-n1x1.cpp tileimpl-n2x1.cpp tileimpl-h2x1.cpp \
   sha256.cpp bml.cpp movie.cpp fscompat.cpp libretro/libretro.cpp \

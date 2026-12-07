@@ -5,7 +5,7 @@ namespace GbBackend {
 
 uint8_t ReadByte(uint32_t display_addr)
 {
-	return S9xSGBPeekRAByte(display_addr & 0xFFFFu);
+	return S9xSGBPeekCpuByte(display_addr & 0xFFFFu);
 }
 
 void GetStatus(GbStatus *out)

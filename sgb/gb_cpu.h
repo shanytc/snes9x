@@ -61,6 +61,27 @@ struct CpuState
 // Fired in user code (hot path), so keep hooks cheap.
 using TraceHook = void (*)(uint16_t pc, uint8_t opcode, const CpuState &state);
 
+// Debugger stop check, set on the session's core only: runs at each
+// instruction boundary before the fetch; true leaves the CPU there.
+using DebugHook = bool (*)(uint16_t pc, uint8_t opcode);
+
+// Debugger bus hook: each read and write of the hooked opcode copy.
+using DebugMemHook = void (*)(uint16_t addr, uint8_t value, bool is_write);
+extern DebugMemHook g_debug_mem_hook;   // the session core's (gb_ops_debug.cpp)
+
+// Debugger-only code goes in a section of its own (MSVC) or cold text (GCC), so
+// adding it never moves the plain core's hot code.
+#if defined(_MSC_VER)
+#define SGB_FORCEINLINE __forceinline
+#define SGB_DEBUG_CODE  __declspec(noinline) __declspec(code_seg(".text$x_gbdebug"))
+#elif defined(__GNUC__)
+#define SGB_FORCEINLINE inline __attribute__((always_inline))
+#define SGB_DEBUG_CODE  __attribute__((noinline, cold))
+#else
+#define SGB_FORCEINLINE inline
+#define SGB_DEBUG_CODE
+#endif
+
 // Upper bound on T-cycles a single Cpu::Step() can consume. The longest
 // observed paths are CALL cc,nn taken (24 T-cycles) and IRQ dispatch
 // (20 T-cycles). Used by the per-dot CPU/PPU interleaving gate in
@@ -73,15 +94,27 @@ public:
 	void Reset();
 	void Step(Memory &mem);           // execute one instruction, may be multi-cycle
 	int  ServiceInterrupts(Memory &mem); // returns T-cycles consumed (0 or 20)
+	// A debugger-attached core's Step: a break check, then the hooked opcode
+	// copy (gb_ops_debug.cpp). Step itself has neither.
+	SGB_DEBUG_CODE void StepDebug(Memory &mem);
 
 	CpuState &State() { return state_; }
 	const CpuState &State() const { return state_; }
 
 	// P1a installs a process-global trace hook. nullptr disables.
 	static void SetTraceHook(TraceHook hook);
+	void SetDebugHook(DebugHook hook) { dbg_hook_ = hook; }
+	void SetDebugMemHook(DebugMemHook hook) { dbg_mem_hook_ = hook; g_debug_mem_hook = hook; }
+	bool Debugging() const { return dbg_hook_ || dbg_mem_hook_; }   // runs Step<true>
 
 private:
-	CpuState state_{};
+	template <bool debugger> void StepBody(Memory &mem);
+	template <bool debugger> int  ServiceInterruptsBody(Memory &mem);
+	SGB_DEBUG_CODE int ServiceInterruptsDebug(Memory &mem);
+
+	CpuState     state_{};
+	DebugHook    dbg_hook_     = nullptr;
+	DebugMemHook dbg_mem_hook_ = nullptr;
 };
 
 } // namespace SGB

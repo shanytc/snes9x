@@ -752,6 +752,12 @@ uint8_t  S9xSGBGetCurrentLY(void);
 
 typedef void (*S9xSGBDebuggerHook)(uint16_t pc, uint8_t opcode);
 void    S9xSGBSetDebuggerHook(S9xSGBDebuggerHook hook);
+// Each CPU read and write of the session's core while set; nullptr removes it.
+typedef void (*S9xSGBDebuggerMemHook)(uint16_t addr, uint8_t value, bool is_write);
+void    S9xSGBSetDebuggerMemHook(S9xSGBDebuggerMemHook hook);
+
+// Debugger CPU view of the session's core (current banks, no side effects).
+uint8_t S9xSGBPeekCpuByte(uint32_t addr);
 
 void    S9xSGBRequestDebuggerBreak(void);
 void    S9xSGBClearDebuggerBreak(void);

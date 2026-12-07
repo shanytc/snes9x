@@ -9,13 +9,17 @@
 #include "gb_memory.h"
 #include "gb_ops.h"
 #include "gb_ppu.h"
-#include "sgb.h"
 
 namespace SGB {
 
 namespace {
 TraceHook g_trace_hook = nullptr;
 }
+
+// The hooked opcode copy a debugger-attached core runs (gb_ops_debug.cpp).
+uint8_t DebugFetchOp(CpuState &s, Memory &mem);
+void    DebugDispatch(CpuState &s, Memory &mem, uint8_t op);
+void    DebugBusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v);
 
 void Cpu::SetTraceHook(TraceHook hook)
 {
@@ -37,7 +41,9 @@ void Cpu::Reset()
 	state_.ime  = false;
 }
 
-void Cpu::Step(Memory &mem)
+// Step's body; debugger = true is StepDebug's.
+template <bool debugger>
+SGB_FORCEINLINE void Cpu::StepBody(Memory &mem)
 {
 	MemHdmaStep(mem, state_.halted);
 	// A VRAM DMA holds the CPU; nothing is fetched or serviced meanwhile.
@@ -114,8 +120,16 @@ void Cpu::Step(Memory &mem)
 	}
 
 	// An IRQ takes precedence over the next instruction when IME is set.
-	if (mem.halt_rewind != 2 && ServiceInterrupts(mem) > 0)
-		return;
+	if constexpr (debugger)
+	{
+		if (mem.halt_rewind != 2 && ServiceInterruptsDebug(mem) > 0)
+			return;
+	}
+	else
+	{
+		if (mem.halt_rewind != 2 && ServiceInterrupts(mem) > 0)
+			return;
+	}
 	if (mem.halt_rewind)
 	{
 		// No interrupt took it: the opcode after the HALT runs twice.
@@ -128,8 +142,19 @@ void Cpu::Step(Memory &mem)
 	// the instruction runs so EI doesn't accidentally promote itself.
 	const bool promote_ime_after = state_.ime_pending;
 
+	// A debugger break stops before the fetch, so resuming replays nothing.
+	if constexpr (debugger)
+	{
+		if (dbg_hook_ && dbg_hook_(state_.r.pc, mem.pf_valid ? mem.pf_op : MemPeek(mem, state_.r.pc)))
+			return;
+	}
+
 	const uint16_t pc_at_fetch = state_.r.pc;
-	const uint8_t  op          = FetchOp(state_, mem);
+	uint8_t        op;
+	if constexpr (debugger)
+		op = DebugFetchOp(state_, mem);
+	else
+		op = FetchOp(state_, mem);
 
 	// HALT bug: if HALT executed with IME=0 and an IRQ was pending, the
 	// byte immediately after HALT gets read twice. Rewind PC so the next
@@ -142,13 +167,10 @@ void Cpu::Step(Memory &mem)
 
 	if (g_trace_hook) g_trace_hook(pc_at_fetch, op, state_);
 
-	if (S9xSGBDebuggerBreakRequested())
-	{
-		state_.r.pc = pc_at_fetch;
-		return;
-	}
-
-	Dispatch(state_, mem, op);
+	if constexpr (debugger)
+		DebugDispatch(state_, mem, op);
+	else
+		Dispatch(state_, mem, op);
 
 	if (promote_ime_after)
 	{
@@ -159,7 +181,8 @@ void Cpu::Step(Memory &mem)
 	}
 }
 
-int Cpu::ServiceInterrupts(Memory &mem)
+template <bool debugger>
+SGB_FORCEINLINE int Cpu::ServiceInterruptsBody(Memory &mem)
 {
 	if (!state_.ime)
 		return 0;
@@ -202,7 +225,10 @@ int Cpu::ServiceInterrupts(Memory &mem)
 	if (late) TickM(state_, mem);
 
 	state_.r.sp--;
-	BusWrite(state_, mem, state_.r.sp, static_cast<uint8_t>(state_.r.pc >> 8));
+	if constexpr (debugger)
+		DebugBusWrite(state_, mem, state_.r.sp, static_cast<uint8_t>(state_.r.pc >> 8));
+	else
+		BusWrite(state_, mem, state_.r.sp, static_cast<uint8_t>(state_.r.pc >> 8));
 
 	uint16_t vector = 0x0000;
 	uint8_t  ack    = 0;
@@ -221,7 +247,10 @@ int Cpu::ServiceInterrupts(Memory &mem)
 
 	state_.r.sp--;
 	const int64_t d0 = mem.ppu ? mem.ppu->dot_time : 0;
-	BusWrite(state_, mem, state_.r.sp, static_cast<uint8_t>(state_.r.pc & 0xFF));
+	if constexpr (debugger)
+		DebugBusWrite(state_, mem, state_.r.sp, static_cast<uint8_t>(state_.r.pc & 0xFF));
+	else
+		BusWrite(state_, mem, state_.r.sp, static_cast<uint8_t>(state_.r.pc & 0xFF));
 	if (late && (mem.if_ & ack))
 	{
 		bool swallow = state_.r.sp == 0xFF0F;        // the push itself set it
@@ -238,5 +267,43 @@ int Cpu::ServiceInterrupts(Memory &mem)
 	state_.r.pc = vector;
 	return 20;
 }
+
+void Cpu::Step(Memory &mem)
+{
+	StepBody<false>(mem);
+}
+
+int Cpu::ServiceInterrupts(Memory &mem)
+{
+	return ServiceInterruptsBody<false>(mem);
+}
+
+SGB_DEBUG_CODE void Cpu::StepDebug(Memory &mem)
+{
+	StepBody<true>(mem);
+}
+
+SGB_DEBUG_CODE int Cpu::ServiceInterruptsDebug(Memory &mem)
+{
+	return ServiceInterruptsBody<true>(mem);
+}
+
+// The plain accesses under the copy's hooked BusRead/BusWrite: one body of each,
+// so their one-caller callees stay inlined, and not inlined here either.
+#ifdef _MSC_VER
+#pragma inline_depth(0)
+#endif
+SGB_DEBUG_CODE uint8_t DebugPlainBusRead(CpuState &s, Memory &mem, uint16_t addr)
+{
+	return BusRead(s, mem, addr);
+}
+
+SGB_DEBUG_CODE void DebugPlainBusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
+{
+	BusWrite(s, mem, addr, v);
+}
+#ifdef _MSC_VER
+#pragma inline_depth()
+#endif
 
 } // namespace SGB

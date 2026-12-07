@@ -944,6 +944,9 @@
     <ClCompile Include="..\sgb\gb_ops_cb.cpp">
       <Filter>SGB</Filter>
     </ClCompile>
+    <ClCompile Include="..\sgb\gb_ops_debug.cpp">
+      <Filter>SGB</Filter>
+    </ClCompile>
     <ClCompile Include="..\sgb\gb_memory.cpp">
       <Filter>SGB</Filter>
     </ClCompile>

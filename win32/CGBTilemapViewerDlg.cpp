@@ -14,6 +14,7 @@
 #include "debug_viewer_marquee.h"
 #include "gb_viewer_common.h"
 #include "wsnes9x.h"
+#include "tool_windows.h"
 #include "wlocale.h"
 #include "rsrc/resource.h"
 #include "../snes9x.h"
@@ -338,7 +339,6 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
                        &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH, IDC_GBMV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBMV_CANVAS), WithExportPicture, "Tilemap Viewer", _T("gb_tilemap.png"));
         RedrawMap(hDlg);
-        DlgApplySavedPos(hDlg, GUI.gbTilemapViewerPos);
         return TRUE;
     }
 
@@ -445,16 +445,11 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         break;
     }
 
-    case WM_EXITSIZEMOVE:
-        DlgSavePos(hDlg, GUI.gbTilemapViewerPos, false);
-        return FALSE;
-
     case WM_CLOSE:
         DestroyWindow(hDlg);
         return TRUE;
 
     case WM_DESTROY: {
-        DlgSavePos(hDlg, GUI.gbTilemapViewerPos, false);
         GBMVState *st = GetState(hDlg);
         UninstallDragPan(GetDlgItem(hDlg, IDC_GBMV_CANVAS));
         DebugViewers_Unregister(hDlg);
@@ -473,14 +468,13 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
 
 } // anonymous namespace
 
+HWND WinCreateGBTilemapViewerDialog(HWND owner) {
+    INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_UPDOWN_CLASS };
+    InitCommonControlsEx(&icc);
+    gGBTilemapViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_GB_TILEMAP_VIEWER), owner, DlgGBTilemapViewer);
+    return gGBTilemapViewerHWND;
+}
+
 void WinShowGBTilemapViewerDialog() {
-    if (!gGBTilemapViewerHWND) {
-        INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_UPDOWN_CLASS };
-        InitCommonControlsEx(&icc);
-        gGBTilemapViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_GB_TILEMAP_VIEWER),
-                                            GUI.hWnd, DlgGBTilemapViewer);
-        if (gGBTilemapViewerHWND) ShowWindow(gGBTilemapViewerHWND, SW_SHOW);
-    } else {
-        SetActiveWindow(gGBTilemapViewerHWND);
-    }
+    ToolWindows_Show(TOOL_GB_TILEMAP_VIEWER);
 }

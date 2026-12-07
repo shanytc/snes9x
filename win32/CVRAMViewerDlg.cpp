@@ -11,6 +11,7 @@
 #include "debug_viewer_export.h"
 #include "debug_viewer_marquee.h"
 #include "wsnes9x.h"
+#include "tool_windows.h"
 #include "wlocale.h"
 #include "rsrc/resource.h"
 #include "../snes9x.h"
@@ -633,7 +634,6 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         RedrawTiles(hDlg);
         SetWindowSubclass(GetDlgItem(hDlg, IDC_VRAMV_PREV), AutoRepeatBtnProc, 1, 0);
         SetWindowSubclass(GetDlgItem(hDlg, IDC_VRAMV_NEXT), AutoRepeatBtnProc, 2, 0);
-        DlgApplySavedPos(hDlg, GUI.vramViewerPos);
         return TRUE;
     }
 
@@ -851,16 +851,11 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         break;
     }
 
-    case WM_EXITSIZEMOVE:
-        DlgSavePos(hDlg, GUI.vramViewerPos, false);
-        return FALSE;
-
     case WM_CLOSE:
         DestroyWindow(hDlg);
         return TRUE;
 
     case WM_DESTROY: {
-        DlgSavePos(hDlg, GUI.vramViewerPos, false);
         VRAMState *st = GetState(hDlg);
         UninstallDragPan(GetDlgItem(hDlg, IDC_VRAMV_CANVAS));
         DebugViewers_Unregister(hDlg);
@@ -879,14 +874,13 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
 
 } // anonymous namespace
 
+HWND WinCreateVRAMViewerDialog(HWND owner) {
+    INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_UPDOWN_CLASS };
+    InitCommonControlsEx(&icc);
+    gVRAMViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_VRAM_VIEWER), owner, DlgVRAMViewer);
+    return gVRAMViewerHWND;
+}
+
 void WinShowVRAMViewerDialog() {
-    if (!gVRAMViewerHWND) {
-        INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_UPDOWN_CLASS };
-        InitCommonControlsEx(&icc);
-        gVRAMViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_VRAM_VIEWER),
-                                       GUI.hWnd, DlgVRAMViewer);
-        if (gVRAMViewerHWND) ShowWindow(gVRAMViewerHWND, SW_SHOW);
-    } else {
-        SetActiveWindow(gVRAMViewerHWND);
-    }
+    ToolWindows_Show(TOOL_TILE_VIEWER);
 }

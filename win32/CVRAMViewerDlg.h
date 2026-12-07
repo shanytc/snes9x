@@ -4,6 +4,7 @@
 #include <windows.h>
 
 void WinShowVRAMViewerDialog();
+HWND WinCreateVRAMViewerDialog(HWND owner);   // hidden: tool_windows.cpp places and shows it
 extern HWND gVRAMViewerHWND;
 
 #endif

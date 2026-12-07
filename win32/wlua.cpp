@@ -4,7 +4,7 @@
    For further information, consult the LICENSE file in the root directory.
 \*****************************************************************************/
 
-// File > Script > Lua: a RichEdit-based script editor. Colours go on through
+// Tools > Lua Scripting: a RichEdit-based script editor. Colours go on through
 // the Text Object Model with undo suspended, so highlighting never lands in
 // the undo history.
 
@@ -29,6 +29,7 @@
 
 #include "wlua.h"
 #include "wsnes9x.h"
+#include "tool_windows.h"
 #include "wlocale.h"
 #include "rsrc/resource.h"
 #include "../snes9x.h"
@@ -3248,7 +3249,7 @@ void CreateEditorWindow()
 	int y = GUI.LuaWindowWidth > 0 ? GUI.LuaWindowY : CW_USEDEFAULT;
 	ed.menu = BuildMenu();
 	ed.wnd = CreateWindowExW(WS_EX_ACCEPTFILES, kWindowClass, _L(L"Lua Scripting"),
-	                         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x, y, w, h, GUI.hWnd, ed.menu, g_hInst, nullptr);
+	                         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x, y, w, h, ToolWindows_Owner(), ed.menu, g_hInst, nullptr);
 
 	NONCLIENTMETRICSW metrics = { sizeof(metrics) };
 	SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0);
@@ -3449,6 +3450,11 @@ void WinLuaInit()
 	S9xLuaSetFrontend(frontend);
 	S9xLuaDebugSetBreakOnError(GUI.LuaBreakOnError);
 	SetTimer(nullptr, 0, 15, IdleTick);
+}
+
+HWND WinLuaWindow()
+{
+	return ed.wnd;
 }
 
 void WinShowLuaWindow()

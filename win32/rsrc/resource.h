@@ -1096,6 +1096,15 @@
 #define ID_INPUT_BARCODE_SCAN           44455
 #define ID_INPUT_BARCODE_RESCAN         44456
 #define ID_INPUT_PACHINKO_CONNECT       44457
+// Tools menu (tool_windows.cpp): an item per tool, and its Tool Window Tabs check.
+#define ID_TOOLS_WINDOW                 44530
+#define ID_TOOLS_KEEP_ABOVE             44531
+#define ID_TOOLS_REOPEN                 44532
+#define ID_TOOLS_TABS_POPUP             44533
+#define ID_TOOLS_OPEN_FIRST             44540
+#define ID_TOOLS_OPEN_LAST              44559
+#define ID_TOOLS_TAB_FIRST              44560
+#define ID_TOOLS_TAB_LAST               44579
 #define IDC_STATIC                      -1
 
 // Next default values for new objects
@@ -1103,7 +1112,7 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        203
-#define _APS_NEXT_COMMAND_VALUE         44525
+#define _APS_NEXT_COMMAND_VALUE         44580
 #define _APS_NEXT_CONTROL_VALUE         3751
 #define _APS_NEXT_SYMED_VALUE           101
 #endif

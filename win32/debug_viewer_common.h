@@ -79,6 +79,8 @@ struct ViewerEntry {
 void DebugViewers_Register(HWND hDlg, bool *autoUpdateFlag, const ViewerFrozen *frozen);
 void DebugViewers_Unregister(HWND hDlg);
 void DebugViewers_OnFrame();
+// Catches a viewer up when it comes back on screen; one with auto-update off stays frozen.
+void DebugViewers_RefreshIfLive(HWND hDlg);
 
 // While alive, viewer reads come from hDlg's frozen copy if its auto-update is off.
 class DebugViewerFrozenScope {

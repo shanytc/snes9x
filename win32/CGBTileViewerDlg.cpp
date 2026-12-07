@@ -12,6 +12,7 @@
 #include "debug_viewer_marquee.h"
 #include "gb_viewer_common.h"
 #include "wsnes9x.h"
+#include "tool_windows.h"
 #include "wlocale.h"
 #include "rsrc/resource.h"
 #include "../snes9x.h"
@@ -256,7 +257,6 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
                        &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH, IDC_GBTV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBTV_CANVAS), WithExportPicture, "Tile Viewer", _T("gb_tiles.png"));
         RedrawTiles(hDlg);
-        DlgApplySavedPos(hDlg, GUI.gbTileViewerPos);
         return TRUE;
     }
 
@@ -357,16 +357,11 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         break;
     }
 
-    case WM_EXITSIZEMOVE:
-        DlgSavePos(hDlg, GUI.gbTileViewerPos, false);
-        return FALSE;
-
     case WM_CLOSE:
         DestroyWindow(hDlg);
         return TRUE;
 
     case WM_DESTROY: {
-        DlgSavePos(hDlg, GUI.gbTileViewerPos, false);
         GBTVState *st = GetState(hDlg);
         UninstallDragPan(GetDlgItem(hDlg, IDC_GBTV_CANVAS));
         DebugViewers_Unregister(hDlg);
@@ -384,14 +379,13 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
 } // anonymous namespace
 
+HWND WinCreateGBTileViewerDialog(HWND owner) {
+    INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_UPDOWN_CLASS };
+    InitCommonControlsEx(&icc);
+    gGBTileViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_GB_TILE_VIEWER), owner, DlgGBTileViewer);
+    return gGBTileViewerHWND;
+}
+
 void WinShowGBTileViewerDialog() {
-    if (!gGBTileViewerHWND) {
-        INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_UPDOWN_CLASS };
-        InitCommonControlsEx(&icc);
-        gGBTileViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_GB_TILE_VIEWER),
-                                         GUI.hWnd, DlgGBTileViewer);
-        if (gGBTileViewerHWND) ShowWindow(gGBTileViewerHWND, SW_SHOW);
-    } else {
-        SetActiveWindow(gGBTileViewerHWND);
-    }
+    ToolWindows_Show(TOOL_GB_TILE_VIEWER);
 }

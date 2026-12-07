@@ -525,6 +525,9 @@
     <ClInclude Include="debug_viewer_common.h">
       <Filter>GUI</Filter>
     </ClInclude>
+    <ClInclude Include="tool_windows.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
     <ClInclude Include="debug_viewer_export.h">
       <Filter>GUI</Filter>
     </ClInclude>
@@ -1131,6 +1134,9 @@
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="debug_viewer_common.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="tool_windows.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="debug_viewer_export.cpp">

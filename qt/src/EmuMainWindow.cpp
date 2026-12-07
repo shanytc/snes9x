@@ -26,12 +26,8 @@
 #endif
 
 #include "AudioWaveformWindow.hpp"
-#include "TileViewerWindow.hpp"
-#include "TilemapViewerWindow.hpp"
-#include "SpriteViewerWindow.hpp"
-#include "GBViewerWindows.hpp"
-#include "CheatsDialog.hpp"
 #include "LuaScriptWindow.hpp"
+#include "ToolWindows.hpp"
 #include "lua/lua_engine.h"
 #include "ColorCorrectionDialog.hpp"
 #include "BarcodeBattlerDialog.hpp"
@@ -114,6 +110,7 @@ public:
 EmuMainWindow::EmuMainWindow(EmuApplication &app)
     : app(app)
 {
+    tools = new ToolWindows(this, &app);
     createWidgets();
     recreateCanvas();
     setMouseTracking(true);
@@ -132,9 +129,15 @@ EmuMainWindow::EmuMainWindow(EmuApplication &app)
         mouse_timer.stop();
         }
     });
+    tools->startup();
 }
 
-EmuMainWindow::~EmuMainWindow() = default;
+EmuMainWindow::~EmuMainWindow()
+{
+    // Unowned, the Lua window isn't one of this window's children.
+    if (lua_window && !lua_window->parent())
+        delete lua_window.data();
+}
 
 void EmuMainWindow::destroyCanvas()
 {
@@ -1461,23 +1464,6 @@ void EmuMainWindow::createWidgets()
     });
     core_actions.push_back(avi_recording_action);
 
-    file_menu->addSeparator();
-
-    // File->Script: the Lua editor, which runs scripts against the game.
-    auto script_menu = new QMenu(tr("Scr&ipt"), file_menu);
-    script_menu->setIcon(QIcon(iconset + "script.svg"));
-    connect(script_menu->addAction(QIcon(iconset + "script.svg"), tr("&Lua...")), &QAction::triggered, this,
-            &EmuMainWindow::showLuaWindow);
-    auto stop_scripts_action = script_menu->addAction(QIcon(iconset + "stop.svg"), tr("&Stop All Scripts"));
-    connect(stop_scripts_action, &QAction::triggered, this, [this] {
-        S9xLuaRequestStop(0);
-        app.emu_thread->runOnThread([] { S9xLuaStop(0); });
-    });
-    connect(script_menu, &QMenu::aboutToShow, this, [stop_scripts_action] {
-        stop_scripts_action->setEnabled(!S9xLuaScripts().empty());
-    });
-    file_menu->addMenu(script_menu);
-
     connect(file_menu, &QMenu::aboutToShow, this, [this] {
         movie_stop_action->setEnabled(app.isCoreActive() && app.isMovieActive());
         avi_recording_action->setText(app.isAVIRecording() ? tr("Stop &AVI Recording")
@@ -1598,16 +1584,6 @@ void EmuMainWindow::createWidgets()
 
     emulation_menu->addSeparator();
 
-    auto cheats_item = emulation_menu->addAction(tr("&Cheats"));
-    connect(cheats_item, &QAction::triggered, [&] {
-        if (!cheats_dialog)
-            cheats_dialog = std::make_unique<CheatsDialog>(this, &app);
-        cheats_dialog->show();
-    });
-    core_actions.push_back(cheats_item);
-
-    emulation_menu->addSeparator();
-
     auto run_ahead_menu = new QMenu(tr("Run &Ahead"));
     auto run_ahead_group = new QActionGroup(this);
     run_ahead_group->setExclusive(true);
@@ -1724,16 +1700,6 @@ void EmuMainWindow::createWidgets()
      */
     auto sppu_menu = new QMenu(tr("&S-PPU"));
 
-    /* The three PPU inspectors win32 puts at the top of this menu. Each is a
-     * single window that comes back to the front when it is already open. */
-    auto tile_viewer_item = sppu_menu->addAction(tr("&Tile Viewer..."));
-    connect(tile_viewer_item, &QAction::triggered, this, &EmuMainWindow::showTileViewer);
-    auto tilemap_viewer_item = sppu_menu->addAction(tr("Tile&map Viewer..."));
-    connect(tilemap_viewer_item, &QAction::triggered, this, &EmuMainWindow::showTilemapViewer);
-    auto sprite_viewer_item = sppu_menu->addAction(tr("&Sprite Viewer..."));
-    connect(sprite_viewer_item, &QAction::triggered, this, &EmuMainWindow::showSpriteViewer);
-    sppu_menu->addSeparator();
-
     struct GraphicsToggle { const char *label; const char *command; };
     static const GraphicsToggle graphics_toggles[] = {
         { QT_TR_NOOP("Graphics Layer &1"), "ToggleBG0"     },
@@ -1756,17 +1722,10 @@ void EmuMainWindow::createWidgets()
     }
     auto sppu_menu_action = emulation_menu->addMenu(sppu_menu);
 
-    /* win32's Emulation->GB-PPU: the Game Boy core's own viewers and layer
-     * switches. The layer state lives in the core, so the checkmarks are read
-     * back from it whenever the menu opens. */
+    /* win32's Emulation->GB-PPU: the Game Boy core's layer switches (its
+     * viewers are in Tools). The layer state lives in the core, so the
+     * checkmarks are read back from it whenever the menu opens. */
     auto gbppu_menu = new QMenu(tr("&GB-PPU"));
-    connect(gbppu_menu->addAction(tr("GB &Tile Viewer...")), &QAction::triggered, this,
-            &EmuMainWindow::showGBTileViewer);
-    connect(gbppu_menu->addAction(tr("GB Tile&map Viewer...")), &QAction::triggered, this,
-            &EmuMainWindow::showGBTilemapViewer);
-    connect(gbppu_menu->addAction(tr("GB &Sprite Viewer...")), &QAction::triggered, this,
-            &EmuMainWindow::showGBSpriteViewer);
-    gbppu_menu->addSeparator();
     static const char *gb_layer_labels[3] = {
         QT_TR_NOOP("Show &Background"), QT_TR_NOOP("Show &Window"), QT_TR_NOOP("Show S&prites"),
     };
@@ -2110,8 +2069,15 @@ void EmuMainWindow::createWidgets()
 
     menuBar()->addMenu(options_menu);
 
+    menuBar()->addMenu(tools->createMenu());
+
+#if defined(RETROACHIEVEMENTS_SUPPORT) || defined(KAILLERA_SUPPORT)
+    // win32's Netplay menu, RetroAchievements first.
+    auto netplay_menu = new QMenu(tr("&Netplay"));
+#endif
+
 #ifdef RETROACHIEVEMENTS_SUPPORT
-    auto ra_menu = new QMenu(tr("&RetroAchievements"));
+    auto ra_menu = netplay_menu->addMenu(tr("Re&troAchievements"));
 
     ra_enabled_action = ra_menu->addAction(tr("&Enabled"));
     ra_enabled_action->setCheckable(true);
@@ -2189,12 +2155,12 @@ void EmuMainWindow::createWidgets()
         ra_view_profile_action->setEnabled(enabled && RA_IsLoggedIn());
     });
 
-    menuBar()->addMenu(ra_menu);
+#ifdef KAILLERA_SUPPORT
+    netplay_menu->addSeparator();
+#endif
 #endif
 
 #ifdef KAILLERA_SUPPORT
-    auto netplay_menu = new QMenu(tr("&Netplay"));
-
     auto kaillera_connect_action = netplay_menu->addAction(tr("Kaillera &Netplay..."));
     connect(kaillera_connect_action, &QAction::triggered, [&] {
         Kaillera_Qt_RegisterCallbacks(&app);
@@ -2223,7 +2189,9 @@ void EmuMainWindow::createWidgets()
         }
         kaillera_end_action->setEnabled(false);
     });
+#endif
 
+#if defined(RETROACHIEVEMENTS_SUPPORT) || defined(KAILLERA_SUPPORT)
     menuBar()->addMenu(netplay_menu);
 #endif
 
@@ -2300,6 +2268,8 @@ void EmuMainWindow::applyAlwaysOnTop()
     setWindowFlag(Qt::WindowStaysOnTopHint, on);
     if (was_visible)
         show();
+    if (tools)
+        tools->updateOwners();
 }
 
 /* Locking the frame. Only the mouse loses the ability to resize: the Set Size
@@ -2581,6 +2551,7 @@ bool EmuMainWindow::openFile(const std::string &original_filename)
         QApplication::sync();
         app.startGame();
         mouse_timer.start();
+        tools->contentChanged();
         return true;
     }
     return false;
@@ -2627,13 +2598,15 @@ bool EmuMainWindow::event(QEvent *event)
     switch (event->type())
     {
     case QEvent::Close:
+        if (lua_window && !lua_window->confirmClose())
+        {
+            event->ignore();
+            return true;
+        }
+        // Notes what is open for next time, then closes it (not Lua, below).
+        tools->shutdown();
         if (lua_window)
         {
-            if (!lua_window->confirmClose())
-            {
-                event->ignore();
-                return true;
-            }
             lua_window->saveSession();
             lua_window->releaseDebugger();
             lua_window->close();
@@ -2900,19 +2873,34 @@ void EmuMainWindow::updateShaderSettingsItem()
 
 void EmuMainWindow::gameChanging()
 {
-    if (cheats_dialog)
-        cheats_dialog->close();
+    tools->close(ToolWindows::CheatEditor);
     if (barcode_dialog)
         barcode_dialog->close();
 }
 
 void EmuMainWindow::showLuaWindow()
 {
+    tools->show(ToolWindows::LuaScripting);
+}
+
+LuaScriptWindow *EmuMainWindow::luaWindow()
+{
     if (!lua_window)
+    {
         lua_window = new LuaScriptWindow(this, &app);
-    lua_window->show();
-    lua_window->raise();
-    lua_window->activateWindow();
+        tools->adopt(lua_window);
+    }
+    return lua_window;
+}
+
+QWidget *EmuMainWindow::existingLuaWindow()
+{
+    return lua_window;
+}
+
+void EmuMainWindow::toolShortcut(const std::string &name)
+{
+    tools->shortcut(name);
 }
 
 void EmuMainWindow::runLuaScript(const std::string &path)
@@ -2928,8 +2916,8 @@ void EmuMainWindow::runLuaScript(const std::string &path)
 
 void EmuMainWindow::luaDebugStopped(int script, bool stopped)
 {
-    if (stopped && !lua_window)
-        lua_window = new LuaScriptWindow(this, &app);
+    if (stopped)
+        luaWindow();
     if (!lua_window)
         return;
     if (stopped)
@@ -2942,60 +2930,6 @@ void EmuMainWindow::setManualPause(bool paused)
 {
     if (paused != manual_pause)
         pauseContinue();
-}
-
-void EmuMainWindow::showTileViewer()
-{
-    if (!tile_viewer_window)
-        tile_viewer_window = new TileViewerWindow(this, &app);
-    tile_viewer_window->show();
-    tile_viewer_window->raise();
-    tile_viewer_window->activateWindow();
-}
-
-void EmuMainWindow::showTilemapViewer()
-{
-    if (!tilemap_viewer_window)
-        tilemap_viewer_window = new TilemapViewerWindow(this, &app);
-    tilemap_viewer_window->show();
-    tilemap_viewer_window->raise();
-    tilemap_viewer_window->activateWindow();
-}
-
-void EmuMainWindow::showSpriteViewer()
-{
-    if (!sprite_viewer_window)
-        sprite_viewer_window = new SpriteViewerWindow(this, &app);
-    sprite_viewer_window->show();
-    sprite_viewer_window->raise();
-    sprite_viewer_window->activateWindow();
-}
-
-void EmuMainWindow::showGBTileViewer()
-{
-    if (!gb_tile_viewer_window)
-        gb_tile_viewer_window = new GBTileViewerWindow(this, &app);
-    gb_tile_viewer_window->show();
-    gb_tile_viewer_window->raise();
-    gb_tile_viewer_window->activateWindow();
-}
-
-void EmuMainWindow::showGBTilemapViewer()
-{
-    if (!gb_tilemap_viewer_window)
-        gb_tilemap_viewer_window = new GBTilemapViewerWindow(this, &app);
-    gb_tilemap_viewer_window->show();
-    gb_tilemap_viewer_window->raise();
-    gb_tilemap_viewer_window->activateWindow();
-}
-
-void EmuMainWindow::showGBSpriteViewer()
-{
-    if (!gb_sprite_viewer_window)
-        gb_sprite_viewer_window = new GBSpriteViewerWindow(this, &app);
-    gb_sprite_viewer_window->show();
-    gb_sprite_viewer_window->raise();
-    gb_sprite_viewer_window->activateWindow();
 }
 
 void EmuMainWindow::toggleAudioWaveform()

@@ -200,14 +200,16 @@ void PPUPaletteView::mousePressEvent(QMouseEvent *event)
 
 PPUViewerWindow::PPUViewerWindow(EmuMainWindow *parent, EmuApplication *app_,
                                  const QString &title)
-    : QWidget(parent, Qt::Window), main_window(parent), app(app_)
+    // Unowned: ToolWindows gives it an owner when tools stay above the game.
+    : QWidget(nullptr, Qt::Window), main_window(parent), app(app_)
 {
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowTitle(title);
 
     connect(&timer, &QTimer::timeout, this, [this] {
         // Not while a Lua script is stopped mid-frame: the picture can't change.
-        if (auto_update && isVisible() && !S9xLuaDebugStoppedScript())
+        // Hidden (a background tab) or minimized, it catches up when shown.
+        if (auto_update && isVisible() && !window()->isMinimized() && !S9xLuaDebugStoppedScript())
             refresh();
     });
     timer.start(1000 / 60);

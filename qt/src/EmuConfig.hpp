@@ -1,4 +1,5 @@
 #pragma once
+#include <climits>
 #include <string>
 #include <vector>
 
@@ -42,7 +43,7 @@ struct EmuConfig
     int current_save_bank = 0;
     std::vector<std::string> recently_used;
 
-    // File > Script > Lua editor
+    // Tools > Lua Scripting editor
     std::string lua_last_folder;
     std::vector<std::string> lua_recent_scripts;
     std::vector<std::string> lua_open_scripts;
@@ -58,6 +59,20 @@ struct EmuConfig
     bool movie_default_read_only = true;
     bool movie_default_from_reset = false;
     bool movie_default_clear_sram = false;
+
+    // The Tools menu's windows (ToolWindows.cpp), one slot per tool in its table order.
+    static const int num_tools = 8;
+    struct ToolPlace
+    {
+        bool open = false;           // open when the emulator last closed
+        bool in_tool_window = false; // opens as a tab of the Tool Window
+        int x = INT_MIN, y = INT_MIN, width = 0, height = 0;
+    };
+    ToolPlace tools[num_tools];
+    ToolPlace tool_window;           // the Tool Window's place
+    int tool_window_tab = -1;
+    bool tools_keep_above = false;
+    bool tools_reopen = true;
 
     // General
     bool fullscreen_on_open;
@@ -346,9 +361,9 @@ struct EmuConfig
     // The Sunsoft Pachinko's keys: Stronger, Weaker, Stop.
     static const int num_pachinko_bindings = 3;
     // Then the five Game Boy Model consoles in S9xGBModelHotkeys order, the
-    // BIOS Manager, the coin-op front panels, and the Super Disc's
-    // Insert/Eject last.
-    static const int num_shortcuts = 105;
+    // BIOS Manager, the coin-op front panels, the Super Disc's Insert/Eject,
+    // the barcode readers and the Tools menu's windows last.
+    static const int num_shortcuts = 114;
 
     /* Save states are organized in banks of slots, as on win32. The state
      * file extension is the flat index, bank * save_slots_per_bank + slot. */

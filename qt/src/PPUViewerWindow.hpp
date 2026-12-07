@@ -10,7 +10,7 @@
 class EmuApplication;
 class EmuMainWindow;
 
-/* The picture half of the Emulation > S-PPU viewers: a canvas that paints
+/* The picture half of the Tools menu's viewers: a canvas that paints
  * one ppuviewer::Image at a whole-number zoom, reports clicks back in source
  * pixels, and asks for a context menu. Put it in a QScrollArea and it pans
  * itself; win32's dialogs drag-pan a fixed canvas instead. */

@@ -44,10 +44,10 @@ void draw_grid(pv::Image &image, int cell)
 } // namespace
 
 TilemapViewerWindow::TilemapViewerWindow(EmuMainWindow *parent, EmuApplication *app_)
-    : PPUViewerWindow(parent, app_, tr("Tilemap Viewer"))
+    : PPUViewerWindow(parent, app_, tr("SNES Tilemap Viewer"))
 {
     createWidgets();
-    resize(940, 780);
+    resize(800, 620);
     refresh();
 }
 

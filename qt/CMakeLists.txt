@@ -380,6 +380,8 @@ list(APPEND QT_GUI_SOURCES
     src/LayerStackListWidget.hpp
     src/LuaScriptWindow.cpp
     src/LuaScriptWindow.hpp
+    src/ToolWindows.cpp
+    src/ToolWindows.hpp
     ../common/video/ppu_viewer.cpp
     ../common/video/ppu_viewer.hpp
     ../common/video/gb_ppu_viewer.cpp

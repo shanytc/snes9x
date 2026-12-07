@@ -7,7 +7,7 @@ class LayerStackListWidget;
 class QComboBox;
 class QLabel;
 
-/* Emulation > GB-PPU > GB Tile Viewer, as win32's CGBTileViewerDlg offers it:
+/* Tools > GB Tile Viewer, as win32's CGBTileViewerDlg offers it:
  * the 384 tiles of one VRAM bank through a DMG, CGB or SGB palette. */
 class GBTileViewerWindow : public PPUViewerWindow
 {
@@ -31,7 +31,7 @@ class GBTileViewerWindow : public PPUViewerWindow
     PPUImageView *canvas = nullptr;
 };
 
-/* Emulation > GB-PPU > GB Tilemap Viewer, as win32's CGBTilemapViewerDlg
+/* Tools > GB Tilemap Viewer, as win32's CGBTilemapViewerDlg
  * offers it: the BG or window map, with the screen the game is scrolled to. */
 class GBTilemapViewerWindow : public PPUViewerWindow
 {
@@ -65,7 +65,7 @@ class GBTilemapViewerWindow : public PPUViewerWindow
     PPUImageView *canvas = nullptr;
 };
 
-/* Emulation > GB-PPU > GB Sprite Viewer, as win32's CGBSpriteViewerDlg offers
+/* Tools > GB Sprite Viewer, as win32's CGBSpriteViewerDlg offers
  * it: all 40 objects where OAM puts them, the visible screen outlined, and one
  * picked out for its attributes. */
 class GBSpriteViewerWindow : public PPUViewerWindow

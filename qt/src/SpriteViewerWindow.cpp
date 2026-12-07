@@ -51,14 +51,14 @@ QString hex3(uint32_t value)
 } // namespace
 
 SpriteViewerWindow::SpriteViewerWindow(EmuMainWindow *parent, EmuApplication *app_)
-    : PPUViewerWindow(parent, app_, tr("Sprite Viewer"))
+    : PPUViewerWindow(parent, app_, tr("SNES Sprite Viewer"))
 {
     for (bool &shown : visible)
         shown = true;
 
     createWidgets();
     setUpdateInterval(kRates[kDefaultRate].interval_ms);
-    resize(1000, 760);
+    resize(760, 640);
     refresh();
 }
 

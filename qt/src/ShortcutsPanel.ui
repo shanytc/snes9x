@@ -581,6 +581,51 @@
        <string>Barcodes: Use Last Barcode Again</string>
       </property>
      </row>
+     <row>
+      <property name="text">
+       <string>Tools: SNES Tile Viewer</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tools: SNES Tilemap Viewer</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tools: SNES Sprite Viewer</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tools: GB Tile Viewer</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tools: GB Tilemap Viewer</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tools: GB Sprite Viewer</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tools: Cheat Editor</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tools: Lua Scripting</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tools: Tool Window</string>
+      </property>
+     </row>
      <column>
       <property name="text">
        <string>Binding #1</string>

@@ -22,7 +22,7 @@ class QTreeWidget;
 class QTreeWidgetItem;
 class QDockWidget;
 
-/* File > Script > Lua: an editor for Lua scripts that also runs them. The
+/* Tools > Lua Scripting: an editor for Lua scripts that also runs them. The
  * engine lives in the core (lua/); this window talks to it on the emulation
  * thread and polls its event queue for output and script state. */
 

@@ -82,6 +82,8 @@ struct Cart
 	// down, +y = top side down. Host input, so savestates leave it out.
 	int16_t               tilt_x = 0;
 	int16_t               tilt_y = 0;
+	// The sensor word held level; 1 g moves it by about $70 (Pan Docs).
+	static constexpr uint16_t kTiltLevel = 0x81D0;
 	// DMG palette-transition unit this ROM's reference photos came from:
 	// 0 = mealybug's blob unit (old|new transition pixel), 1 = daid's
 	// (clean switch). Derived from the header at load.

@@ -403,12 +403,16 @@ struct sGUI {
 
 	// How far a Game Boy tilt hotkey tilts the console, in percent of 1 g.
 	unsigned int GBTiltSensitivity;
-	// What tilts it besides the tilt hotkeys: 0 = nothing, 1 = a gamepad's left
-	// stick, 2 = a gamepad's motion sensor.
+	// The tilt mode: 0 = keys only, 1 = and a gamepad's left stick, 2 = a
+	// gamepad's motion sensor.
 	unsigned int GBTiltSource;
 
 	// Toggle backdrop's cycle after Game's Own: "1,-2,3,4" = steps in order, '-' skipped.
 	char BackdropCycle[16];
+
+	// The stick's and the motion sensor's own tilt sensitivity (GBTiltSensitivity is the keys').
+	unsigned int GBTiltSensitivityStick;
+	unsigned int GBTiltSensitivityMotion;
 };
 
 // The fast-forward cap for the loaded system: SNES or Game Boy.

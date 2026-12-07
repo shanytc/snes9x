@@ -754,8 +754,8 @@ void WinPostLoad(ConfigFile& conf)
 	// a cap below 1x would be slow motion
 	if(GUI.FastForwardSpeed && GUI.FastForwardSpeed < 100) GUI.FastForwardSpeed = 100;
 	if(GUI.FastForwardSpeedGB && GUI.FastForwardSpeedGB < 100) GUI.FastForwardSpeedGB = 100;
-	if(GUI.GBTiltSensitivity < 10) GUI.GBTiltSensitivity = 10;
-	if(GUI.GBTiltSensitivity > 200) GUI.GBTiltSensitivity = 200;
+	for (unsigned int *sens : { &GUI.GBTiltSensitivity, &GUI.GBTiltSensitivityStick, &GUI.GBTiltSensitivityMotion })
+		*sens = *sens < 10 ? 10 : *sens > 200 ? 200 : *sens;
 	if(GUI.GBTiltSource > 2) GUI.GBTiltSource = 0;
 	WinCheckBackdropCycle();
 	bool gap = false;
@@ -1000,8 +1000,10 @@ void WinRegisterConfigItems()
 	AddUIntC("TurboFrameSkip", Settings.TurboSkipFrames, 15, "how many frames to skip when in fast-forward mode");
 	AddUIntC("FastForwardSpeed", GUI.FastForwardSpeed, 400, "fast-forward speed cap in percent of normal speed (e.g. 400 = 4x), 0 = unlimited");
 	AddUIntC("FastForwardSpeedGB", GUI.FastForwardSpeedGB, 400, "the same cap for Game Boy games (GB, GBC, Super Game Boy)");
-	AddUIntC("GBTiltSensitivity", GUI.GBTiltSensitivity, 50, "how far a Game Boy tilt hotkey tilts the console, in percent of 1 g (10-200)");
-	AddUIntC("GBTiltSource", GUI.GBTiltSource, 0, "what tilts the Game Boy besides the tilt hotkeys: 0=nothing, 1=a gamepad's left stick (a full push = the sensitivity), 2=a gamepad's motion sensor");
+	AddUIntC("GBTiltSensitivity", GUI.GBTiltSensitivity, 100, "how far a Game Boy tilt hotkey tilts the console, in percent of 1 g (10-200)");
+	AddUIntC("GBTiltSource", GUI.GBTiltSource, 0, "what tilts the Game Boy besides the tilt hotkeys: 0=nothing, 1=a gamepad's left stick, 2=a gamepad's motion sensor");
+	AddUIntC("GBTiltSensitivityStick", GUI.GBTiltSensitivityStick, 100, "how far a full push of the stick tilts it, in percent of 1 g (10-200)");
+	AddUIntC("GBTiltSensitivityMotion", GUI.GBTiltSensitivityMotion, 100, "how much of the motion sensor's tilt reaches it, in percent (10-200)");
 	AddAStringC("BackdropCycle", GUI.BackdropCycle, sizeof(GUI.BackdropCycle), "1,2,3,4", "the colors the Toggle backdrop hotkey steps through after Game's Own, in order: 1=magenta, 2=green, 3=cyan, 4=checkerboard; a leading - skips one");
 	AddUInt("AutoSaveDelay", Settings.AutoSaveDelay, 30);
 	AddBool("BlockInvalidVRAMAccess", Settings.BlockInvalidVRAMAccessMaster, true);

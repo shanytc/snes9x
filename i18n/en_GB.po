@@ -9554,3 +9554,29 @@ msgstr ""
 #: win32/wlanguage.h
 msgid "Tilt Sensitivity -:"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wlanguage.h
+msgid "Click the box, then hold tilt keys."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "No gamepad found."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "No motion sensor found."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Push the left stick."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tilt test (GBC):"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tilt the controller."
+msgstr ""

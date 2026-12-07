@@ -987,33 +987,141 @@ static SuperDiscHotkeyGate g_superDiscGate[2];
 static unsigned g_gbTiltHeld = 0;
 // Tilt Flip, Tilt Sensitivity +/- and Tilt Mode: one step a press, re-armed when the chord breaks.
 static bool g_gbTiltOnce[4] = {};
+// A held Tilt Sensitivity +/- key: when its next step is due (timeGetTime).
+static DWORD g_gbTiltSensDue[2] = {};
 
+static const char *const kTiltModeNames[3] = { "Keys only", "Analog stick", "Motion controls" };
+
+// Each tilt mode keeps its own sensitivity: keys, stick, motion sensor.
+static unsigned int &TiltSensitivityOf(unsigned int mode)
+{
+	return mode == 1 ? GUI.GBTiltSensitivityStick : mode == 2 ? GUI.GBTiltSensitivityMotion : GUI.GBTiltSensitivity;
+}
+
+// Steps the current mode's sensitivity.
 static void StepTiltSensitivity(int step)
 {
-	int v = (int)GUI.GBTiltSensitivity + step;
+	unsigned int &sens = TiltSensitivityOf(GUI.GBTiltSource);
+	int v = (int)sens + step;
 	v = v < 10 ? 10 : v > 200 ? 200 : v;
-	GUI.GBTiltSensitivity = (unsigned int)v;
-	char text[40];
-	snprintf(text, sizeof text, "Tilt sensitivity: %d%%", v);
+	sens = (unsigned int)v;
+	char text[64];
+	snprintf(text, sizeof text, "Tilt sensitivity (%s): %d%%", kTiltModeNames[GUI.GBTiltSource], v);
 	S9xSetInfoString(text);
 }
 
 // Keys only -> analog stick -> motion controls -> keys only.
 static void StepTiltMode()
 {
-	static const char *const names[3] = { "Keys only", "Analog stick", "Motion controls" };
 	GUI.GBTiltSource = (GUI.GBTiltSource + 1) % 3;
-	char text[40];
-	snprintf(text, sizeof text, "Tilt mode: %s", names[GUI.GBTiltSource]);
+	char text[64];
+	snprintf(text, sizeof text, "Tilt mode: %s (%u%%)", kTiltModeNames[GUI.GBTiltSource], TiltSensitivityOf(GUI.GBTiltSource));
 	S9xSetInfoString(text);
 }
 
-// Emulator Settings' tilt sensitivity slider: 10-200% of 1 g in 5% steps.
+// Emulator Settings' tilt rows: the slider edits the listed mode's sensitivity
+// (10-200% of 1 g in 5% steps), kept here for all three modes until OK.
+#define TILT_TEST_TIMER 0x7117
+static unsigned int s_tiltDlgSens[3];
+static int          s_tiltDlgMode = 0;
+
 static void ShowTiltSensitivity(HWND hDlg)
 {
+	const int v = (int)SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_GETPOS, 0, 0) * 5;
+	s_tiltDlgSens[s_tiltDlgMode] = (unsigned int)v;
 	TCHAR text[16];
-	wsprintf(text, TEXT("%d%%"), (int)SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_GETPOS, 0, 0) * 5);
+	wsprintf(text, TEXT("%d%%"), v);
 	SetDlgItemText(hDlg, IDC_GB_TILT_SENS_TEXT, text);
+}
+
+static void ShowTiltMode(HWND hDlg, int mode)
+{
+	s_tiltDlgMode = mode;
+	SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETPOS, TRUE, s_tiltDlgSens[mode] / 5);
+	ShowTiltSensitivity(hDlg);
+}
+
+bool S9xKeyHeld (WORD KeyIdent);
+
+// Whether a hotkey's binding (extras included) is held now, read from the devices.
+static bool HotkeyHeldNow(const SCustomKey &primary, const SCustomKeyExtra &extra)
+{
+	int mods = 0;
+	if (GetAsyncKeyState(VK_MENU) & 0x8000)    mods |= CUSTKEY_ALT_MASK;
+	if (GetAsyncKeyState(VK_CONTROL) & 0x8000) mods |= CUSTKEY_CTRL_MASK;
+	if (GetAsyncKeyState(VK_SHIFT) & 0x8000)   mods |= CUSTKEY_SHIFT_MASK;
+	auto held = [mods](const SCustomKey &k) { return k.modifiers == mods && S9xKeyHeld(k.key); };
+
+	if (held(primary))
+		return true;
+	for (int e = 0; GUI.AllowMultipleHotkeyBindings && e < MAX_EXTRA_BINDS; e++)
+		if (held(extra.extra[e]))
+			return true;
+	return false;
+}
+
+// The tilt hotkeys held now (S9X_GB_TILT_* bits).
+static unsigned TiltKeysHeldNow()
+{
+	unsigned dirs = 0;
+	for (int t = 0; t < 4; t++)
+		if (HotkeyHeldNow(CustomKeys.GBTilt[t], CustomKeysExtra.GBTilt[t]))
+			dirs |= 1u << t;
+	return dirs;
+}
+
+// A held Tilt Sensitivity +/- key keeps stepping: after 400 ms, then every 100 ms.
+// Run from the frame loop; a key no longer down is dropped, so a lost key-up can't run on.
+static void RepeatTiltSensitivity()
+{
+	const DWORD now = timeGetTime();
+	for (int d = 0; d < 2; d++)
+	{
+		if (!g_gbTiltOnce[1 + d] || (int)(now - g_gbTiltSensDue[d]) < 0)
+			continue;
+		if (!HotkeyHeldNow(CustomKeys.GBTiltSens[d], CustomKeysExtra.GBTiltSens[d]))
+		{
+			g_gbTiltOnce[1 + d] = false;
+			continue;
+		}
+		StepTiltSensitivity(d == 0 ? 10 : -10);
+		g_gbTiltSensDue[d] = now + 100;
+	}
+}
+
+// The tilt test box: the tilt the listed mode holds the console at right now, at the
+// slider's sensitivity, in g and as the word the cart's sensor reads.
+static void UpdateTiltTest(HWND hDlg)
+{
+	SDLInput_Poll();
+	float ax = 0.0f, ay = 0.0f;
+	int source = S9X_GB_TILT_SRC_KEYS;
+	const TCHAR *hint = GB_TILT_TEST_HINT_KEYS;
+	if (s_tiltDlgMode == 1)
+	{
+		if (SDLInput_GetTiltStick(&ax, &ay)) { source = S9X_GB_TILT_SRC_STICK; hint = GB_TILT_TEST_HINT_STICK; }
+		else                                 hint = GB_TILT_TEST_NO_GAMEPAD;
+	}
+	else if (s_tiltDlgMode == 2)
+	{
+		if (SDLInput_GetTiltMotion(&ax, &ay)) { source = S9X_GB_TILT_SRC_MOTION; hint = GB_TILT_TEST_HINT_MOTION; }
+		else                                  hint = GB_TILT_TEST_NO_MOTION;
+	}
+
+	float x, y;
+	S9xSGBTiltTarget(TiltKeysHeldNow(), (int)s_tiltDlgSens[0], source, ax, ay, (int)s_tiltDlgSens[s_tiltDlgMode], &x, &y);
+	TCHAR text[96], shown[96];
+	_sntprintf(text, _countof(text), TEXT("X %+.2f g (%04X)   Y %+.2f g (%04X)"), x, S9xSGBTiltSensorWord(x), y, S9xSGBTiltSensorWord(y));
+	text[_countof(text) - 1] = 0;
+
+	// only on a change, so the boxes don't flicker
+	GetDlgItemText(hDlg, IDC_GB_TILT_TEST, shown, _countof(shown));
+	if (lstrcmp(shown, text))
+		SetDlgItemText(hDlg, IDC_GB_TILT_TEST, text);
+	hint = _L(hint);
+	GetDlgItemText(hDlg, IDC_GB_TILT_TEST_HINT, shown, _countof(shown));
+	if (lstrcmp(shown, hint))
+		SetDlgItemText(hDlg, IDC_GB_TILT_TEST_HINT, hint);
 }
 
 static bool SuperDiscHotkeyShouldFire(int which)
@@ -2010,6 +2118,7 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
             if(!g_gbTiltOnce[1 + d])
             {
                 g_gbTiltOnce[1 + d] = true;
+                g_gbTiltSensDue[d] = timeGetTime() + 400;
                 StepTiltSensitivity(d == 0 ? 10 : -10);
             }
             hitHotKey = true;
@@ -5864,6 +5973,7 @@ static void WinEmulateFrame (void)
 			S9xSetSoundMute(GUI.Mute || (Settings.TurboMode && GUI.FAMute));
 
 		ProcessInput();
+		RepeatTiltSensitivity();
 		S9xSGBSetTiltKeys(g_gbTiltHeld, GUI.GBTiltSensitivity);
 		{
 			// Besides the keys: a stick tilts by how far it is pushed, a motion
@@ -5874,7 +5984,7 @@ static void WinEmulateFrame (void)
 				source = S9X_GB_TILT_SRC_STICK;
 			else if (GUI.GBTiltSource == 2 && SDLInput_GetTiltMotion(&tx, &ty))
 				source = S9X_GB_TILT_SRC_MOTION;
-			S9xSGBSetTiltAnalog(source, tx, ty);
+			S9xSGBSetTiltAnalog(source, tx, ty, (int)TiltSensitivityOf(GUI.GBTiltSource));
 		}
 
 		if (GUI.rewindBufferSize
@@ -10802,11 +10912,14 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			InitFFSpeedSlider(hDlg, IDC_FF_SPEED_GB, IDC_FF_SPEED_GB_TEXT, GUI.FastForwardSpeedGB);
 			SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETRANGE, TRUE, MAKELONG(2, 40));
 			SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETTICFREQ, 4, 0);
-			SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETPOS, TRUE, GUI.GBTiltSensitivity / 5);
-			ShowTiltSensitivity(hDlg);
 			for (const TCHAR *name : { GB_TILT_SOURCE_KEYS, GB_TILT_SOURCE_STICK, GB_TILT_SOURCE_MOTION })
 				SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_ADDSTRING, 0, (LPARAM)name);
 			SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_SETCURSEL, GUI.GBTiltSource, 0);
+			for (unsigned int m = 0; m < 3; m++)
+				s_tiltDlgSens[m] = TiltSensitivityOf(m);
+			ShowTiltMode(hDlg, (int)GUI.GBTiltSource);
+			UpdateTiltTest(hDlg);
+			SetTimer(hDlg, TILT_TEST_TIMER, 50, NULL);
             SendDlgItemMessage(hDlg, IDC_REWIND_BUFFER_SPIN, UDM_SETRANGE, 0, MAKELPARAM((short)4000, (short)0));
             SendDlgItemMessage(hDlg, IDC_REWIND_BUFFER_SPIN,UDM_SETPOS,0, GUI.rewindBufferSize);
             SendDlgItemMessage(hDlg, IDC_REWIND_GRANULARITY_SPIN, UDM_SETRANGE, 0, MAKELPARAM((short)300, (short)1));
@@ -10876,6 +10989,10 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 		else if ((HWND)lParam == GetDlgItem(hDlg, IDC_GB_TILT_SENS))
 			ShowTiltSensitivity(hDlg);
 		return true;
+	case WM_TIMER:
+		if (wParam == TILT_TEST_TIMER)
+			UpdateTiltTest(hDlg);
+		return true;
 	case WM_NOTIFY:
 		return OnBackdropCycleNotify(hDlg, (NMHDR *)lParam);
 	case kBackdropUntickMsg:
@@ -10932,6 +11049,14 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 				which = SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_GETCURSEL,0,0);
 				GetDlgItemText(hDlg, IDC_CUSTOM_FOLDER_FIELD, paths[which], MAX_PATH);
 				break;
+			case IDC_GB_TILT_SOURCE:
+				if (HIWORD(wParam) == CBN_SELCHANGE)
+				{
+					const LRESULT mode = SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_GETCURSEL, 0, 0);
+					if (mode >= 0 && mode <= 2)
+						ShowTiltMode(hDlg, (int)mode);
+				}
+				break;
 			case IDC_DIRCOMBO:
 				which = SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_GETCURSEL,0,0);
  				SetDlgItemText(hDlg, IDC_CUSTOM_FOLDER_FIELD, paths[which]);
@@ -10981,11 +11106,9 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 					Settings.TurboSkipFrames=SendDlgItemMessage(hDlg, IDC_SPIN_TURBO_SKIP, UDM_GETPOS, 0,0);
 					GUI.FastForwardSpeed = kFFSpeedStops[SendDlgItemMessage(hDlg, IDC_FF_SPEED, TBM_GETPOS, 0, 0)];
 					GUI.FastForwardSpeedGB = kFFSpeedStops[SendDlgItemMessage(hDlg, IDC_FF_SPEED_GB, TBM_GETPOS, 0, 0)];
-					GUI.GBTiltSensitivity = (unsigned int)SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_GETPOS, 0, 0) * 5;
-					{
-						const LRESULT source = SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_GETCURSEL, 0, 0);
-						if (source >= 0 && source <= 2) GUI.GBTiltSource = (unsigned int)source;
-					}
+					for (unsigned int m = 0; m < 3; m++)
+						TiltSensitivityOf(m) = s_tiltDlgSens[m];
+					GUI.GBTiltSource = (unsigned int)s_tiltDlgMode;
 					Settings.AutoMaxSkipFrames=SendDlgItemMessage(hDlg, IDC_SPIN_MAX_SKIP, UDM_GETPOS, 0,0);
 					Settings.AutoSaveDelay=SendDlgItemMessage(hDlg, IDC_SRAM_SPIN, UDM_GETPOS, 0,0);
                     GUI.rewindGranularity = SendDlgItemMessage(hDlg, IDC_REWIND_GRANULARITY_SPIN, UDM_GETPOS, 0,0);

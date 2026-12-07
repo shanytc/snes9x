@@ -2220,11 +2220,10 @@ void MbcWrite(Cart &c, uint16_t addr, uint8_t value)
 					}
 					break;
 				case 1:
-					// Level reads $81D0 and 1 g moves it by about $70 (Pan Docs).
 					if (value == 0xAA && s.rtc_latch)
 					{
-						const uint16_t x = static_cast<uint16_t>(0x81D0 + c.tilt_x);
-						const uint16_t y = static_cast<uint16_t>(0x81D0 + c.tilt_y);
+						const uint16_t x = static_cast<uint16_t>(Cart::kTiltLevel + c.tilt_x);
+						const uint16_t y = static_cast<uint16_t>(Cart::kTiltLevel + c.tilt_y);
 						s.rtc_latched[0] = static_cast<uint8_t>(x);
 						s.rtc_latched[1] = static_cast<uint8_t>(x >> 8);
 						s.rtc_latched[2] = static_cast<uint8_t>(y);

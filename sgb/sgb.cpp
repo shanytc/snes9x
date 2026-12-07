@@ -3191,15 +3191,17 @@ void Emulator::SetJoypad(uint16_t snes_pad_mask)
 	JoypadSet(impl_->joypad, impl_->mem, gb);
 }
 
+// A tilt in g as the cart's sensor counts it. The ADXL202E's range is +-2 g.
+static int16_t TiltUnits(float g)
+{
+	g = std::min(2.0f, std::max(-2.0f, g));
+	return static_cast<int16_t>(std::lround(g * 0x70));
+}
+
 void Emulator::SetTilt(float x, float y)
 {
-	// The ADXL202E's range is +-2 g.
-	auto units = [](float g) {
-		g = std::min(2.0f, std::max(-2.0f, g));
-		return static_cast<int16_t>(std::lround(g * 0x70));
-	};
-	impl_->cart.tilt_x = units(x);
-	impl_->cart.tilt_y = units(y);
+	impl_->cart.tilt_x = TiltUnits(x);
+	impl_->cart.tilt_y = TiltUnits(y);
 }
 
 // ICD2 packet decoder. The GB drives $FF00 bits 4/5 in four states:
@@ -4255,10 +4257,11 @@ void S9xSGBSetJoypad(uint16_t m)    { SGB::Instance().SetJoypad(m); }
 void S9xSGBOnJoyserWrite(uint8_t v) { SGB::ActiveEmulator().OnJoyserWrite(v); }
 
 static unsigned g_tilt_dirs    = 0;
-static int      g_tilt_percent = 100;
+static int      g_tilt_percent = 100;                   // the keys' sensitivity
+static int      g_tilt_apercent = 100;                  // the stick's or the accelerometer's
 static int      g_tilt_source  = S9X_GB_TILT_SRC_KEYS;
 static float    g_tilt_ax = 0.0f, g_tilt_ay = 0.0f;   // the stick's or the accelerometer's reading
-static float    g_tilt_x = 0.0f, g_tilt_y = 0.0f;
+static float    g_tilt_x = 0.0f, g_tilt_y = 0.0f;       // where the keys hold the console, slewed
 static int      g_tilt_flip = 0;                       // 1 = flick due, 2 = lifted, the drop comes next
 
 void S9xSGBSetTiltKeys(unsigned dirs, int percent)
@@ -4267,11 +4270,41 @@ void S9xSGBSetTiltKeys(unsigned dirs, int percent)
 	g_tilt_percent = percent;
 }
 
-void S9xSGBSetTiltAnalog(int source, float x, float y)
+void S9xSGBSetTiltAnalog(int source, float x, float y, int percent)
 {
-	g_tilt_source = source;
-	g_tilt_ax     = x;
-	g_tilt_ay     = y;
+	g_tilt_source   = source;
+	g_tilt_ax       = x;
+	g_tilt_ay       = y;
+	g_tilt_apercent = percent;
+}
+
+void S9xSGBTiltTarget(unsigned dirs, int key_percent, int source, float ax, float ay, int analog_percent, float *x, float *y)
+{
+	const float a = analog_percent / 100.0f;
+	float tx = 0.0f, ty = 0.0f;
+	if (source == S9X_GB_TILT_SRC_MOTION)
+	{
+		tx = ax * a;
+		ty = ay * a;
+	}
+	else
+	{
+		const float k = key_percent / 100.0f;
+		tx = ((dirs & S9X_GB_TILT_LEFT) ? k : 0.0f) - ((dirs & S9X_GB_TILT_RIGHT) ? k : 0.0f);
+		ty = ((dirs & S9X_GB_TILT_UP)   ? k : 0.0f) - ((dirs & S9X_GB_TILT_DOWN)  ? k : 0.0f);
+		if (source == S9X_GB_TILT_SRC_STICK)
+		{
+			tx += ax * a;
+			ty += ay * a;
+		}
+	}
+	*x = std::min(2.0f, std::max(-2.0f, tx));
+	*y = std::min(2.0f, std::max(-2.0f, ty));
+}
+
+unsigned S9xSGBTiltSensorWord(float g)
+{
+	return static_cast<uint16_t>(SGB::Cart::kTiltLevel + SGB::TiltUnits(g));
 }
 
 void S9xSGBTiltFlip(void)
@@ -4279,8 +4312,8 @@ void S9xSGBTiltFlip(void)
 	g_tilt_flip = 1;   // one frame: Kirby jumps on it and is not carried along
 }
 
-// Keys and the stick turn the console at up to 0.2 g a frame: under the
-// 0.43 g a frame Kirby takes for a flick (its jump), even over a missed frame.
+// Keys turn the console at up to 0.2 g a frame: under the 0.43 g a frame
+// Kirby takes for a flick (its jump), even over a missed frame.
 static float TiltSlew(float cur, float target)
 {
 	constexpr float kStep = 0.2f;
@@ -4291,26 +4324,18 @@ static float TiltSlew(float cur, float target)
 
 void S9xSGBTiltFrame(void)
 {
-	const float s = g_tilt_percent / 100.0f;
-	if (g_tilt_source == S9X_GB_TILT_SRC_MOTION)
+	float kx, ky, x, y;
+	S9xSGBTiltTarget(g_tilt_dirs, g_tilt_percent, S9X_GB_TILT_SRC_KEYS, 0.0f, 0.0f, 0, &kx, &ky);
+	S9xSGBTiltTarget(g_tilt_dirs, g_tilt_percent, g_tilt_source, g_tilt_ax, g_tilt_ay, g_tilt_apercent, &x, &y);
+	g_tilt_x = TiltSlew(g_tilt_x, kx);
+	g_tilt_y = TiltSlew(g_tilt_y, ky);
+	if (g_tilt_source != S9X_GB_TILT_SRC_MOTION)
 	{
-		// A real accelerometer: passed through, flicks and all.
-		g_tilt_x = g_tilt_ax * s;
-		g_tilt_y = g_tilt_ay * s;
+		// Only the keys' share lags: a stick, like a motion sensor, moves as fast
+		// as the hand does, which is what Command Master's shaking counts.
+		x += g_tilt_x - kx;
+		y += g_tilt_y - ky;
 	}
-	else
-	{
-		float tx = ((g_tilt_dirs & S9X_GB_TILT_LEFT) ? s : 0.0f) - ((g_tilt_dirs & S9X_GB_TILT_RIGHT) ? s : 0.0f);
-		float ty = ((g_tilt_dirs & S9X_GB_TILT_UP)   ? s : 0.0f) - ((g_tilt_dirs & S9X_GB_TILT_DOWN)  ? s : 0.0f);
-		if (g_tilt_source == S9X_GB_TILT_SRC_STICK)
-		{
-			tx += g_tilt_ax * s;
-			ty += g_tilt_ay * s;
-		}
-		g_tilt_x = TiltSlew(g_tilt_x, tx);
-		g_tilt_y = TiltSlew(g_tilt_y, ty);
-	}
-	float y = g_tilt_y;
 	if (g_tilt_flip == 1)
 	{
 		// The top edge snapped up: a 1 g drop the slew above never makes. Held
@@ -4323,7 +4348,7 @@ void S9xSGBTiltFrame(void)
 		y = -2.0f;
 		g_tilt_flip = 0;
 	}
-	SGB::Instance().SetTilt(g_tilt_x, y);
+	SGB::Instance().SetTilt(x, y);
 }
 
 void S9xSGBBlitScreen(uint16_t *dest, uint32_t pitch_pixels)

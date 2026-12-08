@@ -185,6 +185,8 @@ void SerialSplitSetClock(const Memory *m, int64_t local, int64_t common);
 void    SerialSplitNoteYield(int64_t common);
 int64_t SerialSplitYieldCommon();
 bool SerialSplitActive();
+// This port is plugged into the split cable (direct, DMG-07 or ring).
+bool SerialSplitWired(const Serial *s);
 // A split seat is mid fast-clock exchange: answers come within ~100 cycles, not a scanline.
 bool SerialSplitBurst();
 // True while the game is using the split link: pulling a console now would

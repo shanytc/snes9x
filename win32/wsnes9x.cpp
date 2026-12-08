@@ -2431,6 +2431,8 @@ bool WinMoviePlay(LPCTSTR filename)
 static bool startingMovie = false;
 
 HWND cheatSearchHWND = NULL;
+// A search ran since load/Reset; opening the window keeps the list then.
+static bool cheatSearchNarrowed = false;
 HWND cheatEditorHWND = NULL;
 
 void DlgApplySavedPos(HWND hDlg, const sDialogPos& pos)
@@ -7723,6 +7725,7 @@ static bool LoadROMPlain(const TCHAR *filename)
     if (Memory.LoadROM (_tToChar(filename)))
     {
 		S9xStartCheatSearch (&Cheat);
+		cheatSearchNarrowed = false;
         ReInitSound();
 		ResetFrameTimer();
         return (TRUE);
@@ -7736,6 +7739,7 @@ static bool LoadROMMulti(const TCHAR *filename, const TCHAR *filename2)
 	if (Memory.LoadMultiCart(_tToChar(filename), _tToChar(filename2)))
 	{
 		S9xStartCheatSearch(&Cheat);
+		cheatSearchNarrowed = false;
 		ReInitSound();
 		ResetFrameTimer();
 		return (TRUE);
@@ -21341,6 +21345,9 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 
 			ListView_InsertColumn(GetDlgItem(hDlg,IDC_ADDYS),    2,   &col);
 
+			// Opened with no search yet: compare against RAM as it is now.
+			if (!cheatSearchNarrowed)
+				S9xStartCheatSearch(&Cheat);
 			CheatSearchBuildIndex(bytes);
 			{
 					int l = (int)cheatSearchAddrs.size();
@@ -21814,6 +21821,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 				break;
 			case IDC_C_RESET:
 				S9xStartCheatSearch(&Cheat);
+				cheatSearchNarrowed = false;
 				cheatSortColumn = -1;
 				cheatSortAscending = true;
 				CheatSearchBuildIndex(bytes);
@@ -22189,6 +22197,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					S9xSearchForChange (&Cheat, comp_type,
                          bytes, (val_type==2), FALSE);
 				}
+				cheatSearchNarrowed = true;
 				CheatSearchBuildIndex(bytes);
 				if (cheatSortColumn >= 0)
 					CheatSearchSortIndex(cheatSortColumn, cheatSortAscending, bytes);

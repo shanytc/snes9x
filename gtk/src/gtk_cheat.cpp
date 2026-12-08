@@ -111,15 +111,15 @@ Snes9xCheats::Snes9xCheats()
     get_object<Gtk::Button>("delete_all_cheats_button")->signal_clicked().connect(sigc::mem_fun(*this, &Snes9xCheats::delete_all_cheats));
     get_object<Gtk::Button>("cheat_search_button")->signal_clicked().connect(sigc::mem_fun(*this, &Snes9xCheats::search_database));
 
-    S9xToolTip(*view, _("This game's cheats. Tick to turn one on; double-click one to edit it below."));
-    S9xToolTip(*get_object<Gtk::Button>("add_code"), _("Add the code below as a new cheat."));
-    S9xToolTip(*get_object<Gtk::Button>("remove_code"), _("Delete the selected cheat."));
-    S9xToolTip(*get_object<Gtk::Button>("update_button"), _("Change the selected cheat to the code and description below."));
-    S9xToolTip(*get_object<Gtk::Button>("disable_all_button"), _("Turn every cheat off."));
-    S9xToolTip(*get_object<Gtk::Button>("delete_all_cheats_button"), _("Delete every cheat of this game."));
-    S9xToolTip(*get_object<Gtk::Button>("cheat_search_button"), _("Look this game up in the cheat database and add its cheats."));
-    S9xToolTip(*get_object<Gtk::Entry>("code_entry"), _("A Game Genie or Pro Action Replay code, or an address and value such as 7E0DBF=63. Join several codes with + to make one cheat."));
-    S9xToolTip(*get_object<Gtk::Entry>("description_entry"), _("A name for the cheat."));
+    S9xToolTip(*view.get(), _("This game's cheats. Tick to turn one on; double-click one to edit it below."));
+    S9xToolTip(*get_object<Gtk::Button>("add_code").get(), _("Add the code below as a new cheat."));
+    S9xToolTip(*get_object<Gtk::Button>("remove_code").get(), _("Delete the selected cheat."));
+    S9xToolTip(*get_object<Gtk::Button>("update_button").get(), _("Change the selected cheat to the code and description below."));
+    S9xToolTip(*get_object<Gtk::Button>("disable_all_button").get(), _("Turn every cheat off."));
+    S9xToolTip(*get_object<Gtk::Button>("delete_all_cheats_button").get(), _("Delete every cheat of this game."));
+    S9xToolTip(*get_object<Gtk::Button>("cheat_search_button").get(), _("Look this game up in the cheat database and add its cheats."));
+    S9xToolTip(*get_object<Gtk::Entry>("code_entry").get(), _("A Game Genie or Pro Action Replay code, or an address and value such as 7E0DBF=63. Join several codes with + to make one cheat."));
+    S9xToolTip(*get_object<Gtk::Entry>("description_entry").get(), _("A name for the cheat."));
 
     // Modeless: Close and the title bar close it as a tool, out of the Tool Window first.
     Glib::RefPtr<Gtk::Dialog>::cast_static(window)->signal_response().connect([](int) {

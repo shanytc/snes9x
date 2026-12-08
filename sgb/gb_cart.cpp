@@ -760,6 +760,10 @@ bool CartLoad(Cart &c, const uint8_t *data, size_t size, const char *path)
 		c.sram.assign(h.ram_size, 0xFF);
 	}
 
+	c.mbc5_rumble  = (c.mbc.type == MbcType::MBC5) && c.has_rumble;
+	c.rumble_start = c.rumble_since = c.rumble_on = 0;
+	c.rumble_level = 0;
+
 	c.path = path ? path : "";
 
 	// Pull battery state off disk if available.
@@ -792,12 +796,42 @@ void CartUnload(Cart &c)
 	c.unl = MbcUnl();
 	c.vf_alt_board = false;
 	c.vf_zook = false;
+	c.mbc5_rumble  = false;
+	c.rumble_level = 0;
 }
 
 bool CartHasClock(const Cart &c)
 {
 	return (c.mbc.type == MbcType::MBC3 && c.has_rtc) || c.mbc.type == MbcType::HuC3 ||
 	       c.mbc.type == MbcType::TAMA5;
+}
+
+void CartRumbleWrite(Cart &c, uint8_t value, int64_t now)
+{
+	const bool was = (c.mbc.ram_bank & 0x08) != 0;
+	const bool on  = (value & 0x08) != 0;
+	if (on == was) return;
+	if (on)
+		c.rumble_since = now;
+	else
+		c.rumble_on += now - std::max(c.rumble_since, c.rumble_start);
+}
+
+void CartRumbleFrame(Cart &c, int64_t now)
+{
+	// On-time over frame time, so a game's PWM reads as a weaker motor.
+	const bool on = (c.mbc.ram_bank & 0x08) != 0;
+	if (on) c.rumble_on += now - std::max(c.rumble_since, c.rumble_start);
+	const int64_t len = now - c.rumble_start;
+	if (len <= 0)   // a state load took the clock back
+		c.rumble_level = on ? 15 : 0;
+	else
+	{
+		const int64_t ran = std::min(std::max<int64_t>(c.rumble_on, 0), len);
+		c.rumble_level = static_cast<uint8_t>((ran * 15 + len / 2) / len);
+	}
+	c.rumble_start = c.rumble_since = now;
+	c.rumble_on    = 0;
 }
 
 namespace {

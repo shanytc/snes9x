@@ -1181,7 +1181,7 @@ void S9xProcessEvents(bool8 block)
     }
 }
 
-// LRG rumble dongle -> the SDL device holding SNES Port 1's bindings, as on
+// LRG rumble dongle or GB rumble cart -> the SDL device holding SNES Port 1's bindings, as on
 // win32. Called once per emulated frame: the SDL effect's 120ms duration
 // outlives one refresh interval, so the motors keep running while the game
 // drives them and auto-stop if we go quiet (pause, ROM close). A single

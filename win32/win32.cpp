@@ -752,7 +752,7 @@ void S9xWinScanJoypads ()
     // Legacy DLL-based Kaillera removed — native client handles everything above
 #endif
 
-    // LRG rumble dongle -> the SDL device holding SNES Port 1's bindings.
+    // LRG rumble dongle or GB rumble cart -> the SDL device holding SNES Port 1's bindings.
     // Refresh while active (finite SDL duration), one zero-send on idle.
     {
         static uint16 lastLow = 0, lastHigh = 0;

@@ -88,6 +88,13 @@ struct Cart
 	// 0 = mealybug's blob unit (old|new transition pixel), 1 = daid's
 	// (clean switch). Derived from the header at load.
 	uint8_t               pal_unit = 0;
+	// MBC5 rumble carts: bit 3 of the $4000-$5FFF writes runs the motor. Host
+	// output only, so savestates leave the window out (the bit is in MbcState).
+	bool                  mbc5_rumble  = false;
+	int64_t               rumble_start = 0;   // ppu t_cycles the window opened
+	int64_t               rumble_since = 0;   // ppu t_cycles the motor last started
+	int64_t               rumble_on    = 0;   // cycles it ran in the window
+	uint8_t               rumble_level = 0;   // the last window's on-time, 0-15
 };
 
 bool CartLoad(Cart &c, const uint8_t *data, size_t size, const char *path);
@@ -99,6 +106,11 @@ bool CartLoadBattery(Cart &c);
 
 // An MBC3 cart with its RTC, a HuC3 or a TAMA5: a clock the battery save carries.
 bool CartHasClock(const Cart &c);
+
+// MBC5 rumble: a $4000-$5FFF write at ppu time `now`, before the MBC takes it.
+void CartRumbleWrite(Cart &c, uint8_t value, int64_t now);
+// Ends the frame's window: rumble_level = the share of it the motor ran.
+void CartRumbleFrame(Cart &c, int64_t now);
 
 // A HuC3 clock's block, as Settings.GBRTCHuC3Format numbers them: VBA-M's 24
 // bytes, BGB/SameBoy's 17 or mGBA's 136. Loads take any of them by size.

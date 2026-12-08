@@ -908,7 +908,7 @@ void EmuApplication::pollJoysticks()
     }
 }
 
-// LRG rumble dongle -> the SDL device holding SNES Port 1's bindings, as on
+// LRG rumble dongle or GB rumble cart -> the SDL device holding SNES Port 1's bindings, as on
 // win32. The motor magnitudes are plain uint8 snapshots written by the core on
 // the emu thread; a stale read here only delays the motor by one poll.
 // SDL effects have a finite duration, so refresh while active; one zero-send

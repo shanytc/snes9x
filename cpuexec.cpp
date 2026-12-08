@@ -90,6 +90,7 @@ void S9xMainLoop (void)
 		if (!Settings.InRunAhead)
 			S9xStartScreenRefresh();
 		S9xSGBRunFrame();
+		S9xSGBRumbleFrame();
 		if (!Settings.InRunAhead)
 		{
 			if (IPPU.RenderThisFrame)
@@ -464,7 +465,7 @@ void S9xMainLoop (void)
 			S9xSGBSetNoSpriteLimit(false);
 			S9xSGBSetAudioRate(Settings.SoundPlaybackRate);
 		}
-
+		S9xSGBRumbleFrame();
 	}
 
 	// split any pending run now, while ONE_CYCLE is the one it was added under

@@ -2517,6 +2517,7 @@ static void input_handle_pointer_lightgun( unsigned port, unsigned gun_device, i
 static void report_rumble()
 {
     // LRG rumble dongle on Port 1: strong = left motor, weak = right.
+    // A GB rumble cart's one motor drives both.
     static uint16 last_strong = 0, last_weak = 0;
     if (!rumble_iface.set_rumble_state)
         return;

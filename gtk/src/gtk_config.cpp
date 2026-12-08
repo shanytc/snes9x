@@ -565,7 +565,7 @@ int Snes9xConfig::save_config_file()
     outbool("SuperScopeCrosshair", superscope_crosshair_visible, "on to draw the Super Scope's crosshair on screen");
 
     outint("JoystickThreshold", joystick_threshold, "How far an analog stick/trigger must move to register as pressed (percent, 1-100)");
-    outbool("EnableRumble", enable_rumble, "on to pass rumble-cart motor effects (LRG SNES releases) to the port-1 gamepad");
+    outbool("EnableRumble", enable_rumble, "on to pass rumble-cart motor effects (LRG SNES releases, Game Boy rumble carts) to the port-1 gamepad");
     outint("PadPictureStyle", pad_picture_style, "Joypad picture in Preferences: 0=USA, 1=Europe, 2=Japan");
 
     for (int i = 0; i < NUM_JOYPADS; i++)

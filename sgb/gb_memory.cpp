@@ -729,7 +729,12 @@ void MemWrite(Memory &m, uint16_t addr, uint8_t value)
 	}
 	if (addr < 0x8000)
 	{
-		if (m.cart) MbcWrite(*m.cart, addr, value);
+		if (m.cart)
+		{
+			if (m.cart->mbc5_rumble && (addr & 0xE000) == 0x4000 && m.ppu)
+				CartRumbleWrite(*m.cart, value, m.ppu->t_cycles);
+			MbcWrite(*m.cart, addr, value);
+		}
 		return;
 	}
 	if (m.cart && m.cart->mbc.type == MbcType::SachenMMC1)

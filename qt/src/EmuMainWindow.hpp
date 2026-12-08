@@ -72,6 +72,7 @@ class EmuMainWindow : public QMainWindow
     /* Tools > Lua Scripting. Hidden rather than closed, so its tabs and the
      * scripts they run live on; runLuaScript starts one without the window. */
     void showLuaWindow();
+    void raiseLuaWindow();              // floating or as a Tool Window tab, without its tab group
     LuaScriptWindow *luaWindow();       // made on first use
     QWidget *existingLuaWindow();       // null until then
     // A Tools menu shortcut (ToolWindows' table names them).

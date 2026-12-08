@@ -54,8 +54,8 @@ struct ToolDesc {
 	UINT         command;        // WM_COMMAND that opens it, with that path's checks
 	ToolNeeds    needs;
 	int          group;          // the Tools menu separates groups
-	HWND       (*create)(HWND owner);   // creates it hidden (the Lua window shows itself)
-	HWND       (*window)();      // a tool that keeps its own window: that window
+	HWND       (*create)(HWND owner);   // creates it hidden
+	HWND       (*window)();      // a tool that keeps its own window (and place): that window
 	sDialogPos  *pos;            // NULL: the tool keeps its own place
 	bool         resizable;
 	bool         dockable;
@@ -72,8 +72,7 @@ struct ToolDesc {
 
 HWND CreateLua(HWND)
 {
-	WinShowLuaWindow();
-	return WinLuaWindow();
+	return WinLuaCreateWindow();
 }
 
 const ToolAnchor kTileAnchors[]      = { { IDC_VRAMV_CANVAS, A_SIZE_X | A_SIZE_Y } };
@@ -113,9 +112,9 @@ const ToolDesc kTools[TOOL_COUNT] = {
 	{ "GBSpriteViewer", TOOLS_MENU_GB_SPRITE_VIEWER, HOTKEYS_TOOL_GB_SPRITE_VIEWER, ID_DEBUG_GB_SPRITE_VIEWER,
 	  NEEDS_GB, 2, WinCreateGBSpriteViewerDialog, NULL, &GUI.gbSpriteViewerPos, true, true, false,
 	  ANCHORS(kGBSpriteAnchors), 0, NULL, NULL, "ToolGBSpriteViewer" },
-	// A window with its own menu bar, place and close (it hides): never in tabs.
+	// Its own place and close (it hides); as a tab, its menu bar shows on the Tool Window.
 	{ "LuaScripting", TOOLS_MENU_LUA_SCRIPTING, HOTKEYS_TOOL_LUA_SCRIPTING, ID_FILE_LUA,
-	  NEEDS_NOTHING, 3, CreateLua, WinLuaWindow, NULL, true, false, false,
+	  NEEDS_NOTHING, 3, CreateLua, WinLuaWindow, NULL, true, true, false,
 	  NULL, 0, 0, NULL, NULL, "ToolLuaScripting", ID_FILE_LUA_STOP_ALL, TOOLS_MENU_STOP_ALL_SCRIPTS },
 };
 
@@ -128,6 +127,8 @@ struct ToolState {
 	bool open = false;           // config: it was open when the emulator closed
 	bool pending = false;        // reopens once what it shows is loaded
 	LONG_PTR floatStyle = 0, floatExStyle = 0;
+	HMENU menu = NULL;           // its menu bar, on the Tool Window while it is a tab
+	RECT floatRect = {};         // a tool keeping its own place: where it floated
 	SIZE initClient = {}, minClient = {};
 	std::vector<LayoutChild> layout;
 };
@@ -150,7 +151,8 @@ const UINT     WM_HOST_EMPTY   = WM_APP + 0x371;
 const TCHAR    kHostClass[]    = TEXT("SuperSnes9xToolWindow");
 
 void Dock(int t, bool activate);
-void Float(int t, bool activate);
+void Float(int t, bool activate, bool show = true);
+bool InToolWindow(int t);
 LRESULT CALLBACK ToolProc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
 
 bool Available(int t)
@@ -380,19 +382,50 @@ void AddDockItem(HWND w)
 	}
 }
 
+// Takes charge of a tool's window: made here, or (Lua) made where it lives.
+void Adopt(int t, HWND w)
+{
+	const ToolDesc &d = kTools[t];
+	ToolState &s = s_tools[t];
+	s.hwnd = w;
+	s.docked = false;
+	SetWindowSubclass(w, ToolProc, kSubclassId, (DWORD_PTR)t);
+	if (!d.window)
+		CopyIcons(w);
+	RECT cr;
+	GetClientRect(w, &cr);
+	s.initClient = { cr.right, cr.bottom };
+	s.minClient = s.initClient;
+	if (d.window)
+	{
+		// Its own smallest size, in client terms, for the Tool Window's.
+		MINMAXINFO mmi = {};
+		SendMessage(w, WM_GETMINMAXINFO, 0, (LPARAM)&mmi);
+		RECT frame = {};
+		AdjustWindowRectEx(&frame, (DWORD)GetWindowLongPtr(w, GWL_STYLE), GetMenu(w) != NULL,
+		                   (DWORD)GetWindowLongPtr(w, GWL_EXSTYLE));
+		if (mmi.ptMinTrackSize.x > 0 && mmi.ptMinTrackSize.y > 0)
+			s.minClient = { (std::max)(1L, mmi.ptMinTrackSize.x - (frame.right - frame.left)),
+			                (std::max)(1L, mmi.ptMinTrackSize.y - (frame.bottom - frame.top)) };
+	}
+	if (d.anchors)
+		BuildLayout(t);
+	if (d.dockable)
+		AddDockItem(w);
+	s.floatStyle = GetWindowLongPtr(w, GWL_STYLE) & ~WS_VISIBLE;
+	s.floatExStyle = GetWindowLongPtr(w, GWL_EXSTYLE);
+}
+
 void OpenOne(int t, bool activate)
 {
 	const ToolDesc &d = kTools[t];
 	ToolState &s = s_tools[t];
 	s.pending = false;
-	if (!d.pos)
-	{
-		s.hwnd = d.create(ToolWindows_Owner());   // shows itself
-		return;
-	}
 	if (HWND w = Window(t))
 	{
-		if (s.docked)
+		if (!s.hwnd)
+			Adopt(t, w);
+		if (s.docked || InToolWindow(t))
 		{
 			Dock(t, activate);   // selects its tab
 			return;
@@ -404,27 +437,14 @@ void OpenOne(int t, bool activate)
 	HWND w = d.create(ToolWindows_Owner());
 	if (!w)
 		return;
-	s.hwnd = w;
-	s.docked = false;
-	SetWindowSubclass(w, ToolProc, kSubclassId, (DWORD_PTR)t);
-	CopyIcons(w);
-	RECT cr;
-	GetClientRect(w, &cr);
-	s.initClient = { cr.right, cr.bottom };
-	s.minClient = s.initClient;
-	if (d.anchors)
-		BuildLayout(t);
-	if (d.dockable)
-		AddDockItem(w);
-	s.floatStyle = GetWindowLongPtr(w, GWL_STYLE) & ~WS_VISIBLE;
-	s.floatExStyle = GetWindowLongPtr(w, GWL_EXSTYLE);
-
-	if (d.dockable && s.inToolWindow)
+	Adopt(t, w);
+	if (InToolWindow(t))
 	{
 		Dock(t, activate);
 		return;
 	}
-	PlaceFloating(t);
+	if (d.pos)
+		PlaceFloating(t);
 	BringUp(w, activate);
 }
 
@@ -506,6 +526,13 @@ void LayoutHost()
 			             SWP_NOACTIVATE);
 }
 
+// The menu bar of the tab in front, if it has one.
+void SetHostMenu(HMENU menu)
+{
+	if (s_dock && GetMenu(s_dock) != menu)
+		SetMenu(s_dock, menu);
+}
+
 void ShowSelected()
 {
 	const int sel = SelectedTool();
@@ -513,6 +540,7 @@ void ShowSelected()
 	for (int t = 0; t < TOOL_COUNT; t++)
 		if (s_tools[t].docked && s_tools[t].hwnd && t != sel)
 			ShowWindow(s_tools[t].hwnd, SW_HIDE);
+	SetHostMenu(sel >= 0 ? s_tools[sel].menu : NULL);
 	if (sel < 0)
 		return;
 	s_dockTab = sel;
@@ -558,6 +586,8 @@ void RemoveTab(int t)
 		TabCtrl_SetCurSel(s_dockTabs, (std::min)(i, count - 1));
 		ShowSelected();
 	}
+	if (!count)
+		SetHostMenu(NULL);   // the menu goes back to its tool, not down with the Tool Window
 	// Not from inside a tool's destruction: the Tool Window goes once it is empty.
 	if (!count && !s_closingDock && s_dock)
 		PostMessage(s_dock, WM_HOST_EMPTY, 0, 0);
@@ -568,8 +598,14 @@ void CloseHost()
 	s_closingDock = true;
 	for (int t = 0; t < TOOL_COUNT; t++)
 		if (s_tools[t].docked && s_tools[t].hwnd)
-			DestroyWindow(s_tools[t].hwnd);
+		{
+			if (kTools[t].window)
+				SendMessage(s_tools[t].hwnd, WM_CLOSE, 0, 0);   // it hides; never destroyed here
+			else
+				DestroyWindow(s_tools[t].hwnd);
+		}
 	s_closingDock = false;
+	SetHostMenu(NULL);
 	if (s_dock)
 		DestroyWindow(s_dock);
 }
@@ -607,8 +643,25 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		const int t = SelectedTool();
 		return t >= 0 ? SendMessage(s_tools[t].hwnd, msg, wParam, lParam) : 0;
 	}
+	const int front = SelectedTool();
+	const bool menuOwner = front >= 0 && s_tools[front].menu && GetMenu(hwnd) == s_tools[front].menu;
 	switch (msg)
 	{
+	case WM_COMMAND:
+		// Its menu bar's commands go to the tab that owns it.
+		if (!lParam && menuOwner)
+			return SendMessage(s_tools[front].hwnd, msg, wParam, lParam);
+		break;
+	case WM_INITMENU:
+	case WM_INITMENUPOPUP:
+		if (menuOwner)   // and on to the default, which keeps the system menu current
+			SendMessage(s_tools[front].hwnd, msg, wParam, lParam);
+		break;
+	case WM_ACTIVATE:
+		// A tool keeping its own window tidies up as if it were the one deactivated.
+		if (LOWORD(wParam) == WA_INACTIVE && front >= 0 && kTools[front].window)
+			SendMessage(s_tools[front].hwnd, msg, wParam, lParam);
+		break;
 	case WM_SIZE:
 		if (wParam != SIZE_MINIMIZED)
 		{
@@ -657,7 +710,10 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		break;
 	case WM_HOST_EMPTY:
 		if (!TabCount())
+		{
+			SetHostMenu(NULL);
 			DestroyWindow(hwnd);
+		}
 		return 0;
 	case WM_CLOSE:
 		CloseHost();
@@ -744,6 +800,11 @@ void Dock(int t, bool activate)
 	if (!s.docked)
 	{
 		SaveFloating(t);
+		if (kTools[t].window)
+			GetWindowRect(w, &s.floatRect);   // keeps its own place
+		s.menu = GetMenu(w);
+		if (s.menu)
+			SetMenu(w, NULL);   // a child can't have one: the Tool Window shows it
 		ShowWindow(w, SW_HIDE);
 		s.floatStyle = GetWindowLongPtr(w, GWL_STYLE) & ~(WS_VISIBLE | WS_MAXIMIZE | WS_MINIMIZE);
 		s.floatExStyle = GetWindowLongPtr(w, GWL_EXSTYLE);
@@ -763,7 +824,7 @@ void Dock(int t, bool activate)
 	BringUp(s_dock, activate);
 }
 
-void Float(int t, bool activate)
+void Float(int t, bool activate, bool show)
 {
 	ToolState &s = s_tools[t];
 	HWND w = s.hwnd;
@@ -777,8 +838,18 @@ void Float(int t, bool activate)
 	SetWindowLongPtr(w, GWL_EXSTYLE, s.floatExStyle);
 	SetWindowLongPtr(w, GWLP_HWNDPARENT, (LONG_PTR)ToolWindows_Owner());
 	SetWindowPos(w, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-	PlaceFloating(t);
-	BringUp(w, activate);
+	if (s.menu)
+	{
+		SetMenu(w, s.menu);
+		s.menu = NULL;
+	}
+	if (kTools[t].pos)
+		PlaceFloating(t);
+	else if (s.floatRect.right > s.floatRect.left)
+		SetWindowPos(w, NULL, s.floatRect.left, s.floatRect.top, s.floatRect.right - s.floatRect.left,
+		             s.floatRect.bottom - s.floatRect.top, SWP_NOZORDER | SWP_NOACTIVATE);
+	if (show)
+		BringUp(w, activate);
 }
 
 LRESULT CALLBACK ToolProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR ref)
@@ -808,6 +879,11 @@ LRESULT CALLBACK ToolProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_P
 	}
 	case WM_EXITSIZEMOVE:
 		SaveFloating(t);
+		break;
+	case WM_CLOSE:
+		// A tool that hides on close leaves its tab first, back where it floated.
+		if (s.docked && kTools[t].window)
+			Float(t, false, false);
 		break;
 	case WM_SYSCOMMAND:
 		if ((wParam & 0xFFF0) == kDockSysCommand)
@@ -931,8 +1007,10 @@ void ToggleTab(int t, bool activate)
 		return;
 	ToolState &s = s_tools[t];
 	s.inToolWindow = !s.inToolWindow;
-	if (Window(t))
+	if (IsOpen(t))
 	{
+		if (!s.hwnd)
+			Adopt(t, Window(t));
 		if (s.inToolWindow)
 			Dock(t, activate);
 		else
@@ -960,6 +1038,12 @@ void ToolWindows_Show(int tool)
 {
 	if (tool >= 0 && tool < TOOL_COUNT)
 		ShowTool(tool, true);
+}
+
+void ToolWindows_Raise(int tool)
+{
+	if (tool >= 0 && tool < TOOL_COUNT)
+		OpenOne(tool, true);
 }
 
 bool ToolWindows_Command(UINT id)

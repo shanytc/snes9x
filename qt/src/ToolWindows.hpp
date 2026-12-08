@@ -39,6 +39,7 @@ class ToolWindows : public QObject
 
     QMenu *createMenu();                     // the Tools menu
     void show(int tool);                     // opens it, or brings it forward
+    void raise(int tool);                    // the same, without opening its Tool Window tab group
     bool shortcut(const std::string &name);  // a Tool* shortcut; false when not one
     void close(int tool);
     void adopt(QWidget *window);             // a tool window made elsewhere: the right owner
@@ -57,6 +58,9 @@ class ToolWindows : public QObject
         bool docked = false;
         bool pending = false; // reopens once what it shows is loaded
         Qt::WindowFlags float_flags;
+        QPoint float_pos;     // a tool keeping its own place: where it floated
+        QSize float_size;
+        bool float_pos_valid = false;
     };
 
     QWidget *owner() const;

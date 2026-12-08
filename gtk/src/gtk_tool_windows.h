@@ -47,6 +47,8 @@ Gtk::MenuItem *S9xToolWindowsCreateMenu();         // the Tools menu, built from
 Gtk::Window *S9xToolWindowsOwner();                // transient parent for a floating tool: none unless kept above
 Gtk::Window *S9xToolWindowsDialogParent(Gtk::Window *tool);   // the tool, or the Tool Window holding it
 bool S9xToolWindowsShowing(Gtk::Window *tool);     // on screen: not a background tab, not minimized
+bool S9xToolWindowsDocked(Gtk::Window *tool);      // its content is a Tool Window tab
+bool S9xToolWindowsPresent(Gtk::Window *tool);     // a tab (or set to be one): in front, Tool Window up; false when it floats
 void S9xToolWindowsClose(int tool);                // closes it, taking it out of the Tool Window first
 void S9xToolWindowsInit();                         // startup: reopens last session's tools
 void S9xToolWindowsOnContentChanged();             // after a load: opens the tools that waited for it

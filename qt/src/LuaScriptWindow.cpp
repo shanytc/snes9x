@@ -1333,8 +1333,7 @@ bool LuaScriptWindow::confirmClose()
     {
         if (!doc->editor->document()->isModified())
             continue;
-        show();
-        raise();
+        main_window->raiseLuaWindow();
         tabs->setCurrentWidget(doc->editor);
         auto answer = QMessageBox::question(this, tr("Lua Scripting"),
                                             tr("Save changes to %1?").arg(displayName(doc.get())),
@@ -1567,7 +1566,7 @@ void LuaScriptWindow::closeEvent(QCloseEvent *event)
     // Closing only hides the editor; scripts keep running, a stopped one too.
     debugCommand(S9X_LUA_DEBUG_CONTINUE);
     app->config->lua_panel_height = splitter->sizes().value(1);
-    if (!isMaximized() && !isFullScreen())
+    if (isWindow() && !isMaximized() && !isFullScreen()) // not as a Tool Window tab
     {
         app->config->lua_window_width = width();
         app->config->lua_window_height = height();
@@ -1791,7 +1790,7 @@ void LuaScriptWindow::debuggerStopped(int script)
         holding = true;
         auto ours = [this](QWidget *w) { // this window, its floating dock, its popups
             for (; w; w = w->parentWidget())
-                if (w == this)
+                if (w == this || w == window()) // window(): the Tool Window holding it
                     return true;
             return false;
         };
@@ -1807,12 +1806,7 @@ void LuaScriptWindow::debuggerStopped(int script)
         if (app->sound_driver)
             app->sound_driver->stop();
     }
-    if (isMinimized())
-        showNormal();
-    else
-        show();
-    raise();
-    activateWindow();
+    main_window->raiseLuaWindow(); // floating or as a Tool Window tab
     poll();
 }
 

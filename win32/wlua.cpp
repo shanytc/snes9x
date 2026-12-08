@@ -313,6 +313,14 @@ Document *Active()
 	return ed.active >= 0 && ed.active < (int)ed.docs.size() ? ed.docs[ed.active].get() : nullptr;
 }
 
+// The editor in front, floating or as a Tool Window tab, without its tab group.
+void RaiseEditor()
+{
+	ToolWindows_Raise(TOOL_LUA_SCRIPTING);
+	if (Document *doc = Active())
+		SetFocus(doc->edit);
+}
+
 Document *ForScript(int id)
 {
 	if (!id)
@@ -859,7 +867,7 @@ bool AskSave(Document *doc)
 {
 	if (!doc->modified)
 		return true;
-	ShowWindow(ed.wnd, SW_SHOW);
+	RaiseEditor();
 	Activate(IndexOf(doc));
 	std::wstring message = DisplayName(doc) + _L(L" has changes that aren't saved.\n\nSave them before closing?");
 	int answer = MessageBoxW(ed.wnd, message.c_str(), _L(L"Lua Scripting"), MB_YESNOCANCEL | MB_ICONWARNING);
@@ -1590,12 +1598,7 @@ void DebuggerStopped(int script, bool stopped)
 			S9xLuaDebugCommand(script, S9X_LUA_DEBUG_STOP);
 			return;
 		}
-		if (!ed.wnd)
-			CreateEditorWindow();
-		if (IsIconic(ed.wnd))
-			ShowWindow(ed.wnd, SW_RESTORE);
-		ShowWindow(ed.wnd, SW_SHOW);
-		SetForegroundWindow(ed.wnd);
+		RaiseEditor();   // floating or as a Tool Window tab
 		S9xSetPause(PAUSE_LUA_DEBUGGER);
 		ed.disabled.clear();
 		EnumThreadWindows(GetCurrentThreadId(), DisableWindow, 0);
@@ -3186,6 +3189,16 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 				SetFocus(doc->edit);
 			return 0;
 
+		case WM_SETFOCUS:   // as a Tool Window tab it gets focus, not activation
+			if (Document *doc = Active())
+				SetFocus(doc->edit);
+			return 0;
+
+		case WM_SHOWWINDOW:
+			if (!wparam)
+				HideCompletion();
+			break;
+
 		case WM_CLOSE:
 		{
 			// Closing only hides the editor; scripts keep running, a stopped one too.
@@ -3457,12 +3470,16 @@ HWND WinLuaWindow()
 	return ed.wnd;
 }
 
-void WinShowLuaWindow()
+HWND WinLuaCreateWindow()
 {
 	if (!ed.wnd)
 		CreateEditorWindow();
-	ShowWindow(ed.wnd, SW_SHOW);
-	SetForegroundWindow(ed.wnd);
+	return ed.wnd;
+}
+
+void WinShowLuaWindow()
+{
+	ToolWindows_Show(TOOL_LUA_SCRIPTING);
 	if (Document *doc = Active())
 		SetFocus(doc->edit);
 }

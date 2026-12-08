@@ -2883,6 +2883,11 @@ void EmuMainWindow::showLuaWindow()
     tools->show(ToolWindows::LuaScripting);
 }
 
+void EmuMainWindow::raiseLuaWindow()
+{
+    tools->raise(ToolWindows::LuaScripting);
+}
+
 LuaScriptWindow *EmuMainWindow::luaWindow()
 {
     if (!lua_window)

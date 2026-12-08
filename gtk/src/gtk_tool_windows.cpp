@@ -39,7 +39,7 @@ struct ToolDesc
     const char *hotkey_name;     // its [Shortcuts] entry
     ToolNeeds needs;
     int group;                   // the Tools menu separates groups
-    Gtk::Window *(*create)();    // makes it hidden, or returns the one there is (Lua shows itself)
+    Gtk::Window *(*create)();    // makes it hidden, or returns the one there is
     Gtk::Window *(*window)();    // the one there is, or nullptr
     void (*close)();
     bool keeps_place;            // sizes and places itself: no geometry here
@@ -49,12 +49,6 @@ struct ToolDesc
     void (*extra)();
     bool (*extra_enabled)();
 };
-
-Gtk::Window *CreateLua()
-{
-    S9xShowLuaWindow();
-    return S9xLuaWindow();
-}
 
 // The tools, in Tools menu order. Add a row (and a ToolId) for a new tool.
 const ToolDesc kTools[TOOL_COUNT] = {
@@ -72,9 +66,9 @@ const ToolDesc kTools[TOOL_COUNT] = {
       S9xCreateGBTilemapViewer, S9xGBTilemapViewerWindow, S9xCloseGBTilemapViewer, false, true, false },
     { "GBSpriteViewer", N_("GB Sp_rite Viewer..."), "ToolGBSpriteViewer", NEEDS_GB, 2,
       S9xCreateGBSpriteViewer, S9xGBSpriteViewerWindow, S9xCloseGBSpriteViewer, false, true, false },
-    // A window with its own menu bar, place and close (it hides): never in tabs.
+    // Keeps its own place and size; closing it only hides it, so its scripts live on.
     { "LuaScripting", N_("_Lua Scripting..."), "ToolLuaScripting", NEEDS_NOTHING, 3,
-      CreateLua, S9xLuaWindow, nullptr, true, false, false,
+      S9xCreateLuaWindow, S9xLuaWindow, S9xCloseLuaWindow, true, true, false,
       N_("Stop All Scri_pts"), [] { S9xLuaStop(0); }, [] { return !S9xLuaScripts().empty(); } },
 };
 
@@ -89,6 +83,7 @@ struct ToolState
     int x = INT_MIN, y = INT_MIN;      // floating place, INT_MIN = not saved
     int width = 0, height = 0;
     Gtk::Widget *content = nullptr;    // while docked: its page
+    std::vector<GtkAccelGroup *> accels;   // while docked: its shortcuts, lent to the Tool Window
 };
 
 class ToolHost : public Gtk::Window
@@ -249,11 +244,6 @@ void OpenOne(int t, bool activate)
     const ToolDesc &d = kTools[t];
     ToolState &s = s_tools[t];
     s.pending = false;
-    if (d.keeps_place)
-    {
-        d.create();   // shows itself
-        return;
-    }
     Gtk::Window *w = ToolWindowOf(t);
     if (w && (s.docked || w->get_visible()))
     {
@@ -268,7 +258,7 @@ void OpenOne(int t, bool activate)
     w = d.create();
     if (!w)
         return;
-    if (fresh)
+    if (fresh && !d.keeps_place)
         Track(t, w);
     ApplyOwner(w);
     if (InToolWindow(t))
@@ -276,7 +266,8 @@ void OpenOne(int t, bool activate)
         Dock(t, activate);
         return;
     }
-    PlaceFloating(t, w);
+    if (!d.keeps_place)
+        PlaceFloating(t, w);
     BringUp(w, activate);
 }
 
@@ -390,6 +381,9 @@ bool Undock(int t)
     Gtk::Window *w = ToolWindowOf(t);
     if (!s.docked || !w || !s.content || !s_host)
         return false;
+    for (GtkAccelGroup *group : s.accels)
+        gtk_window_remove_accel_group(s_host->gobj(), group);
+    s.accels.clear();
     Gtk::Widget *content = s.content;
     g_object_ref(content->gobj());
     s_host->notebook.remove_page(*content);
@@ -509,6 +503,12 @@ void Dock(int t, bool activate)
         Gtk::Widget *content = w->get_child();
         if (!content)
             return;
+        // A tool that keeps its own place gets it back when it floats out.
+        if (kTools[t].keeps_place && w->get_visible())
+        {
+            w->get_position(s.x, s.y);
+            w->get_size(s.width, s.height);
+        }
         w->hide();
         g_object_ref(content->gobj());
         w->remove();
@@ -517,6 +517,12 @@ void Dock(int t, bool activate)
         content->show();
         s.content = content;
         s.docked = true;
+        // Its menu shortcuts live on its own window: lend them to the Tool Window.
+        // They only fire while its tab is in front (a hidden tab's menu is unmapped).
+        for (GSList *l = gtk_accel_groups_from_object(G_OBJECT(w->gobj())); l; l = l->next)
+            s.accels.push_back(GTK_ACCEL_GROUP(l->data));
+        for (GtkAccelGroup *group : s.accels)
+            gtk_window_add_accel_group(s_host->gobj(), group);
         if (fresh)
             PlaceHost(w);
     }
@@ -531,7 +537,16 @@ void Float(int t, bool activate)
     if (!Undock(t))
         return;
     Gtk::Window *w = ToolWindowOf(t);
-    PlaceFloating(t, w);
+    if (!kTools[t].keeps_place)
+        PlaceFloating(t, w);
+    else
+    {
+        const ToolState &s = s_tools[t];
+        if (s.width > 0 && s.height > 0)
+            w->resize(s.width, s.height);
+        if (s.x != INT_MIN && s.y != INT_MIN)
+            w->move(s.x, s.y);
+    }
     BringUp(w, activate);
 }
 
@@ -733,6 +748,25 @@ bool S9xToolWindowsShowing(Gtk::Window *tool)
     return !(gdk_window && (gdk_window->get_state() & Gdk::WINDOW_STATE_ICONIFIED));
 }
 
+bool S9xToolWindowsDocked(Gtk::Window *tool)
+{
+    for (int t = 0; t < TOOL_COUNT; t++)
+        if (s_tools[t].docked && s_host && ToolWindowOf(t) == tool)
+            return true;
+    return false;
+}
+
+bool S9xToolWindowsPresent(Gtk::Window *tool)
+{
+    for (int t = 0; t < TOOL_COUNT; t++)
+        if (ToolWindowOf(t) == tool && (s_tools[t].docked || InToolWindow(t)))
+        {
+            OpenOne(t, true);   // docks it if it isn't yet, its tab in front
+            return true;
+        }
+    return false;
+}
+
 void S9xToolWindowsClose(int tool)
 {
     if (tool >= 0 && tool < TOOL_COUNT)
@@ -755,10 +789,10 @@ void S9xToolWindowsShutdown()
 {
     for (int t = 0; t < TOOL_COUNT; t++)
         s_tools[t].open = IsOpen(t) || s_tools[t].pending;
-    CloseHost();
+    CloseHost();   // takes Lua out of it too
     // The Lua window is the Lua code's to close (S9xLuaWindowShutdown).
     for (int t = 0; t < TOOL_COUNT; t++)
-        if (kTools[t].close && IsOpen(t))
+        if (kTools[t].close && !kTools[t].keeps_place && IsOpen(t))
             kTools[t].close();
 }
 

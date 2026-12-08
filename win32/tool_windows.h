@@ -48,6 +48,7 @@ const std::vector<ToolConfigItem> &ToolWindows_ConfigItems(const char *category)
 
 HWND ToolWindows_Owner();             // owner for a floating tool window: none unless kept above
 void ToolWindows_Show(int tool);      // opens it, or brings it forward
+void ToolWindows_Raise(int tool);     // the same, without opening its Tool Window tab group
 bool ToolWindows_Command(UINT id);    // a Tools menu command; true when taken
 void ToolWindows_Init();              // startup: fills the Tools menu, reopens last session's tools
 void ToolWindows_UpdateMenu();        // greys and checks the Tools menu

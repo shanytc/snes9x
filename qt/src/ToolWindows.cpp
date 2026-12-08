@@ -103,8 +103,8 @@ const ToolDesc kTools[ToolWindows::Count] = {
       make<GBTilemapViewerWindow>, nullptr, nullptr, nullptr, nullptr },
     { "GBSpriteViewer", QT_TR_NOOP("GB Sp&rite Viewer..."), "ToolGBSpriteViewer", NeedsGB, 2, true, false,
       make<GBSpriteViewerWindow>, nullptr, nullptr, nullptr, nullptr },
-    // A window with its own menu bar and place: never in tabs.
-    { "LuaScripting", QT_TR_NOOP("&Lua Scripting..."), "ToolLuaScripting", NeedsNothing, 3, false, false,
+    // Its own place and close (it hides); its menu bar goes into the tab with it.
+    { "LuaScripting", QT_TR_NOOP("&Lua Scripting..."), "ToolLuaScripting", NeedsNothing, 3, true, false,
       makeLua, existingLua, QT_TR_NOOP("Stop All Scri&pts"), stopAllScripts, scriptsRunning },
 };
 
@@ -259,7 +259,6 @@ QWidget *ToolWindows::create(int t)
     state[t].widget = w;
     state[t].float_flags = w->windowFlags();
     adopt(w);
-    w->installEventFilter(this);
     connect(w, &QObject::destroyed, this, [this, t] {
         state[t].docked = false;
         closeHostIfEmpty();
@@ -270,9 +269,12 @@ QWidget *ToolWindows::create(int t)
 
 void ToolWindows::adopt(QWidget *w)
 {
+    if (!w)
+        return;
     QWidget *o = owner();
-    if (w && w->isWindow() && w->parentWidget() != o)
+    if (w->isWindow() && w->parentWidget() != o)
         w->setParent(o, w->windowFlags());
+    w->installEventFilter(this); // its hides: closing itself as a tab
 }
 
 void ToolWindows::savePlace(int t)
@@ -349,6 +351,12 @@ void ToolWindows::show(int tool)
 {
     if (tool >= 0 && tool < Count)
         showTool(tool, true);
+}
+
+void ToolWindows::raise(int tool)
+{
+    if (tool >= 0 && tool < Count)
+        openOne(tool, true);
 }
 
 void ToolWindows::close(int tool)
@@ -478,8 +486,15 @@ void ToolWindows::dock(int t, bool activate)
     ensureHost(w);
     if (!state[t].docked)
     {
-        if (w->isWindow() && w->isVisible())
-            savePlace(t);
+        if (w->isWindow())
+        {
+            if (w->isVisible())
+                savePlace(t);
+            state[t].float_flags = w->windowFlags();
+            state[t].float_pos = w->pos();
+            state[t].float_size = w->size();
+            state[t].float_pos_valid = w->isVisible();
+        }
         int index = 0; // the tabs keep the Tools menu's order
         for (int o = 0; o < t; o++)
             if (state[o].docked)
@@ -509,7 +524,16 @@ void ToolWindows::undock(int t)
     w->setParent(owner(), state[t].float_flags);
     moving = false;
     state[t].docked = false;
-    restorePlace(t);
+    // Where it was, else wherever the window manager puts it (not the page's spot).
+    w->setAttribute(Qt::WA_Moved, false);
+    if (keepsPlace(t))
+        restorePlace(t);
+    else if (state[t].float_size.isValid())
+    {
+        w->resize(state[t].float_size);
+        if (state[t].float_pos_valid)
+            w->move(state[t].float_pos);
+    }
     closeHostIfEmpty();
 }
 
@@ -527,6 +551,14 @@ void ToolWindows::closeHostIfEmpty()
 void ToolWindows::hostClosing()
 {
     closing_host = true;
+    // A tool that hides on close leaves first; the rest go down with the Tool Window.
+    for (int t = 0; t < Count; t++)
+        if (state[t].docked && kTools[t].existing)
+            if (QWidget *w = window(t))
+            {
+                undock(t);
+                w->close();
+            }
     if (host && !(host->windowState() & (Qt::WindowMinimized | Qt::WindowMaximized | Qt::WindowFullScreen)))
     {
         auto &place = app->config->tool_window;

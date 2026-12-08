@@ -5450,6 +5450,8 @@ void S9xOnSNESPadRead()
 					return;
 				}
 
+				if (ToolWindows_TakesKey (&msg))   // Ctrl+Tab in the Tool Window, Lua tab included
+					continue;
 				if (WinLuaHandleMessage(&msg))
 					continue;
 				if (s_hSoundOptsDlg && IsDialogMessage (s_hSoundOptsDlg, &msg))
@@ -5461,8 +5463,6 @@ void S9xOnSNESPadRead()
 				if (WinGambatteTestsDialog() && IsDialogMessage (WinGambatteTestsDialog(), &msg))
 					continue;
 				if (WinBarcodeBattlerDialog() && IsDialogMessage (WinBarcodeBattlerDialog(), &msg))
-					continue;
-				if (ToolWindows_TakesKey (&msg))
 					continue;
 				if (WinViewerTakesHotkey (msg))
 					continue;
@@ -6365,6 +6365,8 @@ int WINAPI WinMain(
             if (!GetMessage (&msg, NULL, 0, 0))
                 goto loop_exit; // got WM_QUIT
 
+            if (ToolWindows_TakesKey (&msg))   // Ctrl+Tab in the Tool Window, Lua tab included
+                continue;
             if (WinLuaHandleMessage(&msg))
                 continue;
 #ifdef RETROACHIEVEMENTS_SUPPORT
@@ -6381,8 +6383,6 @@ int WINAPI WinMain(
             if (WinGambatteTestsDialog() && IsDialogMessage (WinGambatteTestsDialog(), &msg))
                 continue;
             if (WinBarcodeBattlerDialog() && IsDialogMessage (WinBarcodeBattlerDialog(), &msg))
-                continue;
-            if (ToolWindows_TakesKey (&msg))
                 continue;
             if (WinViewerTakesHotkey (msg))
                 continue;

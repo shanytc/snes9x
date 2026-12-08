@@ -971,6 +971,8 @@ class LuaWindow : public Gtk::Window
     void hold();
     void release_hold();
     void forget_breakpoints(); // before quitting: nothing may stop any more
+    void bring_up();           // its window, or its Tool Window tab
+    void close_window();       // hides it; scripts keep running, a stopped one too
 
   protected:
     bool on_delete_event(GdkEventAny *event) override;
@@ -1219,7 +1221,7 @@ LuaWindow::LuaWindow()
     root.pack_start(status_box, false, false);
 
     add(root);
-    show_all();
+    root.show_all(); // the window itself shows where it is wanted: floating or as a tab
     reference_box.set_visible(gui_config->lua_show_reference);
     reference_item->set_active(gui_config->lua_show_reference);
 
@@ -1283,7 +1285,7 @@ void LuaWindow::build_menus()
     auto file = add_menu(_("_File"));
     add_item(*file, _("_New Script"), [this] { add_document(S9xLuaNewScriptTemplate(), "", ""); }, GDK_KEY_n, ctrl);
     auto open_dialog = [this] {
-        Gtk::FileChooserDialog dialog(*this, _("Open Lua Script"), Gtk::FILE_CHOOSER_ACTION_OPEN);
+        Gtk::FileChooserDialog dialog(*S9xToolWindowsDialogParent(this), _("Open Lua Script"), Gtk::FILE_CHOOSER_ACTION_OPEN);
         dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
         dialog.add_button(_("_Open"), Gtk::RESPONSE_ACCEPT);
         dialog.set_select_multiple(true);
@@ -1316,7 +1318,12 @@ void LuaWindow::build_menus()
     add_item(*file, _("Save _As..."), [this] { if (auto doc = current()) save(doc, true); }, GDK_KEY_s, ctrl_shift);
     separator(file);
     add_item(*file, _("_Close Script"), [this] { if (auto doc = current()) close_document(doc); }, GDK_KEY_w, ctrl);
-    add_item(*file, _("Close _Window"), [this] { hide(); });
+    add_item(*file, _("Close _Window"), [this] {
+        if (S9xToolWindowsDocked(this))
+            S9xToolWindowsClose(TOOL_LUA_SCRIPTING); // out of the Tool Window, then hidden
+        else
+            hide();
+    });
 
     auto edit = add_menu(_("_Edit"));
     add_item(*edit, _("_Undo"), editor_do([](LuaEditor *e) { e->undo(); }), GDK_KEY_z, ctrl);
@@ -1690,7 +1697,7 @@ void LuaWindow::open_script(const std::string &path_in, bool run_it)
     std::string text = read_file(path, ok);
     if (!ok)
     {
-        Gtk::MessageDialog dialog(*this, Glib::ustring::compose(_("Couldn't open %1."), path), false, Gtk::MESSAGE_ERROR);
+        Gtk::MessageDialog dialog(*S9xToolWindowsDialogParent(this), Glib::ustring::compose(_("Couldn't open %1."), path), false, Gtk::MESSAGE_ERROR);
         dialog.run();
         return;
     }
@@ -1790,7 +1797,7 @@ bool LuaWindow::save(Document *doc, bool save_as)
     std::string path = doc->path;
     if (path.empty() || save_as)
     {
-        Gtk::FileChooserDialog dialog(*this, _("Save Lua Script"), Gtk::FILE_CHOOSER_ACTION_SAVE);
+        Gtk::FileChooserDialog dialog(*S9xToolWindowsDialogParent(this), _("Save Lua Script"), Gtk::FILE_CHOOSER_ACTION_SAVE);
         dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
         dialog.add_button(_("_Save"), Gtk::RESPONSE_ACCEPT);
         dialog.set_do_overwrite_confirmation(true);
@@ -1818,7 +1825,7 @@ bool LuaWindow::save(Document *doc, bool save_as)
     std::string text = doc->editor->text();
     if (!file || !file.write(text.data(), text.size()))
     {
-        Gtk::MessageDialog dialog(*this, Glib::ustring::compose(_("Couldn't write %1."), path), false, Gtk::MESSAGE_ERROR);
+        Gtk::MessageDialog dialog(*S9xToolWindowsDialogParent(this), Glib::ustring::compose(_("Couldn't write %1."), path), false, Gtk::MESSAGE_ERROR);
         dialog.run();
         return false;
     }
@@ -1837,9 +1844,9 @@ bool LuaWindow::ask_save(Document *doc)
     if (!doc->editor->get_buffer()->get_modified())
         return true;
 
-    present();
+    bring_up();
     notebook.set_current_page(notebook.page_num(*doc->page));
-    Gtk::MessageDialog dialog(*this, Glib::ustring::compose(_("Save changes to %1?"), display_name(doc)), false,
+    Gtk::MessageDialog dialog(*S9xToolWindowsDialogParent(this), Glib::ustring::compose(_("Save changes to %1?"), display_name(doc)), false,
                               Gtk::MESSAGE_QUESTION, Gtk::BUTTONS_NONE);
     dialog.add_button(_("Close _without Saving"), Gtk::RESPONSE_NO);
     dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
@@ -1895,11 +1902,22 @@ void LuaWindow::save_session()
 
 bool LuaWindow::on_delete_event(GdkEventAny *event)
 {
+    close_window();
+    return true;
+}
+
+void LuaWindow::close_window()
+{
     // Closing only hides the editor; scripts keep running, a stopped one too.
     save_session();
     debug_command(S9X_LUA_DEBUG_CONTINUE);
     hide();
-    return true;
+}
+
+void LuaWindow::bring_up()
+{
+    if (!S9xToolWindowsPresent(this))
+        present();
 }
 
 void LuaWindow::run(Document *doc)
@@ -2119,7 +2137,7 @@ void LuaWindow::go_to_line()
     Document *doc = current();
     if (!doc)
         return;
-    Gtk::Dialog dialog(_("Go to Line"), *this, true);
+    Gtk::Dialog dialog(_("Go to Line"), *S9xToolWindowsDialogParent(this), true);
     Gtk::SpinButton spin;
     int lines = doc->editor->get_buffer()->get_line_count();
     spin.set_range(1, lines);
@@ -2356,13 +2374,17 @@ void LuaWindow::debug_command(S9xLuaDebugAction action)
 
 void LuaWindow::hold()
 {
+    bring_up(); // first, so a Tool Window it docks into is left usable below
     if (!holding)
     {
-        // The script holds the frame: the other windows wait with it.
+        // The script holds the frame: the other windows wait with it. Docked, the
+        // editor lives in the Tool Window, which stays usable.
         holding = true;
+        Gtk::Window *self = S9xToolWindowsDialogParent(this);
         for (Gtk::Window *w : Gtk::Window::list_toplevels())
         {
-            if (w == this || !w->get_visible() || !w->get_sensitive() || w->get_transient_for() == this ||
+            if (w == this || w == self || !w->get_visible() || !w->get_sensitive() ||
+                w->get_transient_for() == this || w->get_transient_for() == self ||
                 gtk_window_get_window_type(w->gobj()) == GTK_WINDOW_POPUP)
                 continue;
             w->set_sensitive(false);
@@ -2370,7 +2392,6 @@ void LuaWindow::hold()
         }
         S9xSoundStop();
     }
-    present();
     poll();
 }
 
@@ -2928,12 +2949,25 @@ void S9xShowLuaWindow()
 {
     if (!lua_window)
         lua_window = new LuaWindow;
-    lua_window->present();
+    lua_window->bring_up();
 }
 
 Gtk::Window *S9xLuaWindow()
 {
     return lua_window;
+}
+
+Gtk::Window *S9xCreateLuaWindow()
+{
+    if (!lua_window)
+        lua_window = new LuaWindow;
+    return lua_window;
+}
+
+void S9xCloseLuaWindow()
+{
+    if (lua_window)
+        lua_window->close_window();
 }
 
 void S9xRunLuaScriptFile(const std::string &path)
@@ -2981,5 +3015,5 @@ void S9xLuaWindowShutdown()
 
 bool S9xLuaWindowOpen()
 {
-    return lua_window && lua_window->get_visible();
+    return lua_window && (lua_window->get_visible() || S9xToolWindowsDocked(lua_window));
 }

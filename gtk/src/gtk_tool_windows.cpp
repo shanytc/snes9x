@@ -147,6 +147,14 @@ Gtk::CheckMenuItem *s_window_item = nullptr;
 Gtk::CheckMenuItem *s_keep_above_item = nullptr;
 Gtk::CheckMenuItem *s_reopen_item = nullptr;
 Gtk::CheckMenuItem *s_tool_tips_item = nullptr;
+bool s_setting_tick = false;   // set_active emits activate: a tick set from code is not a click
+
+void SetTick(Gtk::CheckMenuItem *item, bool on)
+{
+    s_setting_tick = true;
+    item->set_active(on);
+    s_setting_tick = false;
+}
 
 const char kTipKey[] = "s9x-tool-tip";
 const char kNotebookGroup[] = "SuperSnes9xToolWindows";
@@ -1295,10 +1303,10 @@ void UpdateMenu()
             s_extra_items[t]->set_sensitive(!kTools[t].extra_enabled || kTools[t].extra_enabled());
     }
     s_window_item->set_sensitive(AnyHostReady() || AnyHostOpen());
-    s_window_item->set_active(AnyHostOpen());
-    s_keep_above_item->set_active(s_keep_above);
-    s_reopen_item->set_active(s_reopen);
-    s_tool_tips_item->set_active(s_tool_tips);
+    SetTick(s_window_item, AnyHostOpen());
+    SetTick(s_keep_above_item, s_keep_above);
+    SetTick(s_reopen_item, s_reopen);
+    SetTick(s_tool_tips_item, s_tool_tips);
 }
 
 // ------------------------------------------------------------ config
@@ -1438,8 +1446,10 @@ Gtk::MenuItem *S9xToolWindowsCreateMenu()
     // Checked while one is open; opening them again brings them forward.
     s_window_item = Gtk::manage(new Gtk::CheckMenuItem(_("Tool _Window"), true));
     s_window_item->signal_activate().connect([] {
+        if (s_setting_tick)
+            return;
         OpenToolWindows();
-        s_window_item->set_active(AnyHostOpen());
+        SetTick(s_window_item, AnyHostOpen());
     });
     menu->append(*s_window_item);
 
@@ -1450,18 +1460,23 @@ Gtk::MenuItem *S9xToolWindowsCreateMenu()
 
     s_keep_above_item = Gtk::manage(new Gtk::CheckMenuItem(_("Tool Window Always _on Top"), true));
     s_keep_above_item->signal_activate().connect([] {
+        if (s_setting_tick)
+            return;
         s_keep_above = s_keep_above_item->get_active();
         S9xToolWindowsUpdateOwners();
     });
     menu->append(*s_keep_above_item);
 
     s_reopen_item = Gtk::manage(new Gtk::CheckMenuItem(_("Reopen Tool Window at _Game Load"), true));
-    s_reopen_item->signal_activate().connect([] { s_reopen = s_reopen_item->get_active(); });
+    s_reopen_item->signal_activate().connect([] {
+        if (!s_setting_tick)
+            s_reopen = s_reopen_item->get_active();
+    });
     menu->append(*s_reopen_item);
 
     s_tool_tips_item = Gtk::manage(new Gtk::CheckMenuItem(_("Show Tooltips"), true));
     s_tool_tips_item->signal_activate().connect([] {
-        if (s_tool_tips_item->get_active() != s_tool_tips)
+        if (!s_setting_tick && s_tool_tips_item->get_active() != s_tool_tips)
             SetToolTipsShown(s_tool_tips_item->get_active());
     });
     menu->append(*s_tool_tips_item);

@@ -3,6 +3,7 @@
 
 #include <windows.h>
 #include <commctrl.h>
+#include <windowsx.h>
 #include <tchar.h>
 #include <algorithm>
 #include <climits>
@@ -130,6 +131,7 @@ struct ToolState {
 	HWND hwnd = NULL;
 	bool docked = false;
 	bool inToolWindow = false;   // config: it opens in the Tool Window
+	int tabOrder = -1;           // config: its place among the tabs (-1: the Tools menu's)
 	bool open = false;           // config: it was open when the emulator closed
 	bool pending = false;        // reopens once what it shows is loaded
 	LONG_PTR floatStyle = 0, floatExStyle = 0;
@@ -152,6 +154,7 @@ HMENU      s_toolsMenu = NULL, s_tabsMenu = NULL;
 int        s_menuPos[TOOL_COUNT];
 
 const UINT_PTR kSubclassId     = 0x7001;
+const UINT_PTR kTabsSubclassId = 0x7002;
 const UINT     kDockSysCommand = 0x7E10;              // system menu: Move to Tool Window
 const UINT     WM_HOST_EMPTY   = WM_APP + 0x371;
 const TCHAR    kHostClass[]    = TEXT("SuperSnes9xToolWindow");
@@ -565,11 +568,124 @@ void SelectTab(int t)
 	ShowSelected();
 }
 
+// The tabs' order: where they were dragged to, else the Tools menu's.
+bool TabBefore(int a, int b)
+{
+	const int ra = s_tools[a].tabOrder >= 0 ? s_tools[a].tabOrder : a;
+	const int rb = s_tools[b].tabOrder >= 0 ? s_tools[b].tabOrder : b;
+	return ra != rb ? ra < rb : a < b;
+}
+
+// After a drag: the tabs as they now stand, closed tools keeping their places between them.
+void SaveTabOrder()
+{
+	std::vector<int> all;
+	for (int t = 0; t < TOOL_COUNT; t++)
+		if (kTools[t].dockable)
+			all.push_back(t);
+	std::sort(all.begin(), all.end(), TabBefore);
+	std::vector<int> shown;
+	for (int i = 0; i < TabCount(); i++)
+		shown.push_back(TabTool(i));
+	size_t next = 0;
+	for (int &t : all)
+		if (s_tools[t].docked && next < shown.size())
+			t = shown[next++];
+	for (size_t i = 0; i < all.size(); i++)
+		s_tools[all[i]].tabOrder = (int)i;
+}
+
+void MoveTab(int from, int to)
+{
+	TCHAR text[128];
+	TCITEM item = {};
+	item.mask = TCIF_TEXT | TCIF_PARAM;
+	item.pszText = text;
+	item.cchTextMax = _countof(text);
+	if (!TabCtrl_GetItem(s_dockTabs, from, &item))
+		return;
+	const bool selected = TabCtrl_GetCurSel(s_dockTabs) == from;
+	TabCtrl_DeleteItem(s_dockTabs, from);
+	TabCtrl_InsertItem(s_dockTabs, to, &item);
+	if (selected)
+		TabCtrl_SetCurSel(s_dockTabs, to);   // the same tool: nothing to show or hide
+}
+
+int  s_dragTab = -1;      // the tab being dragged, by index
+bool s_dragMoved = false;
+int  s_dragFromX = 0;
+
+// Dragging a tab left or right moves it; the order is kept for next time.
+LRESULT CALLBACK TabsProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR)
+{
+	switch (msg)
+	{
+	case WM_LBUTTONDOWN:
+	{
+		const LRESULT r = DefSubclassProc(w, msg, wParam, lParam);   // selects it
+		TCHITTESTINFO hit = {};
+		hit.pt.x = GET_X_LPARAM(lParam);
+		hit.pt.y = GET_Y_LPARAM(lParam);
+		s_dragTab = TabCtrl_HitTest(w, &hit);
+		s_dragFromX = hit.pt.x;
+		s_dragMoved = false;
+		if (s_dragTab >= 0)
+			SetCapture(w);
+		return r;
+	}
+	case WM_MOUSEMOVE:
+		if (s_dragTab >= 0 && GetCapture() == w)
+		{
+			const int x = GET_X_LPARAM(lParam);
+			if (!s_dragMoved && abs(x - s_dragFromX) < GetSystemMetrics(SM_CXDRAG))
+				return 0;
+			s_dragMoved = true;
+			// Past the middle of the neighbour it heads for, so unequal widths don't flip back.
+			RECT r;
+			if (s_dragTab + 1 < TabCount() && TabCtrl_GetItemRect(w, s_dragTab + 1, &r) && x > (r.left + r.right) / 2)
+			{
+				MoveTab(s_dragTab, s_dragTab + 1);
+				s_dragTab++;
+			}
+			else if (s_dragTab > 0 && TabCtrl_GetItemRect(w, s_dragTab - 1, &r) && x < (r.left + r.right) / 2)
+			{
+				MoveTab(s_dragTab, s_dragTab - 1);
+				s_dragTab--;
+			}
+			return 0;
+		}
+		break;
+	case WM_LBUTTONUP:
+		if (s_dragTab >= 0)
+		{
+			const bool moved = s_dragMoved;
+			s_dragTab = -1;
+			if (GetCapture() == w)
+				ReleaseCapture();
+			if (moved)
+				SaveTabOrder();
+		}
+		break;
+	case WM_CAPTURECHANGED:
+		if (s_dragTab >= 0)
+		{
+			if (s_dragMoved)
+				SaveTabOrder();
+			s_dragTab = -1;
+		}
+		break;
+	case WM_NCDESTROY:
+		RemoveWindowSubclass(w, TabsProc, kTabsSubclassId);
+		break;
+	}
+	return DefSubclassProc(w, msg, wParam, lParam);
+}
+
 void InsertTab(int t)
 {
-	int at = 0;   // tabs keep the Tools menu's order
+	int at = 0;   // tabs keep their saved order
 	for (int i = 0; i < TabCount(); i++)
-		if (TabTool(i) < t)
+		if (TabBefore(TabTool(i), t))
 			at = i + 1;
 	std::basic_string<TCHAR> text = TabText(t);
 	TCITEM item = {};
@@ -760,6 +876,7 @@ bool EnsureHost()
 	s_dockTabs = CreateWindowEx(0, WC_TABCONTROL, TEXT(""), WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_FOCUSNEVER,
 	                        0, 0, 0, 0, s_dock, NULL, g_hInst, NULL);
 	SendMessage(s_dockTabs, WM_SETFONT, (WPARAM)s_tabFont, FALSE);
+	SetWindowSubclass(s_dockTabs, TabsProc, kTabsSubclassId, 0);
 	CopyIcons(s_dock);
 	s_dockFresh = true;
 	return true;
@@ -1256,7 +1373,10 @@ const std::vector<ToolConfigItem> &ToolWindows_ConfigItems(const char *category)
 		}
 		addBool(key + ":Open", s_tools[t].open, false, "open when the emulator last closed (reopens with Tools > Reopen Tool Window at Game Load)");
 		if (d.dockable)
+		{
 			addBool(key + ":InToolWindow", s_tools[t].inToolWindow, false, "opens as a tab of the Tool Window");
+			addInt(key + ":TabOrder", s_tools[t].tabOrder, -1, "its place among the Tool Window's tabs, set by dragging them (-1 = the Tools menu's)");
+		}
 	}
 	addInt("ToolWindow:Left",   s_dockPos.x, INT_MIN, "saved left position in screen pixels (INT_MIN = use default)");
 	addInt("ToolWindow:Top",    s_dockPos.y, INT_MIN, "saved top position in screen pixels (INT_MIN = use default)");

@@ -89,6 +89,8 @@ class ToolWindows : public QObject
     void hostClosing();
     void tabMenu(const QPoint &position);
     void cycleTabs(int step);
+    bool tabBefore(int a, int b) const;
+    void saveTabOrder();
     int toolOf(QWidget *w) const;
 
     EmuMainWindow *main_window;

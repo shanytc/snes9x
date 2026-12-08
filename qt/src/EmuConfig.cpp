@@ -697,7 +697,10 @@ void EmuConfig::config(const std::string &filename, bool write)
         const std::string key = ToolWindows::configKey(t);
         Bool(key + "Open", tools[t].open, "Open when the emulator last closed (reopens with Tools > Reopen Tool Window at Game Load)");
         if (ToolWindows::dockable(t))
+        {
             Bool(key + "InToolWindow", tools[t].in_tool_window, "Opens as a tab of the Tool Window");
+            Int(key + "TabOrder", tools[t].tab_order, "Its place among the Tool Window's tabs, set by dragging them (-1 = the Tools menu's)");
+        }
         if (ToolWindows::keepsPlace(t))
         {
             Int(key + "Left", tools[t].x, "Saved left position in screen pixels (-2147483648 = let the window manager place it)");

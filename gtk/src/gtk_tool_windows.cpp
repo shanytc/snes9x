@@ -23,6 +23,7 @@
 #include "retroachievements.h"
 #endif
 
+#include <algorithm>
 #include <climits>
 #include <cstring>
 #include <strings.h>
@@ -81,6 +82,7 @@ struct ToolState
 {
     bool docked = false;
     bool in_tool_window = false;       // config: it opens in the Tool Window
+    int tab_order = -1;                // config: its place among the tabs (-1: the Tools menu's)
     bool open = false;                 // config: it was open when the emulator closed
     bool pending = false;              // reopens once what it shows is loaded
     int x = INT_MIN, y = INT_MIN;      // floating place, INT_MIN = not saved
@@ -347,13 +349,51 @@ Gtk::Widget *TabLabel(int t)
 }
 
 // Tabs keep the Tools menu's order.
+// The tabs' order: where they were dragged to, else the Tools menu's.
+bool TabBefore(int a, int b)
+{
+    const int ra = s_tools[a].tab_order >= 0 ? s_tools[a].tab_order : a;
+    const int rb = s_tools[b].tab_order >= 0 ? s_tools[b].tab_order : b;
+    return ra != rb ? ra < rb : a < b;
+}
+
 int TabPosition(int t)
 {
-    int at = 0;
-    for (int o = 0; o < t; o++)
-        if (s_tools[o].docked)
-            at++;
+    int at = 0;   // tabs keep their saved order
+    const int n = s_host->notebook.get_n_pages();
+    for (int i = 0; i < n; i++)
+    {
+        const int o = TabTool(s_host->notebook.get_nth_page(i));
+        if (o >= 0 && TabBefore(o, t))
+            at = i + 1;
+    }
     return at;
+}
+
+// After a drag: the tabs as they now stand, closed tools keeping their places between them.
+void SaveTabOrder()
+{
+    if (!s_host)
+        return;
+    std::vector<int> all;
+    for (int t = 0; t < TOOL_COUNT; t++)
+        if (kTools[t].dockable)
+            all.push_back(t);
+    std::sort(all.begin(), all.end(), TabBefore);
+    std::vector<int> shown;
+    const int n = s_host->notebook.get_n_pages();
+    for (int i = 0; i < n; i++)
+    {
+        const int t = TabTool(s_host->notebook.get_nth_page(i));
+        if (t >= 0)
+            shown.push_back(t);
+    }
+    size_t next = 0;
+    for (int &t : all)
+        if (s_tools[t].docked && next < shown.size())
+            t = shown[next++];
+    for (size_t i = 0; i < all.size(); i++)
+        s_tools[all[i]].tab_order = (int)i;
 }
 
 void DestroyHost()
@@ -427,6 +467,11 @@ ToolHost::ToolHost()
         const int t = TabTool(page);
         if (t >= 0)
             s_host_tab = t;
+    });
+    // A tab dragged to a new place: kept for next time.
+    notebook.signal_page_reordered().connect([](Gtk::Widget *, guint) {
+        if (!s_closing_host)
+            SaveTabOrder();
     });
     add(notebook);
     notebook.show();
@@ -516,6 +561,7 @@ void Dock(int t, bool activate)
         g_object_ref(content->gobj());
         w->remove();
         s_host->notebook.insert_page(*content, *TabLabel(t), TabPosition(t));
+        s_host->notebook.set_tab_reorderable(*content, true);   // dragged left and right
         g_object_unref(content->gobj());
         content->show();
         s.content = content;
@@ -835,7 +881,10 @@ const std::vector<ToolConfigItem> &S9xToolWindowsConfigItems()
         }
         add_bool(key + "Open", s.open, "Open when the emulator last closed (reopens with Tools > Reopen Tool Window at Game Load)");
         if (d.dockable)
+        {
             add_bool(key + "InToolWindow", s.in_tool_window, "Opens as a tab of the Tool Window");
+            add_int(key + "TabOrder", s.tab_order, "Its place among the Tool Window's tabs, set by dragging them (-1 = the Tools menu's)");
+        }
     }
     add_int("ToolWindowX", s_host_x, "Saved left position in screen pixels (-2147483648 = place it automatically)");
     add_int("ToolWindowY", s_host_y, "Saved top position in screen pixels (-2147483648 = place it automatically)");

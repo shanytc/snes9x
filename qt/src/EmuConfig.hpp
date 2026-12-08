@@ -66,6 +66,7 @@ struct EmuConfig
     {
         bool open = false;           // open when the emulator last closed
         bool in_tool_window = false; // opens as a tab of the Tool Window
+        int tab_order = -1;          // its place among the tabs (-1: the Tools menu's)
         int x = INT_MIN, y = INT_MIN, width = 0, height = 0;
     };
     ToolPlace tools[num_tools];

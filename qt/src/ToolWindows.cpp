@@ -31,6 +31,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <array>
 #include <climits>
 #include <functional>
@@ -444,6 +445,12 @@ void ToolWindows::ensureHost(QWidget *first)
     layout->setContentsMargins(4, 4, 4, 4);
     auto tab_widget = new QTabWidget;
     layout->addWidget(tab_widget);
+    // Tabs drag left and right; the order is kept for next time.
+    tab_widget->setMovable(true);
+    connect(tab_widget->tabBar(), &QTabBar::tabMoved, this, [this] {
+        if (!moving && !closing_host)
+            saveTabOrder();
+    });
     tab_widget->tabBar()->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(tab_widget->tabBar(), &QWidget::customContextMenuRequested, this,
             [this](const QPoint &position) { tabMenu(position); });
@@ -499,10 +506,10 @@ void ToolWindows::dock(int t, bool activate)
             state[t].float_size = w->size();
             state[t].float_pos_valid = w->isVisible();
         }
-        int index = 0; // the tabs keep the Tools menu's order
-        for (int o = 0; o < t; o++)
-            if (state[o].docked)
-                index++;
+        int index = 0; // the tabs keep their saved order
+        for (int i = 0; i < tabs->count(); i++)
+            if (tabBefore(toolOf(tabs->widget(i)), t))
+                index = i + 1;
         moving = true;
         tabs->insertTab(index, w, tabText(t));
         moving = false;
@@ -599,6 +606,37 @@ void ToolWindows::tabMenu(const QPoint &position)
     }
     else if (chosen == close_tab)
         close(t);
+}
+
+// The tabs' order: where they were dragged to, else the Tools menu's.
+bool ToolWindows::tabBefore(int a, int b) const
+{
+    if (a < 0 || b < 0)
+        return a < b;
+    const int ra = app->config->tools[a].tab_order >= 0 ? app->config->tools[a].tab_order : a;
+    const int rb = app->config->tools[b].tab_order >= 0 ? app->config->tools[b].tab_order : b;
+    return ra != rb ? ra < rb : a < b;
+}
+
+// After a drag: the tabs as they now stand, closed tools keeping their places between them.
+void ToolWindows::saveTabOrder()
+{
+    if (!tabs)
+        return;
+    std::vector<int> all;
+    for (int t = 0; t < Count; t++)
+        if (kTools[t].dockable)
+            all.push_back(t);
+    std::sort(all.begin(), all.end(), [this](int a, int b) { return tabBefore(a, b); });
+    std::vector<int> shown;
+    for (int i = 0; i < tabs->count(); i++)
+        shown.push_back(toolOf(tabs->widget(i)));
+    size_t next = 0;
+    for (int &t : all)
+        if (state[t].docked && next < shown.size())
+            t = shown[next++];
+    for (size_t i = 0; i < all.size(); i++)
+        app->config->tools[all[i]].tab_order = (int)i;
 }
 
 void ToolWindows::cycleTabs(int step)

@@ -574,6 +574,8 @@ unsigned S9xSGBSplitReleaseGhosts(void);   // also takes mid-game unlinks off th
 bool S9xSGBSplitSetSeatLinked(int player, bool linked);
 bool S9xSGBSplitSeatLinked(int player);
 int  S9xSGBSplitUnlinkedSeats(void);
+// The seat's Game Boy is plugged into the live cable right now.
+bool S9xSGBSplitSeatOnCable(int player);
 // Player 1 and the next linked player at the table face each other: Infrared is the
 // Game Boy Color port, GB KISS the HuC1/HuC3 cart LEDs. Each holds across
 // sessions until turned off.

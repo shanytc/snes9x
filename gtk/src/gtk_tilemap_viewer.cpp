@@ -35,7 +35,7 @@ void draw_grid(pv::Image &image, int cell)
                 image.row(y)[x] = 0x80808080u;
 }
 
-/* Emulation > S-PPU > Tilemap Viewer, as win32's CTilemapViewerDlg offers
+/* Tools > SNES Tilemap Viewer, as win32's CTilemapViewerDlg offers
  * it: one background layer drawn whole, either as the PPU has it set up or
  * as a screen mode, map and character addresses the user names instead. */
 class Snes9xTilemapViewer : public PPUViewerWindow
@@ -90,9 +90,9 @@ class Snes9xTilemapViewer : public PPUViewerWindow
 };
 
 Snes9xTilemapViewer::Snes9xTilemapViewer()
-    : PPUViewerWindow(_("Tilemap Viewer"))
+    : PPUViewerWindow(_("SNES Tilemap Viewer"))
 {
-    set_default_size(940, 680);
+    set_default_size(740, 580);
 
     auto top_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
     top_row->pack_start(*Gtk::manage(new Gtk::Label(_("Zoom:"))), Gtk::PACK_SHRINK);
@@ -286,7 +286,7 @@ Snes9xTilemapViewer::Snes9xTilemapViewer()
     });
 
     apply_enabled_state();
-    show_all();
+    outer.show_all();   // the window itself is shown by gtk_tool_windows.cpp
     refresh();
 }
 
@@ -442,11 +442,16 @@ std::unique_ptr<Snes9xTilemapViewer> tilemap_viewer;
 
 } // namespace
 
-void S9xShowTilemapViewer()
+Gtk::Window *S9xCreateTilemapViewer()
 {
     if (!tilemap_viewer)
         tilemap_viewer = std::make_unique<Snes9xTilemapViewer>();
-    tilemap_viewer->present();
+    return tilemap_viewer.get();
+}
+
+Gtk::Window *S9xTilemapViewerWindow()
+{
+    return tilemap_viewer.get();
 }
 
 void S9xCloseTilemapViewer()

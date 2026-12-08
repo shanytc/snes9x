@@ -33,6 +33,7 @@
 #include "gtk_audio_waveform.h"
 #include "gtk_ppu_viewer.h"
 #include "gtk_lua_window.h"
+#include "gtk_tool_windows.h"
 #include "lua/lua_engine.h"
 #include "common/audio/audio_waveform.hpp"
 #include "common/desktop/xdg_app_icon.hpp"
@@ -625,20 +626,8 @@ void Snes9xWindow::connect_signals()
         toggle_avi_recording();
     });
 
-    get_object<Gtk::MenuItem>("lua_item")->signal_activate().connect([] {
-        S9xShowLuaWindow();
-    });
-    get_object<Gtk::MenuItem>("stop_lua_scripts_item")->signal_activate().connect([] {
-        S9xLuaStop(0);
-    });
-
     get_object<Gtk::Menu>("file_menu_item_menu")->signal_show().connect([this] {
         update_movie_menu();
-        enable_widget("stop_lua_scripts_item", !S9xLuaScripts().empty());
-    });
-
-    get_object<Gtk::MenuItem>("cheats_item")->signal_activate().connect([&] {
-        open_snes9x_cheats_dialog();
     });
 
     get_object<Gtk::MenuItem>("preferences_item")->signal_activate().connect([&] {
@@ -710,18 +699,6 @@ void Snes9xWindow::connect_signals()
             get_object<Gtk::CheckMenuItem>(name.c_str())->set_active(i == current);
         }
         syncing_menu = false;
-    });
-
-    /* The three PPU inspectors win32 puts at the top of this menu. Each is a
-     * single window that comes back to the front when it is already open. */
-    get_object<Gtk::MenuItem>("tile_viewer_item")->signal_activate().connect([] {
-        S9xShowTileViewer();
-    });
-    get_object<Gtk::MenuItem>("tilemap_viewer_item")->signal_activate().connect([] {
-        S9xShowTilemapViewer();
-    });
-    get_object<Gtk::MenuItem>("sprite_viewer_item")->signal_activate().connect([] {
-        S9xShowSpriteViewer();
     });
 
     /* win32's Emulation->S-PPU. The layer hotkeys drive the same mask and say
@@ -843,6 +820,17 @@ void Snes9xWindow::connect_signals()
 
     create_arcade_menus();
     create_gbppu_menu();
+
+    // Tools, built from the tool table (gtk_tool_windows.cpp), before Netplay.
+    auto menubar = get_object<Gtk::MenuBar>("menubar");
+    auto netplay_menu_item = get_object<Gtk::MenuItem>("netplay_menu_item");
+    auto menubar_items = menubar->get_children();
+    for (size_t i = 0; i < menubar_items.size(); i++)
+        if (menubar_items[i] == netplay_menu_item.get())
+        {
+            menubar->insert(*S9xToolWindowsCreateMenu(), (int)i);
+            break;
+        }
 
     get_object<Gtk::MenuItem>("superdisc_insert_item")->signal_activate().connect([&] {
         open_superdisc_dialog();
@@ -1015,6 +1003,7 @@ void Snes9xWindow::connect_signals()
         get_object<Gtk::MenuItem>("ra_login_item")->set_label(_("_Logout"));
 #else
     get_object<Gtk::Widget>("retroachievements_menu_item")->hide();
+    get_object<Gtk::Widget>("netplay_ra_separator")->hide();
 #endif
 }
 
@@ -1355,22 +1344,12 @@ static std::string mnemonic_escape(const char *s)
     return out;
 }
 
-/* win32's Emulation->GB-PPU, after S-PPU: the Game Boy core's own viewers and
- * layer switches. The layer state lives in the core, so the checkmarks are
- * read back from it whenever the menu opens. */
+/* win32's Emulation->GB-PPU, after S-PPU: the Game Boy core's layer switches
+ * (its viewers are in Tools). The layer state lives in the core, so the
+ * checkmarks are read back from it whenever the menu opens. */
 void Snes9xWindow::create_gbppu_menu()
 {
     auto menu = Gtk::manage(new Gtk::Menu());
-    auto add_viewer = [menu](const char *label, void (*show)()) {
-        auto item = Gtk::manage(new Gtk::MenuItem(label, true));
-        item->signal_activate().connect([show] { show(); });
-        menu->append(*item);
-    };
-    add_viewer(_("GB _Tile Viewer..."), S9xShowGBTileViewer);
-    add_viewer(_("GB Tile_map Viewer..."), S9xShowGBTilemapViewer);
-    add_viewer(_("GB _Sprite Viewer..."), S9xShowGBSpriteViewer);
-    menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
-
     const char *labels[3] = { _("Show _Background"), _("Show _Window"), _("Show S_prites") };
     for (int layer = 0; layer < 3; layer++)
     {
@@ -2811,7 +2790,6 @@ void Snes9xWindow::configure_widgets()
         "open_movie_item",
         "jump_to_frame_item",
         "avi_recording_item",
-        "cheats_item",
         "rom_info_item",
         "run_ahead_item"
     };
@@ -3258,6 +3236,7 @@ void Snes9xWindow::resize_viewport(int width, int height)
 void Snes9xWindow::apply_always_on_top()
 {
     window->set_keep_above(config->always_on_top);
+    S9xToolWindowsUpdateOwners();   // tools stay above it while it is
 }
 
 /* Lock Screen Resize. The frame is pinned with min == max geometry hints

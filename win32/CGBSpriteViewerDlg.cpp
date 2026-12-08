@@ -13,6 +13,7 @@
 #include "debug_viewer_marquee.h"
 #include "gb_viewer_common.h"
 #include "wsnes9x.h"
+#include "tool_windows.h"
 #include "wlocale.h"
 #include "rsrc/resource.h"
 #include "../snes9x.h"
@@ -263,7 +264,6 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBSV_CANVAS), WithExportPicture, "Sprite Viewer", _T("gb_sprites.png"));
         RedrawSprites(hDlg);
         UpdateSpriteInfo(hDlg, st);
-        DlgApplySavedPos(hDlg, GUI.gbSpriteViewerPos);
         return TRUE;
     }
 
@@ -351,16 +351,11 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         break;
     }
 
-    case WM_EXITSIZEMOVE:
-        DlgSavePos(hDlg, GUI.gbSpriteViewerPos, false);
-        return FALSE;
-
     case WM_CLOSE:
         DestroyWindow(hDlg);
         return TRUE;
 
     case WM_DESTROY: {
-        DlgSavePos(hDlg, GUI.gbSpriteViewerPos, false);
         GBSVState *st = GetState(hDlg);
         UninstallDragPan(GetDlgItem(hDlg, IDC_GBSV_CANVAS));
         DebugViewers_Unregister(hDlg);
@@ -378,14 +373,13 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
 
 } // anonymous namespace
 
+HWND WinCreateGBSpriteViewerDialog(HWND owner) {
+    INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_UPDOWN_CLASS };
+    InitCommonControlsEx(&icc);
+    gGBSpriteViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_GB_SPRITE_VIEWER), owner, DlgGBSpriteViewer);
+    return gGBSpriteViewerHWND;
+}
+
 void WinShowGBSpriteViewerDialog() {
-    if (!gGBSpriteViewerHWND) {
-        INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_UPDOWN_CLASS };
-        InitCommonControlsEx(&icc);
-        gGBSpriteViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_GB_SPRITE_VIEWER),
-                                           GUI.hWnd, DlgGBSpriteViewer);
-        if (gGBSpriteViewerHWND) ShowWindow(gGBSpriteViewerHWND, SW_SHOW);
-    } else {
-        SetActiveWindow(gGBSpriteViewerHWND);
-    }
+    ToolWindows_Show(TOOL_GB_SPRITE_VIEWER);
 }

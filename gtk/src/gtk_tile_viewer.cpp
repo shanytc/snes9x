@@ -21,7 +21,7 @@ std::string hex(uint32_t value, int digits)
     return buffer;
 }
 
-/* Emulation > S-PPU > Tile Viewer, as win32's CVRAMViewerDlg offers it:
+/* Tools > SNES Tile Viewer, as win32's CVRAMViewerDlg offers it:
  * decode any of the tile sources at 2/4/8bpp or Mode 7, at a chosen address,
  * width and object layout, through CGRAM or a grayscale ramp. The palette
  * strip picks the colour block, and the base-address readout jumps to what
@@ -70,9 +70,9 @@ class Snes9xTileViewer : public PPUViewerWindow
 };
 
 Snes9xTileViewer::Snes9xTileViewer()
-    : PPUViewerWindow(_("Tile Viewer"))
+    : PPUViewerWindow(_("SNES Tile Viewer"))
 {
-    set_default_size(940, 700);
+    set_default_size(760, 620);
 
     auto top_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
     top_row->pack_start(*Gtk::manage(new Gtk::Label(_("Zoom:"))), Gtk::PACK_SHRINK);
@@ -271,7 +271,7 @@ Snes9xTileViewer::Snes9xTileViewer()
     });
 
     show_address();
-    show_all();
+    outer.show_all();   // the window itself is shown by gtk_tool_windows.cpp
     refresh();
 }
 
@@ -358,11 +358,16 @@ std::unique_ptr<Snes9xTileViewer> tile_viewer;
 
 } // namespace
 
-void S9xShowTileViewer()
+Gtk::Window *S9xCreateTileViewer()
 {
     if (!tile_viewer)
         tile_viewer = std::make_unique<Snes9xTileViewer>();
-    tile_viewer->present();
+    return tile_viewer.get();
+}
+
+Gtk::Window *S9xTileViewerWindow()
+{
+    return tile_viewer.get();
 }
 
 void S9xCloseTileViewer()

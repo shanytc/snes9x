@@ -19,6 +19,7 @@
 #include "../apu/apu.h"
 #include "wsnes9x.h"
 #include "wlua.h"
+#include "tool_windows.h"
 #include "wlanguage.h"
 #include "../display.h"
 #include "../conffile.h"
@@ -32,6 +33,8 @@
 	extern SNPServer NPServer;
 #endif
 #include <assert.h>
+#include <deque>
+#include <string>
 
 static void WinDeleteRegistryEntries ();
 void WinSetDefaultValues ();
@@ -955,18 +958,9 @@ void WinRegisterConfigItems()
 	AddIntC("CustomRomDialog:DescColumnWidth", GUI.customRomDlgSettings.columnDescription, 112, "");
 	AddIntC("CustomRomDialog:FilenameColumnWidth", GUI.customRomDlgSettings.columnFilename, 196, "");
 	AddIntC("CustomRomDialog:SizeColumnWidth", GUI.customRomDlgSettings.columnSize, 67, "");
-	AddIntC("CheatEditor:Left",   GUI.cheatEditorPos.x, INT_MIN, "saved left position in screen pixels (INT_MIN = use default)");
-	AddIntC("CheatEditor:Top",    GUI.cheatEditorPos.y, INT_MIN, "saved top position in screen pixels (INT_MIN = use default)");
-	AddIntC("CheatEditor:Width",  GUI.cheatEditorPos.w, 0, "saved width (0 = use default)");
-	AddIntC("CheatEditor:Height", GUI.cheatEditorPos.h, 0, "saved height (0 = use default)");
-	AddIntC("CheatSearch:Left",   GUI.cheatSearchPos.x, INT_MIN, "saved left position in screen pixels (INT_MIN = use default)");
-	AddIntC("CheatSearch:Top",    GUI.cheatSearchPos.y, INT_MIN, "saved top position in screen pixels (INT_MIN = use default)");
-	AddIntC("TileViewer:Left",    GUI.vramViewerPos.x,  INT_MIN, "saved left position in screen pixels (INT_MIN = use default)");
-	AddIntC("TileViewer:Top",     GUI.vramViewerPos.y,  INT_MIN, "saved top position in screen pixels (INT_MIN = use default)");
-	AddIntC("TilemapViewer:Left", GUI.tilemapViewerPos.x, INT_MIN, "saved left position in screen pixels (INT_MIN = use default)");
-	AddIntC("TilemapViewer:Top",  GUI.tilemapViewerPos.y, INT_MIN, "saved top position in screen pixels (INT_MIN = use default)");
-	AddIntC("SpriteViewer:Left",  GUI.spriteViewerPos.x, INT_MIN, "saved left position in screen pixels (INT_MIN = use default)");
-	AddIntC("SpriteViewer:Top",   GUI.spriteViewerPos.y, INT_MIN, "saved top position in screen pixels (INT_MIN = use default)");
+	// Tool windows (tool_windows.cpp): place, size, open at exit, in the Tool Window.
+	for (const ToolConfigItem &t : ToolWindows_ConfigItems(CATEGORY))
+		configItems.push_back(ConfigItem(t.name, t.addr, t.size, (void*)(pint)t.def, t.comment, t.isBool ? CIT_BOOL : CIT_INT));
 	AddBoolC("Stretch:Enabled", GUI.Stretch, true, "true to stretch the game image to fill the window or screen");
 	AddBoolC("Stretch:MaintainAspectRatio", GUI.AspectRatio, true, "prevents stretching from changing the aspect ratio");
 	AddBoolC("Stretch:IntegerScaling", GUI.IntegerScaling, false, "scales image height to exact integer multiples");
@@ -1084,6 +1078,12 @@ void WinRegisterConfigItems()
 	AddBoolC("ShowReference", GUI.LuaShowReference, true, "true to show the API reference beside the Lua editor");
 	AddBoolC("BreakOnError", GUI.LuaBreakOnError, false, "true to stop a Lua script in the debugger when it errors");
 	AddIntC("PanelHeight", GUI.LuaPanelHeight, 0, "height of the panel under the Lua editor in pixels, 0 for the default");
+#undef CATEGORY
+#define	CATEGORY "HexEditor"
+	AddIntC("Columns", GUI.HexEditorColumns, 16, "bytes per row in Tools > Hex Editor: 8, 16 or 32");
+	AddBoolC("ShowCharacters", GUI.HexEditorShowChars, true, "true to show each row's bytes as characters too");
+	AddBoolC("HighDensity", GUI.HexEditorDense, false, "true for tighter rows");
+	AddBoolC("ShowTooltips", GUI.HexEditorTooltips, true, "true to show the address and value of the byte under the mouse");
 #undef CATEGORY
 #define	CATEGORY "Sound"
 	AddIntC("Sync", Settings.SoundSync, 1, "1 to sync emulation to sound output, 0 to disable.");
@@ -1345,6 +1345,27 @@ void WinRegisterConfigItems()
 #undef ADDXN
 #undef ADDXALL
 #undef ADDXALLN
+	// The Tools menu's keys (the cheat tools' are above).
+	{
+		static std::deque<std::string> names;   // the config keeps the pointers
+		auto name = [](const std::string &key) { names.push_back(CATEGORY "::" + key); return names.back().c_str(); };
+		for (int slot = 0; slot < TOOL_HOTKEY_COUNT; slot++)
+		{
+			ToolHotkey tool;
+			if (!ToolWindows_Hotkey(slot, &tool) || !tool.configName)
+				continue;
+			const std::string n = tool.configName;
+			configItems.push_back(ConfigItem(name("Key:" + n), &tool.key->key, sizeof(tool.key->key), (void*)(pint)tool.key->key, "", CIT_VKEY));
+			configItems.push_back(ConfigItem(name("Mods:" + n), &tool.key->modifiers, sizeof(tool.key->modifiers), (void*)(pint)tool.key->modifiers, "", CIT_VKEYMOD));
+			for (int x = 0; x < MAX_EXTRA_BINDS; x++)
+			{
+				SCustomKey &e = tool.extra->extra[x];
+				const std::string suffix = ":Extra" + std::to_string(x + 1);
+				configItems.push_back(ConfigItem(name("Key:" + n + suffix), &e.key, sizeof(e.key), (void*)(pint)e.key, "", CIT_VKEY));
+				configItems.push_back(ConfigItem(name("Mods:" + n + suffix), &e.modifiers, sizeof(e.modifiers), (void*)(pint)e.modifiers, "", CIT_VKEYMOD));
+			}
+		}
+	}
 #undef CATEGORY
 #define	CATEGORY "Hack"
     AddUIntC("CPUOverclockMode", Settings.OverclockMode, 0, "CPU Overclock: 0=none, 1=min, 2=medium, 3=max");

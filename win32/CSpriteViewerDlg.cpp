@@ -18,6 +18,7 @@
 #include "debug_viewer_export.h"
 #include "debug_viewer_marquee.h"
 #include "wsnes9x.h"
+#include "tool_windows.h"
 #include "wlocale.h"
 #include "rsrc/resource.h"
 #include "../snes9x.h"
@@ -726,7 +727,6 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
         DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
         Refresh(hDlg);
-        DlgApplySavedPos(hDlg, GUI.spriteViewerPos);
         return TRUE;
     }
 
@@ -959,16 +959,11 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         break;
     }
 
-    case WM_EXITSIZEMOVE:
-        DlgSavePos(hDlg, GUI.spriteViewerPos, false);
-        return FALSE;
-
     case WM_CLOSE:
         DestroyWindow(hDlg);
         return TRUE;
 
     case WM_DESTROY: {
-        DlgSavePos(hDlg, GUI.spriteViewerPos, false);
         SPVState *st = GetState(hDlg);
         UninstallDragPan(GetDlgItem(hDlg, IDC_SPV_SCREEN));
         DebugViewers_Unregister(hDlg);
@@ -987,14 +982,13 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
 } // anonymous namespace
 
+HWND WinCreateSpriteViewerDialog(HWND owner) {
+    INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_LISTVIEW_CLASSES };
+    InitCommonControlsEx(&icc);
+    gSpriteViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_SPRITE_VIEWER), owner, DlgSpriteViewer);
+    return gSpriteViewerHWND;
+}
+
 void WinShowSpriteViewerDialog() {
-    if (!gSpriteViewerHWND) {
-        INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_LISTVIEW_CLASSES };
-        InitCommonControlsEx(&icc);
-        gSpriteViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_SPRITE_VIEWER),
-                                         GUI.hWnd, DlgSpriteViewer);
-        if (gSpriteViewerHWND) ShowWindow(gSpriteViewerHWND, SW_SHOW);
-    } else {
-        SetActiveWindow(gSpriteViewerHWND);
-    }
+    ToolWindows_Show(TOOL_SPRITE_VIEWER);
 }

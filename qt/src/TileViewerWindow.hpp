@@ -6,7 +6,7 @@ class QComboBox;
 class QLabel;
 class QLineEdit;
 
-/* Emulation > S-PPU > Tile Viewer, as win32's CVRAMViewerDlg offers it:
+/* Tools > SNES Tile Viewer, as win32's CVRAMViewerDlg offers it:
  * decode any of the tile sources at 2/4/8bpp or Mode 7, at a chosen address,
  * width and object layout, through CGRAM or a grayscale ramp. The palette
  * strip picks the colour block, and the base-address readout jumps to what

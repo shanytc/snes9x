@@ -45,6 +45,8 @@
 #include "AcidTestsDlg.h"
 #include "CGBTilemapViewerDlg.h"
 #include "CGBSpriteViewerDlg.h"
+#include "CHexEditorDlg.h"
+#include "../memdomains.h"
 #include "debug_viewer_export.h"   // ViewerCopyMessage, ViewerSaveMessage
 #include "debug_viewer_common.h"
 #include "win32_webcam.h"
@@ -74,6 +76,7 @@
 #include "../upd7725.h"
 #include "../lua/lua_engine.h"
 #include "wlua.h"
+#include "tool_windows.h"
 #include "../hg51b.h"
 #include "../movie.h"
 #include "../voicekun.h"
@@ -189,7 +192,7 @@ void S9xWinScanJoypads();
 #define WM_CHEATS_ADDED (WM_APP + 1)
 
 constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS = 18;
-constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES = 9;
+constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES = 10;
 constexpr int HOTKEY_TAB_SFCBOX = 4;
 constexpr int HOTKEY_TAB_EMULATION  = 0;
 constexpr int HOTKEY_TAB_SAVESTATES = 1;
@@ -197,6 +200,7 @@ constexpr int HOTKEY_TAB_TURBO      = 2;
 constexpr int HOTKEY_TAB_DISPLAY    = 3;
 constexpr int HOTKEY_TAB_GBMODEL    = 5;
 constexpr int HOTKEY_TAB_BARCODES   = 8;
+constexpr int HOTKEY_TAB_TOOLS      = 9;
 
 #ifdef UNICODE
 #define S9XW_SHARD_PATH SHARD_PATHW
@@ -2056,19 +2060,14 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
             }
             hitHotKey = true;
         }
-        if(HKmatch(CheatEditorDialog))
+        for(int slot = 0; slot < TOOL_HOTKEY_COUNT; slot++)
         {
-            // update menu state
-            CheckMenuStates();
-            // check menu state if item is enabled
-            MENUITEMINFO mii = { 0 };
-            mii.cbSize = sizeof(mii);
-            mii.fMask = MIIM_STATE;
-            GetMenuItemInfo(GUI.hMenu, ID_CHEAT_ENTER, FALSE, &mii);
-            if ((mii.fState & MFS_DISABLED) != MFS_DISABLED)
-            {
-                WinShowCheatEditorDialog();
-            }
+            // Tools menu entries, sent through the menu so a greyed tool stays
+            // shut and the cheat tools keep their hardcore warning.
+            ToolHotkey tool;
+            if(!ToolWindows_Hotkey(slot, &tool) || !MatchesHotkeyBinding(wParam, modifiers, tool.key, tool.extra))
+                continue;
+            PostMenuCommand(tool.command);
             hitHotKey = true;
         }
         if(HKmatch(BiosManager))
@@ -2129,21 +2128,6 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
             {
                 g_gbTiltOnce[3] = true;
                 StepTiltMode();
-            }
-            hitHotKey = true;
-        }
-        if(HKmatch(CheatSearchDialog))
-        {
-            // update menu state
-            CheckMenuStates();
-            // check menu state if item is enabled
-            MENUITEMINFO mii = { 0 };
-            mii.cbSize = sizeof(mii);
-            mii.fMask = MIIM_STATE;
-            GetMenuItemInfo(GUI.hMenu, ID_CHEAT_SEARCH, FALSE, &mii);
-            if((mii.fState & MFS_DISABLED) != MFS_DISABLED)
-            {
-                WinShowCheatSearchDialog();
             }
             hitHotKey = true;
         }
@@ -2459,33 +2443,30 @@ void DlgSavePos(HWND hDlg, sDialogPos& pos, bool saveSize)
 	}
 }
 
+// Hidden: tool_windows.cpp places and shows them.
+HWND WinCreateCheatSearchDialog(HWND owner)
+{
+    cheatSearchHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_CHEAT_SEARCH), owner, DlgCheatSearch);
+    return cheatSearchHWND;
+}
+
+HWND WinCreateCheatEditorDialog(HWND owner)
+{
+    cheatEditorHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_CHEATER), owner, DlgCheater);
+    return cheatEditorHWND;
+}
+
 void WinShowCheatSearchDialog()
 {
     RestoreGUIDisplay();
-    if (!cheatSearchHWND) // create and show non-modal cheat search window
-    {
-        cheatSearchHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_CHEAT_SEARCH), GUI.hWnd, DlgCheatSearch); // non-modal/modeless
-        ShowWindow(cheatSearchHWND, SW_SHOW);
-    }
-    else // already open so just reactivate the window
-    {
-        SetActiveWindow(cheatSearchHWND);
-    }
+    ToolWindows_Show(TOOL_CHEAT_SEARCH);
     RestoreSNESDisplay();
 }
 
 void WinShowCheatEditorDialog()
 {
     RestoreGUIDisplay();
-    if (!cheatEditorHWND)
-    {
-        cheatEditorHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_CHEATER), GUI.hWnd, DlgCheater);
-        ShowWindow(cheatEditorHWND, SW_SHOW);
-    }
-    else
-    {
-        SetActiveWindow(cheatEditorHWND);
-    }
+    ToolWindows_Show(TOOL_CHEAT_EDITOR);
     RestoreSNESDisplay();
 }
 
@@ -2684,6 +2665,8 @@ static LRESULT CALLBACK MenuKeepOpenFilter (int code, WPARAM wParam, LPARAM lPar
 {
 	if (code == MSGF_MENU && MenuLayerFilter ((const MSG *)lParam))
 		return TRUE;
+	if (code == MSGF_MENU && ToolWindows_MenuFilter ((const MSG *)lParam))
+		return TRUE;
 	if (code == MSGF_MENU && s_barcodes_hmenu)
 	{
 		MSG *msg = (MSG *)lParam;
@@ -2868,6 +2851,8 @@ LRESULT CALLBACK WinProc(
 			WinSaveConfigFile();
 			break;
 		}
+		if (ToolWindows_Command(cmd_id))
+			break;
 		switch (cmd_id)
 		{
 		case ID_FILE_LUA:
@@ -3631,6 +3616,9 @@ LRESULT CALLBACK WinProc(
 		case ID_DEBUG_GB_SPRITE_VIEWER:
             WinShowGBSpriteViewerDialog();
 			break;
+		case ID_DEBUG_HEX_EDITOR:
+			WinShowHexEditorDialog();
+			break;
 		// The 1-5 hotkeys drive the same mask, and the checkmarks are derived
 		// in CheckMenuStates, so the two stay in step either way round.
 		case ID_DEBUG_SHOW_BG1:
@@ -3714,6 +3702,7 @@ LRESULT CALLBACK WinProc(
 		case ID_VIDEO_ALWAYSONTOP:
 			GUI.AlwaysOnTop = !GUI.AlwaysOnTop;
 			WinApplyAlwaysOnTop();
+			ToolWindows_UpdateOwners();
 			break;
 		case ID_VIDEO_LOCKRESIZE:
 			GUI.DisableResize = !GUI.DisableResize;
@@ -4355,6 +4344,7 @@ LRESULT CALLBACK WinProc(
 			S9xClearPause(PAUSE_EXIT);
 			return 0;
 		}
+		ToolWindows_Shutdown();
 		WinLuaShutdown();
 		SaveMainWinPos();
 		break;
@@ -5465,6 +5455,8 @@ void S9xOnSNESPadRead()
 					return;
 				}
 
+				if (ToolWindows_TakesKey (&msg))   // Ctrl+Tab in the Tool Window, Lua tab included
+					continue;
 				if (WinLuaHandleMessage(&msg))
 					continue;
 				if (s_hSoundOptsDlg && IsDialogMessage (s_hSoundOptsDlg, &msg))
@@ -6184,6 +6176,7 @@ static void WinEmulateFrame (void)
 				}
 			}
 		}
+		S9xMemApplyFreezes();   // the Hex Editor's frozen bytes, once a frame
 		DebugViewers_OnFrame();
 		if (GUI.CursorTimer)
 		{
@@ -6327,6 +6320,9 @@ int WINAPI WinMain(
 
     GUI.ServerTimerSemaphore = CreateSemaphore (NULL, 0, 10, NULL);
 
+	// The Tools menu, and last session's tools (those for a game wait for one).
+	ToolWindows_Init();
+
 	if (rom_filename)
 	{
 		if (Settings.Multi) // we found -cartB parameter
@@ -6375,6 +6371,8 @@ int WINAPI WinMain(
             if (!GetMessage (&msg, NULL, 0, 0))
                 goto loop_exit; // got WM_QUIT
 
+            if (ToolWindows_TakesKey (&msg))   // Ctrl+Tab in the Tool Window, Lua tab included
+                continue;
             if (WinLuaHandleMessage(&msg))
                 continue;
 #ifdef RETROACHIEVEMENTS_SUPPORT
@@ -6615,54 +6613,51 @@ void CheckDirectoryIsWritable (const char *filename)
 }
 
 // Acid Tests drives the vendored GB Emulator Shootout, which ships as a
-// separate download, so the whole Tests menu comes and goes with it. Keep
-// the popup and its caption once found: RemoveMenu on the bar detaches
-// without destroying, so it can go back if the user unpacks the pack
-// without restarting.
+// separate download, so Tools > Tests (and the separator over it) comes
+// and goes with it. The popup is kept once found: RemoveMenu detaches
+// without destroying, so it can go back, at the end of Tools, if the user
+// unpacks the pack without restarting.
 //
-// Called at menu build time as well as from CheckMenuStates: a top-level
-// menu is on the bar from the moment the window opens, where the old
-// in-Emulation item was not visible until a menu loop had already run.
+// Called at menu build time as well as from CheckMenuStates, so a missing
+// pack never shows the entry.
 static void UpdateTestsMenu ()
 {
 	if (!GUI.hMenu) return;
 
-	static HMENU s_tests_menu = NULL;
-	static UINT  s_tests_pos  = 0;
+	static HMENU s_tests_menu = NULL, s_tools_menu = NULL;
 	static TCHAR s_tests_text[64] = { 0 };
 	if (!s_tests_menu)
 	{
-		const int top_n = GetMenuItemCount(GUI.hMenu);
-		for (int t = 0; t < top_n; t++)
+		HMENU tests = NULL;
+		int   item  = 0;
+		if (!FindMenuItemParentPos(GUI.hMenu, ID_TESTS_ACIDTESTS, &tests, &item) || !tests)
+			return;
+		HMENU tools = NULL;   // the menu that holds it
+		if (!FindMenuItemParentPos(GUI.hMenu, ID_TOOLS_WINDOW, &tools, &item) || !tools)
+			return;
+		for (int i = 0; i < GetMenuItemCount(tools); i++)
 		{
-			HMENU sub = GetSubMenu(GUI.hMenu, t);
-			MENUITEMINFO owns = {};
-			owns.cbSize = sizeof(owns);
-			owns.fMask  = MIIM_ID;
-			if (!sub || !GetMenuItemInfo(sub, ID_TESTS_ACIDTESTS, FALSE, &owns))
+			if (GetSubMenu(tools, i) != tests)
 				continue;
 			MENUITEMINFO cap = {};
 			cap.cbSize     = sizeof(cap);
 			cap.fMask      = MIIM_STRING;
 			cap.dwTypeData = s_tests_text;
 			cap.cch        = _countof(s_tests_text) - 1;
-			GetMenuItemInfo(GUI.hMenu, (UINT)t, TRUE, &cap);
-			s_tests_menu = sub;
-			s_tests_pos  = (UINT)t;
-			break;
+			GetMenuItemInfo(tools, (UINT)i, TRUE, &cap);
+			s_tests_menu = tests;
+			s_tools_menu = tools;
 		}
+		if (!s_tests_menu) return;
 	}
-	if (!s_tests_menu) return;
 
-	// Where it sits now — other top-level menus can come and go.
-	int at = -1;
-	const int top_n = GetMenuItemCount(GUI.hMenu);
-	for (int t = 0; t < top_n && at < 0; t++)
-		if (GetSubMenu(GUI.hMenu, t) == s_tests_menu) at = t;
+	int at = -1;   // where it sits now
+	for (int i = 0; i < GetMenuItemCount(s_tools_menu); i++)
+		if (GetSubMenu(s_tools_menu, i) == s_tests_menu) at = i;
 
 	const bool have_acid  = WinAcidTestsAvailable();
 	const bool have_gbt   = WinGambatteTestsAvailable();
-	// The menu only shows when a pack is near the exe; each entry needs its own.
+	// The entry only shows when a pack is near the exe; each test needs its own.
 	EnableMenuItem(s_tests_menu, ID_TESTS_ACIDTESTS,
 	               MF_BYCOMMAND | (have_acid  ? MF_ENABLED : MF_GRAYED));
 	EnableMenuItem(s_tests_menu, ID_TESTS_GAMBATTE,
@@ -6670,6 +6665,7 @@ static void UpdateTestsMenu ()
 	const bool have_any = have_acid || have_gbt;
 	if (have_any && at < 0)
 	{
+		AppendMenu(s_tools_menu, MF_SEPARATOR, 0, NULL);
 		MENUITEMINFO ins = {};
 		ins.cbSize     = sizeof(ins);
 		ins.fMask      = MIIM_STRING | MIIM_SUBMENU | MIIM_FTYPE;
@@ -6677,21 +6673,16 @@ static void UpdateTestsMenu ()
 		ins.hSubMenu   = s_tests_menu;
 		ins.dwTypeData = s_tests_text;
 		ins.cch        = (UINT)_tcslen(s_tests_text);
-		UINT pos = s_tests_pos;
-		const UINT count = (UINT)GetMenuItemCount(GUI.hMenu);
-		if (pos > count) pos = count;
-		InsertMenuItem(GUI.hMenu, pos, TRUE, &ins);
+		InsertMenuItem(s_tools_menu, (UINT)GetMenuItemCount(s_tools_menu), TRUE, &ins);
 		if (LocaleIsTranslated())
-			LocalizeMenu(GUI.hMenu);   // also the bar caption
+			LocalizeMenu(s_tools_menu);
 	}
 	else if (!have_any && at >= 0)
 	{
-		RemoveMenu(GUI.hMenu, (UINT)at, MF_BYPOSITION);
+		RemoveMenu(s_tools_menu, (UINT)at, MF_BYPOSITION);
+		if (at > 0 && (GetMenuState(s_tools_menu, (UINT)(at - 1), MF_BYPOSITION) & MF_SEPARATOR))
+			DeleteMenu(s_tools_menu, (UINT)(at - 1), MF_BYPOSITION);
 	}
-	else
-		return;
-
-	if (GUI.hWnd) DrawMenuBar(GUI.hWnd);   // no window yet at build time
 }
 
 // Emulation menu entries that depend on what is loaded: each is on the menu
@@ -6706,8 +6697,8 @@ static void UpdateHardwarePopups ()
 		{ ID_SFCBOX_COIN,          TEXT("Super &Famicom Box") },
 		{ ID_SUPERDISC_INSERT,     TEXT("Super &Disc") },
 		{ 0,                       NULL },
-		{ ID_DEBUG_VRAM_VIEWER,    TEXT("&S-PPU") },
-		{ ID_DEBUG_GB_TILE_VIEWER, TEXT("&GB-PPU") },
+		{ ID_DEBUG_SHOW_BG1,       TEXT("&S-PPU") },
+		{ ID_DEBUG_GB_SHOW_BG,     TEXT("&GB-PPU") },
 	};
 	static HMENU s_parent = NULL;
 	static int   s_first  = 0;   // NSS's slot while Game Boy Model and RTC are hidden
@@ -6911,6 +6902,7 @@ static void CheckMenuStates ()
 	SetMenuItemInfo (GUI.hMenu, ID_FILE_LUA_STOP_ALL, FALSE, &mii);
 
 	UpdateHardwarePopups();
+	ToolWindows_UpdateMenu();
 
 	// Super Famicom Box.
 	for (int ksp = 0; ksp < 5; ksp++)
@@ -7351,12 +7343,7 @@ static void CheckMenuStates ()
 
     SetMenuItemInfo (GUI.hMenu, ID_EMULATION_SOFT_RESET, FALSE, &mii);
     SetMenuItemInfo (GUI.hMenu, ID_EMULATION_HARD_RESET, FALSE, &mii);
-    SetMenuItemInfo (GUI.hMenu, ID_CHEAT_ENTER, FALSE, &mii);
 	SetMenuItemInfo (GUI.hMenu, IDM_ROM_INFO, FALSE, &mii);
-
-	if (GUI.FullScreen)
-        mii.fState |= MFS_DISABLED;
-    SetMenuItemInfo (GUI.hMenu, ID_CHEAT_SEARCH, FALSE, &mii);
 
 #ifdef NETPLAY_SUPPORT
     if (Settings.NetPlay && !Settings.NetPlayServer)
@@ -7883,6 +7870,7 @@ static bool LoadROM(const TCHAR *filename, const TCHAR *filename2 /*= NULL*/) {
 		SetMenu(GUI.hWnd, NULL);
 	}
 
+	ToolWindows_OnContentChanged();
 	return !Settings.StopEmulation;
 }
 
@@ -19347,7 +19335,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.ScopeTurbo,  &CustomKeysExtra.ScopeTurbo,  HOTKEYS_LABEL_3_13 },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
-    // Tab 2: Display & Tools (17 items in 2 columns of 9 + 8)
+    // Tab 3: Display (15 items in 2 columns of 9 + 6)
     {
         // Column 1
         { &CustomKeys.BGL1,              &CustomKeysExtra.BGL1,              HOTKEYS_LABEL_2_1 },
@@ -19366,9 +19354,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.ShowPressed,       &CustomKeysExtra.ShowPressed,       HOTKEYS_LABEL_2_12 },
         { &CustomKeys.FrameCount,        &CustomKeysExtra.FrameCount,        HOTKEYS_LABEL_2_13 },
         { &CustomKeys.ReadOnly,          &CustomKeysExtra.ReadOnly,          HOTKEYS_LABEL_2_14 },
-        { &CustomKeys.CheatEditorDialog, &CustomKeysExtra.CheatEditorDialog, HOTKEYS_CHEAT_EDITOR_DIALOG },
-        { &CustomKeys.CheatSearchDialog, &CustomKeysExtra.CheatSearchDialog, HOTKEYS_CHEAT_SEARCH_DIALOG },
-        { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
     // Tab 4: SFC Box front-panel controls. Always visible; the hotkeys
     // themselves only act while a Super Famicom Box cart/BIOS is loaded.
@@ -19459,7 +19445,27 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
+    // Tab 9: the Tools menu, filled from tool_windows.cpp's table (FillToolsHotkeyTab).
+    {
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+    },
 };
+
+// The Tools tab: one key per tool, in Tools menu order, then the Tool Window's.
+static void FillToolsHotkeyTab()
+{
+	for (int slot = 0; slot < TOOL_HOTKEY_COUNT && slot < MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS; slot++)
+	{
+		ToolHotkey tool;
+		if (ToolWindows_Hotkey(slot, &tool))
+			hotkey_dialog_items[HOTKEY_TAB_TOOLS][slot] = { tool.key, tool.extra, (TCHAR *)tool.label };
+	}
+}
 
 // Save States dedicated controls + their labels. Visible only on the Save States tab.
 struct savestates_tab_control { int idc; int label_idc; };
@@ -19702,9 +19708,11 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			TCITEM tie = {};
 			tie.mask = TCIF_TEXT;
 			static TCHAR tabTexts[][24] = {
-				TEXT("Emulation"), TEXT("States"), TEXT("Turbo"), TEXT("Display && Tools"),
-				TEXT("SFC Box"), TEXT("Game Boy"), TEXT("Super System"), TEXT("Super Disc"), TEXT("Barcodes")
+				TEXT("Emulation"), TEXT("States"), TEXT("Turbo"), TEXT("Display"),
+				TEXT("SFC Box"), TEXT("Game Boy"), TEXT("Super System"), TEXT("Super Disc"), TEXT("Barcodes"),
+				TEXT("Tools")
 			};
+			FillToolsHotkeyTab();
 			for (i = 0; i < MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES; i++)
 			{
 				tie.pszText = tabTexts[i];
@@ -20229,7 +20237,6 @@ INT_PTR CALLBACK DlgCheater(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				if (desc_w > 50)
 					ListView_SetColumnWidth(lv, 1, desc_w);
 			}
-			DlgApplySavedPos(hDlg, GUI.cheatEditorPos);
 		return true;
 	case WM_SIZE:
 		if (cheat_initial_w > 0 && cheat_initial_h > 0)
@@ -20266,9 +20273,6 @@ INT_PTR CALLBACK DlgCheater(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				ListView_SetColumnWidth(lv, 1, desc_w);
 		}
 		return TRUE;
-	case WM_EXITSIZEMOVE:
-		DlgSavePos(hDlg, GUI.cheatEditorPos, true);
-		return FALSE;
 	case WM_GETMINMAXINFO:
 		if (cheat_initial_w > 0 && cheat_initial_h > 0)
 		{
@@ -20835,7 +20839,6 @@ INT_PTR CALLBACK DlgCheater(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		}
 		return false;
 	case WM_DESTROY:
-		DlgSavePos(hDlg, GUI.cheatEditorPos, true);
 		S9xSaveCheatFile(S9xGetFilename(".cht", CHEAT_DIR));
 		cheatEditorHWND = NULL;
 		return true;
@@ -21312,8 +21315,6 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 			}
 
 			SetTimer(hDlg, 1, 500, NULL);
-
-			DlgApplySavedPos(hDlg, GUI.cheatSearchPos);
 		}
 		return true;
 
@@ -21325,13 +21326,8 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 			}
 			return true;
 
-		case WM_EXITSIZEMOVE:
-			DlgSavePos(hDlg, GUI.cheatSearchPos, false);
-			return false;
-
 		case WM_DESTROY:
 			{
-				DlgSavePos(hDlg, GUI.cheatSearchPos, false);
 				KillTimer(hDlg, 1);
 				cheatSearchHWND = NULL;
 				S9xSaveCheatFile (S9xGetFilename (".cht", CHEAT_DIR));

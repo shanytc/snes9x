@@ -6,6 +6,7 @@
 
 #include "gtk_ppu_viewer.h"
 #include "gtk_s9x.h"
+#include "gtk_tool_windows.h"
 
 #include <memory>
 #include <vector>
@@ -70,7 +71,7 @@ struct SpriteColumns : public Gtk::TreeModel::ColumnRecord
     }
 };
 
-/* Emulation > S-PPU > Sprite Viewer, as win32's CSpriteViewerDlg offers it:
+/* Tools > SNES Sprite Viewer, as win32's CSpriteViewerDlg offers it:
  * every object composed where it sits at its priority, a list that can hide
  * them one at a time, and a preview of whichever one is selected. */
 class Snes9xSpriteViewer : public PPUViewerWindow
@@ -133,9 +134,9 @@ class Snes9xSpriteViewer : public PPUViewerWindow
 };
 
 Snes9xSpriteViewer::Snes9xSpriteViewer()
-    : PPUViewerWindow(_("Sprite Viewer"))
+    : PPUViewerWindow(_("SNES Sprite Viewer"))
 {
-    set_default_size(1000, 780);
+    set_default_size(850, 720);
     for (bool &shown : visible)
         shown = true;
 
@@ -369,7 +370,7 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
     });
 
     set_update_interval(kRates[kDefaultRate].interval_ms);
-    show_all();
+    outer.show_all();   // the window itself is shown by gtk_tool_windows.cpp
     refresh();
     list.get_selection()->select(store->children().begin());
 }
@@ -522,7 +523,8 @@ void Snes9xSpriteViewer::export_selected()
     if (entries.empty())
         return;
 
-    Gtk::FileChooserDialog dialog(*this, _("Export Selected to PNG..."),
+    Gtk::Window &parent = *S9xToolWindowsDialogParent(this);
+    Gtk::FileChooserDialog dialog(parent, _("Export Selected to PNG..."),
                                   Gtk::FILE_CHOOSER_ACTION_SAVE);
     dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
     dialog.add_button(_("_Save"), Gtk::RESPONSE_ACCEPT);
@@ -544,7 +546,7 @@ void Snes9xSpriteViewer::export_selected()
         filename += ".zip";
 
     if (!pv::write_zip(filename, entries))
-        Gtk::MessageDialog(*this, _("Failed to save ZIP."), false, Gtk::MESSAGE_ERROR,
+        Gtk::MessageDialog(parent, _("Failed to save ZIP."), false, Gtk::MESSAGE_ERROR,
                            Gtk::BUTTONS_CLOSE, true)
             .run();
 }
@@ -572,11 +574,16 @@ std::unique_ptr<Snes9xSpriteViewer> sprite_viewer;
 
 } // namespace
 
-void S9xShowSpriteViewer()
+Gtk::Window *S9xCreateSpriteViewer()
 {
     if (!sprite_viewer)
         sprite_viewer = std::make_unique<Snes9xSpriteViewer>();
-    sprite_viewer->present();
+    return sprite_viewer.get();
+}
+
+Gtk::Window *S9xSpriteViewerWindow()
+{
+    return sprite_viewer.get();
 }
 
 void S9xCloseSpriteViewer()

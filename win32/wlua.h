@@ -9,12 +9,14 @@
 
 #include <windows.h>
 
-// File > Script > Lua: the script editor. The engine (lua/) runs on this, the
+// Tools > Lua Scripting: the script editor. The engine (lua/) runs on this, the
 // window thread, so the editor calls it directly.
 
 // Engine callbacks and the timer that keeps scripts running while paused.
 void WinLuaInit();
 void WinShowLuaWindow();
+HWND WinLuaCreateWindow();   // made hidden if it isn't yet: Tools opens it
+HWND WinLuaWindow();   // the editor window, NULL before it is first opened
 // -lua <script>: remembered while parsing, started once the game is loaded.
 void WinLuaAddCommandLineScript(const char *utf8_path);
 void WinLuaRunCommandLineScripts();

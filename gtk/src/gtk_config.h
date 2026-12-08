@@ -107,7 +107,7 @@ class Snes9xConfig
     std::string last_directory;
     std::string last_shader_directory;
 
-    /* File > Script > Lua editor */
+    /* Tools > Lua Scripting editor */
     std::string lua_last_directory;
     std::vector<std::string> lua_recent_scripts;
     std::vector<std::string> lua_open_scripts;
@@ -117,6 +117,12 @@ class Snes9xConfig
     bool lua_show_reference = true;
     bool lua_break_on_error = false;
     int lua_panel_height = 0; // 0 = the default split
+
+    /* Tools > Hex Editor */
+    int hex_editor_columns = 16; // 8, 16 or 32
+    bool hex_editor_show_characters = true;
+    bool hex_editor_high_density = false;
+    bool hex_editor_show_tooltips = true;
 
     /* Controls */
     std::array<JoypadBinding, NUM_JOYPADS + 1> pad;  // + the Sunsoft Pachinko (PACHINKO_SLOT)

@@ -21,6 +21,9 @@
 #include "gtk_audio_waveform.h"
 #include "gtk_barcode_battler.h"
 #include "gtk_ppu_viewer.h"
+#include "gtk_cheat.h"
+#include "gtk_tool_windows.h"
+#include "gtk_hex_editor.h"
 #include "gtk_display.h"
 #include "gtk_netplay.h"
 #include "gtk_retroachievements.h"
@@ -42,6 +45,7 @@
 #include "fmt/format.h"
 #include "gtk_lua_window.h"
 #include "lua/lua_engine.h"
+#include "memdomains.h"
 
 static void check_pointer_timer();
 static void install_quit_signal_handlers();
@@ -131,6 +135,8 @@ int main(int argc, char *argv[])
     Settings.Paused = true;
     S9xNoROMLoaded();
     S9xLuaInstallFrontend();
+    // Last session's tools: the Lua editor now, the rest once a game is loaded.
+    S9xToolWindowsInit();
 
     if (rom_filename)
     {
@@ -232,6 +238,11 @@ void S9xROMLoaded()
 #ifdef RETROACHIEVEMENTS_SUPPORT
     RA_OnLoadROM();
 #endif
+
+    S9xCheatsRefresh();
+    S9xMemClearFreezes();   // the Hex Editor's frozen bytes were the last game's
+    S9xHexEditorContentChanged();
+    S9xToolWindowsOnContentChanged();
 
     if (gui_config->full_screen_on_open)
     {
@@ -438,6 +449,8 @@ static void game_loop()
         {
             S9xMainLoop();
         }
+
+        S9xMemApplyFreezes();   // the Hex Editor's frozen bytes, once a frame
 
         S9xAVIEndFrame();
         S9xUpdateRumble();
@@ -777,6 +790,7 @@ void S9xExit()
     S9xAVIStop();
     S9xGBCameraStop();
     S9xCloseAudioWaveformWindow();
+    S9xToolWindowsShutdown();   // notes what is open for next time first
     S9xClosePPUViewers();
     S9xLuaWindowShutdown();
 

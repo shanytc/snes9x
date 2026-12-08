@@ -235,12 +235,23 @@ void DebugViewers_Unregister(HWND hDlg) {
     }
 }
 
+// Not on screen (a tab behind another, or minimized): no redraw each frame.
+static bool ViewerOnScreen(HWND hDlg) {
+    return IsWindowVisible(hDlg) && !IsIconic(GetAncestor(hDlg, GA_ROOT));
+}
+
 void DebugViewers_OnFrame() {
     for (const auto &e : g_viewers) {
-        if (e.autoUpdateFlag && *e.autoUpdateFlag && IsWindow(e.hDlg)) {
+        if (e.autoUpdateFlag && *e.autoUpdateFlag && IsWindow(e.hDlg) && ViewerOnScreen(e.hDlg)) {
             PostMessage(e.hDlg, WM_USER_VIEWER_REFRESH, 0, 0);
         }
     }
+}
+
+void DebugViewers_RefreshIfLive(HWND hDlg) {
+    for (const auto &e : g_viewers)
+        if (e.hDlg == hDlg && e.autoUpdateFlag && *e.autoUpdateFlag)
+            PostMessage(e.hDlg, WM_USER_VIEWER_REFRESH, 0, 0);
 }
 
 namespace {
@@ -344,6 +355,10 @@ LRESULT CALLBACK DragPanWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
         return marqueeResult;
 
     switch (msg) {
+    case WM_SIZE:   // the window around it was resized: new bars, all of it redrawn
+        SyncScrollBars(hWnd, ps);
+        InvalidateRect(hWnd, NULL, FALSE);
+        break;
     // A SS_NOTIFY static answers HTCLIENT over its scrollbars and turns a
     // press on them into STN_CLICKED, so the bars need the default handling.
     case WM_NCHITTEST: {

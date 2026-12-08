@@ -13,6 +13,7 @@
 #include "debug_viewer_export.h"
 #include "debug_viewer_marquee.h"
 #include "wsnes9x.h"
+#include "tool_windows.h"
 #include "wlocale.h"
 #include "rsrc/resource.h"
 #include "../snes9x.h"
@@ -659,7 +660,6 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
                        &st->zoom, &st->curSrcW, &st->curSrcH, IDC_TMV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_TMV_CANVAS), WithExportPicture, "Tilemap Viewer", _T("tilemap.png"));
         Render(hDlg);
-        DlgApplySavedPos(hDlg, GUI.tilemapViewerPos);
         return TRUE;
     }
 
@@ -837,16 +837,11 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         break;
     }
 
-    case WM_EXITSIZEMOVE:
-        DlgSavePos(hDlg, GUI.tilemapViewerPos, false);
-        return FALSE;
-
     case WM_CLOSE:
         DestroyWindow(hDlg);
         return TRUE;
 
     case WM_DESTROY: {
-        DlgSavePos(hDlg, GUI.tilemapViewerPos, false);
         TMVState *st = GetState(hDlg);
         UninstallDragPan(GetDlgItem(hDlg, IDC_TMV_CANVAS));
         DebugViewers_Unregister(hDlg);
@@ -865,12 +860,11 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
 
 } // anonymous namespace
 
+HWND WinCreateTilemapViewerDialog(HWND owner) {
+    gTilemapViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_TILEMAP_VIEWER), owner, DlgTilemapViewer);
+    return gTilemapViewerHWND;
+}
+
 void WinShowTilemapViewerDialog() {
-    if (!gTilemapViewerHWND) {
-        gTilemapViewerHWND = CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_TILEMAP_VIEWER),
-                                          GUI.hWnd, DlgTilemapViewer);
-        if (gTilemapViewerHWND) ShowWindow(gTilemapViewerHWND, SW_SHOW);
-    } else {
-        SetActiveWindow(gTilemapViewerHWND);
-    }
+    ToolWindows_Show(TOOL_TILEMAP_VIEWER);
 }

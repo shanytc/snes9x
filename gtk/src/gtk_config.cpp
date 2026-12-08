@@ -13,6 +13,7 @@
 #include "gtk_config.h"
 #include "gtk_s9x.h"
 #include "gtk_display.h"
+#include "gtk_tool_windows.h"
 #include "conffile.h"
 #include "memmap.h"
 #include "biosmanager.h"
@@ -136,6 +137,10 @@ int Snes9xConfig::load_defaults()
     lua_show_reference = true;
     lua_break_on_error = false;
     lua_panel_height = 0;
+    hex_editor_columns = 16;
+    hex_editor_show_characters = true;
+    hex_editor_high_density = false;
+    hex_editor_show_tooltips = true;
     window_width = -1;
     window_height = -1;
     preferences_width = -1;
@@ -452,6 +457,20 @@ int Snes9xConfig::save_config_file()
     else
         outbool("Fullscreen", fullscreen);
 
+    // The Tools menu's windows: places, what was open, the Tool Window's tabs.
+    section = "Tools";
+    for (auto &item : S9xToolWindowsConfigItems())
+    {
+        if (item.bool_value)
+            outbool(item.name, *item.bool_value, item.comment);
+        else
+            outint(item.name, *item.int_value, item.comment);
+    }
+    outint("HexEditorColumns", hex_editor_columns, "Bytes per row in the Hex Editor: 8, 16 or 32");
+    outbool("HexEditorShowCharacters", hex_editor_show_characters, "Show the bytes as characters beside the Hex Editor's hex");
+    outbool("HexEditorHighDensity", hex_editor_high_density, "Tighter rows in the Hex Editor");
+    outbool("HexEditorShowTooltips", hex_editor_show_tooltips, "Show a byte's address and value when the mouse rests on it in the Hex Editor");
+
     section = "Netplay";
     outbool("ActAsServer", netplay_is_server, "true to host the session, false to join one");
     outbool("UseResetToSync", netplay_sync_reset, "Reset the game when players connect so everyone starts in sync");
@@ -759,6 +778,19 @@ int Snes9xConfig::load_config_file()
     inbool("WriteIconToLauncher", write_icon_to_launcher);
     inbool("AlwaysOnTop", always_on_top);
     inbool("DisableResize", lock_screen_resize);
+
+    section = "Tools";
+    for (auto &item : S9xToolWindowsConfigItems())
+    {
+        if (item.bool_value)
+            inbool(item.name, *item.bool_value);
+        else
+            inint(item.name, *item.int_value);
+    }
+    inint("HexEditorColumns", hex_editor_columns);
+    inbool("HexEditorShowCharacters", hex_editor_show_characters);
+    inbool("HexEditorHighDensity", hex_editor_high_density);
+    inbool("HexEditorShowTooltips", hex_editor_show_tooltips);
 
     section = "Netplay";
     inbool("ActAsServer", netplay_is_server);

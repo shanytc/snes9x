@@ -13,6 +13,7 @@
 #include "gtk_config.h"
 #include "gtk_control.h"
 #include "gtk_file.h"
+#include "gtk_tool_windows.h"
 
 #include "snes9x.h"
 #include "controls.h"
@@ -170,6 +171,17 @@ const BindingLink b_links[] =
         { "b_barcode_connect",     "GTK_barcode_0"     },
         { "b_barcode_scan",        "GTK_barcode_1"     },
         { "b_barcode_rescan",      "GTK_barcode_2"     },
+        // Tools, in gtk_tool_windows.cpp's order, then the Tool Window
+        { "b_tool_cheat_editor",        "ToolCheatEditor"     },
+        { "b_tool_tile_viewer",         "ToolTileViewer"      },
+        { "b_tool_tilemap_viewer",      "ToolTilemapViewer"   },
+        { "b_tool_sprite_viewer",       "ToolSpriteViewer"    },
+        { "b_tool_gb_tile_viewer",      "ToolGBTileViewer"    },
+        { "b_tool_gb_tilemap_viewer",   "ToolGBTilemapViewer" },
+        { "b_tool_gb_sprite_viewer",    "ToolGBSpriteViewer"  },
+        { "b_tool_hex_editor",          "ToolHexEditor"       },
+        { "b_tool_lua_scripting",       "ToolLuaScripting"    },
+        { "b_tool_window",              "ToolWindow"          },
 
         { nullptr, nullptr }
 };
@@ -190,8 +202,9 @@ const int b_breaks[] =
         85, /* End of save/load states */
         94, /* End of sound buttons */
         110, /* End of miscellaneous buttons */
-        NUM_JOYPAD_LINKS + NUM_EMU_LINKS - 3, /* End of arcade front panels */
-        NUM_JOYPAD_LINKS + NUM_EMU_LINKS, /* End of barcodes */
+        NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT - 3, /* End of arcade front panels */
+        NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT, /* End of barcodes */
+        NUM_JOYPAD_LINKS + NUM_EMU_LINKS, /* End of tools */
         -1
 };
 
@@ -790,6 +803,10 @@ void S9xHandlePortCommand(s9xcommand_t cmd, int16 data1, int16 data2)
         {
             top_level->barcode_shortcut(cmd.port[0] - PORT_BARCODE0);
         }
+        else if (cmd.port[0] >= PORT_TOOL0 && cmd.port[0] < PORT_TOOL0 + TOOL_HOTKEY_COUNT)
+        {
+            S9xToolHotkey(cmd.port[0] - PORT_TOOL0);
+        }
         else if (cmd.port[0] == PORT_NSS_COIN2)
         {
             top_level->insert_coin(1);
@@ -1130,6 +1147,10 @@ s9xcommand_t S9xGetPortCommandT(const char *name)
     else if (strstr(name, "GTK_grab_mouse"))
     {
         cmd.port[0] = PORT_GRABMOUSE;
+    }
+    else if (S9xToolHotkeySlot(name) >= 0)
+    {
+        cmd.port[0] = PORT_TOOL0 + S9xToolHotkeySlot(name);
     }
     else
     {

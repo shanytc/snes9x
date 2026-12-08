@@ -10,16 +10,10 @@
 #include "memmap.h"   // S9X_NUM_GBBOOT_POLICIES sizes the BIOS menu array
 
 class EmuApplication;
-class CheatsDialog;
 class BarcodeBattlerDialog;
 class AudioWaveformWindow;
-class TileViewerWindow;
-class TilemapViewerWindow;
-class SpriteViewerWindow;
-class GBTileViewerWindow;
-class GBTilemapViewerWindow;
-class GBSpriteViewerWindow;
 class LuaScriptWindow;
+class ToolWindows;
 
 class EmuMainWindow : public QMainWindow
 {
@@ -75,16 +69,14 @@ class EmuMainWindow : public QMainWindow
     void updateShaderSettingsItem();
     void gameChanging();
     void toggleAudioWaveform();
-    /* Emulation > S-PPU: one window each, raised again if already open. */
-    void showTileViewer();
-    void showTilemapViewer();
-    void showSpriteViewer();
-    void showGBTileViewer();
-    void showGBTilemapViewer();
-    void showGBSpriteViewer();
-    /* File > Script > Lua. Hidden rather than closed, so its tabs and the
+    /* Tools > Lua Scripting. Hidden rather than closed, so its tabs and the
      * scripts they run live on; runLuaScript starts one without the window. */
     void showLuaWindow();
+    void raiseLuaWindow();              // floating or as a Tool Window tab, without its tab group
+    LuaScriptWindow *luaWindow();       // made on first use
+    QWidget *existingLuaWindow();       // null until then
+    // A Tools menu shortcut (ToolWindows' table names them).
+    void toolShortcut(const std::string &name);
     void runLuaScript(const std::string &path);
     // The Lua debugger stopped a script (or let it go on); the editor shows it.
     void luaDebugStopped(int script, bool stopped);
@@ -118,17 +110,11 @@ class EmuMainWindow : public QMainWindow
 
     static const size_t recent_menu_size = 10;
 
-    std::unique_ptr<CheatsDialog> cheats_dialog;
     std::unique_ptr<BarcodeBattlerDialog> barcode_dialog;
     // Sound->Show Audio Waveform; deletes itself on close, so this goes null.
     QPointer<AudioWaveformWindow> audio_waveform_window;
-    // Emulation->S-PPU viewers; these delete themselves on close too.
-    QPointer<TileViewerWindow> tile_viewer_window;
-    QPointer<TilemapViewerWindow> tilemap_viewer_window;
-    QPointer<SpriteViewerWindow> sprite_viewer_window;
-    QPointer<GBTileViewerWindow> gb_tile_viewer_window;
-    QPointer<GBTilemapViewerWindow> gb_tilemap_viewer_window;
-    QPointer<GBSpriteViewerWindow> gb_sprite_viewer_window;
+    // The Tools menu's windows; a child of this window.
+    ToolWindows *tools = nullptr;
     QPointer<LuaScriptWindow> lua_window;
 
     bool manual_pause = false;

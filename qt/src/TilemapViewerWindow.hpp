@@ -9,7 +9,7 @@ class QLabel;
 class QLineEdit;
 class QSpinBox;
 
-/* Emulation > S-PPU > Tilemap Viewer, as win32's CTilemapViewerDlg offers
+/* Tools > SNES Tilemap Viewer, as win32's CTilemapViewerDlg offers
  * it: one background layer drawn whole, either as the PPU has it set up or
  * as a screen mode, map and character addresses the user names instead. */
 class TilemapViewerWindow : public PPUViewerWindow

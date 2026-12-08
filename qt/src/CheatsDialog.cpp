@@ -60,8 +60,6 @@ CheatsDialog::CheatsDialog(QWidget *parent, EmuApplication *app_)
 
     if (app->config->cheat_dialog_width != 0)
         resize(app->config->cheat_dialog_width, app->config->cheat_dialog_height);
-
-    show();
 }
 
 void CheatsDialog::showEvent(QShowEvent *event)
@@ -202,6 +200,8 @@ void CheatsDialog::refreshList()
 
 void CheatsDialog::resizeEvent(QResizeEvent *event)
 {
+    if (!isWindow()) // a Tool Window tab
+        return;
     app->config->cheat_dialog_width = event->size().width();
     app->config->cheat_dialog_height = event->size().height();
 }

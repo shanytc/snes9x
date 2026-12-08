@@ -5,7 +5,7 @@ class QLabel;
 class QTreeWidget;
 class QTreeWidgetItem;
 
-/* Emulation > S-PPU > Sprite Viewer, as win32's CSpriteViewerDlg offers it:
+/* Tools > SNES Sprite Viewer, as win32's CSpriteViewerDlg offers it:
  * every object composed where it sits at its priority, a list that can hide
  * them one at a time, and a preview of whichever one is selected. */
 class SpriteViewerWindow : public PPUViewerWindow

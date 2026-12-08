@@ -211,7 +211,7 @@ GBTileViewerWindow::GBTileViewerWindow(EmuMainWindow *parent, EmuApplication *ap
         showTileInfo();
     });
 
-    resize(640, 620);
+    resize(660, 480);
     refresh();
 }
 
@@ -326,7 +326,7 @@ GBTilemapViewerWindow::GBTilemapViewerWindow(EmuMainWindow *parent, EmuApplicati
         showCellInfo(cell);
     });
 
-    resize(800, 640);
+    resize(560, 500);
     refresh();
 }
 
@@ -491,7 +491,7 @@ GBSpriteViewerWindow::GBSpriteViewerWindow(EmuMainWindow *parent, EmuApplication
 
     sprite_info = addInfoLabel(side);
 
-    resize(800, 600);
+    resize(560, 440);
     refresh();
 }
 

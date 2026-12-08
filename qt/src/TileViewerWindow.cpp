@@ -29,10 +29,10 @@ QString hex(uint32_t value, int digits)
 } // namespace
 
 TileViewerWindow::TileViewerWindow(EmuMainWindow *parent, EmuApplication *app_)
-    : PPUViewerWindow(parent, app_, tr("Tile Viewer"))
+    : PPUViewerWindow(parent, app_, tr("SNES Tile Viewer"))
 {
     createWidgets();
-    resize(940, 700);
+    resize(700, 620);
     refresh();
 }
 

@@ -4,6 +4,7 @@
 namespace fs = std::filesystem;
 
 #include "EmuConfig.hpp"
+#include "ToolWindows.hpp"
 #include <algorithm>
 #include "EmuBinding.hpp"
 #include <cctype>
@@ -133,6 +134,17 @@ static const char *shortcut_names[] =
     "BarcodeConnect",
     "BarcodeScan",
     "BarcodeRescan",
+    // Tools menu, named as win32's [Keys] entries.
+    "ToolCheatEditor",
+    "ToolTileViewer",
+    "ToolTilemapViewer",
+    "ToolSpriteViewer",
+    "ToolGBTileViewer",
+    "ToolGBTilemapViewer",
+    "ToolGBSpriteViewer",
+    "ToolHexEditor",
+    "ToolLuaScripting",
+    "ToolWindow",
 };
 
 static const char *default_controller_keys[] =
@@ -244,7 +256,17 @@ static const char *default_controller_keys[] =
     "", //    SFC-Box Keyswitch Power OFF
     "", //    Barcodes: Connect
     "", //    Barcodes: Scan Barcode
-    ""  //    Barcodes: Use Last Barcode Again
+    "", //    Barcodes: Use Last Barcode Again
+    "", //    Tools: Cheat Editor
+    "", //    Tools: SNES Tile Viewer
+    "", //    Tools: SNES Tilemap Viewer
+    "", //    Tools: SNES Sprite Viewer
+    "", //    Tools: GB Tile Viewer
+    "", //    Tools: GB Tilemap Viewer
+    "", //    Tools: GB Sprite Viewer
+    "", //    Tools: Hex Editor
+    "", //    Tools: Lua Scripting
+    ""  //    Tools: Tool Window
 };
 
 static_assert(std::size(shortcut_names) == EmuConfig::num_shortcuts &&
@@ -666,6 +688,40 @@ void EmuConfig::config(const std::string &filename, bool write)
     };
     StringList("LuaRecentScript", lua_recent_scripts);
     StringList("LuaOpenScript", lua_open_scripts);
+    EndSection();
+
+    // The Tools menu's windows: what was open, which open as Tool Window tabs, and where.
+    BeginSection("Tools");
+    for (int t = 0; t < num_tools; t++)
+    {
+        const std::string key = ToolWindows::configKey(t);
+        Bool(key + "Open", tools[t].open, "Open when the emulator last closed (reopens with Tools > Reopen Tool Window at Game Load)");
+        if (ToolWindows::dockable(t))
+        {
+            Bool(key + "InToolWindow", tools[t].in_tool_window, "Opens as a tab of the Tool Window");
+            Int(key + "TabOrder", tools[t].tab_order, "Its place among the Tool Window's tabs, set by dragging them (-1 = the Tools menu's)");
+        }
+        if (ToolWindows::keepsPlace(t))
+        {
+            Int(key + "Left", tools[t].x, "Saved left position in screen pixels (-2147483648 = let the window manager place it)");
+            Int(key + "Top", tools[t].y, "Saved top position in screen pixels (-2147483648 = let the window manager place it)");
+            Int(key + "Width", tools[t].width, "Saved width (0 = default)");
+            Int(key + "Height", tools[t].height, "Saved height (0 = default)");
+        }
+    }
+    Int("ToolWindowLeft", tool_window.x, "Saved left position in screen pixels (-2147483648 = let the window manager place it)");
+    Int("ToolWindowTop", tool_window.y, "Saved top position in screen pixels (-2147483648 = let the window manager place it)");
+    Int("ToolWindowWidth", tool_window.width, "Saved width (0 = fit the first tab)");
+    Int("ToolWindowHeight", tool_window.height, "Saved height (0 = fit the first tab)");
+    Int("ToolWindowTab", tool_window_tab, "The tab in front, by its place in the Tools menu (-1 = none)");
+    Bool("KeepAboveGame", tools_keep_above, "true to keep tool windows above the game window (Tools > Tool Window Always on Top)");
+    Bool("ReopenAtLaunch", tools_reopen, "true to reopen the tools that were open when the emulator closed (Tools > Reopen Tool Window at Game Load)");
+    Int("HexEditorColumns", hex_editor_columns, "Bytes per row in the Hex Editor: 8, 16 or 32");
+    Bool("HexEditorShowCharacters", hex_editor_show_characters, "Show the bytes as characters beside the hex");
+    Bool("HexEditorHighDensity", hex_editor_high_density, "Tighter rows in the Hex Editor");
+    Bool("HexEditorShowTooltips", hex_editor_show_tooltips, "Show a byte's address and value when the mouse rests on it");
+    if (!write && hex_editor_columns != 8 && hex_editor_columns != 16 && hex_editor_columns != 32)
+        hex_editor_columns = 16;
     EndSection();
 
     BeginSection("General");

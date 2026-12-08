@@ -5,8 +5,9 @@ they can read and change memory, watch the CPU, press buttons, draw on the
 screen, save and load states, and react to what the emulator does. Scripts run
 in the Qt, GTK and Windows versions.
 
-- **File > Script > Lua...** opens the script editor: tabs, syntax colouring,
-  completion, an API reference and a console for the scripts' output.
+- **Tools > Lua Scripting...** opens
+  the script editor: tabs, syntax colouring, completion, an API reference and a
+  console for the scripts' output.
 - `-lua <script.lua>` on the command line runs a script once the game is loaded
   (repeat it for several scripts). Their output also goes to stdout.
 
@@ -284,7 +285,7 @@ can precompiled chunks: only Lua source.
 | F1 | Show or hide the API reference |
 
 Run uses the text in the editor, saved or not. Closing the editor window
-leaves its scripts running; *File > Script > Stop All Scripts* stops them. The
+leaves its scripts running; *Tools > Stop All Scripts* stops them. The
 open files come back the next time the editor opens.
 
 ## The debugger

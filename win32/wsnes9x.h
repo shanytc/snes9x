@@ -311,7 +311,7 @@ struct sGUI {
     TCHAR RecentGames [MAX_RECENT_GAMES_LIST_SIZE][MAX_PATH];
     TCHAR RecentHostNames [MAX_RECENT_HOSTS_LIST_SIZE][MAX_PATH];
 
-	// File > Script > Lua editor
+	// Tools > Lua Scripting editor
 	TCHAR LuaDir [MAX_PATH];
 	TCHAR LuaRecentScripts [10][MAX_PATH];
 	TCHAR LuaOpenScripts [16][MAX_PATH];
@@ -413,6 +413,11 @@ struct sGUI {
 	// The stick's and the motion sensor's own tilt sensitivity (GBTiltSensitivity is the keys').
 	unsigned int GBTiltSensitivityStick;
 	unsigned int GBTiltSensitivityMotion;
+
+	// Tools > Hex Editor: its place and view options.
+	sDialogPos hexEditorPos;
+	int HexEditorColumns;
+	bool HexEditorShowChars, HexEditorDense, HexEditorTooltips;
 };
 
 // The fast-forward cap for the loaded system: SNES or Game Boy.
@@ -461,6 +466,9 @@ struct SCustomKey {
 // Consoles offered as Emulation -> Game Boy Model hotkeys: the four real ones
 // plus Super Game Boy Color, in menu order. Automatic is not bound.
 #define GB_MODEL_HOTKEYS 5
+
+// Hotkeys for the Tools menu (tool_windows.h), with room to add tools.
+#define TOOL_HOTKEY_SLOTS 16
 
 struct SCustomKeys {
 	SCustomKey SpeedUp;
@@ -542,6 +550,7 @@ struct SCustomKeys {
 	SCustomKey GBTiltFlip;           // the flick that pops Kirby into the air
 	SCustomKey GBTiltSens[2];        // tilt sensitivity up, down
 	SCustomKey GBTiltMode;           // keys only -> analog stick -> motion controls
+	SCustomKey Tools[TOOL_HOTKEY_SLOTS];  // tool_windows.cpp's tools, then its Tool Window
 };
 
 struct SCustomKeyExtra {
@@ -623,6 +632,7 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra GBTiltFlip;
 	SCustomKeyExtra GBTiltSens[2];
 	SCustomKeyExtra GBTiltMode;
+	SCustomKeyExtra Tools[TOOL_HOTKEY_SLOTS];
 };
 
 struct SJoypad {

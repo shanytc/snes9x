@@ -516,6 +516,12 @@
     <ClInclude Include="CGBSpriteViewerDlg.h">
       <Filter>GUI</Filter>
     </ClInclude>
+    <ClInclude Include="CHexEditorDlg.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
+    <ClInclude Include="..\memdomains.h">
+      <Filter>Lua</Filter>
+    </ClInclude>
     <ClInclude Include="wbarcodebattler.h">
       <Filter>GUI</Filter>
     </ClInclude>
@@ -523,6 +529,9 @@
       <Filter>GUI</Filter>
     </ClInclude>
     <ClInclude Include="debug_viewer_common.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
+    <ClInclude Include="tool_windows.h">
       <Filter>GUI</Filter>
     </ClInclude>
     <ClInclude Include="debug_viewer_export.h">
@@ -792,6 +801,9 @@
       <Filter>Lua</Filter>
     </ClCompile>
     <ClCompile Include="..\lua\lua_api_memory.cpp">
+      <Filter>Lua</Filter>
+    </ClCompile>
+    <ClCompile Include="..\memdomains.cpp">
       <Filter>Lua</Filter>
     </ClCompile>
     <ClCompile Include="..\lua\lua_api_input.cpp">
@@ -1124,6 +1136,9 @@
     <ClCompile Include="CGBSpriteViewerDlg.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
+    <ClCompile Include="CHexEditorDlg.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
     <ClCompile Include="wbarcodebattler.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
@@ -1131,6 +1146,9 @@
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="debug_viewer_common.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="tool_windows.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="debug_viewer_export.cpp">

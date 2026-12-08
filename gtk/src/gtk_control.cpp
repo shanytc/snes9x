@@ -992,6 +992,10 @@ void S9xHandlePortCommand(s9xcommand_t cmd, int16 data1, int16 data2)
         {
             top_level->barcode_shortcut(cmd.port[0] - PORT_BARCODE0);
         }
+        else if (cmd.port[0] >= PORT_TOOL0 && cmd.port[0] < PORT_TOOL0 + TOOL_HOTKEY_COUNT)
+        {
+            S9xToolHotkey(cmd.port[0] - PORT_TOOL0);
+        }
         else if (cmd.port[0] == PORT_NSS_COIN2)
         {
             top_level->insert_coin(1);

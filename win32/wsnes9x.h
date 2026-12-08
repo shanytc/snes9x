@@ -635,6 +635,7 @@ struct SCustomKeys {
 	SCustomKey GBTiltFlip;           // the flick that pops Kirby into the air
 	SCustomKey GBTiltSens[2];        // tilt sensitivity up, down
 	SCustomKey GBTiltMode;           // keys only -> analog stick -> motion controls
+	SCustomKey Tools[TOOL_HOTKEY_SLOTS];  // tool_windows.cpp's tools, then its Tool Window
 	SCustomKey TvRemote[TVREMOTE_HOTKEYS];   // Input -> TV Remote: its keys, in the core's order
 };
 
@@ -723,6 +724,7 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra GBTiltFlip;
 	SCustomKeyExtra GBTiltSens[2];
 	SCustomKeyExtra GBTiltMode;
+	SCustomKeyExtra Tools[TOOL_HOTKEY_SLOTS];
 	SCustomKeyExtra TvRemote[TVREMOTE_HOTKEYS];
 };
 

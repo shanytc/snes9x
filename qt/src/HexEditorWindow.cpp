@@ -753,6 +753,10 @@ HexEditorWindow::HexEditorWindow(EmuMainWindow *parent, EmuApplication *app_)
     options_row->addStretch();
     outer->addLayout(options_row);
 
+    // Before the view: its setters below already report status.
+    status = new QLabel;
+    status->setTextInteractionFlags(Qt::TextSelectableByMouse);
+
     view = new HexView;
     view->run_on_core = [this](const std::function<void()> &f) { runOnCore(f); };
     view->on_status = [this] { showStatus(); };
@@ -765,9 +769,6 @@ HexEditorWindow::HexEditorWindow(EmuMainWindow *parent, EmuApplication *app_)
     view->setHighDensity(config->hex_editor_high_density);
     view->setShowTooltips(config->hex_editor_show_tooltips);
     outer->addWidget(view, 1);
-
-    status = new QLabel;
-    status->setTextInteractionFlags(Qt::TextSelectableByMouse);
     outer->addWidget(status);
 
     connect(domain_combo, &QComboBox::currentIndexChanged, this, [this](int index) {

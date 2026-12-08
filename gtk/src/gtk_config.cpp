@@ -14,7 +14,9 @@
 #include "gtk_s9x.h"
 #include "gtk_display.h"
 #include "gtk_tool_windows.h"
+#include "gtk_ppu_viewer.h"
 #include "conffile.h"
+#include "gfx.h"
 #include "memmap.h"
 #include "biosmanager.h"
 #include "cheats.h"
@@ -137,6 +139,7 @@ int Snes9xConfig::load_defaults()
     lua_show_reference = true;
     lua_break_on_error = false;
     lua_panel_height = 0;
+    backdrop_step = 0;
     hex_editor_columns = 16;
     hex_editor_show_characters = true;
     hex_editor_high_density = false;
@@ -333,6 +336,7 @@ int Snes9xConfig::save_config_file()
     outbool("Comments", config_show_comments, "true to keep comments such as this in this config file. To refresh all comments after an upgrade, set this to false and run Snes9x, then set it back to true and run Snes9x again.");
 
     section = "Display";
+    outint("Backdrop", S9xGetBackdropStep(), "The Toggle backdrop hotkey's color: 0=game's own, 1=magenta, 2=green, 3=cyan, 4=checkerboard");
     outbool("FullscreenOnOpen", full_screen_on_open, "Set the screen resolution after opening a ROM");
     outbool("ChangeDisplayResolution", change_display_resolution, "Set the resolution in fullscreen mode");
     outbool("ScaleToFit", scale_to_fit, "Scale the image to fit the window size");
@@ -457,7 +461,7 @@ int Snes9xConfig::save_config_file()
     else
         outbool("Fullscreen", fullscreen);
 
-    // The Tools menu's windows: places, what was open, the Tool Window's tabs.
+    // The Tools menu's windows: places, what was open; the Tool Windows in their own section.
     section = "Tools";
     for (auto &item : S9xToolWindowsConfigItems())
     {
@@ -466,10 +470,21 @@ int Snes9xConfig::save_config_file()
         else
             outint(item.name, *item.int_value, item.comment);
     }
+    S9xToolWindowsSaveConfig(cf);
     outint("HexEditorColumns", hex_editor_columns, "Bytes per row in the Hex Editor: 8, 16 or 32");
     outbool("HexEditorShowCharacters", hex_editor_show_characters, "Show the bytes as characters beside the Hex Editor's hex");
     outbool("HexEditorHighDensity", hex_editor_high_density, "Tighter rows in the Hex Editor");
     outbool("HexEditorShowTooltips", hex_editor_show_tooltips, "Show a byte's address and value when the mouse rests on it in the Hex Editor");
+
+    // The Tools viewers' options as last set.
+    section = "Viewers";
+    for (auto &item : S9xViewerConfigItems())
+    {
+        if (item.bool_value)
+            outbool(item.name, *item.bool_value, item.comment);
+        else
+            outint(item.name, *item.int_value, item.comment);
+    }
 
     section = "Netplay";
     outbool("ActAsServer", netplay_is_server, "true to host the session, false to join one");
@@ -654,6 +669,7 @@ int Snes9xConfig::load_config_file()
     inbool("Comments", config_show_comments);
 
     section = "Display";
+    inint("Backdrop", backdrop_step);
     inbool("FullscreenOnOpen", full_screen_on_open);
     inbool("ChangeDisplayResolution", change_display_resolution);
     inint("VideoMode", xrr_index);
@@ -787,10 +803,20 @@ int Snes9xConfig::load_config_file()
         else
             inint(item.name, *item.int_value);
     }
+    S9xToolWindowsLoadConfig(cf);   // after the tools' Open flags: older files move them to their Tool Window
     inint("HexEditorColumns", hex_editor_columns);
     inbool("HexEditorShowCharacters", hex_editor_show_characters);
     inbool("HexEditorHighDensity", hex_editor_high_density);
     inbool("HexEditorShowTooltips", hex_editor_show_tooltips);
+
+    section = "Viewers";
+    for (auto &item : S9xViewerConfigItems())
+    {
+        if (item.bool_value)
+            inbool(item.name, *item.bool_value);
+        else
+            inint(item.name, *item.int_value);
+    }
 
     section = "Netplay";
     inbool("ActAsServer", netplay_is_server);

@@ -28,15 +28,16 @@ class TilemapViewerWindow : public PPUViewerWindow
     void seedAutomaticFields(const ppuviewer::TilemapInfo &info);
     void readOverrideFields();
     void rerender();
-    void exportTilemap();
+    /* The picture without overlays, to a PNG or the clipboard. */
+    void exportTilemap(bool to_clipboard = false);
 
     /* What the Layer stack was drawn from, for the info text. */
     struct StackInfo
     {
         int mode = 0, base = 0, tile = 8, hofs = 0, vofs = 0;
     };
-    /* Every layer in `order`, in the selected BG's map space. Core thread. */
-    StackInfo renderStack(ppuviewer::Image &out, bool for_export);
+    /* Every layer in `rows`, in the selected BG's map space. Core thread. */
+    StackInfo renderStack(ppuviewer::Image &out, bool for_export, const layerstack::Order &rows);
 
     ppuviewer::TilemapViewerState state;
     ppuviewer::Image picture;
@@ -48,6 +49,7 @@ class TilemapViewerWindow : public PPUViewerWindow
     QCheckBox *override_check = nullptr;
     QCheckBox *low_check = nullptr;
     QCheckBox *high_check = nullptr;
+    QCheckBox *copy_check = nullptr;
     LayerStackListWidget *stack_list = nullptr;
     QSpinBox *mode_spin = nullptr;
     QComboBox *bit_depth_combo = nullptr;

@@ -820,6 +820,15 @@ void EmuApplication::handleBinding(const std::string &name, bool pressed)
     }
 }
 
+std::string EmuApplication::toolShortcut(const EmuBinding &b)
+{
+    auto range = bindings.equal_range(b.hash());
+    for (auto it = range.first; it != range.second; it++)
+        if (it->second.second == UI && it->second.first.compare(0, 4, "Tool") == 0)
+            return it->second.first;
+    return {};
+}
+
 bool EmuApplication::isBound(const EmuBinding &b)
 {
     if (bindings.find(b.hash()) != bindings.end())

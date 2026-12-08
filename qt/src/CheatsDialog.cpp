@@ -1,6 +1,7 @@
 #include "CheatsDialog.hpp"
 #include "EmuApplication.hpp"
 #include "EmuConfig.hpp"
+#include "ToolWindows.hpp"
 #include "fscompat.h"
 
 #include <QMessageBox>
@@ -16,6 +17,15 @@ CheatsDialog::CheatsDialog(QWidget *parent, EmuApplication *app_)
     : QDialog(parent), app(app_)
 {
     setupUi(this);
+
+    setControlTip(treeWidget_cheats, tr("This game's cheats. Tick to turn one on; double-click one to edit it below."));
+    setControlTip(lineEdit_code, tr("A Game Genie or Pro Action Replay code, or an address and value such as 7E0DBF=63. Join several codes with + to make one cheat."));
+    setControlTip(lineEdit_description, tr("A name for the cheat."));
+    setControlTip(pushButton_add, tr("Add the code below as a new cheat."));
+    setControlTip(pushButton_update, tr("Change the selected cheat to the code and description below."));
+    setControlTip(pushButton_remove, tr("Delete the selected cheat."));
+    setControlTip(pushButton_remove_all, tr("Delete every cheat of this game."));
+    setControlTip(pushButton_check_database, tr("Look this game up in the cheat database and add its cheats."));
 
     connect(pushButton_add, &QPushButton::clicked, [&] { addCode(); });
     connect(pushButton_remove, &QPushButton::clicked, [&] { removeCode(); });

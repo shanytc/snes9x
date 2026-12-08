@@ -16,6 +16,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -78,7 +79,14 @@ struct Marquee {
     bool clickOutside;    // pan-mode press outside the selection, not yet a drag
     int downX, downY;     // press position, screen px
     int phase;            // marching ants
+    int grid;             // Snap to Grid's cell, source px
 };
+
+bool g_snap = false;            // Snap to Grid, every viewer's
+std::vector<HWND> g_panels;     // repainted when it changes
+
+int Grid(const Marquee *m) { return m->grid > 0 ? m->grid : 8; }
+double SnapTo(double v, int g) { return floor(v / g + 0.5) * g; }
 
 struct Hit { DragKind kind; int hx, hy; };
 
@@ -528,6 +536,21 @@ void Drag(HWND hWnd, Marquee *m, int px, int py, bool shift) {
     Sel s = m->start;
     switch (m->drag) {
     case DRAG_NEW: {
+        if (g_snap) {   // the cells the drag has crossed
+            int g = Grid(m);
+            if (abs(px - m->downX) <= kClickSlop && abs(py - m->downY) <= kClickSlop) { m->has = false; break; }
+            double c0x = floor(m->ax / g), c0y = floor(m->ay / g), c1x = floor(x / g), c1y = floor(y / g);
+            if (shift) {   // square
+                double d = fmax(fabs(c1x - c0x), fabs(c1y - c0y));
+                c1x = c0x + (c1x < c0x ? -d : d);
+                c1y = c0y + (c1y < c0y ? -d : d);
+            }
+            double l = fmin(c0x, c1x) * g, r = (fmax(c0x, c1x) + 1) * g;
+            double t = fmin(c0y, c1y) * g, b = (fmax(c0y, c1y) + 1) * g;
+            m->sel = { (l + r) / 2, (t + b) / 2, r - l, b - t, 0 };
+            m->has = true;
+            break;
+        }
         double bx = floor(x + 0.5), by = floor(y + 0.5);
         if (shift) {   // square
             double d = fmax(fabs(bx - m->ax), fabs(by - m->ay));
@@ -548,6 +571,17 @@ void Drag(HWND hWnd, Marquee *m, int px, int py, bool shift) {
     }
     case DRAG_MOVE: {
         double dx = floor(x - m->ax + 0.5), dy = floor(y - m->ay + 0.5);
+        if (g_snap) {   // a straight rectangle's corner onto the grid, else whole cells
+            int g = Grid(m);
+            if (m->shape == SHAPE_RECT && s.a == 0) {
+                double l = s.cx - s.w / 2, t = s.cy - s.h / 2;
+                dx = SnapTo(l + dx, g) - l;
+                dy = SnapTo(t + dy, g) - t;
+            } else {
+                dx = SnapTo(dx, g);
+                dy = SnapTo(dy, g);
+            }
+        }
         if (m->shape == SHAPE_LASSO) {
             m->lasso = m->lassoStart;
             for (Pt &p : m->lasso) { p.x += dx; p.y += dy; }
@@ -565,14 +599,20 @@ void Drag(HWND hWnd, Marquee *m, int px, int py, bool shift) {
         double lx, ly;
         SourceToLocal(s, x, y, &lx, &ly);
         double l = -s.w / 2, r = s.w / 2, t = -s.h / 2, b = s.h / 2;
-        if (s.a == 0) {   // whole pixels
+        double minSize = 1;
+        if (s.a == 0 && g_snap) {   // edges on grid lines, a cell at least
+            int g = Grid(m);
+            lx = SnapTo(s.cx + lx, g) - s.cx;
+            ly = SnapTo(s.cy + ly, g) - s.cy;
+            minSize = g;
+        } else if (s.a == 0) {   // whole pixels
             lx = floor(s.cx + lx + 0.5) - s.cx;
             ly = floor(s.cy + ly + 0.5) - s.cy;
         }
-        if (m->hx < 0) l = fmin(lx, r - 1);
-        if (m->hx > 0) r = fmax(lx, l + 1);
-        if (m->hy < 0) t = fmin(ly, b - 1);
-        if (m->hy > 0) b = fmax(ly, t + 1);
+        if (m->hx < 0) l = fmin(lx, r - minSize);
+        if (m->hx > 0) r = fmax(lx, l + minSize);
+        if (m->hy < 0) t = fmin(ly, b - minSize);
+        if (m->hy > 0) b = fmax(ly, t + minSize);
         if (shift && m->hx && m->hy) {   // keep the aspect ratio
             double ratio = s.w / s.h, w = r - l, h = b - t;
             if (w / ratio > h) h = w / ratio; else w = h * ratio;
@@ -629,8 +669,9 @@ void BeginDrag(HWND hWnd, Marquee *m, int px, int py, Merge merge = MERGE_NONE) 
         MaskOutline(m->base, w, hgt, box, m->baseEdges);
     }
     if (h.kind == DRAG_NEW || h.kind == DRAG_LASSO) {
-        m->ax = floor(x + 0.5);
-        m->ay = floor(y + 0.5);
+        bool cells = g_snap && h.kind == DRAG_NEW;   // the pressed cell, not a corner
+        m->ax = cells ? x : floor(x + 0.5);
+        m->ay = cells ? y : floor(y + 0.5);
         m->has = false;
         m->shape = h.kind == DRAG_LASSO ? SHAPE_LASSO : SHAPE_RECT;
         if (h.kind == DRAG_LASSO) m->lasso.assign(1, Pt{ x, y });
@@ -800,6 +841,11 @@ void Wand(HWND hWnd, Marquee *m, double sx, double sy, Merge merge) {
     Changed(hWnd, m);
 }
 
+void ToggleSnap() {
+    g_snap = !g_snap;
+    for (HWND p : g_panels) InvalidateRect(p, NULL, FALSE);
+}
+
 bool OnKey(HWND hWnd, Marquee *m, WPARAM key) {
     bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
@@ -821,10 +867,11 @@ bool OnKey(HWND hWnd, Marquee *m, WPARAM key) {
         if (key == 'M') { SetTool(hWnd, m, TOOL_RECT); return true; }
         if (key == 'L') { SetTool(hWnd, m, TOOL_LASSO); return true; }
         if (key == 'W') { SetTool(hWnd, m, TOOL_WAND); return true; }
+        if (key == 'G') { ToggleSnap(); return true; }
     }
     if (m->tool != TOOL_HAND && m->has && m->drag == DRAG_NONE &&
         (key == VK_LEFT || key == VK_RIGHT || key == VK_UP || key == VK_DOWN)) {
-        double step = shift ? 8 : 1;   // Shift: one tile
+        double step = (shift || g_snap) ? Grid(m) : 1;   // Shift or Snap to Grid: one cell
         double dx = key == VK_LEFT ? -step : key == VK_RIGHT ? step : 0;
         double dy = key == VK_UP ? -step : key == VK_DOWN ? step : 0;
         if (m->shape == SHAPE_LASSO) {
@@ -844,22 +891,23 @@ bool OnKey(HWND hWnd, Marquee *m, WPARAM key) {
 
 // ---- Tool panel ----
 
-enum { BTN_HAND, BTN_RECT, BTN_LASSO, BTN_WAND, BTN_COPY, BTN_EXPORT, BTN_COUNT };   // tools match Tool
+enum { BTN_HAND, BTN_RECT, BTN_LASSO, BTN_WAND, BTN_SNAP, BTN_COPY, BTN_EXPORT, BTN_COUNT };   // tools match Tool
 
 const int kPad = 2;        // panel edge to buttons, px
 const int kGap = 2;        // between buttons
-const int kGroupGap = 9;   // tools to actions, with an etched line
+const int kGroupGap = 9;   // between groups (tools, Snap, actions), with an etched line
 
 const TCHAR *const kTips[BTN_COUNT] = {
     _T("Hand (H)"),
     _T("Rectangle Select (M): Ctrl+drag adds, Alt+drag removes"),
     _T("Lasso Select (L): Ctrl+drag adds, Alt+drag removes"),
     _T("Magic Wand (W): Ctrl+click adds, Alt+click removes"),
+    _T("Snap to Grid (G): Rectangle Select and moves follow the tile grid"),
     _T("Copy to Clipboard (Ctrl+C)"),
     _T("Export to PNG..."),
 };
 
-// 16x16 icons: # outline, w white, b blue, g grey, o board, y spark.
+// 16x16 icons: # outline, w white, b blue, g grey, o board, y spark, r red.
 const char *const kIcons[BTN_COUNT][16] = {
     {   // hand
         "................",
@@ -933,6 +981,24 @@ const char *const kIcons[BTN_COUNT][16] = {
         ".............#b#",
         "..............#.",
     },
+    {   // magnet
+        "................",
+        "................",
+        ".....######.....",
+        "...##rrrrrr##...",
+        "..#rrrrrrrrrr#..",
+        ".#rrrr####rrrr#.",
+        ".#rrr#....#rrr#.",
+        ".#rrr#....#rrr#.",
+        ".#rrr#....#rrr#.",
+        ".#rrr#....#rrr#.",
+        ".#####....#####.",
+        ".#www#....#www#.",
+        ".#www#....#www#.",
+        ".#####....#####.",
+        "................",
+        "................",
+    },
     {   // clipboard
         "................",
         "......####......",
@@ -980,8 +1046,10 @@ struct Panel {
     bool tracking;
 };
 
+int ButtonGroup(int i) { return i >= BTN_COPY ? 2 : i >= BTN_SNAP ? 1 : 0; }
+
 RECT ButtonRect(const Panel *p, int i) {
-    int y = kPad + i * (p->size + kGap) + (i >= BTN_COPY ? kGroupGap - kGap : 0);
+    int y = kPad + i * (p->size + kGap) + ButtonGroup(i) * (kGroupGap - kGap);
     RECT r = { kPad, y, kPad + p->size, y + p->size };
     return r;
 }
@@ -1003,6 +1071,7 @@ COLORREF IconColor(char c) {
     case 'g': return RGB(160, 160, 160);
     case 'o': return RGB(200, 150, 80);
     case 'y': return RGB(240, 200, 30);
+    case 'r': return RGB(210, 50, 50);
     default:  return CLR_INVALID;
     }
 }
@@ -1033,7 +1102,7 @@ void PanelPaint(HWND hWnd, const Panel *p) {
         HTHEME theme = OpenThemeData(hWnd, L"TOOLBAR");
         for (int i = 0; i < BTN_COUNT; ++i) {
             RECT r = ButtonRect(p, i);
-            bool checked = m && i <= BTN_WAND && (int)m->tool == i;
+            bool checked = (m && i <= BTN_WAND && (int)m->tool == i) || (i == BTN_SNAP && g_snap);
             bool hot = p->hot == i && (p->pressed < 0 || p->pressed == i);
             bool down = hot && p->pressed == i;
             int state = down ? TS_PRESSED : checked ? (hot ? TS_HOTCHECKED : TS_CHECKED)
@@ -1047,10 +1116,12 @@ void PanelPaint(HWND hWnd, const Panel *p) {
         }
         if (theme) CloseThemeData(theme);
 
-        RECT line = ButtonRect(p, BTN_COPY);
-        line.top -= kGroupGap / 2 + 1;
-        line.bottom = line.top + 2;
-        DrawEdge(mem, &line, EDGE_ETCHED, BF_TOP);
+        for (int first : { BTN_SNAP, BTN_COPY }) {
+            RECT line = ButtonRect(p, first);
+            line.top -= kGroupGap / 2 + 1;
+            line.bottom = line.top + 2;
+            DrawEdge(mem, &line, EDGE_ETCHED, BF_TOP);
+        }
 
         BitBlt(dc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
         SelectObject(mem, oldBmp);
@@ -1064,6 +1135,7 @@ void PanelActivate(const Panel *p, int b) {
     Marquee *m = Get(p->canvas);
     if (!m) return;
     if (b <= BTN_WAND) SetTool(p->canvas, m, (Tool)b);
+    else if (b == BTN_SNAP) ToggleSnap();
     else if (b == BTN_COPY) CopyPicture(p->canvas, m);
     else if (b == BTN_EXPORT) ExportPicture(p->canvas, m);
     SetFocus(p->canvas);   // for the canvas's keys
@@ -1122,6 +1194,7 @@ LRESULT CALLBACK PanelProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
 
     case WM_NCDESTROY:
+        g_panels.erase(std::remove(g_panels.begin(), g_panels.end(), hWnd), g_panels.end());
         if (p->tip) DestroyWindow(p->tip);
         SetWindowLongPtr(hWnd, GWLP_USERDATA, 0);
         delete p;
@@ -1162,6 +1235,7 @@ HWND CreatePanel(HWND canvas) {
                                 rc.left, rc.top, w, rc.bottom - rc.top, dlg, NULL, inst, NULL);
     if (!panel) { delete p; return NULL; }
     SetWindowLongPtr(panel, GWLP_USERDATA, (LONG_PTR)p);
+    g_panels.push_back(panel);
     SetWindowPos(panel, canvas, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     SetWindowPos(canvas, NULL, rc.left + w + kPad, rc.top, rc.right - rc.left - w - kPad,
                  rc.bottom - rc.top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -1194,8 +1268,17 @@ void InstallViewerMarquee(HWND canvas, ViewerPictureFn picture, const char *what
     m->exportName = exportName;
     m->tool = TOOL_HAND;
     m->drag = DRAG_NONE;
+    m->grid = 8;
     SetProp(canvas, kProp, (HANDLE)m);
     m->panel = CreatePanel(canvas);
+}
+
+bool &ViewerMarqueeSnap() {
+    return g_snap;
+}
+
+void ViewerMarqueeSetGrid(HWND canvas, int cell) {
+    if (Marquee *m = Get(canvas)) m->grid = cell > 0 ? cell : 8;
 }
 
 void ViewerMarqueeRemove(HWND canvas) {

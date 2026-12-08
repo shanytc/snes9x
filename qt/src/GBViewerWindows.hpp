@@ -4,6 +4,7 @@
 #include "common/video/layer_stack.hpp"
 
 class LayerStackListWidget;
+class QCheckBox;
 class QComboBox;
 class QLabel;
 
@@ -21,7 +22,7 @@ class GBTileViewerWindow : public PPUViewerWindow
 
   private:
     void showTileInfo();
-    void exportTiles();
+    void exportTiles(bool to_clipboard);
 
     gbviewer::TileViewerState state;
     ppuviewer::Image picture;
@@ -45,10 +46,11 @@ class GBTilemapViewerWindow : public PPUViewerWindow
 
   private:
     void showCellInfo(const gbviewer::TilemapCell &cell);
-    void exportMap();
+    void exportMap(bool to_clipboard);
     /* The map, or the Layer stack in BG map space; `overlays` adds the grid
      * and viewport. Core thread. */
-    void renderMap(ppuviewer::Image &out, bool for_export, bool overlays);
+    void renderMap(ppuviewer::Image &out, bool for_export, bool overlays,
+                   const layerstack::Order *rows = nullptr); // null: the list's order
     /* The state with the map the canvas shows: the stack is always the BG's. */
     gbviewer::TilemapViewerState shownState() const;
 
@@ -61,6 +63,7 @@ class GBTilemapViewerWindow : public PPUViewerWindow
 
     QComboBox *map_combo = nullptr;
     LayerStackListWidget *stack_list = nullptr;
+    QCheckBox *copy_check = nullptr;
     QLabel *cell_info = nullptr;
     PPUImageView *canvas = nullptr;
 };
@@ -79,7 +82,7 @@ class GBSpriteViewerWindow : public PPUViewerWindow
     void refresh() override;
 
   private:
-    void exportSprites();
+    void exportSprites(bool to_clipboard);
 
     gbviewer::SpriteViewerState state;
     ppuviewer::Image picture;

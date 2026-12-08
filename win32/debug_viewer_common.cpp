@@ -1,5 +1,6 @@
 #include "debug_viewer_common.h"
 #include "debug_viewer_marquee.h"
+#include "wlocale.h"
 #include "../snes9x.h"
 #include "../memmap.h"
 #include "../ppu.h"
@@ -7,6 +8,7 @@
 #include "../common/video/viewer_source.hpp"
 
 #include <math.h>
+#include <stdlib.h>
 #include <tchar.h>
 #include <vector>
 
@@ -207,8 +209,8 @@ HBITMAP CreateBGRADib(int width, int height, uint32 **outBits) {
     return hbm;
 }
 
-void DebugViewers_Register(HWND hDlg, bool *autoUpdateFlag, const ViewerFrozen *frozen) {
-    ViewerEntry e{ hDlg, autoUpdateFlag, frozen };
+void DebugViewers_Register(HWND hDlg, bool *autoUpdateFlag, const ViewerFrozen *frozen, const int *rateMs) {
+    ViewerEntry e{ hDlg, autoUpdateFlag, frozen, rateMs, 0 };
     g_viewers.push_back(e);
 }
 
@@ -241,8 +243,13 @@ static bool ViewerOnScreen(HWND hDlg) {
 }
 
 void DebugViewers_OnFrame() {
-    for (const auto &e : g_viewers) {
+    const DWORD now = GetTickCount();
+    for (auto &e : g_viewers) {
         if (e.autoUpdateFlag && *e.autoUpdateFlag && IsWindow(e.hDlg) && ViewerOnScreen(e.hDlg)) {
+            if (e.rateMs && *e.rateMs > 0) {
+                if (e.lastTick && now - e.lastTick < (DWORD)*e.rateMs) continue;
+                e.lastTick = now ? now : 1;
+            }
             PostMessage(e.hDlg, WM_USER_VIEWER_REFRESH, 0, 0);
         }
     }
@@ -252,6 +259,53 @@ void DebugViewers_RefreshIfLive(HWND hDlg) {
     for (const auto &e : g_viewers)
         if (e.hDlg == hDlg && e.autoUpdateFlag && *e.autoUpdateFlag)
             PostMessage(e.hDlg, WM_USER_VIEWER_REFRESH, 0, 0);
+}
+
+namespace {
+
+const int kRates[] = { 0, 250, 500, 1000, 2000 };
+const TCHAR *const kRateNames[] = { _T("Every frame"), _T("0.25s"), _T("0.5s"), _T("1s"), _T("2s") };
+
+ViewerPrefs g_prefs[VP_COUNT] = {
+    { 3, false, 0, 0, false, false, false },     // SNES Tile Viewer
+    { 1, false, 0, 0, false, false, false },     // SNES Tilemap Viewer
+    { 1, false, 0, 1000, false, false, true },   // SNES Sprite Viewer: screen outline
+    { 3, false, 0, 0, false, false, false },     // GB Tile Viewer
+    { 1, false, 0, 0, false, false, true },      // GB Tilemap Viewer: viewport
+    { 1, false, 0, 0, false, false, true },      // GB Sprite Viewer: screen
+};
+
+} // namespace
+
+int ViewerRateNearest(int rateMs) {
+    int best = 0;
+    for (int i = 1; i < (int)(sizeof(kRates) / sizeof(kRates[0])); ++i)
+        if (abs(kRates[i] - rateMs) < abs(kRates[best] - rateMs)) best = i;
+    return kRates[best];
+}
+
+void FillViewerRateCombo(HWND hCombo, int rateMs) {
+    SendMessage(hCombo, CB_RESETCONTENT, 0, 0);
+    int sel = 0;
+    for (int i = 0; i < (int)(sizeof(kRates) / sizeof(kRates[0])); ++i) {
+        SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(kRateNames[i]));
+        if (kRates[i] == ViewerRateNearest(rateMs)) sel = i;
+    }
+    SendMessage(hCombo, CB_SETCURSEL, sel, 0);
+}
+
+int ViewerRateFromCombo(HWND hCombo) {
+    int sel = (int)SendMessage(hCombo, CB_GETCURSEL, 0, 0);
+    return sel >= 0 && sel < (int)(sizeof(kRates) / sizeof(kRates[0])) ? kRates[sel] : 0;
+}
+
+ViewerPrefs &ViewerPref(int id) {
+    return g_prefs[id >= 0 && id < VP_COUNT ? id : 0];
+}
+
+int ViewerPrefComboIndex(HWND hCombo, int index) {
+    int count = (int)SendMessage(hCombo, CB_GETCOUNT, 0, 0);
+    return index >= 0 && index < count ? index : 0;
 }
 
 namespace {

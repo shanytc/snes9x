@@ -40,6 +40,7 @@ struct VRAMState {
     bool showGrid;
     bool useCGRAM;
     bool autoUpdate;
+    int  rateMs;             // auto update rate, 0 = every frame
     ViewerFrozen frozen;      // what it draws while autoUpdate is off
     int  paletteOffset;      // 0..255, index into CGRAM for colors-per-tile block
 
@@ -592,15 +593,17 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
     case WM_INITDIALOG: {
     	LocalizeDialog(hDlg);
         VRAMState *st = new VRAMState();
+        const ViewerPrefs &pref = ViewerPref(VP_TILE);
         st->source = TILE_SRC_VRAM;
         st->bitDepth = BD_4BPP;
         st->layout = TL_NORMAL;
         st->address = 0;
         st->widthTiles = 16;
-        st->zoom = 3;
-        st->showGrid = false;
+        st->zoom = pref.zoom >= 1 && pref.zoom <= 9 ? pref.zoom : 3;
+        st->showGrid = pref.grid;
         st->useCGRAM = true;
         st->autoUpdate = true;
+        st->rateMs = ViewerRateNearest(pref.rateMs);
         st->paletteOffset = 0;
         st->selectedTile = -1;
         st->viewX = 0;
@@ -615,6 +618,9 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         PopulateSource(GetDlgItem(hDlg, IDC_VRAMV_SOURCE));
         PopulateBitDepth(GetDlgItem(hDlg, IDC_VRAMV_BITDEPTH));
         PopulateLayout(GetDlgItem(hDlg, IDC_VRAMV_LAYOUT));
+        FillViewerRateCombo(GetDlgItem(hDlg, IDC_VRAMV_RATE), st->rateMs);
+        SendDlgItemMessage(hDlg, IDC_VRAMV_ZOOM, CB_SETCURSEL, st->zoom - 1, 0);
+        CheckDlgButton(hDlg, IDC_VRAMV_SHOWGRID, st->showGrid ? BST_CHECKED : BST_UNCHECKED);
 
         CheckDlgButton(hDlg, IDC_VRAMV_USECGRAM, BST_CHECKED);
         CheckDlgButton(hDlg, IDC_VRAMV_AUTOUPDATE, BST_CHECKED);
@@ -625,7 +631,8 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         UpdateAddressEdit(hDlg, st);
         RefreshBaseAddresses(hDlg);
 
-        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen, &st->rateMs);
+        AttachControlTips(hDlg, IDD_VRAM_VIEWER);
         InstallDragPan(GetDlgItem(hDlg, IDC_VRAMV_CANVAS),
                        &st->viewX, &st->viewY,
                        &st->zoom, &st->curSrcW, &st->curSrcH, IDC_VRAMV_ZOOM);
@@ -684,15 +691,20 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
             if (code == CBN_SELCHANGE) {
                 int sel = (int)SendDlgItemMessage(hDlg, IDC_VRAMV_ZOOM, CB_GETCURSEL, 0, 0);
                 if (sel >= 0) {
-                    st->zoom = sel + 1;
+                    st->zoom = ViewerPref(VP_TILE).zoom = sel + 1;
                     InvalidateRect(GetDlgItem(hDlg, IDC_VRAMV_CANVAS), NULL, FALSE);
                 }
             }
             return TRUE;
 
         case IDC_VRAMV_SHOWGRID:
-            st->showGrid = (IsDlgButtonChecked(hDlg, IDC_VRAMV_SHOWGRID) == BST_CHECKED);
+            st->showGrid = ViewerPref(VP_TILE).grid = (IsDlgButtonChecked(hDlg, IDC_VRAMV_SHOWGRID) == BST_CHECKED);
             RedrawTiles(hDlg);
+            return TRUE;
+
+        case IDC_VRAMV_RATE:
+            if (code == CBN_SELCHANGE)
+                st->rateMs = ViewerPref(VP_TILE).rateMs = ViewerRateFromCombo(GetDlgItem(hDlg, IDC_VRAMV_RATE));
             return TRUE;
 
         case IDC_VRAMV_AUTOUPDATE:

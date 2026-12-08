@@ -8,12 +8,15 @@
 
 #include "gtk_compat.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
+class ConfigFile;
+
 // Every tool window comes from one table (gtk_tool_windows.cpp). The Tools menu,
-// the tool hotkeys, the tabbed Tool Window and reopening all read it, so a tool
-// is added or removed there (plus its b_links row and preferences entry).
+// the tool hotkeys, the Tool Windows and reopening all read it, so a tool is
+// added or removed there (plus its b_links row and preferences entry).
 enum ToolId
 {
     TOOL_CHEAT_EDITOR,
@@ -43,6 +46,9 @@ struct ToolConfigItem
     const char *comment;
 };
 const std::vector<ToolConfigItem> &S9xToolWindowsConfigItems();
+// The Tool Windows (how many, their names and tabs): a [ToolWindows] section of their own.
+void S9xToolWindowsLoadConfig(ConfigFile &cf);   // after the [Tools] items are read
+void S9xToolWindowsSaveConfig(ConfigFile &cf);
 
 Gtk::MenuItem *S9xToolWindowsCreateMenu();         // the Tools menu, built from the table
 Gtk::Window *S9xToolWindowsOwner();                // transient parent for a floating tool: none unless kept above
@@ -50,8 +56,36 @@ Gtk::Window *S9xToolWindowsDialogParent(Gtk::Window *tool);   // the tool, or th
 bool S9xToolWindowsShowing(Gtk::Window *tool);     // on screen: not a background tab, not minimized
 bool S9xToolWindowsDocked(Gtk::Window *tool);      // its content is a Tool Window tab
 bool S9xToolWindowsPresent(Gtk::Window *tool);     // a tab (or set to be one): in front, Tool Window up; false when it floats
-void S9xToolWindowsClose(int tool);                // closes it, taking it out of the Tool Window first
+void S9xToolWindowsClose(int tool);                // a one-place tool: closes it, out of its Tool Window first
+void S9xToolWindowsCloseWindow(Gtk::Window *tool); // that copy: a tool window's own close
 void S9xToolWindowsInit();                         // startup: reopens last session's tools
 void S9xToolWindowsOnContentChanged();             // after a load: opens the tools that waited for it
 void S9xToolWindowsShutdown();                     // at exit: notes what is open, then closes it
 void S9xToolWindowsUpdateOwners();                 // Always on Top changed
+
+// Hover help on a tool's control (text already translated); Tools > Show Tooltips hides it all.
+void S9xToolTip(Gtk::Widget &widget, const Glib::ustring &text);
+
+// A tool that runs as several copies keeps them in a list: these close one, or all.
+// Deleted from the main loop, as it may be inside its own delete-event handler.
+template <typename Tool>
+void S9xCloseToolCopy(std::vector<std::unique_ptr<Tool>> &copies, Gtk::Window *window)
+{
+    for (auto it = copies.begin(); it != copies.end(); ++it)
+        if (static_cast<Gtk::Window *>(it->get()) == window)
+        {
+            Tool *tool = it->release();
+            copies.erase(it);
+            tool->shutdown();
+            tool->hide();
+            Glib::signal_idle().connect_once([tool] { delete tool; });
+            return;
+        }
+}
+
+template <typename Tool>
+void S9xCloseToolCopies(std::vector<std::unique_ptr<Tool>> &copies)
+{
+    while (!copies.empty())
+        S9xCloseToolCopy(copies, copies.back().get());
+}

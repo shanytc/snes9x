@@ -1349,6 +1349,41 @@ static bool WinViewerTakesHotkey(const MSG &msg)
 	return SendMessage(root, copy ? ViewerCopyMessage() : ViewerSaveMessage(), 0, 0) != 0;
 }
 
+// A Tools hotkey pressed in a tool or Tool Window (the game window has HandleKeyMessage):
+// the same menu command, so a tool in another Tool Window comes forward on its tab.
+static bool WinToolTakesHotkey(const MSG &msg)
+{
+	const bool polled = GUI.BackgroundInput && !GUI.InactivePause && GUI.BackgroundKeyHotkeys;
+	if ((msg.message != WM_KEYDOWN && msg.message != WM_SYSKEYDOWN) || polled || !GUI.HotkeysActive)
+		return false;
+	if (GetAncestor(msg.hwnd, GA_ROOT) == GUI.hWnd || !ToolWindows_Owns(msg.hwnd))
+		return false;
+
+	int modifiers = 0;
+	if (GetAsyncKeyState(VK_MENU) & 0x8000)
+		modifiers |= CUSTKEY_ALT_MASK;
+	if (GetAsyncKeyState(VK_CONTROL) & 0x8000)
+		modifiers |= CUSTKEY_CTRL_MASK;
+	if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
+		modifiers |= CUSTKEY_SHIFT_MASK;
+	for (int slot = 0; slot < TOOL_HOTKEY_COUNT; slot++)
+	{
+		ToolHotkey tool;
+		if (!ToolWindows_Hotkey(slot, &tool) || !MatchesHotkeyBinding((WORD)msg.wParam, modifiers, tool.key, tool.extra))
+			continue;
+		// Typing in a field keeps its plain keys.
+		TCHAR cls[32] = {};
+		GetClassName(msg.hwnd, cls, _countof(cls));
+		if (!(modifiers & (CUSTKEY_ALT_MASK | CUSTKEY_CTRL_MASK)) &&
+		    (!lstrcmpi(cls, TEXT("Edit")) || !_tcsnicmp(cls, TEXT("RichEdit"), 8)))
+			return false;
+		if (!(msg.lParam & (1 << 30)))   // not a held key's repeats
+			PostMenuCommand(tool.command);
+		return true;
+	}
+	return false;
+}
+
 // SFC-Box keyswitch rows follow the physical panel left-to-right; values are
 // the port 80h bit the position grounds (the relay-off position is omitted).
 // Order of Emulation -> Super Famicom Box -> Keyswitch and its hotkeys.
@@ -2664,8 +2699,6 @@ static bool MenuLayerFilter (const MSG *msg)
 static LRESULT CALLBACK MenuKeepOpenFilter (int code, WPARAM wParam, LPARAM lParam)
 {
 	if (code == MSGF_MENU && MenuLayerFilter ((const MSG *)lParam))
-		return TRUE;
-	if (code == MSGF_MENU && ToolWindows_MenuFilter ((const MSG *)lParam))
 		return TRUE;
 	if (code == MSGF_MENU && s_barcodes_hmenu)
 	{
@@ -5457,6 +5490,8 @@ void S9xOnSNESPadRead()
 
 				if (ToolWindows_TakesKey (&msg))   // Ctrl+Tab in the Tool Window, Lua tab included
 					continue;
+				if (WinToolTakesHotkey (msg))   // a Tools hotkey in any tool window, Lua's included
+					continue;
 				if (WinLuaHandleMessage(&msg))
 					continue;
 				if (s_hSoundOptsDlg && IsDialogMessage (s_hSoundOptsDlg, &msg))
@@ -6372,6 +6407,8 @@ int WINAPI WinMain(
                 goto loop_exit; // got WM_QUIT
 
             if (ToolWindows_TakesKey (&msg))   // Ctrl+Tab in the Tool Window, Lua tab included
+                continue;
+            if (WinToolTakesHotkey (msg))   // a Tools hotkey in any tool window, Lua's included
                 continue;
             if (WinLuaHandleMessage(&msg))
                 continue;
@@ -20153,6 +20190,7 @@ INT_PTR CALLBACK DlgCheater(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 	{
 	case WM_INITDIALOG:
 		LocalizeDialog(hDlg);
+		AttachControlTips(hDlg, IDD_CHEATER);
 			WinRefreshDisplay();
 
 			ListView_SetExtendedListViewStyle(GetDlgItem(hDlg, IDC_CHEAT_LIST), LVS_EX_FULLROWSELECT|LVS_EX_CHECKBOXES);
@@ -21182,6 +21220,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 	{
 	case WM_INITDIALOG:
 		LocalizeDialog(hDlg);
+		AttachControlTips(hDlg, IDD_CHEAT_SEARCH);
 		{
 		WinRefreshDisplay();
 			if(val_type==0)

@@ -357,10 +357,23 @@ Snes9xHexEditor::Snes9xHexEditor()
         return false;
     });
 
-    signal_delete_event().connect([](GdkEventAny *) -> bool {
-        S9xCloseHexEditor();
+    signal_delete_event().connect([this](GdkEventAny *) -> bool {
+        S9xToolWindowsCloseWindow(this);
         return true;
     });
+
+    S9xToolTip(memory_combo, _("Which memory to show: the running game's RAM, ROM, video memory and more."));
+    S9xToolTip(goto_entry, _("An address in hex; Enter jumps to it. Ctrl+G comes here."));
+    S9xToolTip(auto_update_check, _("Show the values as the game changes them. Off: they stay as they are until Refresh."));
+    S9xToolTip(refresh_button, _("Read the memory again now."));
+    S9xToolTip(find_entry, _("Bytes in hex (A9 00 8D) or text to find. Enter or F3 finds the next, Shift+F3 the previous. Ctrl+F comes here."));
+    S9xToolTip(find_mode, _("Find hex bytes or text."));
+    S9xToolTip(next_button, _("Find the next match."));
+    S9xToolTip(previous_button, _("Find the previous match."));
+    S9xToolTip(columns_combo, _("Bytes per row."));
+    S9xToolTip(chars_check, _("Show each row's bytes as characters too."));
+    S9xToolTip(density_check, _("Tighter rows: more of them on screen."));
+    S9xToolTip(tooltips_check, _("Show the address and value of the byte under the mouse."));
 
     add(outer);
     measure();
@@ -1016,36 +1029,29 @@ void Snes9xHexEditor::update_status()
     status.set_text(line);
 }
 
-std::unique_ptr<Snes9xHexEditor> hex_editor;
+// Its copies, each on its own memory: one per place the Tool Window Manager gives it.
+std::vector<std::unique_ptr<Snes9xHexEditor>> hex_editors;
 
 } // namespace
 
 Gtk::Window *S9xCreateHexEditor()
 {
-    if (!hex_editor)
-        hex_editor = std::make_unique<Snes9xHexEditor>();
-    return hex_editor.get();
+    hex_editors.push_back(std::make_unique<Snes9xHexEditor>());
+    return hex_editors.back().get();
 }
 
-Gtk::Window *S9xHexEditorWindow()
+void S9xCloseHexEditor(Gtk::Window *window)
 {
-    return hex_editor.get();
+    S9xCloseToolCopy(hex_editors, window);
 }
 
-void S9xCloseHexEditor()
+void S9xCloseHexEditors()
 {
-    if (!hex_editor)
-        return;
-    hex_editor->shutdown();
-    hex_editor->hide();
-    // This can run from the window's own delete-event handler, where
-    // destroying it is unsafe: let the main loop finish with it first.
-    auto *window = hex_editor.release();
-    Glib::signal_idle().connect_once([window] { delete window; });
+    S9xCloseToolCopies(hex_editors);
 }
 
 void S9xHexEditorContentChanged()
 {
-    if (hex_editor)
-        hex_editor->content_changed();
+    for (auto &editor : hex_editors)
+        editor->content_changed();
 }

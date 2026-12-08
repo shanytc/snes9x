@@ -36,6 +36,8 @@ struct TMVState {
     bool showGrid;
     int  bgType;              // 0 = backdrop (CGRAM 0), else 1 + ViewerBgColor
     bool autoUpdate;
+    int  rateMs;              // auto update rate, 0 = every frame
+    bool copyHighlighted;     // Copy / Export: only the highlighted stack rows
     ViewerFrozen frozen;      // what it draws while autoUpdate is off
     bool customScreenMode;
     int  customMode;          // 0..7
@@ -305,21 +307,25 @@ int CurrentMode(const TMVState *st) {
 }
 
 // Every layer in the user's order, in the selected BG's map space.
-void RenderStack(HWND hDlg, TMVState *st, const uint32 pal[256], uint32 bg) {
+void RenderStack(HWND hDlg, TMVState *st, const uint32 pal[256], uint32 bg, bool forExport) {
     layerstack::SnesParams p;
     p.mode = CurrentMode(st);
     p.base_bg = st->selectedBG;
     p.palette = pal;
     p.background = bg;
-    int base = layerstack::render_snes(p, st->order, st->canvas);
+    int base = (forExport && st->copyHighlighted)
+        ? layerstack::render_snes(p, st->stackList.HighlightedOrder(), st->canvas)
+        : layerstack::render_snes(p, st->order, st->canvas);
 
     const layerstack::Canvas &c = st->canvas;
     st->curSrcW = c.width;
     st->curSrcH = c.height;
     for (int y = 0; y < c.height; ++y)
         memcpy(st->bits + y * kSrcMax, c.pixels.data() + (size_t)y * c.width, c.width * 4);
+    int cell = (p.mode == 7 || !S9xViewPPU().BG[base].BGSize) ? 8 : 16;
+    ViewerMarqueeSetGrid(GetDlgItem(hDlg, IDC_TMV_CANVAS), cell);
     if (st->showGrid)
-        DrawGrid(st->bits, c.width, c.height, (p.mode == 7 || !S9xViewPPU().BG[base].BGSize) ? 8 : 16);
+        DrawGrid(st->bits, c.width, c.height, cell);
 
     TCHAR info[256];
     if (p.mode == 7)
@@ -351,9 +357,10 @@ void Render(HWND hDlg, bool forExport = false) {
     int mode = CurrentMode(st);
     st->stackList.Sync(layerstack::snes_hardware_rows(mode), layerstack::snes_row_name, mode);
     if (st->stack) {
-        RenderStack(hDlg, st, pal, bg);
+        RenderStack(hDlg, st, pal, bg, forExport);
         return;
     }
+    ViewerMarqueeSetGrid(GetDlgItem(hDlg, IDC_TMV_CANVAS), r.mode7 ? 8 : r.tileSizePx);
 
     if (r.bpp == 0) {
         st->curSrcW = 8;
@@ -487,6 +494,7 @@ void ApplyControlEnableState(HWND hDlg, TMVState *st) {
     EnableWindow(GetDlgItem(hDlg, IDC_TMV_PROFILE_SAVE),   stack);
     EnableWindow(GetDlgItem(hDlg, IDC_TMV_PROFILE_LOAD),   stack);
     EnableWindow(GetDlgItem(hDlg, IDC_TMV_PROFILE_DELETE), stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_TMV_STACK_COPYSEL),  stack);
 
     EnableWindow(GetDlgItem(hDlg, IDC_TMV_BITDEPTH), ot);
     EnableWindow(GetDlgItem(hDlg, IDC_TMV_MAPSIZE),  ot);
@@ -613,13 +621,16 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
     case WM_INITDIALOG: {
     	LocalizeDialog(hDlg);
         TMVState *st = new TMVState();
+        ViewerPrefs &pref = ViewerPref(VP_TILEMAP);
         st->selectedBG = 0;
-        st->zoom = 1;
+        st->zoom = pref.zoom >= 1 && pref.zoom <= 9 ? pref.zoom : 1;
         st->viewX = 0;
         st->viewY = 0;
-        st->showGrid = false;
+        st->showGrid = pref.grid;
         st->bgType = 0;
         st->autoUpdate = true;
+        st->rateMs = ViewerRateNearest(pref.rateMs);
+        st->copyHighlighted = pref.copyHighlighted;
         st->customScreenMode = false;
         st->customMode = 1;
         st->overrideTilemap = false;
@@ -629,7 +640,7 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         st->overrideMapAddr = 0;
         st->overrideTileAddr = 0;
         st->showLow = st->showHigh = true;
-        st->stack = false;
+        st->stack = pref.stack;
         st->bmp = CreateBGRADib(kSrcMax, kSrcMax, &st->bits);
         st->curSrcW = 256;
         st->curSrcH = 256;
@@ -640,6 +651,13 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         FillMapSizeCombo(GetDlgItem(hDlg, IDC_TMV_MAPSIZE));
         FillTileSizeCombo(GetDlgItem(hDlg, IDC_TMV_TILESIZE));
         FillBgCombo(GetDlgItem(hDlg, IDC_TMV_BGCOLOR));
+        FillViewerRateCombo(GetDlgItem(hDlg, IDC_TMV_RATE), st->rateMs);
+        st->bgType = ViewerPrefComboIndex(GetDlgItem(hDlg, IDC_TMV_BGCOLOR), pref.bg);
+        SendDlgItemMessage(hDlg, IDC_TMV_BGCOLOR, CB_SETCURSEL, st->bgType, 0);
+        SendDlgItemMessage(hDlg, IDC_TMV_ZOOM, CB_SETCURSEL, st->zoom - 1, 0);
+        CheckDlgButton(hDlg, IDC_TMV_SHOWGRID, st->showGrid ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(hDlg, IDC_TMV_STACK, st->stack ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(hDlg, IDC_TMV_STACK_COPYSEL, st->copyHighlighted ? BST_CHECKED : BST_UNCHECKED);
 
         CheckRadioButton(hDlg, IDC_TMV_BG_1, IDC_TMV_BG_4, IDC_TMV_BG_1);
         CheckDlgButton(hDlg, IDC_TMV_AUTOUPDATE, BST_CHECKED);
@@ -654,7 +672,8 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         ApplyControlEnableState(hDlg, st);
         SeedAutoFields(hDlg, st);
 
-        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen, &st->rateMs);
+        AttachControlTips(hDlg, IDD_TILEMAP_VIEWER);
         InstallDragPan(GetDlgItem(hDlg, IDC_TMV_CANVAS),
                        &st->viewX, &st->viewY,
                        &st->zoom, &st->curSrcW, &st->curSrcH, IDC_TMV_ZOOM);
@@ -777,6 +796,7 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
                 int sel = (int)SendDlgItemMessage(hDlg, IDC_TMV_ZOOM, CB_GETCURSEL, 0, 0);
                 if (sel >= 0) {
                     st->zoom = sel + 1;
+                    ViewerPref(VP_TILEMAP).zoom = st->zoom;
                     InvalidateRect(GetDlgItem(hDlg, IDC_TMV_CANVAS), NULL, FALSE);
                 }
             }
@@ -785,13 +805,14 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         case IDC_TMV_BGCOLOR:
             if (code == CBN_SELCHANGE) {
                 int sel = (int)SendDlgItemMessage(hDlg, IDC_TMV_BGCOLOR, CB_GETCURSEL, 0, 0);
-                if (sel >= 0) { st->bgType = sel; Render(hDlg); }
+                if (sel >= 0) { st->bgType = ViewerPref(VP_TILEMAP).bg = sel; Render(hDlg); }
             }
             return TRUE;
 
         case IDC_TMV_SHOWGRID:
             st->showGrid =
                 (IsDlgButtonChecked(hDlg, IDC_TMV_SHOWGRID) == BST_CHECKED);
+            ViewerPref(VP_TILEMAP).grid = st->showGrid;
             Render(hDlg);
             return TRUE;
 
@@ -804,9 +825,20 @@ INT_PTR CALLBACK DlgTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
 
         case IDC_TMV_STACK:
             st->stack = (IsDlgButtonChecked(hDlg, IDC_TMV_STACK) == BST_CHECKED);
+            ViewerPref(VP_TILEMAP).stack = st->stack;
             st->viewX = st->viewY = 0;
             ApplyControlEnableState(hDlg, st);
             Render(hDlg);
+            return TRUE;
+
+        case IDC_TMV_STACK_COPYSEL:
+            st->copyHighlighted = (IsDlgButtonChecked(hDlg, IDC_TMV_STACK_COPYSEL) == BST_CHECKED);
+            ViewerPref(VP_TILEMAP).copyHighlighted = st->copyHighlighted;
+            return TRUE;
+
+        case IDC_TMV_RATE:
+            if (code == CBN_SELCHANGE)
+                st->rateMs = ViewerPref(VP_TILEMAP).rateMs = ViewerRateFromCombo(GetDlgItem(hDlg, IDC_TMV_RATE));
             return TRUE;
 
         case IDC_TMV_STACK_UP:    st->stackList.Step(-1); return TRUE;

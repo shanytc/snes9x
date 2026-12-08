@@ -1402,13 +1402,15 @@ int S9xGetBackdropStep (void)
 }
 
 // The checker keeps a colour in ForcedBackdrop: under the SGB BIOS it marks the GB pane's colour 0.
-void S9xSetBackdropStep (int step)
+void S9xSetBackdropStep (int step, bool announce)
 {
 	static const uint16	colours[S9X_BACKDROP_STEPS] = { 0, 0xf81f, 0x07e0, 0x07ff, 0xf81f };
 	if (step < 0 || step >= S9X_BACKDROP_STEPS)
 		step = 0;
 	Settings.ForcedBackdrop = colours[step];
 	Settings.ForcedBackdropChecker = step == 4;
+	if (!announce)
+		return;
 
 	char	buf[64];
 	if (step == 4)

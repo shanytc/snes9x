@@ -6,6 +6,7 @@
 
 #include "gtk_layer_stack_list.h"
 #include "gtk_s9x.h"
+#include "gtk_tool_windows.h"
 #include "fscompat.h"
 
 #include <algorithm>
@@ -60,6 +61,10 @@ PPULayerStackList::PPULayerStackList(layerstack::Order &order, int profile_syste
     buttons.pack_start(reset_button, Gtk::PACK_EXPAND_WIDGET);
     pack_start(buttons, Gtk::PACK_SHRINK);
 
+    copy_check.set_label(_("Copy highlighted layers only"));
+    copy_check.signal_toggled().connect([this] { signal_copy_highlighted_changed.emit(); });
+    pack_start(copy_check, Gtk::PACK_SHRINK);
+
     // Picking a saved name loads it; typing a name only names the next Save.
     profile_combo.get_entry()->set_max_length(120);
     profile_combo.signal_changed().connect([this] {
@@ -83,6 +88,16 @@ PPULayerStackList::PPULayerStackList(layerstack::Order &order, int profile_syste
     profile_buttons.pack_start(load_button, Gtk::PACK_EXPAND_WIDGET);
     profile_buttons.pack_start(delete_button, Gtk::PACK_EXPAND_WIDGET);
     pack_start(profile_buttons, Gtk::PACK_SHRINK);
+
+    S9xToolTip(view, _("The layers, front first. Drag rows (or use Up/Down) to change which covers which; untick a row to hide it. Ctrl/Shift+click highlights several rows."));
+    S9xToolTip(up_button, _("Move the highlighted rows one place to the front."));
+    S9xToolTip(down_button, _("Move the highlighted rows one place to the back."));
+    S9xToolTip(reset_button, _("Back to the hardware's order, every row shown."));
+    S9xToolTip(copy_check, _("Copy and Export take only the highlighted rows of the Layer stack, without unticking the others. With no row highlighted, every shown row."));
+    S9xToolTip(profile_combo, _("A saved layer order (with its hidden rows). Type a name and Save, or pick one to load it."));
+    S9xToolTip(save_button, _("Save the current order under the typed name."));
+    S9xToolTip(load_button, _("Load the named order."));
+    S9xToolTip(delete_button, _("Delete the named order."));
 
     fill_profiles("");
 }
@@ -122,6 +137,18 @@ void PPULayerStackList::rebuild(const std::vector<int> &select_ids)
     }
     listed_hidden = order.hidden;
     rebuilding = false;
+}
+
+layerstack::Order PPULayerStackList::highlighted_order()
+{
+    layerstack::Order shown = order;
+    const std::vector<int> ids = selected_ids();
+    if (ids.empty())
+        return shown;
+    for (int id = 0; id < shown.count; id++)
+        if (std::find(ids.begin(), ids.end(), id) == ids.end())
+            layerstack::set_row_visible(shown, id, false);
+    return shown;
 }
 
 /* The selected rows. */

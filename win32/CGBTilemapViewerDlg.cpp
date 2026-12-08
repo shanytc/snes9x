@@ -29,6 +29,8 @@ constexpr int kSrcMax = 256;  // 32 tiles * 8 px
 struct GBMVState {
     int  zoom;
     bool autoUpdate;
+    int  rateMs;     // auto update rate, 0 = every frame
+    bool copyHighlighted;   // Copy / Export: only the highlighted stack rows
     ViewerFrozen frozen;      // what it draws while autoUpdate is off
     bool showGrid;
     bool showViewport;
@@ -90,7 +92,10 @@ void RedrawMap(HWND hDlg, bool forExport = false) {
         p.tile_data = st->tileData;
         p.key_color0 = st->bgType != 0;
         p.background = ViewerBgBGRA(st->bgType != 0 ? st->bgType - 1 : VBG_TRANSPARENT, forExport);
-        layerstack::render_gb(p, st->order, st->canvas);
+        if (forExport && st->copyHighlighted)
+            layerstack::render_gb(p, st->stackList.HighlightedOrder(), st->canvas);
+        else
+            layerstack::render_gb(p, st->order, st->canvas);
         st->curSrcW = st->curSrcH = 256;
         memcpy(st->tileBits, st->canvas.pixels.data(), 256 * 256 * sizeof(uint32));
     }
@@ -253,6 +258,7 @@ void ApplyControlEnableState(HWND hDlg, GBMVState *st) {
     EnableWindow(GetDlgItem(hDlg, IDC_GBMV_PROFILE_SAVE),   stack);
     EnableWindow(GetDlgItem(hDlg, IDC_GBMV_PROFILE_LOAD),   stack);
     EnableWindow(GetDlgItem(hDlg, IDC_GBMV_PROFILE_DELETE), stack);
+    EnableWindow(GetDlgItem(hDlg, IDC_GBMV_STACK_COPYSEL),  stack);
 }
 
 void ExportToPng(HWND hDlg) {
@@ -310,16 +316,19 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
     case WM_INITDIALOG: {
     	LocalizeDialog(hDlg);
         GBMVState *st = new GBMVState();
-        st->zoom = 1;
+        const ViewerPrefs &pref = ViewerPref(VP_GB_TILEMAP);
+        st->zoom = pref.zoom >= 1 && pref.zoom <= 9 ? pref.zoom : 1;
         st->autoUpdate = true;
-        st->showGrid = false;
-        st->showViewport = true;
+        st->rateMs = ViewerRateNearest(pref.rateMs);
+        st->copyHighlighted = pref.copyHighlighted;
+        st->showGrid = pref.grid;
+        st->showViewport = pref.overlay;
         st->bgType = 0;
         st->mapSel = 0;
         st->tileData = 0;
         st->selectedTile = -1;
         st->viewX = st->viewY = 0;
-        st->stack = false;
+        st->stack = pref.stack;
         st->tileBmp = CreateBGRADib(kSrcMax, kSrcMax, &st->tileBits);
         st->curSrcW = st->curSrcH = 256;
         SetWindowLongPtr(hDlg, DWLP_USER, (LONG_PTR)st);
@@ -328,13 +337,21 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         PopulateMap(GetDlgItem(hDlg, IDC_GBMV_MAP));
         PopulateTileData(GetDlgItem(hDlg, IDC_GBMV_TILEDATA));
         PopulateBg(GetDlgItem(hDlg, IDC_GBMV_BGCOLOR));
+        FillViewerRateCombo(GetDlgItem(hDlg, IDC_GBMV_RATE), st->rateMs);
+        st->bgType = ViewerPrefComboIndex(GetDlgItem(hDlg, IDC_GBMV_BGCOLOR), pref.bg);
+        SendDlgItemMessage(hDlg, IDC_GBMV_BGCOLOR, CB_SETCURSEL, st->bgType, 0);
+        SendDlgItemMessage(hDlg, IDC_GBMV_ZOOM, CB_SETCURSEL, st->zoom - 1, 0);
         CheckDlgButton(hDlg, IDC_GBMV_AUTOUPDATE, BST_CHECKED);
-        CheckDlgButton(hDlg, IDC_GBMV_VIEWPORT, BST_CHECKED);
+        CheckDlgButton(hDlg, IDC_GBMV_VIEWPORT, st->showViewport ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(hDlg, IDC_GBMV_SHOWGRID, st->showGrid ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(hDlg, IDC_GBMV_STACK, st->stack ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(hDlg, IDC_GBMV_STACK_COPYSEL, st->copyHighlighted ? BST_CHECKED : BST_UNCHECKED);
         st->stackList.Attach(GetDlgItem(hDlg, IDC_GBMV_STACK_LIST), &st->order);
         st->stackList.AttachProfiles(GetDlgItem(hDlg, IDC_GBMV_PROFILE), layerstack::gb_profile_system());
         ApplyControlEnableState(hDlg, st);
 
-        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen, &st->rateMs);
+        AttachControlTips(hDlg, IDD_GB_TILEMAP_VIEWER);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBMV_CANVAS),
                        &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH, IDC_GBMV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBMV_CANVAS), WithExportPicture, "Tilemap Viewer", _T("gb_tilemap.png"));
@@ -383,7 +400,7 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         case IDC_GBMV_ZOOM:
             if (code == CBN_SELCHANGE) {
                 int sel = (int)SendDlgItemMessage(hDlg, IDC_GBMV_ZOOM, CB_GETCURSEL, 0, 0);
-                if (sel >= 0) { st->zoom = sel + 1; InvalidateRect(GetDlgItem(hDlg, IDC_GBMV_CANVAS), NULL, FALSE); }
+                if (sel >= 0) { st->zoom = ViewerPref(VP_GB_TILEMAP).zoom = sel + 1; InvalidateRect(GetDlgItem(hDlg, IDC_GBMV_CANVAS), NULL, FALSE); }
             }
             return TRUE;
         case IDC_GBMV_MAP:
@@ -401,22 +418,30 @@ INT_PTR CALLBACK DlgGBTilemapViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         case IDC_GBMV_BGCOLOR:
             if (code == CBN_SELCHANGE) {
                 int sel = (int)SendDlgItemMessage(hDlg, IDC_GBMV_BGCOLOR, CB_GETCURSEL, 0, 0);
-                if (sel >= 0) { st->bgType = sel; RedrawMap(hDlg); }
+                if (sel >= 0) { st->bgType = ViewerPref(VP_GB_TILEMAP).bg = sel; RedrawMap(hDlg); }
             }
             return TRUE;
         case IDC_GBMV_SHOWGRID:
-            st->showGrid = (IsDlgButtonChecked(hDlg, IDC_GBMV_SHOWGRID) == BST_CHECKED);
+            st->showGrid = ViewerPref(VP_GB_TILEMAP).grid = (IsDlgButtonChecked(hDlg, IDC_GBMV_SHOWGRID) == BST_CHECKED);
             RedrawMap(hDlg);
             return TRUE;
         case IDC_GBMV_VIEWPORT:
-            st->showViewport = (IsDlgButtonChecked(hDlg, IDC_GBMV_VIEWPORT) == BST_CHECKED);
+            st->showViewport = ViewerPref(VP_GB_TILEMAP).overlay = (IsDlgButtonChecked(hDlg, IDC_GBMV_VIEWPORT) == BST_CHECKED);
             RedrawMap(hDlg);
             return TRUE;
         case IDC_GBMV_STACK:
-            st->stack = (IsDlgButtonChecked(hDlg, IDC_GBMV_STACK) == BST_CHECKED);
+            st->stack = ViewerPref(VP_GB_TILEMAP).stack = (IsDlgButtonChecked(hDlg, IDC_GBMV_STACK) == BST_CHECKED);
             ApplyControlEnableState(hDlg, st);
             RedrawMap(hDlg);
             UpdateTileInfo(hDlg, st);
+            return TRUE;
+        case IDC_GBMV_STACK_COPYSEL:
+            st->copyHighlighted = ViewerPref(VP_GB_TILEMAP).copyHighlighted =
+                (IsDlgButtonChecked(hDlg, IDC_GBMV_STACK_COPYSEL) == BST_CHECKED);
+            return TRUE;
+        case IDC_GBMV_RATE:
+            if (code == CBN_SELCHANGE)
+                st->rateMs = ViewerPref(VP_GB_TILEMAP).rateMs = ViewerRateFromCombo(GetDlgItem(hDlg, IDC_GBMV_RATE));
             return TRUE;
         case IDC_GBMV_STACK_UP:    st->stackList.Step(-1); return TRUE;
         case IDC_GBMV_STACK_DOWN:  st->stackList.Step(+1); return TRUE;

@@ -62,6 +62,7 @@ struct EmuApplication
     void updateSettings();
     void updateBindings();
     bool isBound(const EmuBinding &b);
+    std::string toolShortcut(const EmuBinding &b); // the Tool* shortcut on this key, "" when none
     void reportBinding(EmuBinding b, bool active);
     void startInputTimer();
     void pollJoysticks();

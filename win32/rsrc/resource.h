@@ -707,6 +707,7 @@
 #define ID_EMULATION_GB_REV_CGB_D       40352
 #define IDD_GB_RTC                      203
 #define IDD_HEX_EDITOR                  204
+#define IDD_TOOL_WINDOW_MANAGER         205
 #define IDC_GBRTC_ON                    3722
 #define IDC_GBRTC_DATE                  3723
 #define IDC_GBRTC_TIME                  3724
@@ -934,6 +935,15 @@
 #define IDC_GBSV_SHOW_ABOVE             3309
 #define IDC_GBSV_SHOW_BEHIND            3310
 #define IDC_GBSV_SELECTED_TOP           3311
+// Viewers' Rate combos and the stacks' Copy-highlighted checks.
+#define IDC_VRAMV_RATE                  3312
+#define IDC_TMV_RATE                    3313
+#define IDC_TMV_STACK_COPYSEL           3314
+#define IDC_GBTV_RATE                   3315
+#define IDC_GBMV_RATE                   3316
+#define IDC_GBMV_STACK_COPYSEL          3317
+#define IDC_GBSV_RATE                   3318
+#define IDC_TWM_INFO                    3319
 
 #define IDC_TMV_CANVAS                  3150
 #define IDC_TMV_AUTOUPDATE              3151
@@ -1117,6 +1127,8 @@
 #define ID_TOOLS_KEEP_ABOVE             44531
 #define ID_TOOLS_REOPEN                 44532
 #define ID_TOOLS_TABS_POPUP             44533
+#define ID_TOOLS_MANAGER                44534
+#define ID_TOOLS_TOOLTIPS               44535
 #define ID_TOOLS_OPEN_FIRST             44540
 #define ID_TOOLS_OPEN_LAST              44559
 #define ID_TOOLS_TAB_FIRST              44560
@@ -1127,7 +1139,7 @@
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        203
+#define _APS_NEXT_RESOURCE_VALUE        206
 #define _APS_NEXT_COMMAND_VALUE         44580
 #define _APS_NEXT_CONTROL_VALUE         3751
 #define _APS_NEXT_SYMED_VALUE           101

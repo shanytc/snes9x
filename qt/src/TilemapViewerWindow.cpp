@@ -1,5 +1,7 @@
 #include "TilemapViewerWindow.hpp"
 #include "EmuApplication.hpp"
+#include "EmuConfig.hpp"
+#include "ToolWindows.hpp"
 #include "EmuMainWindow.hpp"
 #include "LayerStackListWidget.hpp"
 
@@ -46,6 +48,11 @@ void draw_grid(pv::Image &image, int cell)
 TilemapViewerWindow::TilemapViewerWindow(EmuMainWindow *parent, EmuApplication *app_)
     : PPUViewerWindow(parent, app_, tr("SNES Tilemap Viewer"))
 {
+    const auto &prefs = app->config->viewers[EmuConfig::eViewerTilemap];
+    state.show_grid = prefs.grid;
+    if (prefs.background >= 0 && prefs.background < pv::kTilemapBackgroundCount)
+        state.background = prefs.background;
+    stack = prefs.layer_stack;
     createWidgets();
     resize(800, 620);
     refresh();
@@ -53,6 +60,7 @@ TilemapViewerWindow::TilemapViewerWindow(EmuMainWindow *parent, EmuApplication *
 
 void TilemapViewerWindow::createWidgets()
 {
+    auto &prefs = app->config->viewers[EmuConfig::eViewerTilemap];
     auto outer = new QHBoxLayout(this);
 
     auto side = new QVBoxLayout;
@@ -61,15 +69,21 @@ void TilemapViewerWindow::createWidgets()
     auto top_row = new QHBoxLayout;
     top_row->addWidget(new QLabel(tr("Zoom:")));
     auto zoom_combo = new QComboBox;
-    ppuFillZoomCombo(zoom_combo, 1);
-    connect(zoom_combo, &QComboBox::currentIndexChanged, this,
-            [this](int index) { canvas->setZoom(index + 1); });
+    ppuFillZoomCombo(zoom_combo, prefs.zoom);
+    connect(zoom_combo, &QComboBox::currentIndexChanged, this, [this](int index) {
+        canvas->setZoom(index + 1);
+        app->config->viewers[EmuConfig::eViewerTilemap].zoom = index + 1;
+    });
+    setControlTip(zoom_combo, tr("Zoom of the picture."));
     top_row->addWidget(zoom_combo);
     auto grid_check = new QCheckBox(tr("Show Grid"));
+    grid_check->setChecked(state.show_grid);
     connect(grid_check, &QCheckBox::toggled, this, [this](bool checked) {
         state.show_grid = checked;
+        app->config->viewers[EmuConfig::eViewerTilemap].grid = checked;
         rerender();
     });
+    setControlTip(grid_check, tr("Draw lines between tiles. Copy and Export leave them out."));
     top_row->addWidget(grid_check);
     top_row->addStretch();
     side->addLayout(top_row);
@@ -82,8 +96,10 @@ void TilemapViewerWindow::createWidgets()
     background_combo->setCurrentIndex(state.background);
     connect(background_combo, &QComboBox::currentIndexChanged, this, [this](int index) {
         state.background = index;
+        app->config->viewers[EmuConfig::eViewerTilemap].background = index;
         rerender();
     });
+    setControlTip(background_combo, tr("What shows where no tile has a pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."));
     background_row->addWidget(background_combo, 1);
     side->addLayout(background_row);
 
@@ -92,12 +108,22 @@ void TilemapViewerWindow::createWidgets()
     auto_update_check->setChecked(true);
     connect(auto_update_check, &QCheckBox::toggled, this,
             [this](bool checked) { auto_update = checked; });
+    setControlTip(auto_update_check, tr("Redraw as the game runs. Off: the picture stays on the current frame, whatever you click, until Refresh."));
     update_row->addWidget(auto_update_check);
     auto refresh_button = new QPushButton(tr("Refresh"));
     connect(refresh_button, &QPushButton::clicked, this, [this] { refresh(); });
+    setControlTip(refresh_button, tr("Redraw now. With Auto update off, this takes the current frame."));
     update_row->addWidget(refresh_button);
     update_row->addStretch();
     side->addLayout(update_row);
+
+    auto rate_row = new QHBoxLayout;
+    rate_row->addWidget(new QLabel(tr("Rate:")));
+    auto rate_combo = makeRateCombo(&prefs.rate_ms);
+    setControlTip(rate_combo, tr("How often Auto update redraws: every frame, or at most once per 0.25 to 2 seconds. A slower rate costs less speed."));
+    rate_row->addWidget(rate_combo);
+    rate_row->addStretch();
+    side->addLayout(rate_row);
 
     auto custom_mode_check = new QCheckBox(tr("Custom Screen Mode"));
     connect(custom_mode_check, &QCheckBox::toggled, this, [this](bool checked) {
@@ -107,6 +133,7 @@ void TilemapViewerWindow::createWidgets()
         applyEnabledState();
         rerender();
     });
+    setControlTip(custom_mode_check, tr("Draw the map in a screen mode (0-7) of your choice instead of the game's."));
     side->addWidget(custom_mode_check);
 
     auto mode_row = new QHBoxLayout;
@@ -120,6 +147,7 @@ void TilemapViewerWindow::createWidgets()
         state.custom_mode = value;
         rerender();
     });
+    setControlTip(mode_spin, tr("The screen mode to draw with, 0-7."));
     mode_row->addWidget(mode_spin);
     mode_row->addStretch();
     side->addLayout(mode_row);
@@ -127,9 +155,16 @@ void TilemapViewerWindow::createWidgets()
     auto bg_row = new QHBoxLayout;
     bg_row->addWidget(new QLabel(tr("BG:")));
     QRadioButton *bg_radios[4];
+    const QString bg_tips[4] = {
+        tr("Show background layer 1. In the Layer stack, the layer whose map and scroll the picture follows."),
+        tr("Show background layer 2. In the Layer stack, the layer whose map and scroll the picture follows."),
+        tr("Show background layer 3. In the Layer stack, the layer whose map and scroll the picture follows."),
+        tr("Show background layer 4. In the Layer stack, the layer whose map and scroll the picture follows."),
+    };
     for (int i = 0; i < 4; i++)
     {
         bg_radios[i] = new QRadioButton(QString::number(i + 1));
+        setControlTip(bg_radios[i], bg_tips[i]);
         bg_row->addWidget(bg_radios[i]);
     }
     // Picked before the connections, so the initial state does not render
@@ -153,6 +188,7 @@ void TilemapViewerWindow::createWidgets()
         applyEnabledState();
         rerender();
     });
+    setControlTip(override_check, tr("Read the map from settings of your own instead of the layer's registers: depth, map size and address, tile size and address."));
     side->addWidget(override_check);
 
     auto form = new QGridLayout;
@@ -198,6 +234,11 @@ void TilemapViewerWindow::createWidgets()
             rerender();
         });
 
+    setControlTip(bit_depth_combo, tr("Bits per pixel of the tiles."));
+    setControlTip(map_size_combo, tr("The map's size in tiles."));
+    setControlTip(map_address_edit, tr("Where the map starts in VRAM, in hex."));
+    setControlTip(tile_size_combo, tr("8x8 or 16x16 tiles."));
+    setControlTip(tile_address_edit, tr("Where the tiles start in VRAM, in hex."));
     side->addLayout(form);
 
     auto priority_row = new QHBoxLayout;
@@ -214,6 +255,8 @@ void TilemapViewerWindow::createWidgets()
         state.show_high = checked;
         rerender();
     });
+    setControlTip(low_check, tr("Show the tiles drawn behind (priority bit clear)."));
+    setControlTip(high_check, tr("Show the tiles drawn in front (priority bit set)."));
     priority_row->addWidget(low_check);
     priority_row->addWidget(high_check);
     priority_row->addStretch();
@@ -221,15 +264,25 @@ void TilemapViewerWindow::createWidgets()
 
     // Every layer at once, front to back in an order the user rearranges.
     auto stack_check = new QCheckBox(tr("Layer stack (drag to reorder)"));
+    stack_check->setChecked(stack);
     connect(stack_check, &QCheckBox::toggled, this, [this](bool checked) {
         stack = checked;
+        app->config->viewers[EmuConfig::eViewerTilemap].layer_stack = checked;
         applyEnabledState();
         rerender();
     });
+    setControlTip(stack_check, tr("Draw every layer, sprites included, in one picture, front to back in the list's order."));
     side->addWidget(stack_check);
     stack_list = new LayerStackListWidget(&order, layerstack::snes_row_name, layerstack::kProfileSnes);
     connect(stack_list, &LayerStackListWidget::changed, this, [this] { rerender(); });
     side->addWidget(stack_list);
+    copy_check = new QCheckBox(tr("Copy highlighted layers only"));
+    copy_check->setChecked(prefs.copy_highlighted);
+    connect(copy_check, &QCheckBox::toggled, this, [this](bool checked) {
+        app->config->viewers[EmuConfig::eViewerTilemap].copy_highlighted = checked;
+    });
+    setControlTip(copy_check, tr("Copy and Export take only the highlighted rows of the Layer stack, without unticking the others. With no row highlighted, every shown row."));
+    side->addWidget(copy_check);
 
     info_label = new QLabel;
     info_label->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -246,11 +299,16 @@ void TilemapViewerWindow::createWidgets()
     auto canvas_layout = new QVBoxLayout(canvas_box);
     canvas_layout->setContentsMargins(4, 4, 4, 4);
     canvas = new PPUImageView;
+    canvas->setZoom(prefs.zoom);
     connect(canvas, &PPUImageView::contextMenuAt, this, [this](const QPoint &position) {
         QMenu menu;
-        auto action = menu.addAction(tr("Export to PNG..."));
-        if (menu.exec(position) == action)
+        auto export_action = menu.addAction(tr("Export to PNG..."));
+        auto copy_action = menu.addAction(tr("Copy to Clipboard"));
+        auto chosen = menu.exec(position);
+        if (chosen == export_action)
             exportTilemap();
+        else if (chosen == copy_action)
+            exportTilemap(true);
     });
     auto scroll_area = new QScrollArea;
     scroll_area->setWidget(canvas);
@@ -275,6 +333,7 @@ void TilemapViewerWindow::applyEnabledState()
     low_check->setEnabled(!stack);
     high_check->setEnabled(!stack);
     stack_list->setEnabled(stack);
+    copy_check->setEnabled(stack);
 }
 
 void TilemapViewerWindow::readOverrideFields()
@@ -317,7 +376,8 @@ void TilemapViewerWindow::seedAutomaticFields(const pv::TilemapInfo &info)
     tile_address_edit->setText(hex16(info.tile_address));
 }
 
-TilemapViewerWindow::StackInfo TilemapViewerWindow::renderStack(pv::Image &out, bool for_export)
+TilemapViewerWindow::StackInfo TilemapViewerWindow::renderStack(pv::Image &out, bool for_export,
+                                                                 const layerstack::Order &rows)
 {
     StackInfo s;
     s.mode = state.custom_screen_mode ? (state.custom_mode & 7) : (PPU.BGMode & 7);
@@ -329,7 +389,7 @@ TilemapViewerWindow::StackInfo TilemapViewerWindow::renderStack(pv::Image &out, 
     params.base_bg = state.bg;
     params.palette = palette;
     params.background = pv::tilemap_background_color(state.background, palette, for_export);
-    s.base = layerstack::render_snes(params, order, stack_canvas);
+    s.base = layerstack::render_snes(params, rows, stack_canvas);
     s.tile = (s.mode == 7 || !PPU.BG[s.base].BGSize) ? 8 : 16;
     s.hofs = PPU.BG[s.base].HOffset & 0x3FF;
     s.vofs = PPU.BG[s.base].VOffset & 0x3FF;
@@ -351,7 +411,7 @@ void TilemapViewerWindow::rerender()
         if (stack)
         {
             info = pv::resolve_tilemap(state);
-            stacked = renderStack(picture, false);
+            stacked = renderStack(picture, false, order);
         }
         else
             pv::render_tilemap(state, picture, &info);
@@ -404,18 +464,23 @@ void TilemapViewerWindow::refresh()
     rerender();
 }
 
-void TilemapViewerWindow::exportTilemap()
+void TilemapViewerWindow::exportTilemap(bool to_clipboard)
 {
     /* As in the Tile Viewer, the grid overlay stays out of the file, and a
      * Transparent background exports as alpha 0. */
     pv::Image exported;
     pv::TilemapViewerState without_grid = state;
     without_grid.show_grid = false;
+    // Read on this thread: the list's highlight is a widget's.
+    const layerstack::Order rows = (stack && copy_check->isChecked()) ? stack_list->highlightedOrder() : order;
     runOnCore([&] {
         if (stack)
-            renderStack(exported, true);
+            renderStack(exported, true, rows);
         else
             pv::render_tilemap(without_grid, exported, nullptr, true);
     });
-    exportImage(exported, QStringLiteral("tilemap.png"));
+    if (to_clipboard)
+        copyImage(exported);
+    else
+        exportImage(exported, QStringLiteral("tilemap.png"));
 }

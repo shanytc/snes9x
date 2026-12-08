@@ -24,6 +24,8 @@ public:
     bool OnNotify(NMHDR *hdr);
     void Step(int delta);   // the selected rows, -1 forward / +1 back
     void Reset();
+    // The order with only the highlighted rows shown (all of it with none highlighted).
+    layerstack::Order HighlightedOrder() const;
 
     // Saved orders in the Profiles folder: an editable combo of names for
     // `system` (layerstack::ProfileSystem).

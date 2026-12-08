@@ -62,18 +62,47 @@ struct EmuConfig
 
     // The Tools menu's windows (ToolWindows.cpp), one slot per tool in its table order.
     static const int num_tools = 9;
+    static const int max_tool_windows = 8;
     struct ToolPlace
     {
-        bool open = false;           // open when the emulator last closed
-        bool in_tool_window = false; // opens as a tab of the Tool Window
-        int tab_order = -1;          // its place among the tabs (-1: the Tools menu's)
+        bool open = false; // open in its own window when the emulator last closed
         int x = INT_MIN, y = INT_MIN, width = 0, height = 0;
     };
     ToolPlace tools[num_tools];
-    ToolPlace tool_window;           // the Tool Window's place
-    int tool_window_tab = -1;
+    // The Tool Windows the Tool Window Manager sets up.
+    struct ToolWindow
+    {
+        std::string name;       // empty: "Tool Window #n"
+        std::vector<int> tools; // its tools by table index, in tab order
+        int x = INT_MIN, y = INT_MIN, width = 0, height = 0;
+        int front = -1;         // the tool in front
+        bool open = false;      // open when the emulator last closed
+    };
+    std::vector<ToolWindow> tool_windows;
     bool tools_keep_above = false;
     bool tools_reopen = true;
+    bool tools_show_tooltips = true; // Tools > Show Tooltips
+    // The viewers' options as last set, as win32's [Viewers].
+    enum { eViewerTile, eViewerTilemap, eViewerSprite, eViewerGBTile, eViewerGBTilemap, eViewerGBSprite, num_viewers };
+    struct ViewerPrefs
+    {
+        int zoom;
+        bool grid;
+        int background;      // the Background combo's entry
+        int rate_ms;         // auto update at most this often, 0 = every frame
+        bool layer_stack;
+        bool copy_highlighted;
+        bool overlay;        // screen outline / viewport
+    };
+    ViewerPrefs viewers[num_viewers] = {
+        { 3, false, 0, 0, false, false, false },    // SNES Tile Viewer
+        { 1, false, 0, 0, false, false, false },    // SNES Tilemap Viewer
+        { 1, false, 0, 1000, false, false, true },  // SNES Sprite Viewer
+        { 3, false, 0, 0, false, false, false },    // GB Tile Viewer
+        { 1, false, 0, 0, false, false, true },     // GB Tilemap Viewer
+        { 1, false, 0, 0, false, false, true },     // GB Sprite Viewer
+    };
+    int backdrop_step = 0; // the Toggle backdrop shortcut's color, kept between sessions
     // Tools > Hex Editor's options.
     int hex_editor_columns = 16;
     bool hex_editor_show_characters = true;

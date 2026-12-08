@@ -4,6 +4,7 @@
 #include "EmuPoTranslator.hpp"
 #include "SDLInputManager.hpp"
 #include "display.h"
+#include "gfx.h"
 #include "lua/lua_engine.h"
 
 #ifdef RETROACHIEVEMENTS_SUPPORT
@@ -222,6 +223,8 @@ int main(int argc, char *argv[])
     emu.config = std::make_unique<EmuConfig>();
     emu.config->setDefaults();
     emu.config->loadFile(EmuConfig::findConfigFile());
+    // Last session's backdrop color; nothing is running yet, so not via the thread.
+    S9xSetBackdropStep(emu.config->backdrop_step, false);
 
     EmuPoTranslator translator;
     if (translator.loadLanguage(QString::fromStdString(emu.config->language)))

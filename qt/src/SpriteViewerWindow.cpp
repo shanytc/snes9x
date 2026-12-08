@@ -1,5 +1,7 @@
 #include "SpriteViewerWindow.hpp"
 #include "EmuApplication.hpp"
+#include "EmuConfig.hpp"
+#include "ToolWindows.hpp"
 #include "EmuMainWindow.hpp"
 
 #include <QCheckBox>
@@ -25,23 +27,6 @@ namespace pv = ppuviewer;
 namespace
 {
 
-/* How often the list and the composition are re-read. The SNES rewrites OAM
- * every frame, so a slower rate is what makes the numbers readable. */
-struct RateOption
-{
-    const char *label;
-    int interval_ms;
-};
-
-const RateOption kRates[] = {
-    { QT_TRANSLATE_NOOP("SpriteViewerWindow", "Realtime"), 1000 / 60 },
-    { QT_TRANSLATE_NOOP("SpriteViewerWindow", "0.25s"), 250 },
-    { QT_TRANSLATE_NOOP("SpriteViewerWindow", "0.5s"), 500 },
-    { QT_TRANSLATE_NOOP("SpriteViewerWindow", "1s"), 1000 },
-    { QT_TRANSLATE_NOOP("SpriteViewerWindow", "2s"), 2000 },
-};
-constexpr int kDefaultRate = 3; // 1s
-
 QString hex3(uint32_t value)
 {
     return QStringLiteral("0x") +
@@ -55,26 +40,35 @@ SpriteViewerWindow::SpriteViewerWindow(EmuMainWindow *parent, EmuApplication *ap
 {
     for (bool &shown : visible)
         shown = true;
+    const auto &prefs = app->config->viewers[EmuConfig::eViewerSprite];
+    show_outline = prefs.overlay;
+    if (prefs.background >= 0 && prefs.background < pv::kSpriteBackgroundCount)
+        background = prefs.background;
 
     createWidgets();
-    setUpdateInterval(kRates[kDefaultRate].interval_ms);
     resize(760, 640);
     refresh();
 }
 
 void SpriteViewerWindow::createWidgets()
 {
+    auto &prefs = app->config->viewers[EmuConfig::eViewerSprite];
     auto outer = new QVBoxLayout(this);
 
     auto screen_box = new QGroupBox(tr("Screen"));
     auto screen_layout = new QVBoxLayout(screen_box);
     screen_layout->setContentsMargins(4, 4, 4, 4);
     screen_view = new PPUImageView;
+    screen_view->setZoom(prefs.zoom);
     connect(screen_view, &PPUImageView::contextMenuAt, this, [this](const QPoint &position) {
         QMenu menu;
-        auto action = menu.addAction(tr("Export to PNG..."));
-        if (menu.exec(position) == action)
+        auto export_action = menu.addAction(tr("Export to PNG..."));
+        auto copy_action = menu.addAction(tr("Copy to Clipboard"));
+        auto chosen = menu.exec(position);
+        if (chosen == export_action)
             exportScreen();
+        else if (chosen == copy_action)
+            exportScreen(true);
     });
     auto screen_area = new QScrollArea;
     screen_area->setWidget(screen_view);
@@ -101,6 +95,7 @@ void SpriteViewerWindow::createWidgets()
         item->setCheckState(0, Qt::Checked);
     }
     list->resizeColumnToContents(0);
+    setControlTip(list, tr("Every sprite in OAM. Untick one to hide it on the screen above. Right-click: show only the selected, show all, bring to front, send to back, export."));
     connect(list, &QTreeWidget::itemSelectionChanged, this, [this] {
         const auto items = list->selectedItems();
         if (items.isEmpty())
@@ -144,6 +139,7 @@ void SpriteViewerWindow::createWidgets()
         if (menu.exec(position) == action)
             exportPreview();
     });
+    setControlTip(preview, tr("The selected sprite, fitted to the box."));
     preview_layout->addWidget(preview);
     preview_layout->addStretch(1); // holds the controls off the image
 
@@ -151,30 +147,30 @@ void SpriteViewerWindow::createWidgets()
     int row = 0;
     controls->addWidget(new QLabel(tr("Zoom:")), row, 0);
     auto zoom_combo = new QComboBox;
-    ppuFillZoomCombo(zoom_combo, 1);
-    connect(zoom_combo, &QComboBox::currentIndexChanged, this,
-            [this](int index) { screen_view->setZoom(index + 1); });
+    ppuFillZoomCombo(zoom_combo, prefs.zoom);
+    connect(zoom_combo, &QComboBox::currentIndexChanged, this, [this](int index) {
+        screen_view->setZoom(index + 1);
+        app->config->viewers[EmuConfig::eViewerSprite].zoom = index + 1;
+    });
+    setControlTip(zoom_combo, tr("Zoom of the screen picture."));
     controls->addWidget(zoom_combo, row++, 1);
 
     auto auto_update_check = new QCheckBox(tr("Auto update"));
     auto_update_check->setChecked(true);
     connect(auto_update_check, &QCheckBox::toggled, this,
             [this](bool checked) { auto_update = checked; });
+    setControlTip(auto_update_check, tr("Redraw as the game runs. Off: the picture stays on the current frame, whatever you click, until Refresh."));
     controls->addWidget(auto_update_check, row++, 0, 1, 2);
 
     auto refresh_button = new QPushButton(tr("Refresh"));
     connect(refresh_button, &QPushButton::clicked, this, [this] { refresh(); });
+    setControlTip(refresh_button, tr("Redraw now. With Auto update off, this takes the current frame."));
     controls->addWidget(refresh_button, row++, 0, 1, 2);
 
+    // The SNES rewrites OAM every frame: a slower rate makes the numbers readable.
     controls->addWidget(new QLabel(tr("Rate:")), row, 0);
-    auto rate_combo = new QComboBox;
-    for (const auto &rate : kRates)
-        rate_combo->addItem(tr(rate.label));
-    rate_combo->setCurrentIndex(kDefaultRate);
-    connect(rate_combo, &QComboBox::currentIndexChanged, this, [this](int index) {
-        if (index >= 0 && index < (int)(sizeof(kRates) / sizeof(kRates[0])))
-            setUpdateInterval(kRates[index].interval_ms);
-    });
+    auto rate_combo = makeRateCombo(&prefs.rate_ms);
+    setControlTip(rate_combo, tr("How often Auto update redraws: every frame, or at most once per 0.25 to 2 seconds. A slower rate costs less speed."));
     controls->addWidget(rate_combo, row++, 1);
     controls->setRowStretch(row, 1);
     preview_layout->addLayout(controls);
@@ -184,8 +180,10 @@ void SpriteViewerWindow::createWidgets()
     outline_check->setChecked(show_outline);
     connect(outline_check, &QCheckBox::toggled, this, [this](bool checked) {
         show_outline = checked;
+        app->config->viewers[EmuConfig::eViewerSprite].overlay = checked;
         drawScreen();
     });
+    setControlTip(outline_check, tr("Outline the 256x224 area the TV shows. Sprites outside it are off screen."));
     side->addWidget(outline_check);
 
     auto background_row = new QHBoxLayout;
@@ -197,11 +195,14 @@ void SpriteViewerWindow::createWidgets()
         background_combo->addItem(name ? tr(name)
                                        : tr("Sprite Palette %1").arg(i - pv::kBackgroundPalette0));
     }
+    background_combo->setCurrentIndex(background);
     connect(background_combo, &QComboBox::currentIndexChanged, this, [this](int index) {
         background = index;
+        app->config->viewers[EmuConfig::eViewerSprite].background = index;
         drawScreen();
         drawPreview();
     });
+    setControlTip(background_combo, tr("What shows behind the sprites: see-through, a palette's first color, or a key color."));
     background_row->addWidget(background_combo, 1);
     side->addLayout(background_row);
 
@@ -214,10 +215,17 @@ void SpriteViewerWindow::createWidgets()
 
     auto priority_row = new QHBoxLayout;
     priority_row->addWidget(new QLabel(tr("Priority:")));
+    const QString priority_tips[4] = {
+        tr("Show the sprites of priority 0 (furthest back)."),
+        tr("Show the sprites of priority 1."),
+        tr("Show the sprites of priority 2."),
+        tr("Show the sprites of priority 3 (furthest front)."),
+    };
     for (int p = 0; p < 4; p++)
     {
         auto check = new QCheckBox(QString::number(p));
         check->setChecked(true);
+        setControlTip(check, priority_tips[p]);
         connect(check, &QCheckBox::toggled, this, [this, p](bool checked) {
             if (checked)
                 priorities |= 1u << p;
@@ -456,7 +464,7 @@ void SpriteViewerWindow::exportSelected()
         QMessageBox::warning(this, tr("Export"), tr("Failed to save ZIP."));
 }
 
-void SpriteViewerWindow::exportScreen()
+void SpriteViewerWindow::exportScreen(bool to_clipboard)
 {
     /* No screen outline in the file, and a transparent background stays
      * transparent rather than becoming the viewer's gray. */
@@ -465,7 +473,10 @@ void SpriteViewerWindow::exportScreen()
         pv::render_sprite_screen(oam, visible, background, false, true, exported, priorities,
                                  draw_order);
     });
-    exportImage(exported, QStringLiteral("sprite_screen.png"));
+    if (to_clipboard)
+        copyImage(exported);
+    else
+        exportImage(exported, QStringLiteral("sprite_screen.png"));
 }
 
 void SpriteViewerWindow::exportPreview()

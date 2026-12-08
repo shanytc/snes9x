@@ -9844,3 +9844,573 @@ msgstr ""
 #: gtk/src/gtk_tool_windows.cpp
 msgid "He_x Editor..."
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "8x8 or 16x16 tiles."
+msgstr ""
+
+#: qt/src/CheatsDialog.cpp
+msgid "A Game Genie or Pro Action Replay code, or an address and value such as 7E0DBF=63. Join several codes with + to make one cheat."
+msgstr ""
+
+#: qt/src/CheatsDialog.cpp
+msgid "A name for the cheat."
+msgstr ""
+
+#: qt/src/LayerStackListWidget.cpp
+msgid "A saved layer order (with its hidden rows). Type a name and Save, or pick one to load it."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Add a Tool Window, then tick the tools it holds."
+msgstr ""
+
+#: qt/src/CheatsDialog.cpp
+msgid "Add the code below as a new cheat."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Add Tool Window"
+msgstr ""
+
+#: qt/src/EmulationPanel.ui
+msgid "Adds scanlines to each frame where only the CPU runs. Sound timing is unchanged."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "An address in hex; Enter jumps to it. Ctrl+G comes here."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "An address in hex; Enter jumps to it. Ctrl+G in the bytes comes here."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Back one screen of tiles; hold to keep going."
+msgstr ""
+
+#: qt/src/LayerStackListWidget.cpp
+msgid "Back to the hardware's order, every row shown."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Bits per pixel of the tiles."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Bytes in hex (A9 00 8D) or text to find. Enter finds the next, Shift+Enter the previous. Ctrl+F in the bytes comes here."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Bytes in hex (A9 00 8D) or text to find. Enter or F3 finds the next, Shift+F3 the previous. Ctrl+F comes here."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Bytes per row."
+msgstr ""
+
+#: qt/src/CheatsDialog.cpp
+msgid "Change the selected cheat to the code and description below."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Color the tiles with the game's palette (CGRAM). Off: shades of grey, handy when the palette is black."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Compare each value with the value at the address entered below."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Compare each value with the value entered below."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Compare each value with what it was at the last search."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Copy and Export take only the highlighted rows of the Layer stack, without unticking the others. With no row highlighted, every shown row."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Copy highlighted layers only"
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Copy, Export and the screenshot hotkeys take only the highlighted rows of the Layer stack, without unticking the others. With no row highlighted, every shown row."
+msgstr ""
+
+#: qt/src/CheatsDialog.cpp
+msgid "Delete every cheat of this game."
+msgstr ""
+
+#: qt/src/LayerStackListWidget.cpp
+msgid "Delete the named order."
+msgstr ""
+
+#: qt/src/CheatsDialog.cpp
+msgid "Delete the selected cheat."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Draw every layer, sprites included, in one picture, front to back in the list's order."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Draw lines between tiles. Copy and Export leave them out."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Draw the map in a screen mode (0-7) of your choice instead of the game's."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Draw the selected sprite over the others."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Edit the codes of a cheat made of several, one per line."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Empty the code and description boxes, to type a new cheat."
+msgstr ""
+
+#: qt/src/PPUViewerWindow.cpp
+msgid "Every frame"
+msgstr ""
+
+#: qt/src/SpriteViewerWindow.cpp
+msgid "Every sprite in OAM. Untick one to hide it on the screen above. Right-click: show only the selected, show all, bring to front, send to back, export."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Find hex bytes or text."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Find the next match."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Find the previous match."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Forward one screen of tiles; hold to keep going."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Hide addresses you don't want from the results."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "How often Auto update redraws: every frame, or at most once per 0.25 to 2 seconds. A slower rate costs less speed."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "How the bytes are read as pixels: 2, 4 or 8 bits per pixel (4, 16 or 256 colors), or Mode 7's layout. Pick the depth the layer or sprite uses."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Keep only the addresses whose value passes the comparison below."
+msgstr ""
+
+#: qt/src/LayerStackListWidget.cpp
+msgid "Load the named order."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Load watches saved before."
+msgstr ""
+
+#: qt/src/CheatsDialog.cpp
+msgid "Look this game up in the cheat database and add its cheats."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Make a cheat of the selected address, with a value you choose."
+msgstr ""
+
+#: qt/src/LayerStackListWidget.cpp
+msgid "Move the highlighted rows one place to the back."
+msgstr ""
+
+#: qt/src/LayerStackListWidget.cpp
+msgid "Move the highlighted rows one place to the front."
+msgstr ""
+
+#: qt/src/ToolWindows.cpp
+msgid "Move the open tools to their new places."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Move To"
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Normal: tiles in memory order. 8x16 and 16x16 put the tiles of each 8x16 or 16x16 sprite together, as the PPU joins them."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Outline the 160x144 screen. Sprites outside it are off screen."
+msgstr ""
+
+#: qt/src/SpriteViewerWindow.cpp
+msgid "Outline the 256x224 area the TV shows. Sprites outside it are off screen."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Outline the part of the map on screen now."
+msgstr ""
+
+#: qt/src/EmulationPanel.ui
+msgid "Overclock scanlines:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Own window"
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Palette: color 0 as the game shows it. A key color replaces color 0; Transparent exports as see-through PNG pixels."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Read the map from settings of your own instead of the layer's registers: depth, map size and address, tile size and address."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Read the memory again now."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Read values as 0 and up."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Read values as negative or positive."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Redraw as the game runs. Off: the picture stays on the current frame, whatever you click, until Refresh."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Redraw now. With Auto update off, this takes the current frame."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Remove this Tool Window. A tool left in no Tool Window gets its own window."
+msgstr ""
+
+#: qt/src/LayerStackListWidget.cpp
+msgid "Save the current order under the typed name."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Save the watches to a file."
+msgstr ""
+
+#: qt/src/EmulationPanel.ui
+msgid "Shortens CPU cycles, so the CPU also runs faster against the sound chip."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Show and enter values in hex."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Show background layer 1. In the Layer stack, the layer whose map and scroll the picture follows."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Show background layer 2. In the Layer stack, the layer whose map and scroll the picture follows."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Show background layer 3. In the Layer stack, the layer whose map and scroll the picture follows."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Show background layer 4. In the Layer stack, the layer whose map and scroll the picture follows."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Show BG1's tiles: jumps to its tile data and depth."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Show BG2's tiles: jumps to its tile data and depth."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Show BG3's tiles: jumps to its tile data and depth."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Show BG4's tiles: jumps to its tile data and depth."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Show each row's bytes as characters too."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Show the address and value of the byte under the mouse."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Show the selected address's value on the game screen as it plays."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Show the sprites drawn above the background."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Show the sprites drawn behind the background's colors 1-3."
+msgstr ""
+
+#: qt/src/SpriteViewerWindow.cpp
+msgid "Show the sprites of priority 0 (furthest back)."
+msgstr ""
+
+#: qt/src/SpriteViewerWindow.cpp
+msgid "Show the sprites of priority 1."
+msgstr ""
+
+#: qt/src/SpriteViewerWindow.cpp
+msgid "Show the sprites of priority 2."
+msgstr ""
+
+#: qt/src/SpriteViewerWindow.cpp
+msgid "Show the sprites of priority 3 (furthest front)."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Show the sprites' first tile table."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Show the sprites' second tile table."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Show the tiles drawn behind (priority bit clear)."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Show the tiles drawn in front (priority bit set)."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Show the values as the game changes them. Off: they stay as they are until Refresh."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Show Tooltips"
+msgstr ""
+
+#: win32/debug_viewer_marquee.cpp
+msgid "Snap to Grid (G): Rectangle Select and moves follow the tile grid"
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Start a new search: every address matches again."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "SuperSnes9xControlTips"
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Take every watch off the game screen."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "The addresses that still match the searches so far."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "The background's map or the window's."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "The colors for the tiles: Auto follows the game, or pick a Game Boy palette register, a Game Boy Color palette, or the Super Game Boy's."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "The first byte shown, in hex."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "The game's 256 colors. Click a row to color the tiles with that palette."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "The game's 256 colors. Click one to color the tiles from that color on."
+msgstr ""
+
+#: qt/src/LayerStackListWidget.cpp
+msgid "The layers, front first. Drag rows (or use Up/Down) to change which covers which; untick a row to hide it. Ctrl/Shift+click highlights several rows."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "The map's size in tiles."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "The screen mode to draw with, 0-7."
+msgstr ""
+
+#: qt/src/SpriteViewerWindow.cpp
+msgid "The selected sprite, fitted to the box."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "The sprite to describe and highlight, 0-39."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "The value (or address) to compare with."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "This game's cheats. Tick to turn one on; click one to edit it below."
+msgstr ""
+
+#: qt/src/CheatsDialog.cpp
+msgid "This game's cheats. Tick to turn one on; double-click one to edit it below."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "This Tool Window's name. Type to rename it."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tick where each tool runs: its own window, or as a tab of one or more Tool Windows. The cheat tools and Lua run in one place."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Tighter rows: more of them on screen."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Tiles per row, 8 to 32."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Tiles per row, 8 to 64."
+msgstr ""
+
+#: qt/src/ToolWindows.cpp
+msgid "Tool Window #%1"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tool Window #%d"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tool Window Manager"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tool Windows"
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Values of four bytes."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Values of one byte (0-255)."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Values of three bytes."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Values of two bytes."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "VRAM bank. The Game Boy Color has a second bank of tiles."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "What shows behind the sprites. Transparent exports as see-through PNG pixels."
+msgstr ""
+
+#: qt/src/SpriteViewerWindow.cpp
+msgid "What shows behind the sprites: see-through, a palette's first color, or a key color."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "What shows where no tile has a pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Where the map starts in VRAM, in hex."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Where the map's tiles are read: as the game set it (LCDC), or 0x8000 / 0x8800."
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "Where the tile bytes come from: video RAM, the CPU's address space, the cartridge's ROM or RAM, or the SA-1 / Super FX chip's bus."
+msgstr ""
+
+#: qt/src/TilemapViewerWindow.cpp
+msgid "Where the tiles start in VRAM, in hex."
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Which memory to show: the running game's RAM, ROM, video memory and more."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Which of the Game Boy Color's 8 palettes, 0-7."
+msgstr ""
+
+#: qt/src/GBViewerWindows.cpp
+msgid "Zoom of the picture."
+msgstr ""
+
+#: qt/src/SpriteViewerWindow.cpp
+msgid "Zoom of the screen picture."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Zoom of the screen picture. Ctrl+mouse wheel over it zooms around the mouse."
+msgstr ""
+
+#: win32/control_tips.cpp
+msgid "Zoom. Ctrl+mouse wheel over the picture zooms around the mouse."
+msgstr ""
+
+#: gtk/src/gtk_ppu_viewer.cpp
+msgid "Draw lines between tiles. Export leaves them out."
+msgstr ""
+
+#: gtk/src/gtk_ppu_viewer.cpp
+msgid "Redraw as the game runs. Off: the picture only changes when you press Refresh or change a setting."
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "Tool Window Ma_nager..."
+msgstr ""
+
+#: gtk/src/gtk_cheat.cpp
+msgid "Turn every cheat off."
+msgstr ""
+
+#: gtk/src/gtk_ppu_viewer.cpp
+msgid "Zoom: each pixel of the picture drawn this many times larger."
+msgstr ""

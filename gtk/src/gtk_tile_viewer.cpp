@@ -6,7 +6,9 @@
 
 #include "gtk_ppu_viewer.h"
 #include "gtk_s9x.h"
+#include "gtk_tool_windows.h"
 
+#include <algorithm>
 #include <memory>
 
 namespace pv = ppuviewer;
@@ -54,6 +56,7 @@ class Snes9xTileViewer : public PPUViewerWindow
     Gtk::CheckButton auto_update_check{ _("Auto update") };
     Gtk::CheckButton cgram_check{ _("Use CGRAM") };
     Gtk::Button refresh_button{ _("Refresh") };
+    Gtk::ComboBoxText rate_combo;
     Gtk::ComboBoxText source_combo;
     Gtk::ComboBoxText bit_depth_combo;
     Gtk::ComboBoxText layout_combo;
@@ -73,19 +76,25 @@ Snes9xTileViewer::Snes9xTileViewer()
     : PPUViewerWindow(_("SNES Tile Viewer"))
 {
     set_default_size(760, 620);
+    const S9xViewerPrefs &pref = S9xViewerPref(S9X_VIEWER_TILE);
 
     auto top_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
     top_row->pack_start(*Gtk::manage(new Gtk::Label(_("Zoom:"))), Gtk::PACK_SHRINK);
-    S9xFillZoomCombo(zoom_combo, 3);
-    canvas.set_zoom(3);
+    S9xFillZoomCombo(zoom_combo, pref.zoom);
+    canvas.set_zoom(std::clamp(pref.zoom, 1, 9));
     zoom_combo.signal_changed().connect([this] {
         const int index = zoom_combo.get_active_row_number();
         if (index >= 0)
+        {
             canvas.set_zoom(index + 1);
+            S9xViewerPref(S9X_VIEWER_TILE).zoom = index + 1;
+        }
     });
     top_row->pack_start(zoom_combo, Gtk::PACK_SHRINK);
+    state.show_grid = pref.grid;
+    grid_check.set_active(state.show_grid);
     grid_check.signal_toggled().connect([this] {
-        state.show_grid = grid_check.get_active();
+        state.show_grid = S9xViewerPref(S9X_VIEWER_TILE).grid = grid_check.get_active();
         rerender();
     });
     top_row->pack_start(grid_check, Gtk::PACK_SHRINK);
@@ -99,6 +108,18 @@ Snes9xTileViewer::Snes9xTileViewer()
     refresh_button.signal_clicked().connect([this] { refresh(); });
     update_row->pack_start(refresh_button, Gtk::PACK_SHRINK);
     side.pack_start(*update_row, Gtk::PACK_SHRINK);
+
+    auto rate_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+    rate_row->pack_start(*Gtk::manage(new Gtk::Label(_("Rate:"))), Gtk::PACK_SHRINK);
+    S9xFillRateCombo(rate_combo, pref.rate_ms);
+    set_rate(S9xRateFromCombo(rate_combo));
+    rate_combo.signal_changed().connect([this] {
+        const int rate = S9xRateFromCombo(rate_combo);
+        S9xViewerPref(S9X_VIEWER_TILE).rate_ms = rate;
+        set_rate(rate);
+    });
+    rate_row->pack_start(rate_combo, Gtk::PACK_SHRINK);
+    side.pack_start(*rate_row, Gtk::PACK_SHRINK);
 
     auto form = Gtk::manage(new Gtk::Grid());
     form->set_row_spacing(4);
@@ -220,6 +241,14 @@ Snes9xTileViewer::Snes9xTileViewer()
     base_grid->set_border_width(4);
     static const char *base_labels[pv::kBaseAddressCount] = { "BG1:",  "BG2:",  "BG3:",
                                                               "BG4:",  "OAM1:", "OAM2:" };
+    static const char *const base_tips[pv::kBaseAddressCount] = {
+        N_("Show BG1's tiles: jumps to its tile data and depth."),
+        N_("Show BG2's tiles: jumps to its tile data and depth."),
+        N_("Show BG3's tiles: jumps to its tile data and depth."),
+        N_("Show BG4's tiles: jumps to its tile data and depth."),
+        N_("Show the sprites' first tile table."),
+        N_("Show the sprites' second tile table."),
+    };
     for (int i = 0; i < pv::kBaseAddressCount; i++)
     {
         base_grid->attach(*Gtk::manage(new Gtk::Label(base_labels[i], Gtk::ALIGN_START)), 0, i, 1, 1);
@@ -228,6 +257,7 @@ Snes9xTileViewer::Snes9xTileViewer()
         base_grid->attach(base_entries[i], 1, i, 1, 1);
         auto button = Gtk::manage(new Gtk::Button(_("goto")));
         button->signal_clicked().connect([this, i] { goto_base_address(i); });
+        S9xToolTip(*button, _(base_tips[i]));
         base_grid->attach(*button, 2, i, 1, 1);
     }
     base_frame->add(*base_grid);
@@ -265,10 +295,25 @@ Snes9xTileViewer::Snes9xTileViewer()
 
     add(outer);
 
-    signal_delete_event().connect([](GdkEventAny *) -> bool {
-        S9xCloseTileViewer();
+    signal_delete_event().connect([this](GdkEventAny *) -> bool {
+        S9xToolWindowsCloseWindow(this);
         return true;
     });
+
+    S9xToolTip(zoom_combo, S9xViewerTipText(S9X_TIP_ZOOM));
+    S9xToolTip(grid_check, S9xViewerTipText(S9X_TIP_GRID));
+    S9xToolTip(auto_update_check, S9xViewerTipText(S9X_TIP_AUTO_UPDATE));
+    S9xToolTip(refresh_button, S9xViewerTipText(S9X_TIP_REFRESH));
+    S9xToolTip(rate_combo, S9xViewerTipText(S9X_TIP_RATE));
+    S9xToolTip(source_combo, _("Where the tile bytes come from: video RAM, the CPU's address space, the cartridge's ROM or RAM, or the SA-1 / Super FX chip's bus."));
+    S9xToolTip(address_entry, _("The first byte shown, in hex."));
+    S9xToolTip(*prev_button, _("Back one screen of tiles; hold to keep going."));
+    S9xToolTip(*next_button, _("Forward one screen of tiles; hold to keep going."));
+    S9xToolTip(bit_depth_combo, _("How the bytes are read as pixels: 2, 4 or 8 bits per pixel (4, 16 or 256 colors), or Mode 7's layout. Pick the depth the layer or sprite uses."));
+    S9xToolTip(width_spin, _("Tiles per row, 8 to 64."));
+    S9xToolTip(layout_combo, _("Normal: tiles in memory order. 8x16 and 16x16 put the tiles of each 8x16 or 16x16 sprite together, as the PPU joins them."));
+    S9xToolTip(cgram_check, _("Color the tiles with the game's palette (CGRAM). Off: shades of grey, handy when the palette is black."));
+    S9xToolTip(palette_area, _("The game's 256 colors. Click a row to color the tiles with that palette."));
 
     show_address();
     outer.show_all();   // the window itself is shown by gtk_tool_windows.cpp
@@ -354,30 +399,23 @@ void Snes9xTileViewer::show_canvas_menu(GdkEventButton *event)
     canvas_menu.popup_at_pointer((GdkEvent *)event);
 }
 
-std::unique_ptr<Snes9xTileViewer> tile_viewer;
+// Its copies: one per place the Tool Window Manager gives it.
+std::vector<std::unique_ptr<Snes9xTileViewer>> tile_viewers;
 
 } // namespace
 
 Gtk::Window *S9xCreateTileViewer()
 {
-    if (!tile_viewer)
-        tile_viewer = std::make_unique<Snes9xTileViewer>();
-    return tile_viewer.get();
+    tile_viewers.push_back(std::make_unique<Snes9xTileViewer>());
+    return tile_viewers.back().get();
 }
 
-Gtk::Window *S9xTileViewerWindow()
+void S9xCloseTileViewer(Gtk::Window *window)
 {
-    return tile_viewer.get();
+    S9xCloseToolCopy(tile_viewers, window);
 }
 
-void S9xCloseTileViewer()
+void S9xCloseTileViewers()
 {
-    if (!tile_viewer)
-        return;
-    tile_viewer->shutdown();
-    tile_viewer->hide();
-    /* This can run from the window's own delete-event handler, where
-     * destroying it is unsafe: let the main loop finish with it first. */
-    auto *window = tile_viewer.release();
-    Glib::signal_idle().connect_once([window] { delete window; });
+    S9xCloseToolCopies(tile_viewers);
 }

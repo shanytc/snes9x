@@ -1,5 +1,6 @@
-// Tool windows: the table every tool comes from, the tabbed Tool Window that
-// can hold them, their layout when resized, and reopening them at launch.
+// Tool windows: the table every tool comes from, the tabbed Tool Windows the
+// Tool Window Manager sets up (a tool can be a tab of several, a copy in each),
+// their layout when resized, and reopening them at launch.
 
 #include <windows.h>
 #include <commctrl.h>
@@ -8,6 +9,7 @@
 #include <algorithm>
 #include <climits>
 #include <deque>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -26,9 +28,11 @@
 #include "CGBTilemapViewerDlg.h"
 #include "CGBSpriteViewerDlg.h"
 #include "CHexEditorDlg.h"
+#include "control_tips.h"
 #include "../snes9x.h"
 #include "../display.h"
 #include "../memdomains.h"
+#include "../conffile.h"
 #ifdef RETROACHIEVEMENTS_SUPPORT
 #include "../retroachievements.h"
 #endif
@@ -40,7 +44,6 @@ HWND WinCreateCheatSearchDialog(HWND owner);
 
 static_assert(TOOL_HOTKEY_COUNT <= TOOL_HOTKEY_SLOTS, "CustomKeys.Tools needs more slots");
 static_assert(ID_TOOLS_OPEN_FIRST + TOOL_COUNT <= ID_TOOLS_OPEN_LAST + 1, "Tools menu ids");
-static_assert(ID_TOOLS_TAB_FIRST + TOOL_COUNT <= ID_TOOLS_TAB_LAST + 1, "Tool Window Tabs ids");
 
 namespace {
 
@@ -127,41 +130,61 @@ const ToolDesc kTools[TOOL_COUNT] = {
 
 struct LayoutChild { HWND hwnd; RECT rc; int flags; };
 
-struct ToolState {
-	HWND hwnd = NULL;
-	bool docked = false;
-	bool inToolWindow = false;   // config: it opens in the Tool Window
-	int tabOrder = -1;           // config: its place among the tabs (-1: the Tools menu's)
-	bool open = false;           // config: it was open when the emulator closed
-	bool pending = false;        // reopens once what it shows is loaded
+typedef std::basic_string<TCHAR> tstr;
+
+struct Host;
+
+// One open copy of a tool: in its own window, or a tab of a Tool Window.
+struct Instance {
+	int tool = 0;
+	Host *host = nullptr;        // the Tool Window it is a tab of; null: its own window
+	HWND hwnd = NULL;            // NULL once it is being destroyed
 	LONG_PTR floatStyle = 0, floatExStyle = 0;
 	HMENU menu = NULL;           // its menu bar, on the Tool Window while it is a tab
+	HMENU dockMenu = NULL;       // system menu: Move to Tool Window >
 	RECT floatRect = {};         // a tool keeping its own place: where it floated
 	SIZE initClient = {}, minClient = {};
 	std::vector<LayoutChild> layout;
 };
 
-ToolState  s_tools[TOOL_COUNT];
+// A Tool Window: a tabbed window holding the tools the Tool Window Manager put in it.
+struct Host {
+	tstr name;                   // empty: "Tool Window #n"
+	std::vector<int> tools;      // its tools, in tab order
+	sDialogPos pos = { SDIALOGPOS_UNSET_X, SDIALOGPOS_UNSET_Y, 0, 0 };
+	int front = -1;              // the tool in front
+	bool open = false;           // config: open when the emulator closed
+	std::vector<int> pending;    // its tools that open once what they show is loaded
+	HWND wnd = NULL, tabs = NULL;
+	bool fresh = false;          // just made, not placed yet
+	bool closing = false;
+};
+
+// A tool in no Tool Window has its own window.
+struct ToolState {
+	bool open = false;           // config: its own window was open when the emulator closed
+	bool pending = false;        // reopens once what it shows is loaded
+};
+
+const int kMaxHosts = 8;
+
+ToolState s_tools[TOOL_COUNT];
+std::vector<std::unique_ptr<Host>> s_hosts;          // never empty once loaded
+std::vector<std::unique_ptr<Instance>> s_instances;
 bool       s_keepAbove = false;
 bool       s_reopen = true;
-HWND       s_dock = NULL, s_dockTabs = NULL;
 HFONT      s_tabFont = NULL;
-sDialogPos s_dockPos = { SDIALOGPOS_UNSET_X, SDIALOGPOS_UNSET_Y, 0, 0 };
-int        s_dockTab = -1;
-bool       s_dockFresh = false;     // just made, not placed yet
-bool       s_closingDock = false;
-HMENU      s_toolsMenu = NULL, s_tabsMenu = NULL;
+HMENU      s_toolsMenu = NULL;
 int        s_menuPos[TOOL_COUNT];
 
 const UINT_PTR kSubclassId     = 0x7001;
 const UINT_PTR kTabsSubclassId = 0x7002;
-const UINT     kDockSysCommand = 0x7E10;              // system menu: Move to Tool Window
+const UINT     kDockSysCommand = 0x7E10;   // system menu: Move to Tool Window >, 16 apart per window
 const UINT     WM_HOST_EMPTY   = WM_APP + 0x371;
 const TCHAR    kHostClass[]    = TEXT("SuperSnes9xToolWindow");
 
-void Dock(int t, bool activate);
-void Float(int t, bool activate, bool show = true);
-bool InToolWindow(int t);
+void Dock(Instance *i, Host *h, bool activate);
+void Float(Instance *i, bool activate, bool show = true);
 LRESULT CALLBACK ToolProc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
 
 bool Available(int t)
@@ -179,16 +202,90 @@ bool Available(int t)
 	}
 }
 
-HWND Window(int t)
+// The cheat tools share one cheat list and Lua one script window: one place each.
+bool SingleInstance(int t)
 {
-	HWND w = kTools[t].window ? kTools[t].window() : s_tools[t].hwnd;
-	return w && IsWindow(w) ? w : NULL;
+	return kTools[t].cheat || kTools[t].window;
 }
 
-bool IsOpen(int t)
+// Opened by something other than its own menu entry: only when it can show
+// something, and never a cheat tool in hardcore mode (its entry warns first).
+bool OpensQuietly(int t)
 {
-	HWND w = Window(t);
-	return w && (s_tools[t].docked || IsWindowVisible(w));
+#ifdef RETROACHIEVEMENTS_SUPPORT
+	if (kTools[t].cheat && RA_IsHardcoreModeActive())
+		return false;
+#endif
+	return Available(t);
+}
+
+int HostIndex(const Host *h)
+{
+	for (size_t k = 0; k < s_hosts.size(); k++)
+		if (s_hosts[k].get() == h)
+			return (int)k;
+	return -1;
+}
+
+Host *HostAt(int k)
+{
+	return k >= 0 && k < (int)s_hosts.size() ? s_hosts[k].get() : nullptr;
+}
+
+tstr DefaultHostName(int k)
+{
+	TCHAR name[64];
+	_sntprintf(name, _countof(name), _L(TOOLS_WINDOW_NAME_N), k + 1);
+	name[_countof(name) - 1] = 0;
+	return name;
+}
+
+tstr HostName(const Host *h)
+{
+	return h->name.empty() ? DefaultHostName(HostIndex(h)) : h->name;
+}
+
+bool InHost(const Host *h, int t)
+{
+	return std::find(h->tools.begin(), h->tools.end(), t) != h->tools.end();
+}
+
+void LeaveHost(Host *h, int t)
+{
+	h->tools.erase(std::remove(h->tools.begin(), h->tools.end(), t), h->tools.end());
+	h->pending.erase(std::remove(h->pending.begin(), h->pending.end(), t), h->pending.end());
+}
+
+std::vector<Host *> HostsOf(int t)
+{
+	std::vector<Host *> out;
+	for (auto &h : s_hosts)
+		if (InHost(h.get(), t))
+			out.push_back(h.get());
+	return out;
+}
+
+// Tool t's copy in Tool Window h (null: its own window).
+Instance *FindInstance(int t, const Host *h)
+{
+	for (auto &i : s_instances)
+		if (i->hwnd && i->tool == t && i->host == h)
+			return i.get();
+	return nullptr;
+}
+
+std::vector<Instance *> InstancesOf(int t)
+{
+	std::vector<Instance *> out;
+	for (auto &i : s_instances)
+		if (i->hwnd && i->tool == t)
+			out.push_back(i.get());
+	return out;
+}
+
+bool InstanceOpen(const Instance *i)
+{
+	return i->hwnd && IsWindow(i->hwnd) && (i->host || IsWindowVisible(i->hwnd));
 }
 
 void BringUp(HWND w, bool activate)
@@ -209,9 +306,9 @@ void CopyIcons(HWND w)
 }
 
 // Menu text as a tab label: no mnemonic, no trailing ellipsis.
-std::basic_string<TCHAR> TabText(int t)
+tstr TabText(int t)
 {
-	std::basic_string<TCHAR> s = _L(kTools[t].menuText), out;
+	tstr s = _L(kTools[t].menuText), out;
 	for (size_t i = 0; i < s.size(); i++)
 	{
 		if (s[i] == TEXT('(') && i + 3 < s.size() && s[i + 1] == TEXT('&') && s[i + 3] == TEXT(')'))
@@ -248,12 +345,11 @@ bool Contains(const RECT &outer, const RECT &inner)
 }
 
 // Records where each control sits, and how small the window may get.
-void BuildLayout(int t)
+void BuildLayout(Instance *s)
 {
-	const ToolDesc &d = kTools[t];
-	ToolState &s = s_tools[t];
-	HWND dlg = s.hwnd;
-	s.layout.clear();
+	const ToolDesc &d = kTools[s->tool];
+	HWND dlg = s->hwnd;
+	s->layout.clear();
 
 	RECT panel = { d.rightPanelDlu, 0, 0, 0 };
 	if (d.rightPanelDlu)
@@ -273,15 +369,15 @@ void BuildLayout(int t)
 			}
 		if (!listed && d.rightPanelDlu && k.rc.left >= panel.left)
 			k.flags = A_MOVE_X;
-		s.layout.push_back(k);
+		s->layout.push_back(k);
 	}
 	// A group box stretches with the control it frames, and a strip as tall as a
 	// stretched control (a canvas's tool panel) grows down with it.
-	for (LayoutChild &g : s.layout)
+	for (LayoutChild &g : s->layout)
 	{
 		if (g.flags)
 			continue;
-		for (const LayoutChild &k : s.layout)
+		for (const LayoutChild &k : s->layout)
 		{
 			if (&k == &g || !(k.flags & (A_SIZE_X | A_SIZE_Y)))
 				continue;
@@ -296,31 +392,30 @@ void BuildLayout(int t)
 	// one at least kStretch across.
 	const int kStretch = 64, kMargin = 6;
 	int minW = 0, minH = 0;
-	for (const LayoutChild &k : s.layout)
+	for (const LayoutChild &k : s->layout)
 	{
-		const int w = (k.flags & A_SIZE_X) ? k.rc.left + kStretch + (s.initClient.cx - k.rc.right)
-		            : (k.flags & A_MOVE_X) ? s.initClient.cx - k.rc.left
+		const int w = (k.flags & A_SIZE_X) ? k.rc.left + kStretch + (s->initClient.cx - k.rc.right)
+		            : (k.flags & A_MOVE_X) ? s->initClient.cx - k.rc.left
 		            : k.rc.right + kMargin;
-		const int h = (k.flags & A_SIZE_Y) ? k.rc.top + kStretch + (s.initClient.cy - k.rc.bottom)
-		            : (k.flags & A_MOVE_Y) ? s.initClient.cy - k.rc.top
+		const int h = (k.flags & A_SIZE_Y) ? k.rc.top + kStretch + (s->initClient.cy - k.rc.bottom)
+		            : (k.flags & A_MOVE_Y) ? s->initClient.cy - k.rc.top
 		            : k.rc.bottom + kMargin;
 		minW = (std::max)(minW, w);
 		minH = (std::max)(minH, h);
 	}
-	s.minClient.cx = (std::min)(minW, (int)s.initClient.cx);
-	s.minClient.cy = (std::min)(minH, (int)s.initClient.cy);
+	s->minClient.cx = (std::min)(minW, (int)s->initClient.cx);
+	s->minClient.cy = (std::min)(minH, (int)s->initClient.cy);
 }
 
-void ApplyLayout(int t)
+void ApplyLayout(Instance *s)
 {
-	ToolState &s = s_tools[t];
-	if (s.layout.empty())
+	if (s->layout.empty())
 		return;
 	RECT cr;
-	GetClientRect(s.hwnd, &cr);
-	const int dx = cr.right - s.initClient.cx, dy = cr.bottom - s.initClient.cy;
-	HDWP dwp = BeginDeferWindowPos((int)s.layout.size());
-	for (const LayoutChild &k : s.layout)
+	GetClientRect(s->hwnd, &cr);
+	const int dx = cr.right - s->initClient.cx, dy = cr.bottom - s->initClient.cy;
+	HDWP dwp = BeginDeferWindowPos((int)s->layout.size());
+	for (const LayoutChild &k : s->layout)
 	{
 		if (!k.flags || !dwp)
 			continue;
@@ -335,17 +430,16 @@ void ApplyLayout(int t)
 	}
 	if (dwp)
 		EndDeferWindowPos(dwp);
-	InvalidateRect(s.hwnd, NULL, TRUE);
+	InvalidateRect(s->hwnd, NULL, TRUE);
 }
 
 // ------------------------------------------------------------ floating
 
-void SaveFloating(int t)
+void SaveFloating(Instance *s)
 {
-	const ToolDesc &d = kTools[t];
-	const ToolState &s = s_tools[t];
-	if (d.pos && s.hwnd && !s.docked && IsWindowVisible(s.hwnd))
-		DlgSavePos(s.hwnd, *d.pos, d.resizable);
+	const ToolDesc &d = kTools[s->tool];
+	if (d.pos && s->hwnd && !s->host && IsWindowVisible(s->hwnd))
+		DlgSavePos(s->hwnd, *d.pos, d.resizable);
 }
 
 SIZE WindowSizeFor(HWND w, SIZE client)
@@ -356,7 +450,7 @@ SIZE WindowSizeFor(HWND w, SIZE client)
 	return { r.right - r.left, r.bottom - r.top };
 }
 
-// First time open: over the game window, each tool a step down from the one before.
+// First time open: over the game window, each one a step down from the one before.
 void DefaultPlace(int index, sDialogPos &p)
 {
 	RECT mr;
@@ -366,45 +460,57 @@ void DefaultPlace(int index, sDialogPos &p)
 	p.y = mr.top + 48 + step * index;
 }
 
-void PlaceFloating(int t)
+void PlaceFloating(Instance *s)
 {
-	const ToolDesc &d = kTools[t];
-	ToolState &s = s_tools[t];
+	const ToolDesc &d = kTools[s->tool];
 	sDialogPos p = *d.pos;
 	if (!d.resizable || p.w <= 0 || p.h <= 0)
 	{
-		const SIZE size = WindowSizeFor(s.hwnd, s.initClient);
+		const SIZE size = WindowSizeFor(s->hwnd, s->initClient);
 		p.w = size.cx;
 		p.h = size.cy;
 	}
 	if (p.x == SDIALOGPOS_UNSET_X || p.y == SDIALOGPOS_UNSET_Y)
-		DefaultPlace(t, p);
-	DlgApplySavedPos(s.hwnd, p);
+		DefaultPlace(s->tool, p);
+	DlgApplySavedPos(s->hwnd, p);
 }
 
-void AddDockItem(HWND w)
+// The system menu's Move to Tool Window >, filled with the Tool Windows when it opens.
+void AddDockItem(Instance *s)
 {
-	if (HMENU sys = GetSystemMenu(w, FALSE))
+	if (HMENU sys = GetSystemMenu(s->hwnd, FALSE))
 	{
+		s->dockMenu = CreatePopupMenu();
 		AppendMenu(sys, MF_SEPARATOR, 0, NULL);
-		AppendMenu(sys, MF_STRING, kDockSysCommand, _L(TOOLS_MOVE_TO_TOOL_WINDOW));
+		AppendMenu(sys, MF_POPUP, (UINT_PTR)s->dockMenu, _L(TOOLS_MOVE_TO_TOOL_WINDOW));
 	}
 }
 
+void FillDockMenu(Instance *s)
+{
+	if (!s->dockMenu)
+		return;
+	while (GetMenuItemCount(s->dockMenu) > 0)
+		DeleteMenu(s->dockMenu, 0, MF_BYPOSITION);
+	for (size_t k = 0; k < s_hosts.size(); k++)
+		AppendMenu(s->dockMenu, MF_STRING, kDockSysCommand + 16 * (UINT)k, HostName(s_hosts[k].get()).c_str());
+}
+
 // Takes charge of a tool's window: made here, or (Lua) made where it lives.
-void Adopt(int t, HWND w)
+Instance *Adopt(int t, HWND w)
 {
 	const ToolDesc &d = kTools[t];
-	ToolState &s = s_tools[t];
-	s.hwnd = w;
-	s.docked = false;
-	SetWindowSubclass(w, ToolProc, kSubclassId, (DWORD_PTR)t);
+	auto made = std::make_unique<Instance>();
+	Instance *s = made.get();
+	s->tool = t;
+	s->hwnd = w;
+	SetWindowSubclass(w, ToolProc, kSubclassId, (DWORD_PTR)s);
 	if (!d.window)
 		CopyIcons(w);
 	RECT cr;
 	GetClientRect(w, &cr);
-	s.initClient = { cr.right, cr.bottom };
-	s.minClient = s.initClient;
+	s->initClient = { cr.right, cr.bottom };
+	s->minClient = s->initClient;
 	if (d.window)
 	{
 		// Its own smallest size, in client terms, for the Tool Window's.
@@ -414,210 +520,286 @@ void Adopt(int t, HWND w)
 		AdjustWindowRectEx(&frame, (DWORD)GetWindowLongPtr(w, GWL_STYLE), GetMenu(w) != NULL,
 		                   (DWORD)GetWindowLongPtr(w, GWL_EXSTYLE));
 		if (mmi.ptMinTrackSize.x > 0 && mmi.ptMinTrackSize.y > 0)
-			s.minClient = { (std::max)(1L, mmi.ptMinTrackSize.x - (frame.right - frame.left)),
-			                (std::max)(1L, mmi.ptMinTrackSize.y - (frame.bottom - frame.top)) };
+			s->minClient = { (std::max)(1L, mmi.ptMinTrackSize.x - (frame.right - frame.left)),
+			                 (std::max)(1L, mmi.ptMinTrackSize.y - (frame.bottom - frame.top)) };
 	}
 	if (d.anchors)
-		BuildLayout(t);
+		BuildLayout(s);
 	if (d.dockable)
-		AddDockItem(w);
-	s.floatStyle = GetWindowLongPtr(w, GWL_STYLE) & ~WS_VISIBLE;
-	s.floatExStyle = GetWindowLongPtr(w, GWL_EXSTYLE);
+		AddDockItem(s);
+	s->floatStyle = GetWindowLongPtr(w, GWL_STYLE) & ~WS_VISIBLE;
+	s->floatExStyle = GetWindowLongPtr(w, GWL_EXSTYLE);
+	s_instances.push_back(std::move(made));
+	return s;
 }
 
-void OpenOne(int t, bool activate)
+// A new copy of tool t, hidden; a one-place tool hands back the copy it has.
+Instance *Create(int t)
 {
-	const ToolDesc &d = kTools[t];
-	ToolState &s = s_tools[t];
-	s.pending = false;
-	if (HWND w = Window(t))
+	if (SingleInstance(t))
 	{
-		if (!s.hwnd)
-			Adopt(t, w);
-		if (s.docked || InToolWindow(t))
+		std::vector<Instance *> have = InstancesOf(t);
+		if (!have.empty())
+			return have[0];
+		if (kTools[t].window)   // Lua's window, made elsewhere: taken over
+			if (HWND w = kTools[t].window())
+				if (IsWindow(w))
+					return Adopt(t, w);
+	}
+	HWND w = kTools[t].create(ToolWindows_Owner());
+	return w ? Adopt(t, w) : nullptr;
+}
+
+void CloseInstance(Instance *s)
+{
+	if (!s->hwnd)
+		return;
+	if (kTools[s->tool].window)
+		SendMessage(s->hwnd, WM_CLOSE, 0, 0);   // it hides; never destroyed here
+	else
+		DestroyWindow(s->hwnd);
+}
+
+// Tool t in its own window.
+void OpenOwn(int t, bool activate)
+{
+	s_tools[t].pending = false;
+	Instance *s = FindInstance(t, nullptr);
+	if (!s)
+	{
+		s = Create(t);
+		if (!s)
+			return;
+		if (s->host)   // a one-place tool still in a Tool Window: out of it
 		{
-			Dock(t, activate);   // selects its tab
+			Float(s, activate);
 			return;
 		}
-		BringUp(w, activate);
-		return;
 	}
+	if (kTools[t].pos && !IsWindowVisible(s->hwnd))
+		PlaceFloating(s);
+	BringUp(s->hwnd, activate);
+}
 
-	HWND w = d.create(ToolWindows_Owner());
-	if (!w)
-		return;
-	Adopt(t, w);
-	if (InToolWindow(t))
+// Tool t as a tab of Tool Window h.
+Instance *OpenIn(Host *h, int t, bool activate)
+{
+	Instance *s = FindInstance(t, h);
+	if (!s)
+		s = Create(t);
+	if (s)
+		Dock(s, h, activate);
+	return s;
+}
+
+void SelectTab(Instance *s);
+
+// A Tool Window with its tools: `clicked` (-1: none) whatever, the rest when they can show something.
+void OpenHost(Host *h, int clicked, bool activate)
+{
+	const std::vector<int> tools = h->tools;
+	for (int t : tools)
 	{
-		Dock(t, activate);
-		return;
+		if (t != clicked && !OpensQuietly(t))
+			continue;
+		if (OpenIn(h, t, false))
+			h->pending.erase(std::remove(h->pending.begin(), h->pending.end(), t), h->pending.end());
 	}
-	if (d.pos)
-		PlaceFloating(t);
-	BringUp(w, activate);
+	if (!h->wnd)
+		return;
+	if (Instance *f = FindInstance(clicked >= 0 ? clicked : h->front, h))
+		SelectTab(f);
+	BringUp(h->wnd, activate);
 }
 
-// Opened by something other than its own menu entry: only when it can show
-// something, and never a cheat tool in hardcore mode (its entry warns first).
-bool OpensQuietly(int t)
-{
-#ifdef RETROACHIEVEMENTS_SUPPORT
-	if (kTools[t].cheat && RA_IsHardcoreModeActive())
-		return false;
-#endif
-	return Available(t);
-}
-
-bool InToolWindow(int t)
-{
-	return kTools[t].dockable && s_tools[t].inToolWindow;
-}
-
-// A tab opens with the rest of the Tool Window, itself in front.
+// A tool's menu entry or hotkey: every Tool Window it is in, else its own window.
 void ShowTool(int t, bool activate)
 {
-	if (InToolWindow(t))
-		for (int o = 0; o < TOOL_COUNT; o++)
-			if (o != t && InToolWindow(o) && !Window(o) && OpensQuietly(o))
-				OpenOne(o, false);
-	OpenOne(t, activate);
+	const std::vector<Host *> hosts = HostsOf(t);
+	if (hosts.empty())
+	{
+		OpenOwn(t, activate);
+		return;
+	}
+	for (auto it = hosts.rbegin(); it != hosts.rend(); ++it)   // the first ends in front
+		OpenHost(*it, t, activate);
 }
 
 // ------------------------------------------------------------ Tool Window
 
-int TabCount()
+int TabCount(const Host *h)
 {
-	return s_dockTabs && IsWindow(s_dockTabs) ? TabCtrl_GetItemCount(s_dockTabs) : 0;
+	return h->tabs && IsWindow(h->tabs) ? TabCtrl_GetItemCount(h->tabs) : 0;
 }
 
-int TabTool(int index)
+Instance *TabInstance(const Host *h, int index)
 {
 	TCITEM item = {};
 	item.mask = TCIF_PARAM;
-	return TabCtrl_GetItem(s_dockTabs, index, &item) ? (int)item.lParam : -1;
+	return TabCtrl_GetItem(h->tabs, index, &item) ? (Instance *)item.lParam : nullptr;
 }
 
-int TabIndexOf(int t)
+int TabIndexOf(const Instance *s)
 {
-	for (int i = 0; i < TabCount(); i++)
-		if (TabTool(i) == t)
+	if (!s->host)
+		return -1;
+	for (int i = 0; i < TabCount(s->host); i++)
+		if (TabInstance(s->host, i) == s)
 			return i;
 	return -1;
 }
 
-int SelectedTool()
+Instance *SelectedInstance(const Host *h)
 {
-	const int i = TabCount() ? TabCtrl_GetCurSel(s_dockTabs) : -1;
-	return i >= 0 ? TabTool(i) : -1;
+	const int i = TabCount(h) ? TabCtrl_GetCurSel(h->tabs) : -1;
+	return i >= 0 ? TabInstance(h, i) : nullptr;
+}
+
+// The Tool Window a window is in or is.
+Host *HostFromWindow(HWND w)
+{
+	HWND root = w ? GetAncestor(w, GA_ROOT) : NULL;
+	for (auto &h : s_hosts)
+		if (root && h->wnd == root)
+			return h.get();
+	return nullptr;
 }
 
 // Tool size in the tab -> Tool Window size.
-SIZE HostSizeFor(SIZE client)
+SIZE HostSizeFor(const Host *h, SIZE client)
 {
 	RECT r = { 0, 0, client.cx, client.cy };
-	TabCtrl_AdjustRect(s_dockTabs, TRUE, &r);
-	return WindowSizeFor(s_dock, { r.right - r.left, r.bottom - r.top });
+	TabCtrl_AdjustRect(h->tabs, TRUE, &r);
+	return WindowSizeFor(h->wnd, { r.right - r.left, r.bottom - r.top });
 }
 
-void LayoutHost()
+void LayoutHost(Host *h)
 {
-	if (!s_dock)
+	if (!h->wnd || !h->tabs)
 		return;
 	RECT cr;
-	GetClientRect(s_dock, &cr);
-	SetWindowPos(s_dockTabs, NULL, 0, 0, cr.right, cr.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
+	GetClientRect(h->wnd, &cr);
+	SetWindowPos(h->tabs, NULL, 0, 0, cr.right, cr.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
 	RECT page = cr;
-	TabCtrl_AdjustRect(s_dockTabs, FALSE, &page);
-	for (int t = 0; t < TOOL_COUNT; t++)
-		if (s_tools[t].docked && s_tools[t].hwnd)
-			SetWindowPos(s_tools[t].hwnd, HWND_TOP, page.left, page.top,
+	TabCtrl_AdjustRect(h->tabs, FALSE, &page);
+	for (auto &s : s_instances)
+		if (s->hwnd && s->host == h)
+			SetWindowPos(s->hwnd, HWND_TOP, page.left, page.top,
 			             (std::max)(1, (int)(page.right - page.left)), (std::max)(1, (int)(page.bottom - page.top)),
 			             SWP_NOACTIVATE);
 }
 
 // The menu bar of the tab in front, if it has one.
-void SetHostMenu(HMENU menu)
+void SetHostMenu(Host *h, HMENU menu)
 {
-	if (s_dock && GetMenu(s_dock) != menu)
-		SetMenu(s_dock, menu);
+	if (h->wnd && GetMenu(h->wnd) != menu)
+		SetMenu(h->wnd, menu);
 }
 
-void ShowSelected()
+void ShowSelected(Host *h)
 {
-	const int sel = SelectedTool();
+	Instance *sel = SelectedInstance(h);
 	HWND focus = GetFocus();
-	for (int t = 0; t < TOOL_COUNT; t++)
-		if (s_tools[t].docked && s_tools[t].hwnd && t != sel)
-			ShowWindow(s_tools[t].hwnd, SW_HIDE);
-	SetHostMenu(sel >= 0 ? s_tools[sel].menu : NULL);
-	if (sel < 0)
+	for (auto &s : s_instances)
+		if (s->hwnd && s->host == h && s.get() != sel)
+			ShowWindow(s->hwnd, SW_HIDE);
+	SetHostMenu(h, sel ? sel->menu : NULL);
+	if (!sel)
 		return;
-	s_dockTab = sel;
-	ShowWindow(s_tools[sel].hwnd, SW_SHOWNA);
-	DebugViewers_RefreshIfLive(s_tools[sel].hwnd);   // it skipped frames while behind
-	if (GetActiveWindow() == s_dock && (!focus || !IsWindowVisible(focus)))
-		SetFocus(s_tools[sel].hwnd);
+	h->front = sel->tool;
+	ShowWindow(sel->hwnd, SW_SHOWNA);
+	DebugViewers_RefreshIfLive(sel->hwnd);   // it skipped frames while behind
+	if (GetActiveWindow() == h->wnd && (!focus || !IsWindowVisible(focus)))
+		SetFocus(sel->hwnd);
 }
 
-void SelectTab(int t)
+void SelectTab(Instance *s)
 {
-	const int i = TabIndexOf(t);
+	const int i = TabIndexOf(s);
 	if (i < 0)
 		return;
-	TabCtrl_SetCurSel(s_dockTabs, i);
-	ShowSelected();
+	TabCtrl_SetCurSel(s->host->tabs, i);
+	ShowSelected(s->host);
 }
 
-// The tabs' order: where they were dragged to, else the Tools menu's.
-bool TabBefore(int a, int b)
+// After a drag: its tools in the order the tabs now stand, closed ones keeping their places.
+void SaveTabOrder(Host *h)
 {
-	const int ra = s_tools[a].tabOrder >= 0 ? s_tools[a].tabOrder : a;
-	const int rb = s_tools[b].tabOrder >= 0 ? s_tools[b].tabOrder : b;
-	return ra != rb ? ra < rb : a < b;
-}
-
-// After a drag: the tabs as they now stand, closed tools keeping their places between them.
-void SaveTabOrder()
-{
-	std::vector<int> all;
-	for (int t = 0; t < TOOL_COUNT; t++)
-		if (kTools[t].dockable)
-			all.push_back(t);
-	std::sort(all.begin(), all.end(), TabBefore);
 	std::vector<int> shown;
-	for (int i = 0; i < TabCount(); i++)
-		shown.push_back(TabTool(i));
+	for (int i = 0; i < TabCount(h); i++)
+		if (Instance *s = TabInstance(h, i))
+			shown.push_back(s->tool);
 	size_t next = 0;
-	for (int &t : all)
-		if (s_tools[t].docked && next < shown.size())
+	for (int &t : h->tools)
+		if (next < shown.size() && std::find(shown.begin(), shown.end(), t) != shown.end())
 			t = shown[next++];
-	for (size_t i = 0; i < all.size(); i++)
-		s_tools[all[i]].tabOrder = (int)i;
 }
 
-void MoveTab(int from, int to)
+void MoveTab(Host *h, int from, int to)
 {
 	TCHAR text[128];
 	TCITEM item = {};
 	item.mask = TCIF_TEXT | TCIF_PARAM;
 	item.pszText = text;
 	item.cchTextMax = _countof(text);
-	if (!TabCtrl_GetItem(s_dockTabs, from, &item))
+	if (!TabCtrl_GetItem(h->tabs, from, &item))
 		return;
-	const bool selected = TabCtrl_GetCurSel(s_dockTabs) == from;
-	TabCtrl_DeleteItem(s_dockTabs, from);
-	TabCtrl_InsertItem(s_dockTabs, to, &item);
+	const bool selected = TabCtrl_GetCurSel(h->tabs) == from;
+	TabCtrl_DeleteItem(h->tabs, from);
+	TabCtrl_InsertItem(h->tabs, to, &item);
 	if (selected)
-		TabCtrl_SetCurSel(s_dockTabs, to);   // the same tool: nothing to show or hide
+		TabCtrl_SetCurSel(h->tabs, to);   // the same tool: nothing to show or hide
+}
+
+// This copy into Tool Window `to`: the tool leaves the one it was in.
+void MoveTo(Instance *s, Host *to, bool activate)
+{
+	const int t = s->tool;
+	if (s->host)
+		LeaveHost(s->host, t);
+	if (!InHost(to, t))
+		to->tools.push_back(t);
+	Instance *there = FindInstance(t, to);
+	if (there && there != s)   // it was there already
+	{
+		CloseInstance(s);
+		SelectTab(there);
+		BringUp(to->wnd, activate);
+		return;
+	}
+	Dock(s, to, activate);
+}
+
+// Out of every Tool Window, into its own: its other copies close.
+void MoveOut(Instance *s)
+{
+	const int t = s->tool;
+	for (auto &h : s_hosts)
+		LeaveHost(h.get(), t);
+	for (Instance *o : InstancesOf(t))
+		if (o != s)
+			CloseInstance(o);
+	Float(s, true);
 }
 
 int  s_dragTab = -1;      // the tab being dragged, by index
 bool s_dragMoved = false;
-int  s_dragFromX = 0;
+int  s_dragFromX = 0, s_dragFromY = 0;
 
-// Dragging a tab left or right moves it; the order is kept for next time.
-LRESULT CALLBACK TabsProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR)
+// Another Tool Window under the pointer: where a dragged tab drops.
+Host *DropHost(const Host *from)
 {
+	POINT pt;
+	GetCursorPos(&pt);
+	Host *h = HostFromWindow(WindowFromPoint(pt));
+	return h != from ? h : nullptr;
+}
+
+// Dragging a tab left or right moves it, the order kept for next time; dropped
+// on another Tool Window, it moves there.
+LRESULT CALLBACK TabsProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR ref)
+{
+	Host *h = (Host *)ref;
 	switch (msg)
 	{
 	case WM_LBUTTONDOWN:
@@ -628,6 +810,7 @@ LRESULT CALLBACK TabsProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_P
 		hit.pt.y = GET_Y_LPARAM(lParam);
 		s_dragTab = TabCtrl_HitTest(w, &hit);
 		s_dragFromX = hit.pt.x;
+		s_dragFromY = hit.pt.y;
 		s_dragMoved = false;
 		if (s_dragTab >= 0)
 			SetCapture(w);
@@ -636,20 +819,27 @@ LRESULT CALLBACK TabsProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_P
 	case WM_MOUSEMOVE:
 		if (s_dragTab >= 0 && GetCapture() == w)
 		{
-			const int x = GET_X_LPARAM(lParam);
-			if (!s_dragMoved && abs(x - s_dragFromX) < GetSystemMetrics(SM_CXDRAG))
+			const int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
+			if (!s_dragMoved && abs(x - s_dragFromX) < GetSystemMetrics(SM_CXDRAG) &&
+			    abs(y - s_dragFromY) < GetSystemMetrics(SM_CYDRAG))
 				return 0;
 			s_dragMoved = true;
+			if (DropHost(h))
+			{
+				SetCursor(LoadCursor(NULL, IDC_SIZEALL));
+				return 0;
+			}
+			SetCursor(LoadCursor(NULL, IDC_ARROW));
 			// Past the middle of the neighbour it heads for, so unequal widths don't flip back.
 			RECT r;
-			if (s_dragTab + 1 < TabCount() && TabCtrl_GetItemRect(w, s_dragTab + 1, &r) && x > (r.left + r.right) / 2)
+			if (s_dragTab + 1 < TabCount(h) && TabCtrl_GetItemRect(w, s_dragTab + 1, &r) && x > (r.left + r.right) / 2)
 			{
-				MoveTab(s_dragTab, s_dragTab + 1);
+				MoveTab(h, s_dragTab, s_dragTab + 1);
 				s_dragTab++;
 			}
 			else if (s_dragTab > 0 && TabCtrl_GetItemRect(w, s_dragTab - 1, &r) && x < (r.left + r.right) / 2)
 			{
-				MoveTab(s_dragTab, s_dragTab - 1);
+				MoveTab(h, s_dragTab, s_dragTab - 1);
 				s_dragTab--;
 			}
 			return 0;
@@ -659,18 +849,24 @@ LRESULT CALLBACK TabsProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_P
 		if (s_dragTab >= 0)
 		{
 			const bool moved = s_dragMoved;
+			Instance *s = TabInstance(h, s_dragTab);
 			s_dragTab = -1;
 			if (GetCapture() == w)
 				ReleaseCapture();
 			if (moved)
-				SaveTabOrder();
+			{
+				SaveTabOrder(h);
+				if (Host *to = DropHost(h))
+					if (s)
+						MoveTo(s, to, true);
+			}
 		}
 		break;
 	case WM_CAPTURECHANGED:
 		if (s_dragTab >= 0)
 		{
 			if (s_dragMoved)
-				SaveTabOrder();
+				SaveTabOrder(h);
 			s_dragTab = -1;
 		}
 		break;
@@ -681,125 +877,135 @@ LRESULT CALLBACK TabsProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_P
 	return DefSubclassProc(w, msg, wParam, lParam);
 }
 
-void InsertTab(int t)
+void InsertTab(Instance *s)
 {
-	int at = 0;   // tabs keep their saved order
-	for (int i = 0; i < TabCount(); i++)
-		if (TabBefore(TabTool(i), t))
-			at = i + 1;
-	std::basic_string<TCHAR> text = TabText(t);
+	Host *h = s->host;
+	auto rank = [h](int t) { return std::find(h->tools.begin(), h->tools.end(), t) - h->tools.begin(); };
+	int at = 0;   // tabs keep the Tool Window's order
+	for (int i = 0; i < TabCount(h); i++)
+		if (Instance *o = TabInstance(h, i))
+			if (rank(o->tool) < rank(s->tool))
+				at = i + 1;
+	tstr text = TabText(s->tool);
 	TCITEM item = {};
 	item.mask = TCIF_TEXT | TCIF_PARAM;
 	item.pszText = &text[0];
-	item.lParam = t;
-	TabCtrl_InsertItem(s_dockTabs, at, &item);
+	item.lParam = (LPARAM)s;
+	TabCtrl_InsertItem(h->tabs, at, &item);
 }
 
-void RemoveTab(int t)
+void RemoveTab(Instance *s)
 {
-	const int i = TabIndexOf(t);
-	if (i < 0)
+	Host *h = s->host;
+	const int i = TabIndexOf(s);
+	if (!h || i < 0)
 		return;
-	const bool selected = TabCtrl_GetCurSel(s_dockTabs) == i;
-	TabCtrl_DeleteItem(s_dockTabs, i);
-	const int count = TabCount();
+	const bool selected = TabCtrl_GetCurSel(h->tabs) == i;
+	TabCtrl_DeleteItem(h->tabs, i);
+	const int count = TabCount(h);
 	if (selected && count)
 	{
-		TabCtrl_SetCurSel(s_dockTabs, (std::min)(i, count - 1));
-		ShowSelected();
+		TabCtrl_SetCurSel(h->tabs, (std::min)(i, count - 1));
+		ShowSelected(h);
 	}
 	if (!count)
-		SetHostMenu(NULL);   // the menu goes back to its tool, not down with the Tool Window
+		SetHostMenu(h, NULL);   // the menu goes back to its tool, not down with the Tool Window
 	// Not from inside a tool's destruction: the Tool Window goes once it is empty.
-	if (!count && !s_closingDock && s_dock)
-		PostMessage(s_dock, WM_HOST_EMPTY, 0, 0);
+	if (!count && !h->closing && h->wnd)
+		PostMessage(h->wnd, WM_HOST_EMPTY, 0, 0);
 }
 
-void CloseHost()
+void CloseHost(Host *h)
 {
-	s_closingDock = true;
-	for (int t = 0; t < TOOL_COUNT; t++)
-		if (s_tools[t].docked && s_tools[t].hwnd)
-		{
-			if (kTools[t].window)
-				SendMessage(s_tools[t].hwnd, WM_CLOSE, 0, 0);   // it hides; never destroyed here
-			else
-				DestroyWindow(s_tools[t].hwnd);
-		}
-	s_closingDock = false;
-	SetHostMenu(NULL);
-	if (s_dock)
-		DestroyWindow(s_dock);
+	h->closing = true;
+	std::vector<Instance *> tabs;
+	for (auto &s : s_instances)
+		if (s->hwnd && s->host == h)
+			tabs.push_back(s.get());
+	for (Instance *s : tabs)
+		CloseInstance(s);
+	h->closing = false;
+	SetHostMenu(h, NULL);
+	if (h->wnd)
+		DestroyWindow(h->wnd);
 }
 
-void TabMenu()
+void TabMenu(Host *h)
 {
 	POINT pt;
 	GetCursorPos(&pt);
 	TCHITTESTINFO hit = {};
 	hit.pt = pt;
-	ScreenToClient(s_dockTabs, &hit.pt);
-	const int i = TabCtrl_HitTest(s_dockTabs, &hit);
-	const int t = i >= 0 ? TabTool(i) : -1;
-	if (t < 0)
+	ScreenToClient(h->tabs, &hit.pt);
+	const int i = TabCtrl_HitTest(h->tabs, &hit);
+	Instance *s = i >= 0 ? TabInstance(h, i) : nullptr;
+	if (!s)
 		return;
+	enum { CMD_FLOAT = 1, CMD_CLOSE, CMD_MOVE_FIRST };
 	HMENU menu = CreatePopupMenu();
-	AppendMenu(menu, MF_STRING, 1, _L(TOOLS_MOVE_OUT_OF_TOOL_WINDOW));
-	AppendMenu(menu, MF_STRING, 2, _L(TOOLS_CLOSE));
-	const int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, s_dock, NULL);
-	DestroyMenu(menu);
-	if (cmd == 1)
-	{
-		s_tools[t].inToolWindow = false;
-		Float(t, true);
-	}
-	else if (cmd == 2)
-		SendMessage(s_tools[t].hwnd, WM_CLOSE, 0, 0);
+	HMENU move = CreatePopupMenu();
+	for (size_t k = 0; k < s_hosts.size(); k++)
+		AppendMenu(move, MF_STRING | (s_hosts[k].get() == h ? MF_CHECKED | MF_GRAYED : 0), CMD_MOVE_FIRST + k,
+		           HostName(s_hosts[k].get()).c_str());
+	AppendMenu(menu, MF_POPUP, (UINT_PTR)move, _L(TOOLS_MOVE_TO));
+	AppendMenu(menu, MF_STRING, CMD_FLOAT, _L(TOOLS_MOVE_OUT_OF_TOOL_WINDOW));
+	AppendMenu(menu, MF_STRING, CMD_CLOSE, _L(TOOLS_CLOSE));
+	const int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, h->wnd, NULL);
+	DestroyMenu(menu);   // and its submenu
+	if (cmd == CMD_FLOAT)
+		MoveOut(s);
+	else if (cmd == CMD_CLOSE)
+		SendMessage(s->hwnd, WM_CLOSE, 0, 0);
+	else if (Host *to = HostAt(cmd - CMD_MOVE_FIRST))
+		MoveTo(s, to, true);
 }
 
 LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+	if (msg == WM_NCCREATE)
+		SetWindowLongPtr(hwnd, GWLP_USERDATA, (LONG_PTR)((CREATESTRUCT *)lParam)->lpCreateParams);
+	Host *h = (Host *)GetWindowLongPtr(hwnd, GWLP_USERDATA);
+	if (!h)
+		return DefWindowProc(hwnd, msg, wParam, lParam);
+
+	Instance *front = SelectedInstance(h);
 	// The screenshot hotkeys a viewer takes: to the tab in front.
 	if (msg == ViewerSaveMessage() || msg == ViewerCopyMessage())
-	{
-		const int t = SelectedTool();
-		return t >= 0 ? SendMessage(s_tools[t].hwnd, msg, wParam, lParam) : 0;
-	}
-	const int front = SelectedTool();
-	const bool menuOwner = front >= 0 && s_tools[front].menu && GetMenu(hwnd) == s_tools[front].menu;
+		return front ? SendMessage(front->hwnd, msg, wParam, lParam) : 0;
+	const bool menuOwner = front && front->menu && GetMenu(hwnd) == front->menu;
 	switch (msg)
 	{
 	case WM_COMMAND:
 		// Its menu bar's commands go to the tab that owns it.
 		if (!lParam && menuOwner)
-			return SendMessage(s_tools[front].hwnd, msg, wParam, lParam);
+			return SendMessage(front->hwnd, msg, wParam, lParam);
 		break;
 	case WM_INITMENU:
 	case WM_INITMENUPOPUP:
 		if (menuOwner)   // and on to the default, which keeps the system menu current
-			SendMessage(s_tools[front].hwnd, msg, wParam, lParam);
+			SendMessage(front->hwnd, msg, wParam, lParam);
 		break;
 	case WM_ACTIVATE:
 		// A tool keeping its own window tidies up as if it were the one deactivated.
-		if (LOWORD(wParam) == WA_INACTIVE && front >= 0 && kTools[front].window)
-			SendMessage(s_tools[front].hwnd, msg, wParam, lParam);
+		if (LOWORD(wParam) == WA_INACTIVE && front && kTools[front->tool].window)
+			SendMessage(front->hwnd, msg, wParam, lParam);
 		break;
 	case WM_SIZE:
 		if (wParam != SIZE_MINIMIZED)
 		{
-			LayoutHost();
-			if (SelectedTool() >= 0)
-				DebugViewers_RefreshIfLive(s_tools[SelectedTool()].hwnd);
+			LayoutHost(h);
+			if (front)
+				DebugViewers_RefreshIfLive(front->hwnd);
 		}
 		return 0;
 	case WM_GETMINMAXINFO:
-		if (s_dockTabs)
+		if (h->tabs)
 		{
 			MINMAXINFO *mmi = (MINMAXINFO *)lParam;
-			for (int t = 0; t < TOOL_COUNT; t++)
-				if (s_tools[t].docked)
+			for (auto &s : s_instances)
+				if (s->hwnd && s->host == h)
 				{
-					const SIZE need = HostSizeFor(s_tools[t].minClient);
+					const SIZE need = HostSizeFor(h, s->minClient);
 					mmi->ptMinTrackSize.x = (std::max)(mmi->ptMinTrackSize.x, need.cx);
 					mmi->ptMinTrackSize.y = (std::max)(mmi->ptMinTrackSize.y, need.cy);
 				}
@@ -808,49 +1014,47 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 	case WM_NOTIFY:
 	{
 		const NMHDR *nm = (const NMHDR *)lParam;
-		if (nm->hwndFrom == s_dockTabs && nm->code == TCN_SELCHANGE)
+		if (nm->hwndFrom == h->tabs && nm->code == TCN_SELCHANGE)
 		{
-			ShowSelected();
+			ShowSelected(h);
 			return 0;
 		}
-		if (nm->hwndFrom == s_dockTabs && nm->code == NM_RCLICK)
+		if (nm->hwndFrom == h->tabs && nm->code == NM_RCLICK)
 		{
-			TabMenu();
+			TabMenu(h);
 			return TRUE;
 		}
 		break;
 	}
 	case WM_SETFOCUS:
-	{
-		const int t = SelectedTool();
-		if (t >= 0)
-			SetFocus(s_tools[t].hwnd);
+		if (front)
+			SetFocus(front->hwnd);
 		return 0;
-	}
 	case WM_EXITSIZEMOVE:
-		DlgSavePos(hwnd, s_dockPos, true);
+		DlgSavePos(hwnd, h->pos, true);
 		break;
 	case WM_HOST_EMPTY:
-		if (!TabCount())
+		if (!TabCount(h))
 		{
-			SetHostMenu(NULL);
+			SetHostMenu(h, NULL);
 			DestroyWindow(hwnd);
 		}
 		return 0;
 	case WM_CLOSE:
-		CloseHost();
+		CloseHost(h);
 		return 0;
 	case WM_DESTROY:
-		DlgSavePos(hwnd, s_dockPos, true);
-		s_dock = s_dockTabs = NULL;
+		DlgSavePos(hwnd, h->pos, true);
+		h->wnd = h->tabs = NULL;
+		SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);
 		break;
 	}
 	return DefWindowProc(hwnd, msg, wParam, lParam);
 }
 
-bool EnsureHost()
+bool EnsureHost(Host *h)
 {
-	if (s_dock)
+	if (h->wnd)
 		return true;
 	static bool registered = false;
 	if (!registered)
@@ -869,131 +1073,140 @@ bool EnsureHost()
 		SystemParametersInfo(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
 		s_tabFont = CreateFontIndirect(&ncm.lfMessageFont);
 	}
-	s_dock = CreateWindowEx(0, kHostClass, _L(TOOLS_WINDOW_TITLE), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-	                        CW_USEDEFAULT, CW_USEDEFAULT, 320, 240, ToolWindows_Owner(), NULL, g_hInst, NULL);
-	if (!s_dock)
+	h->wnd = CreateWindowEx(0, kHostClass, HostName(h).c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+	                        CW_USEDEFAULT, CW_USEDEFAULT, 320, 240, ToolWindows_Owner(), NULL, g_hInst, h);
+	if (!h->wnd)
 		return false;
-	s_dockTabs = CreateWindowEx(0, WC_TABCONTROL, TEXT(""), WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_FOCUSNEVER,
-	                        0, 0, 0, 0, s_dock, NULL, g_hInst, NULL);
-	SendMessage(s_dockTabs, WM_SETFONT, (WPARAM)s_tabFont, FALSE);
-	SetWindowSubclass(s_dockTabs, TabsProc, kTabsSubclassId, 0);
-	CopyIcons(s_dock);
-	s_dockFresh = true;
+	h->tabs = CreateWindowEx(0, WC_TABCONTROL, TEXT(""), WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_FOCUSNEVER,
+	                         0, 0, 0, 0, h->wnd, NULL, g_hInst, NULL);
+	SendMessage(h->tabs, WM_SETFONT, (WPARAM)s_tabFont, FALSE);
+	SetWindowSubclass(h->tabs, TabsProc, kTabsSubclassId, (DWORD_PTR)h);
+	CopyIcons(h->wnd);
+	h->fresh = true;
 	return true;
 }
 
 // Placed when first used: saved, else sized for the tool it opened with.
-void PlaceHost(int t)
+void PlaceHost(Host *h, const Instance *s)
 {
-	if (!s_dockFresh)
+	if (!h->fresh)
 		return;
-	s_dockFresh = false;
-	sDialogPos p = s_dockPos;
+	h->fresh = false;
+	sDialogPos p = h->pos;
 	if (p.w <= 0 || p.h <= 0)
 	{
-		const SIZE size = HostSizeFor(s_tools[t].initClient);
+		const SIZE size = HostSizeFor(h, s->initClient);
 		p.w = size.cx;
 		p.h = size.cy;
 	}
 	if (p.x == SDIALOGPOS_UNSET_X || p.y == SDIALOGPOS_UNSET_Y)
-		DefaultPlace(0, p);
-	DlgApplySavedPos(s_dock, p);
+		DefaultPlace(HostIndex(h) * 3, p);
+	DlgApplySavedPos(h->wnd, p);
 }
 
 // Grows the Tool Window when a tool needs more room than it has.
-void FitHost(int t)
+void FitHost(Host *h, const Instance *s)
 {
-	if (IsZoomed(s_dock))
+	if (IsZoomed(h->wnd))
 		return;
 	RECT wr;
-	GetWindowRect(s_dock, &wr);
-	const SIZE need = HostSizeFor(s_tools[t].minClient);
-	const int w = (std::max)((int)need.cx, (int)(wr.right - wr.left));
-	const int h = (std::max)((int)need.cy, (int)(wr.bottom - wr.top));
-	if (w != wr.right - wr.left || h != wr.bottom - wr.top)
-		SetWindowPos(s_dock, NULL, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+	GetWindowRect(h->wnd, &wr);
+	const SIZE need = HostSizeFor(h, s->minClient);
+	const int cx = (std::max)((int)need.cx, (int)(wr.right - wr.left));
+	const int cy = (std::max)((int)need.cy, (int)(wr.bottom - wr.top));
+	if (cx != wr.right - wr.left || cy != wr.bottom - wr.top)
+		SetWindowPos(h->wnd, NULL, 0, 0, cx, cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-void Dock(int t, bool activate)
+// Into Tool Window h: from its own window, or from another Tool Window.
+void Dock(Instance *s, Host *h, bool activate)
 {
-	ToolState &s = s_tools[t];
-	HWND w = s.hwnd;
-	if (!w || !EnsureHost())
+	HWND w = s->hwnd;
+	if (!w || !h || !EnsureHost(h))
 		return;
-	if (!s.docked)
+	if (s->host && s->host != h)
 	{
-		SaveFloating(t);
-		if (kTools[t].window)
-			GetWindowRect(w, &s.floatRect);   // keeps its own place
-		s.menu = GetMenu(w);
-		if (s.menu)
+		ShowWindow(w, SW_HIDE);
+		RemoveTab(s);   // from the one it was in
+		s->host = h;
+		SetParent(w, h->wnd);
+		InsertTab(s);
+		PlaceHost(h, s);
+		FitHost(h, s);
+		LayoutHost(h);
+	}
+	else if (!s->host)
+	{
+		SaveFloating(s);
+		if (kTools[s->tool].window)
+			GetWindowRect(w, &s->floatRect);   // keeps its own place
+		s->menu = GetMenu(w);
+		if (s->menu)
 			SetMenu(w, NULL);   // a child can't have one: the Tool Window shows it
 		ShowWindow(w, SW_HIDE);
-		s.floatStyle = GetWindowLongPtr(w, GWL_STYLE) & ~(WS_VISIBLE | WS_MAXIMIZE | WS_MINIMIZE);
-		s.floatExStyle = GetWindowLongPtr(w, GWL_EXSTYLE);
-		SetWindowLongPtr(w, GWL_STYLE, (s.floatStyle & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU |
-		                                                 WS_MINIMIZEBOX | WS_MAXIMIZEBOX)) | WS_CHILD | WS_CLIPSIBLINGS);
-		SetWindowLongPtr(w, GWL_EXSTYLE, (s.floatExStyle & ~(WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_APPWINDOW |
-		                                                     WS_EX_TOOLWINDOW)) | WS_EX_CONTROLPARENT);
-		SetParent(w, s_dock);
+		s->floatStyle = GetWindowLongPtr(w, GWL_STYLE) & ~(WS_VISIBLE | WS_MAXIMIZE | WS_MINIMIZE);
+		s->floatExStyle = GetWindowLongPtr(w, GWL_EXSTYLE);
+		SetWindowLongPtr(w, GWL_STYLE, (s->floatStyle & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU |
+		                                                  WS_MINIMIZEBOX | WS_MAXIMIZEBOX)) | WS_CHILD | WS_CLIPSIBLINGS);
+		SetWindowLongPtr(w, GWL_EXSTYLE, (s->floatExStyle & ~(WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_APPWINDOW |
+		                                                      WS_EX_TOOLWINDOW)) | WS_EX_CONTROLPARENT);
+		SetParent(w, h->wnd);
 		SetWindowPos(w, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-		s.docked = true;
-		InsertTab(t);
-		PlaceHost(t);
-		FitHost(t);
-		LayoutHost();
+		s->host = h;
+		InsertTab(s);
+		PlaceHost(h, s);
+		FitHost(h, s);
+		LayoutHost(h);
 	}
-	SelectTab(t);
-	BringUp(s_dock, activate);
+	SelectTab(s);
+	BringUp(h->wnd, activate);
 }
 
-void Float(int t, bool activate, bool show)
+void Float(Instance *s, bool activate, bool show)
 {
-	ToolState &s = s_tools[t];
-	HWND w = s.hwnd;
-	if (!w || !s.docked)
+	HWND w = s->hwnd;
+	if (!w || !s->host)
 		return;
 	ShowWindow(w, SW_HIDE);
-	s.docked = false;
-	RemoveTab(t);
+	RemoveTab(s);
+	s->host = nullptr;
 	SetParent(w, NULL);
-	SetWindowLongPtr(w, GWL_STYLE, s.floatStyle);
-	SetWindowLongPtr(w, GWL_EXSTYLE, s.floatExStyle);
+	SetWindowLongPtr(w, GWL_STYLE, s->floatStyle);
+	SetWindowLongPtr(w, GWL_EXSTYLE, s->floatExStyle);
 	SetWindowLongPtr(w, GWLP_HWNDPARENT, (LONG_PTR)ToolWindows_Owner());
 	SetWindowPos(w, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-	if (s.menu)
+	if (s->menu)
 	{
-		SetMenu(w, s.menu);
-		s.menu = NULL;
+		SetMenu(w, s->menu);
+		s->menu = NULL;
 	}
-	if (kTools[t].pos)
-		PlaceFloating(t);
-	else if (s.floatRect.right > s.floatRect.left)
-		SetWindowPos(w, NULL, s.floatRect.left, s.floatRect.top, s.floatRect.right - s.floatRect.left,
-		             s.floatRect.bottom - s.floatRect.top, SWP_NOZORDER | SWP_NOACTIVATE);
+	if (kTools[s->tool].pos)
+		PlaceFloating(s);
+	else if (s->floatRect.right > s->floatRect.left)
+		SetWindowPos(w, NULL, s->floatRect.left, s->floatRect.top, s->floatRect.right - s->floatRect.left,
+		             s->floatRect.bottom - s->floatRect.top, SWP_NOZORDER | SWP_NOACTIVATE);
 	if (show)
 		BringUp(w, activate);
 }
 
 LRESULT CALLBACK ToolProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR ref)
 {
-	const int t = (int)ref;
-	ToolState &s = s_tools[t];
+	Instance *s = (Instance *)ref;
 	switch (msg)
 	{
 	case WM_SIZE:
-		if (wParam != SIZE_MINIMIZED)
+		if (wParam != SIZE_MINIMIZED && s->hwnd)
 		{
-			ApplyLayout(t);
+			ApplyLayout(s);
 			DebugViewers_RefreshIfLive(w);   // back from minimized, it skipped frames
 		}
 		break;
 	case WM_GETMINMAXINFO:
 	{
 		LRESULT r = DefSubclassProc(w, msg, wParam, lParam);
-		if (!s.layout.empty() && !s.docked)
+		if (!s->layout.empty() && !s->host)
 		{
-			const SIZE min = WindowSizeFor(w, s.minClient);
+			const SIZE min = WindowSizeFor(w, s->minClient);
 			MINMAXINFO *mmi = (MINMAXINFO *)lParam;
 			mmi->ptMinTrackSize.x = min.cx;
 			mmi->ptMinTrackSize.y = min.cy;
@@ -1001,78 +1214,524 @@ LRESULT CALLBACK ToolProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_P
 		return r;
 	}
 	case WM_EXITSIZEMOVE:
-		SaveFloating(t);
+		SaveFloating(s);
+		break;
+	case WM_INITMENU:
+	case WM_INITMENUPOPUP:
+		FillDockMenu(s);   // the Tool Windows as they are now
 		break;
 	case WM_CLOSE:
 		// A tool that hides on close leaves its tab first, back where it floated.
-		if (s.docked && kTools[t].window)
-			Float(t, false, false);
+		if (s->host && kTools[s->tool].window)
+			Float(s, false, false);
 		break;
 	case WM_SYSCOMMAND:
-		if ((wParam & 0xFFF0) == kDockSysCommand)
+	{
+		const UINT cmd = (UINT)(wParam & 0xFFF0);
+		if (cmd >= kDockSysCommand && cmd < kDockSysCommand + 16 * kMaxHosts)
 		{
-			s.inToolWindow = true;
-			Dock(t, true);
+			if (Host *h = HostAt((int)(cmd - kDockSysCommand) / 16))
+			{
+				if (!InHost(h, s->tool))
+					h->tools.push_back(s->tool);
+				Dock(s, h, true);
+			}
 			return 0;
 		}
 		break;
+	}
 	case WM_DESTROY:
-		SaveFloating(t);
-		if (s.docked)
+		SaveFloating(s);
+		if (s->host)
 		{
-			s.docked = false;
-			RemoveTab(t);
+			RemoveTab(s);
+			s->host = nullptr;
 		}
-		s.hwnd = NULL;
-		s.layout.clear();
+		s->hwnd = NULL;   // gone; freed at WM_NCDESTROY
+		s->layout.clear();
 		break;
 	case WM_NCDESTROY:
+	{
 		RemoveWindowSubclass(w, ToolProc, kSubclassId);
-		break;
+		const LRESULT r = DefSubclassProc(w, msg, wParam, lParam);
+		s_instances.erase(std::remove_if(s_instances.begin(), s_instances.end(),
+		                                 [s](const std::unique_ptr<Instance> &i) { return i.get() == s; }),
+		                  s_instances.end());
+		return r;
+	}
 	}
 	return DefSubclassProc(w, msg, wParam, lParam);
 }
 
-// Every tool that goes in the Tool Window and can show something now.
-void OpenToolWindow()
+// Tools > Tool Window: every Tool Window with a tool that can show something now.
+void OpenToolWindows()
 {
-	const int keep = s_dockTab;
-	bool any = false;
-	for (int t = 0; t < TOOL_COUNT; t++)
+	for (auto it = s_hosts.rbegin(); it != s_hosts.rend(); ++it)   // the first ends in front
 	{
-		if (!InToolWindow(t) || !OpensQuietly(t))
-			continue;
-		OpenOne(t, false);
-		any = true;
+		Host *h = it->get();
+		bool any = h->wnd != NULL;
+		for (int t : h->tools)
+			any = any || OpensQuietly(t);
+		if (any)
+			OpenHost(h, -1, true);
 	}
-	if (!any || !s_dock)
-		return;
-	if (keep >= 0 && keep < TOOL_COUNT && s_tools[keep].docked)
-		SelectTab(keep);
-	BringUp(s_dock, true);
 }
 
 void OpenPending()
 {
 	HWND front = GetForegroundWindow();
-	const int keep = s_dockTab;
 	bool opened = false;
 	for (int t = 0; t < TOOL_COUNT; t++)
 	{
 		if (!s_tools[t].pending || !Available(t))
 			continue;
 		s_tools[t].pending = false;
-		if (OpensQuietly(t))
-			ShowTool(t, false);
+		if (OpensQuietly(t) && HostsOf(t).empty())
+			OpenOwn(t, false);
 		opened = true;
 	}
-	if (!opened)
-		return;
-	if (keep >= 0 && keep < TOOL_COUNT && s_tools[keep].docked)
-		SelectTab(keep);
-	if (front)
+	for (auto &h : s_hosts)
+	{
+		const std::vector<int> waiting = h->pending;
+		for (int t : waiting)
+		{
+			if (!Available(t))
+				continue;
+			h->pending.erase(std::remove(h->pending.begin(), h->pending.end(), t), h->pending.end());
+			if (OpensQuietly(t) && InHost(h.get(), t))
+				OpenIn(h.get(), t, false);
+			opened = true;
+		}
+		if (h->wnd)
+			if (Instance *f = FindInstance(h->front, h.get()))
+				SelectTab(f);
+	}
+	if (opened && front)
 		SetForegroundWindow(front);   // the game keeps the keyboard
 }
+
+// Open copies of tool t to the places the Tool Window Manager now gives it.
+void SyncTool(int t)
+{
+	std::vector<Instance *> open;
+	for (Instance *s : InstancesOf(t))
+		if (InstanceOpen(s))
+			open.push_back(s);
+	if (open.empty())
+		return;
+	const std::vector<Host *> targets = HostsOf(t);
+	if (targets.empty())
+	{
+		Instance *keep = open[0];
+		for (Instance *s : open)
+			if (!s->host)
+				keep = s;
+		for (Instance *s : open)
+			if (s != keep)
+				CloseInstance(s);
+		if (keep->host)
+			Float(keep, false);
+		return;
+	}
+	std::vector<Host *> lacking;
+	for (Host *h : targets)
+		if (!FindInstance(t, h))
+			lacking.push_back(h);
+	for (Instance *s : open)
+	{
+		if (s->host && std::find(targets.begin(), targets.end(), s->host) != targets.end())
+			continue;
+		if (!lacking.empty())
+		{
+			Dock(s, lacking.front(), false);
+			lacking.erase(lacking.begin());
+		}
+		else
+			CloseInstance(s);
+	}
+	for (Host *h : lacking)
+		if (OpensQuietly(t))
+			OpenIn(h, t, false);
+}
+
+// ------------------------------------------------------------ Tool Window Manager
+
+// A row per tool; a column for its own window, then one per Tool Window. A tool
+// ticked in a Tool Window has no own window; ticked in several, it opens in each.
+struct ManagerColumn {
+	Host *host;   // null: added here, made on OK
+	tstr name;    // empty: "Tool Window #n"
+};
+
+struct Manager {
+	std::vector<ManagerColumn> cols;
+	std::vector<std::vector<char>> in;   // [tool][column]
+	std::vector<int> rows;               // the tools listed
+	std::vector<HWND> made;              // the grid's controls, remade on Add / Remove
+};
+
+enum { kIdCheck = 1000, kIdName = 3000, kIdRemove = 3100, kIdAdd = 3200 };
+const int kLabelX = 7, kLabelW = 108, kOwnX = 120, kOwnW = 50, kColW = 64, kHeadY = 30, kRowsY = 62, kRow = 12;
+
+int ColumnX(int c)   // c: 0 own window, 1.. the Tool Windows
+{
+	return c ? kOwnX + kOwnW + kColW * (c - 1) : kOwnX;
+}
+
+int ColumnW(int c)
+{
+	return c ? kColW : kOwnW;
+}
+
+int CheckId(int t, int c)
+{
+	return kIdCheck + t * 16 + c;
+}
+
+HWND ManagerControl(HWND dlg, Manager &m, const TCHAR *cls, const TCHAR *text, DWORD style, DWORD exStyle,
+                    RECT dlu, int id)
+{
+	MapDialogRect(dlg, &dlu);
+	HWND c = CreateWindowEx(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, dlu.left, dlu.top,
+	                        dlu.right - dlu.left, dlu.bottom - dlu.top, dlg, (HMENU)(INT_PTR)id, g_hInst, NULL);
+	SendMessage(c, WM_SETFONT, SendMessage(dlg, WM_GETFONT, 0, 0), FALSE);
+	m.made.push_back(c);
+	return c;
+}
+
+Manager &ManagerOf(HWND dlg)
+{
+	return *(Manager *)GetWindowLongPtr(dlg, DWLP_USER);
+}
+
+// The typed names; a column's own default name counts as none, so it keeps its number.
+void ManagerReadNames(HWND dlg, Manager &m)
+{
+	for (size_t c = 0; c < m.cols.size(); c++)
+	{
+		HWND edit = GetDlgItem(dlg, kIdName + (int)c);
+		if (!edit)
+			continue;
+		TCHAR text[128] = {};
+		GetWindowText(edit, text, _countof(text));
+		tstr name = text;
+		while (!name.empty() && name.back() == TEXT(' '))
+			name.pop_back();
+		while (!name.empty() && name.front() == TEXT(' '))
+			name.erase(name.begin());
+		m.cols[c].name = (name.empty() || name == DefaultHostName((int)c)) ? tstr() : name;
+	}
+}
+
+void ManagerShowRow(HWND dlg, const Manager &m, int t)
+{
+	bool any = false;
+	for (size_t c = 0; c < m.cols.size(); c++)
+	{
+		CheckDlgButton(dlg, CheckId(t, (int)c + 1), m.in[t][c] ? BST_CHECKED : BST_UNCHECKED);
+		any = any || m.in[t][c];
+	}
+	CheckDlgButton(dlg, CheckId(t, 0), any ? BST_UNCHECKED : BST_CHECKED);
+}
+
+void ManagerBuild(HWND dlg, Manager &m)
+{
+	for (HWND c : m.made)
+	{
+		RemoveControlTip(dlg, c);
+		DestroyWindow(c);
+	}
+	m.made.clear();
+	const int columns = (int)m.cols.size();
+
+	ManagerControl(dlg, m, WC_STATIC, _L(TOOLS_MANAGER_OWN_WINDOW), SS_CENTER | SS_NOPREFIX, 0,
+	               { ColumnX(0), kHeadY + 2, ColumnX(0) + kOwnW, kHeadY + 12 }, -1);
+	for (int c = 0; c < columns; c++)
+	{
+		const int x = ColumnX(c + 1);
+		const tstr name = m.cols[c].name.empty() ? DefaultHostName(c) : m.cols[c].name;
+		HWND edit = ManagerControl(dlg, m, WC_EDIT, name.c_str(), ES_AUTOHSCROLL | ES_CENTER | WS_TABSTOP,
+		                           WS_EX_CLIENTEDGE, { x + 2, kHeadY, x + kColW - 2, kHeadY + 12 }, kIdName + c);
+		SendMessage(edit, EM_SETLIMITTEXT, 100, 0);
+		AddControlTip(dlg, edit, _L(TOOLS_MANAGER_NAME_TIP));
+		HWND remove = ManagerControl(dlg, m, WC_BUTTON, _L(TOOLS_MANAGER_REMOVE), BS_PUSHBUTTON | WS_TABSTOP, 0,
+		                             { x + (kColW - 44) / 2, kHeadY + 14, x + (kColW + 44) / 2, kHeadY + 26 },
+		                             kIdRemove + c);
+		EnableWindow(remove, columns > 1);   // there is always one
+		AddControlTip(dlg, remove, _L(TOOLS_MANAGER_REMOVE_TIP));
+	}
+	const int addX = ColumnX(columns + 1) + 4;
+	HWND add = ManagerControl(dlg, m, WC_BUTTON, _L(TOOLS_MANAGER_ADD), BS_PUSHBUTTON | WS_TABSTOP, 0,
+	                          { addX, kHeadY, addX + 70, kHeadY + 14 }, kIdAdd);
+	EnableWindow(add, columns < kMaxHosts);
+	AddControlTip(dlg, add, _L(TOOLS_MANAGER_ADD_TIP));
+
+	for (size_t r = 0; r < m.rows.size(); r++)
+	{
+		const int y = kRowsY + (int)r * kRow;
+		ManagerControl(dlg, m, WC_STATIC, TabText(m.rows[r]).c_str(), SS_LEFT | SS_NOPREFIX, 0,
+		               { kLabelX, y + 1, kLabelX + kLabelW, y + 10 }, -1);
+		for (int c = 0; c <= columns; c++)
+		{
+			const int x = ColumnX(c) + ColumnW(c) / 2 - 5;
+			ManagerControl(dlg, m, WC_BUTTON, TEXT(""), BS_CHECKBOX | WS_TABSTOP, 0,
+			               { x, y, x + 10, y + 10 }, CheckId(m.rows[r], c));
+		}
+		ManagerShowRow(dlg, m, m.rows[r]);
+	}
+
+	// The dialog fits the grid; OK and Cancel go under it, last in the tab order.
+	const int width = (std::max)(300, addX + 70 + 7);
+	const int buttonsY = kRowsY + (int)m.rows.size() * kRow + 8;
+	RECT info = { 7, 7, width - 7, 7 + 18 };
+	MapDialogRect(dlg, &info);
+	SetWindowPos(GetDlgItem(dlg, IDC_TWM_INFO), NULL, info.left, info.top, info.right - info.left,
+	             info.bottom - info.top, SWP_NOZORDER | SWP_NOACTIVATE);
+	for (int id : { IDOK, IDCANCEL })
+	{
+		RECT rc = { width - (id == IDOK ? 111 : 57), buttonsY, 0, 0 };
+		MapDialogRect(dlg, &rc);
+		SetWindowPos(GetDlgItem(dlg, id), HWND_BOTTOM, rc.left, rc.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+	}
+	RECT client = { 0, 0, width, buttonsY + 14 + 7 };
+	MapDialogRect(dlg, &client);
+	const SIZE size = WindowSizeFor(dlg, { client.right, client.bottom });
+	SetWindowPos(dlg, NULL, 0, 0, size.cx, size.cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+	InvalidateRect(dlg, NULL, TRUE);
+}
+
+void ManagerInit(HWND dlg)
+{
+	LocalizeDialog(dlg);
+	AttachControlTips(dlg, IDD_TOOL_WINDOW_MANAGER);
+	Manager *m = new Manager();
+	SetWindowLongPtr(dlg, DWLP_USER, (LONG_PTR)m);
+	for (auto &h : s_hosts)
+		m->cols.push_back({ h.get(), h->name });
+	m->in.assign(TOOL_COUNT, std::vector<char>(m->cols.size(), 0));
+	for (int t = 0; t < TOOL_COUNT; t++)
+	{
+		if (kTools[t].dockable)
+			m->rows.push_back(t);
+		for (size_t c = 0; c < m->cols.size(); c++)
+			m->in[t][c] = InHost(m->cols[c].host, t);
+	}
+	ManagerBuild(dlg, *m);
+	RECT owner, mine;   // centred over the game window
+	GetWindowRect(GUI.hWnd, &owner);
+	GetWindowRect(dlg, &mine);
+	SetWindowPos(dlg, NULL, owner.left + ((owner.right - owner.left) - (mine.right - mine.left)) / 2,
+	             owner.top + ((owner.bottom - owner.top) - (mine.bottom - mine.top)) / 2, 0, 0,
+	             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+// A tick: its own window clears the row; a Tool Window clears its own window, and the
+// other Tool Windows too for a tool that runs in one place.
+void ManagerClick(HWND dlg, Manager &m, int id)
+{
+	const int t = (id - kIdCheck) / 16, c = (id - kIdCheck) % 16;
+	if (t < 0 || t >= TOOL_COUNT || c > (int)m.cols.size())
+		return;
+	std::vector<char> &row = m.in[t];
+	if (c == 0)
+		std::fill(row.begin(), row.end(), 0);
+	else
+	{
+		const bool on = !row[c - 1];
+		if (on && SingleInstance(t))
+			std::fill(row.begin(), row.end(), 0);
+		row[c - 1] = on;
+	}
+	ManagerShowRow(dlg, m, t);
+}
+
+// OK: the Tool Windows as listed, and the open tools moved to their places now.
+void ManagerApply(HWND dlg, Manager &m)
+{
+	ManagerReadNames(dlg, m);
+	std::vector<std::unique_ptr<Host>> next, removed;
+	for (size_t c = 0; c < m.cols.size(); c++)
+	{
+		std::unique_ptr<Host> h;
+		for (auto &old : s_hosts)
+			if (old && old.get() == m.cols[c].host)
+				h = std::move(old);
+		if (!h)
+			h = std::make_unique<Host>();
+		h->name = m.cols[c].name;
+		// Its tools in their old order, the newly ticked ones after them.
+		std::vector<int> tools;
+		for (int t : h->tools)
+			if (m.in[t][c])
+				tools.push_back(t);
+		for (int t = 0; t < TOOL_COUNT; t++)
+			if (m.in[t][c] && std::find(tools.begin(), tools.end(), t) == tools.end())
+				tools.push_back(t);
+		h->tools = tools;
+		h->pending.erase(std::remove_if(h->pending.begin(), h->pending.end(),
+		                                [&h](int t) { return !InHost(h.get(), t); }), h->pending.end());
+		next.push_back(std::move(h));
+	}
+	for (auto &old : s_hosts)
+		if (old)
+		{
+			old->tools.clear();
+			removed.push_back(std::move(old));
+		}
+	s_hosts = std::move(next);
+	for (int t = 0; t < TOOL_COUNT; t++)
+		SyncTool(t);
+	for (auto &h : removed)   // emptied by SyncTool
+		if (h->wnd)
+			CloseHost(h.get());
+	removed.clear();
+	for (auto &h : s_hosts)
+		if (h->wnd)
+			SetWindowText(h->wnd, HostName(h.get()).c_str());
+}
+
+INT_PTR CALLBACK ManagerProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM)
+{
+	switch (msg)
+	{
+	case WM_INITDIALOG:
+		ManagerInit(dlg);
+		return TRUE;
+	case WM_COMMAND:
+	{
+		Manager *m = (Manager *)GetWindowLongPtr(dlg, DWLP_USER);
+		const int id = LOWORD(wParam);
+		if (!m)
+			break;
+		if (id >= kIdCheck && id < kIdName && HIWORD(wParam) == BN_CLICKED)
+		{
+			ManagerClick(dlg, *m, id);
+			return TRUE;
+		}
+		if (id == kIdAdd && (int)m->cols.size() < kMaxHosts)
+		{
+			ManagerReadNames(dlg, *m);
+			m->cols.push_back({ nullptr, tstr() });
+			for (auto &row : m->in)
+				row.push_back(0);
+			ManagerBuild(dlg, *m);
+			return TRUE;
+		}
+		if (id >= kIdRemove && id < kIdRemove + kMaxHosts && m->cols.size() > 1)
+		{
+			const size_t c = (size_t)(id - kIdRemove);
+			ManagerReadNames(dlg, *m);
+			if (c < m->cols.size())
+			{
+				m->cols.erase(m->cols.begin() + c);
+				for (auto &row : m->in)
+					row.erase(row.begin() + c);
+			}
+			ManagerBuild(dlg, *m);
+			return TRUE;
+		}
+		if (id == IDOK)
+			ManagerApply(dlg, *m);
+		if (id == IDOK || id == IDCANCEL)
+		{
+			EndDialog(dlg, id);
+			return TRUE;
+		}
+		break;
+	}
+	case WM_DESTROY:
+		delete (Manager *)GetWindowLongPtr(dlg, DWLP_USER);
+		SetWindowLongPtr(dlg, DWLP_USER, 0);
+		break;
+	}
+	return FALSE;
+}
+
+// ------------------------------------------------------------ config
+
+const char kHostSection[] = "ToolWindows";
+
+std::string HostKey(int n, const char *what)
+{
+	return std::string(kHostSection) + "::Window" + std::to_string(n) + ":" + what;
+}
+
+int ToolByKey(const std::string &key)
+{
+	for (int t = 0; t < TOOL_COUNT; t++)
+		if (!_stricmp(kTools[t].configKey, key.c_str()))
+			return t;
+	return -1;
+}
+
+tstr FromUtf8(const std::string &s)
+{
+	if (s.empty())
+		return tstr();
+	const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), NULL, 0);
+	tstr out(n, 0);
+	MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), &out[0], n);
+	return out;
+}
+
+std::string ToUtf8(const tstr &s)
+{
+	if (s.empty())
+		return std::string();
+	const int n = WideCharToMultiByte(CP_UTF8, 0, s.c_str(), (int)s.size(), NULL, 0, NULL, NULL);
+	std::string out(n, 0);
+	WideCharToMultiByte(CP_UTF8, 0, s.c_str(), (int)s.size(), &out[0], n, NULL, NULL);
+	return out;
+}
+
+// Before the manager: each tool's "in the Tool Window" tick, tab order and window number.
+void LoadLegacyHosts(ConfigFile &conf)
+{
+	struct Old { int tool, window, order; };
+	std::vector<Old> old;
+	int windows = 1;
+	for (int t = 0; t < TOOL_COUNT; t++)
+	{
+		const std::string key = std::string("Display\\Win::") + kTools[t].configKey;
+		if (!kTools[t].dockable || !conf.GetBool((key + ":InToolWindow").c_str(), false))
+			continue;
+		const int window = (std::max)(1, (std::min)(kMaxHosts, (int)conf.GetInt((key + ":ToolWindow").c_str(), 1)));
+		old.push_back({ t, window, (int)conf.GetInt((key + ":TabOrder").c_str(), -1) });
+		windows = (std::max)(windows, window);
+	}
+	std::sort(old.begin(), old.end(), [](const Old &a, const Old &b) {
+		const int ra = a.order >= 0 ? a.order : a.tool, rb = b.order >= 0 ? b.order : b.tool;
+		return ra != rb ? ra < rb : a.tool < b.tool;
+	});
+	for (int n = 1; n <= windows; n++)
+	{
+		auto h = std::make_unique<Host>();
+		for (const Old &o : old)
+			if (o.window == n)
+				h->tools.push_back(o.tool);
+		const std::string place = n == 1 ? std::string("Display\\Win::ToolWindow:")
+		                                 : "Display\\Win::ToolWindow" + std::to_string(n) + ":";
+		h->pos.x = conf.GetInt((place + "Left").c_str(), INT_MIN);
+		h->pos.y = conf.GetInt((place + "Top").c_str(), INT_MIN);
+		h->pos.w = conf.GetInt((place + "Width").c_str(), 0);
+		h->pos.h = conf.GetInt((place + "Height").c_str(), 0);
+		const int front = conf.GetInt((place + "Tab").c_str(), -1);
+		h->front = front >= 0 && front < TOOL_COUNT ? front : -1;
+		// "<tool>:Open" was the tool's, wherever it was: now its Tool Window's.
+		for (int t : h->tools)
+			if (s_tools[t].open)
+			{
+				h->open = true;
+				s_tools[t].open = false;
+			}
+		if (n == 1 || !h->tools.empty())
+			s_hosts.push_back(std::move(h));
+	}
+}
+
+} // namespace
+
+namespace {
 
 bool HasDirectItem(HMENU menu, UINT id)
 {
@@ -1092,13 +1751,6 @@ void BuildMenu()
 	}
 	if (!s_toolsMenu)
 		return;
-	for (int i = 0; i < GetMenuItemCount(s_toolsMenu); i++)
-	{
-		MENUITEMINFO mi = { sizeof(mi) };
-		mi.fMask = MIIM_ID | MIIM_SUBMENU;
-		if (GetMenuItemInfo(s_toolsMenu, i, TRUE, &mi) && mi.wID == ID_TOOLS_TABS_POPUP)
-			s_tabsMenu = mi.hSubMenu;
-	}
 
 	// The tools first, a separator between groups (the resource has the one after them).
 	int pos = 0;
@@ -1111,34 +1763,8 @@ void BuildMenu()
 		if (kTools[t].extraCommand)   // its state is CheckMenuStates' to set
 			InsertMenu(s_toolsMenu, pos++, MF_BYPOSITION | MF_STRING, kTools[t].extraCommand, kTools[t].extraText);
 	}
-	if (s_tabsMenu)
-	{
-		while (GetMenuItemCount(s_tabsMenu) > 0)
-			DeleteMenu(s_tabsMenu, 0, MF_BYPOSITION);
-		for (int t = 0; t < TOOL_COUNT; t++)
-			if (kTools[t].dockable)
-				AppendMenu(s_tabsMenu, MF_STRING, ID_TOOLS_TAB_FIRST + t, kTools[t].menuText);
-	}
 	if (LocaleIsTranslated())
 		LocalizeMenu(s_toolsMenu);
-}
-
-// Tool Window Tabs: in or out of the Tool Window, moving it now if it is open.
-void ToggleTab(int t, bool activate)
-{
-	if (!kTools[t].dockable)
-		return;
-	ToolState &s = s_tools[t];
-	s.inToolWindow = !s.inToolWindow;
-	if (IsOpen(t))
-	{
-		if (!s.hwnd)
-			Adopt(t, Window(t));
-		if (s.inToolWindow)
-			Dock(t, activate);
-		else
-			Float(t, activate);
-	}
 }
 
 void SetState(HMENU menu, UINT item, bool byPosition, bool enabled, bool checked)
@@ -1165,8 +1791,14 @@ void ToolWindows_Show(int tool)
 
 void ToolWindows_Raise(int tool)
 {
-	if (tool >= 0 && tool < TOOL_COUNT)
-		OpenOne(tool, true);
+	if (tool < 0 || tool >= TOOL_COUNT)
+		return;
+	// Only its own tab or window, not the rest of a Tool Window.
+	const std::vector<Host *> hosts = HostsOf(tool);
+	if (hosts.empty())
+		OpenOwn(tool, true);
+	else
+		OpenIn(hosts[0], tool, true);
 }
 
 bool ToolWindows_Command(UINT id)
@@ -1177,15 +1809,13 @@ bool ToolWindows_Command(UINT id)
 		SendMessage(GUI.hWnd, WM_COMMAND, kTools[id - ID_TOOLS_OPEN_FIRST].command, 0);
 		return true;
 	}
-	if (id >= ID_TOOLS_TAB_FIRST && id < ID_TOOLS_TAB_FIRST + TOOL_COUNT)
-	{
-		ToggleTab(id - ID_TOOLS_TAB_FIRST, true);
-		return true;
-	}
 	switch (id)
 	{
 	case ID_TOOLS_WINDOW:
-		OpenToolWindow();
+		OpenToolWindows();
+		return true;
+	case ID_TOOLS_MANAGER:
+		DialogBox(g_hInst, MAKEINTRESOURCE(IDD_TOOL_WINDOW_MANAGER), GUI.hWnd, ManagerProc);
 		return true;
 	case ID_TOOLS_KEEP_ABOVE:
 		s_keepAbove = !s_keepAbove;
@@ -1194,6 +1824,9 @@ bool ToolWindows_Command(UINT id)
 	case ID_TOOLS_REOPEN:
 		s_reopen = !s_reopen;
 		return true;
+	case ID_TOOLS_TOOLTIPS:
+		ControlTipsSetEnabled(!ControlTipsEnabled());
+		return true;
 	}
 	return false;
 }
@@ -1201,8 +1834,12 @@ bool ToolWindows_Command(UINT id)
 void ToolWindows_Init()
 {
 	BuildMenu();
+	if (s_hosts.empty())
+		s_hosts.push_back(std::make_unique<Host>());
 	for (int t = 0; t < TOOL_COUNT; t++)
-		s_tools[t].pending = s_reopen && s_tools[t].open;
+		s_tools[t].pending = s_reopen && s_tools[t].open && HostsOf(t).empty();
+	for (auto &h : s_hosts)
+		h->pending = s_reopen && h->open ? h->tools : std::vector<int>();
 	OpenPending();
 }
 
@@ -1210,18 +1847,19 @@ void ToolWindows_UpdateMenu()
 {
 	if (!s_toolsMenu)
 		return;
-	bool groupReady = false;
-	for (int t = 0; t < TOOL_COUNT; t++)
+	bool ready = false, open = false;
+	for (auto &h : s_hosts)
 	{
-		SetState(s_toolsMenu, s_menuPos[t], TRUE, Available(t), false);
-		if (InToolWindow(t) && OpensQuietly(t))
-			groupReady = true;
-		if (s_tabsMenu && kTools[t].dockable)
-			SetState(s_tabsMenu, ID_TOOLS_TAB_FIRST + t, FALSE, true, s_tools[t].inToolWindow);
+		open = open || h->wnd != NULL;
+		for (int t : h->tools)
+			ready = ready || OpensQuietly(t);
 	}
-	SetState(s_toolsMenu, ID_TOOLS_WINDOW, FALSE, groupReady || s_dock != NULL, s_dock != NULL);
+	for (int t = 0; t < TOOL_COUNT; t++)
+		SetState(s_toolsMenu, s_menuPos[t], TRUE, Available(t), false);
+	SetState(s_toolsMenu, ID_TOOLS_WINDOW, FALSE, ready || open, open);
 	SetState(s_toolsMenu, ID_TOOLS_KEEP_ABOVE, FALSE, true, s_keepAbove);
 	SetState(s_toolsMenu, ID_TOOLS_REOPEN, FALSE, true, s_reopen);
+	SetState(s_toolsMenu, ID_TOOLS_TOOLTIPS, FALSE, true, ControlTipsEnabled());
 }
 
 void ToolWindows_OnContentChanged()
@@ -1233,16 +1871,27 @@ void ToolWindows_OnContentChanged()
 void ToolWindows_Shutdown()
 {
 	for (int t = 0; t < TOOL_COUNT; t++)
-		s_tools[t].open = IsOpen(t) || s_tools[t].pending;
-	if (s_dock)
 	{
-		s_dockTab = SelectedTool();
-		CloseHost();
+		Instance *own = FindInstance(t, nullptr);
+		s_tools[t].open = (own && InstanceOpen(own)) || s_tools[t].pending;
+	}
+	for (auto &h : s_hosts)
+	{
+		h->open = h->wnd != NULL || !h->pending.empty();
+		if (!h->wnd)
+			continue;
+		if (Instance *f = SelectedInstance(h.get()))
+			h->front = f->tool;
+		CloseHost(h.get());
 	}
 	// The Lua window is the Lua code's to close (WinLuaShutdown).
-	for (int t = 0; t < TOOL_COUNT; t++)
-		if (kTools[t].pos && s_tools[t].hwnd && IsWindow(s_tools[t].hwnd))
-			DestroyWindow(s_tools[t].hwnd);
+	std::vector<HWND> own;
+	for (auto &s : s_instances)
+		if (s->hwnd && !kTools[s->tool].window)
+			own.push_back(s->hwnd);
+	for (HWND w : own)
+		if (IsWindow(w))
+			DestroyWindow(w);
 }
 
 void ToolWindows_UpdateOwners()
@@ -1259,66 +1908,41 @@ void ToolWindows_UpdateOwners()
 		if (shown)
 			ShowWindow(w, SW_SHOWNA);
 	};
-	for (int t = 0; t < TOOL_COUNT; t++)
-		if (!s_tools[t].docked)
-			reown(Window(t));
-	reown(s_dock);
-}
-
-bool ToolWindows_MenuFilter(const MSG *msg)
-{
-	if (!s_tabsMenu)
-		return false;
-	UINT id = (UINT)-1;
-	if (msg->message == WM_LBUTTONDOWN || msg->message == WM_LBUTTONUP)
-	{
-		int idx = MenuItemFromPoint(NULL, s_tabsMenu, msg->pt);
-		if (idx < 0)
-			idx = MenuItemFromPoint(GUI.hWnd, s_tabsMenu, msg->pt);
-		if (idx >= 0)
-			id = GetMenuItemID(s_tabsMenu, idx);
-	}
-	else if (msg->message == WM_KEYDOWN && msg->wParam == VK_RETURN)
-	{
-		for (int i = 0; i < GetMenuItemCount(s_tabsMenu); i++)
-		{
-			MENUITEMINFO mi = { sizeof(mi) };
-			mi.fMask = MIIM_STATE | MIIM_ID;
-			if (GetMenuItemInfo(s_tabsMenu, i, TRUE, &mi) && (mi.fState & MFS_HILITE))
-				id = mi.wID;
-		}
-	}
-	if (id < ID_TOOLS_TAB_FIRST || id >= ID_TOOLS_TAB_FIRST + TOOL_COUNT)
-		return false;
-	if (msg->message != WM_LBUTTONDOWN)
-	{
-		// Without activating anything: that would close the menu.
-		ToggleTab(id - ID_TOOLS_TAB_FIRST, false);
-		ToolWindows_UpdateMenu();
-		EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM) -> BOOL {
-			TCHAR cls[16];
-			if (GetClassName(w, cls, 16) && _tcscmp(cls, TEXT("#32768")) == 0)
-				RedrawWindow(w, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
-			return TRUE;
-		}, 0);
-	}
-	return true;
+	for (auto &s : s_instances)
+		if (s->hwnd && !s->host)
+			reown(s->hwnd);
+	for (auto &h : s_hosts)
+		reown(h->wnd);
 }
 
 bool ToolWindows_TakesKey(const MSG *msg)
 {
-	if (!s_dock || msg->message != WM_KEYDOWN || msg->wParam != VK_TAB || GetKeyState(VK_CONTROL) >= 0)
+	if (msg->message != WM_KEYDOWN || msg->wParam != VK_TAB || GetKeyState(VK_CONTROL) >= 0)
 		return false;
-	if (GetAncestor(msg->hwnd, GA_ROOT) != s_dock)
+	Host *h = HostFromWindow(msg->hwnd);
+	if (!h)
 		return false;
-	const int count = TabCount();
+	const int count = TabCount(h);
 	if (count > 1)
 	{
 		const int step = GetKeyState(VK_SHIFT) < 0 ? count - 1 : 1;   // back one = forward count-1
-		TabCtrl_SetCurSel(s_dockTabs, (TabCtrl_GetCurSel(s_dockTabs) + step) % count);
-		ShowSelected();
+		TabCtrl_SetCurSel(h->tabs, (TabCtrl_GetCurSel(h->tabs) + step) % count);
+		ShowSelected(h);
 	}
 	return true;
+}
+
+bool ToolWindows_Owns(HWND w)
+{
+	HWND root = w ? GetAncestor(w, GA_ROOT) : NULL;
+	if (!root)
+		return false;
+	if (HostFromWindow(root))
+		return true;
+	for (auto &s : s_instances)
+		if (s->hwnd == root)
+			return true;
+	return false;
 }
 
 bool ToolWindows_Hotkey(int slot, ToolHotkey *out)
@@ -1357,6 +1981,7 @@ const std::vector<ToolConfigItem> &ToolWindows_ConfigItems(const char *category)
 		items.push_back({ name(key), &var, (int)sizeof(var), def ? 1 : 0, comment, true });
 	};
 
+	// Each tool's own window; the Tool Windows have a section of their own (ToolWindows_SaveConfig).
 	for (int t = 0; t < TOOL_COUNT; t++)
 	{
 		const ToolDesc &d = kTools[t];
@@ -1371,19 +1996,93 @@ const std::vector<ToolConfigItem> &ToolWindows_ConfigItems(const char *category)
 				addInt(key + ":Height", d.pos->h, 0, "saved height (0 = use default)");
 			}
 		}
-		addBool(key + ":Open", s_tools[t].open, false, "open when the emulator last closed (reopens with Tools > Reopen Tool Window at Game Load)");
-		if (d.dockable)
-		{
-			addBool(key + ":InToolWindow", s_tools[t].inToolWindow, false, "opens as a tab of the Tool Window");
-			addInt(key + ":TabOrder", s_tools[t].tabOrder, -1, "its place among the Tool Window's tabs, set by dragging them (-1 = the Tools menu's)");
-		}
+		addBool(key + ":Open", s_tools[t].open, false, "open in its own window when the emulator last closed (reopens with Tools > Reopen Tool Window at Game Load)");
 	}
-	addInt("ToolWindow:Left",   s_dockPos.x, INT_MIN, "saved left position in screen pixels (INT_MIN = use default)");
-	addInt("ToolWindow:Top",    s_dockPos.y, INT_MIN, "saved top position in screen pixels (INT_MIN = use default)");
-	addInt("ToolWindow:Width",  s_dockPos.w, 0, "saved width (0 = fit the first tab)");
-	addInt("ToolWindow:Height", s_dockPos.h, 0, "saved height (0 = fit the first tab)");
-	addInt("ToolWindow:Tab",    s_dockTab, -1, "the tab in front, by its place in the Tools menu");
 	addBool("Tools:KeepAboveGame",   s_keepAbove, false, "true to keep tool windows above the game window (Tools > Tool Window Always on Top)");
 	addBool("Tools:ReopenAtLaunch",  s_reopen, true, "true to reopen the tools that were open when the emulator closed (Tools > Reopen Tool Window at Game Load)");
+	addBool("Tools:ShowTooltips",    ControlTipsSetting(), true, "true for the tools' hover help (Tools > Show Tooltips)");
 	return items;
+}
+
+void ToolWindows_LoadConfig(ConfigFile &conf)
+{
+	s_hosts.clear();
+	const int count = conf.GetInt((std::string(kHostSection) + "::Count").c_str(), 0);
+	for (int n = 1; n <= count && n <= kMaxHosts; n++)
+	{
+		auto h = std::make_unique<Host>();
+		h->name = FromUtf8(conf.GetString(HostKey(n, "Name").c_str(), std::string()));
+		const std::string list = conf.GetString(HostKey(n, "Tools").c_str(), std::string());
+		size_t start = 0;
+		while (start <= list.size())
+		{
+			size_t end = list.find(',', start);
+			if (end == std::string::npos)
+				end = list.size();
+			std::string key = list.substr(start, end - start);
+			key.erase(0, key.find_first_not_of(' '));
+			key.erase(key.find_last_not_of(' ') + 1);
+			const int t = ToolByKey(key);
+			if (t >= 0 && kTools[t].dockable && !InHost(h.get(), t))
+				h->tools.push_back(t);
+			start = end + 1;
+		}
+		h->pos.x = conf.GetInt(HostKey(n, "Left").c_str(), INT_MIN);
+		h->pos.y = conf.GetInt(HostKey(n, "Top").c_str(), INT_MIN);
+		h->pos.w = conf.GetInt(HostKey(n, "Width").c_str(), 0);
+		h->pos.h = conf.GetInt(HostKey(n, "Height").c_str(), 0);
+		h->front = ToolByKey(conf.GetString(HostKey(n, "Front").c_str(), std::string()));
+		h->open = conf.GetBool(HostKey(n, "Open").c_str(), false);
+		s_hosts.push_back(std::move(h));
+	}
+	if (count <= 0)
+		LoadLegacyHosts(conf);
+	if (s_hosts.empty())
+		s_hosts.push_back(std::make_unique<Host>());
+	// A one-place tool stays in the first Tool Window that has it.
+	for (int t = 0; t < TOOL_COUNT; t++)
+	{
+		if (!SingleInstance(t))
+			continue;
+		bool seen = false;
+		for (auto &h : s_hosts)
+			if (InHost(h.get(), t))
+			{
+				if (seen)
+					LeaveHost(h.get(), t);
+				seen = true;
+			}
+	}
+}
+
+void ToolWindows_SaveConfig(ConfigFile &conf)
+{
+	conf.DeleteSection(kHostSection);
+	conf.SetInt((std::string(kHostSection) + "::Count").c_str(), (int)s_hosts.size(),
+	            "the Tool Windows (Tools > Tool Window Manager); WindowN:Tools lists each one's tabs in order");
+	for (size_t k = 0; k < s_hosts.size(); k++)
+	{
+		const Host &h = *s_hosts[k];
+		const int n = (int)k + 1;
+		std::string tools;
+		for (int t : h.tools)
+			tools += (tools.empty() ? "" : ",") + std::string(kTools[t].configKey);
+		conf.SetString(HostKey(n, "Name").c_str(), ToUtf8(h.name), "empty = Tool Window #n");
+		conf.SetString(HostKey(n, "Tools").c_str(), tools);
+		conf.SetInt(HostKey(n, "Left").c_str(), h.pos.x, "saved left position in screen pixels (INT_MIN = use default)");
+		conf.SetInt(HostKey(n, "Top").c_str(), h.pos.y);
+		conf.SetInt(HostKey(n, "Width").c_str(), h.pos.w, "saved size (0 = fit the first tab)");
+		conf.SetInt(HostKey(n, "Height").c_str(), h.pos.h);
+		conf.SetString(HostKey(n, "Front").c_str(), h.front >= 0 && h.front < TOOL_COUNT ? kTools[h.front].configKey : "",
+		               "the tab in front");
+		conf.SetBool(HostKey(n, "Open").c_str(), h.open, "TRUE", "FALSE", "open when the emulator last closed");
+	}
+	// What the one Tool Window kept before the manager.
+	for (int t = 0; t < TOOL_COUNT; t++)
+		for (const char *what : { ":InToolWindow", ":ToolWindow", ":TabOrder" })
+			conf.DeleteKey((std::string("Display\\Win::") + kTools[t].configKey + what).c_str());
+	for (int n = 1; n <= kMaxHosts; n++)
+		for (const char *what : { "Left", "Top", "Width", "Height", "Tab" })
+			conf.DeleteKey(((n == 1 ? std::string("Display\\Win::ToolWindow:")
+			                        : "Display\\Win::ToolWindow" + std::to_string(n) + ":") + what).c_str());
 }

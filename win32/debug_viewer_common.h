@@ -3,6 +3,7 @@
 
 #include <windows.h>
 #include "port.h"
+#include "control_tips.h"
 
 #define WM_USER_VIEWER_REFRESH  (WM_USER + 0x201)
 
@@ -70,13 +71,17 @@ uint32 ViewerBgBGRA(int vbg, bool forExport);
 // Viewer registry: per-frame pump from the main emulation loop posts
 // WM_USER_VIEWER_REFRESH to every registered dialog whose auto-update is on.
 // `frozen` is the copy the viewer draws from while auto-update is off.
+// `rateMs` (optional): at most one refresh per that many ms, 0 = every frame.
 struct ViewerFrozen;
 struct ViewerEntry {
     HWND hDlg;
     bool *autoUpdateFlag; // pointer into dialog state
     const ViewerFrozen *frozen;
+    const int *rateMs;
+    DWORD lastTick;
 };
-void DebugViewers_Register(HWND hDlg, bool *autoUpdateFlag, const ViewerFrozen *frozen);
+void DebugViewers_Register(HWND hDlg, bool *autoUpdateFlag, const ViewerFrozen *frozen,
+                           const int *rateMs = nullptr);
 void DebugViewers_Unregister(HWND hDlg);
 void DebugViewers_OnFrame();
 // Catches a viewer up when it comes back on screen; one with auto-update off stays frozen.
@@ -92,6 +97,28 @@ public:
 private:
     const ViewerFrozen *prev;
 };
+
+// The viewers' "Rate:" combo: Every frame, 0.25s, 0.5s, 1s, 2s.
+void FillViewerRateCombo(HWND hCombo, int rateMs);
+int  ViewerRateFromCombo(HWND hCombo);   // ms, 0 = every frame
+int  ViewerRateNearest(int rateMs);      // one of the combo's values
+
+// Viewer options kept in the config between sessions, one set per viewer.
+enum ViewerPrefId {
+    VP_TILE, VP_TILEMAP, VP_SPRITE, VP_GB_TILE, VP_GB_TILEMAP, VP_GB_SPRITE, VP_COUNT
+};
+struct ViewerPrefs {
+    int  zoom;          // 1..9
+    bool grid;
+    int  bg;            // the Background combo's entry
+    int  rateMs;        // auto update rate, 0 = every frame
+    bool stack;         // Layer stack on
+    bool copyHighlighted;  // Copy / Export take only the highlighted stack rows
+    bool overlay;       // viewport / screen outline
+};
+ViewerPrefs &ViewerPref(int id);
+// A combo entry from the prefs, kept inside the combo's list.
+int ViewerPrefComboIndex(HWND hCombo, int index);
 
 // Utility: parse a hex string like "0x1A00" or "1a00" into a uint32.
 // Returns false on malformed input.

@@ -34,6 +34,13 @@ class PPULayerStackList : public Gtk::Box
     /* After the order or a checkbox changed. */
     sigc::signal<void> signal_changed;
 
+    /* "Copy highlighted layers only": Copy and Export draw highlighted_order(). */
+    bool copy_highlighted() const { return copy_check.get_active(); }
+    void set_copy_highlighted(bool on) { copy_check.set_active(on); }
+    sigc::signal<void> signal_copy_highlighted_changed;
+    /* The order with only the highlighted (and ticked) rows shown; all of it with none highlighted. */
+    layerstack::Order highlighted_order();
+
   private:
     struct Columns : public Gtk::TreeModel::ColumnRecord
     {
@@ -79,6 +86,7 @@ class PPULayerStackList : public Gtk::Box
     Gtk::Button up_button;
     Gtk::Button down_button;
     Gtk::Button reset_button;
+    Gtk::CheckButton copy_check;
     sigc::connection drop_connection;
 
     int profile_system;

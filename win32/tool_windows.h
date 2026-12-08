@@ -5,8 +5,8 @@
 #include <vector>
 
 // Every tool window comes from one table (tool_windows.cpp). The Tools menu,
-// the Tools hotkey tab, the tabbed Tool Window and reopening at launch all read
-// it, so a tool is added or removed there.
+// the Tools hotkey tab, the Tool Windows and reopening at launch all read it,
+// so a tool is added or removed there.
 enum ToolId {
 	TOOL_CHEAT_EDITOR,
 	TOOL_CHEAT_SEARCH,
@@ -56,7 +56,12 @@ void ToolWindows_UpdateMenu();        // greys and checks the Tools menu
 void ToolWindows_OnContentChanged();  // after a load: opens the tools that waited for it
 void ToolWindows_Shutdown();          // at exit: notes what is open, then closes it all
 void ToolWindows_UpdateOwners();      // Always on Top changed
-bool ToolWindows_TakesKey(const MSG *msg);   // Ctrl+(Shift+)Tab in the Tool Window: next/previous tab
-bool ToolWindows_MenuFilter(const MSG *msg); // a Tool Window Tabs check, toggled with the menu kept open
+bool ToolWindows_TakesKey(const MSG *msg);   // Ctrl+(Shift+)Tab in a Tool Window: next/previous tab
+bool ToolWindows_Owns(HWND w);               // w is in a Tool Window or a tool's own window
+
+// The Tool Windows (how many, their names and tabs) live in a config section of their own.
+class ConfigFile;
+void ToolWindows_LoadConfig(ConfigFile &conf);   // after the config items are read
+void ToolWindows_SaveConfig(ConfigFile &conf);   // before they are written
 
 #endif

@@ -526,6 +526,7 @@
     <ClInclude Include="gb_viewer_common.h" />
     <ClInclude Include="debug_viewer_common.h" />
     <ClInclude Include="tool_windows.h" />
+    <ClInclude Include="control_tips.h" />
     <ClInclude Include="debug_viewer_export.h" />
     <ClInclude Include="debug_viewer_marquee.h" />
     <ClInclude Include="CVulkan.h" />
@@ -815,6 +816,7 @@
     <ClCompile Include="AcidTestsDlg.cpp" />
     <ClCompile Include="debug_viewer_common.cpp" />
     <ClCompile Include="tool_windows.cpp" />
+    <ClCompile Include="control_tips.cpp" />
     <ClCompile Include="debug_viewer_export.cpp" />
     <ClCompile Include="debug_viewer_marquee.cpp" />
     <ClCompile Include="CVulkan.cpp" />

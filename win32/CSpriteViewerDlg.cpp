@@ -85,9 +85,8 @@ struct SPVState {
     uint8 sizeBase;         // OBJSizeSelect (0..7)
     uint8 firstSprite;      // PPU.FirstSprite (0..127)
 
-    // Auto-update throttle: minimum ms between snapshots (0 = realtime).
+    // Auto-update throttle: minimum ms between snapshots (0 = every frame).
     int    updateRateMs;
-    DWORD  lastRefreshTick;
 
     // Current preview sprite native pixel dims; HandleDrawItem uses them to
     // auto-fit the preview to the widget.
@@ -538,18 +537,6 @@ void PopulateZoom(HWND hCombo) {
     SendMessage(hCombo, CB_SETCURSEL, 0, 0);  // default 1x
 }
 
-constexpr int kRateOptions[] = { 0, 250, 500, 1000, 2000 };
-constexpr int kRateCount = sizeof(kRateOptions) / sizeof(kRateOptions[0]);
-
-void PopulateRate(HWND hCombo) {
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Realtime"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("0.25s"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("0.5s"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("1s"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("2s"));
-    SendMessage(hCombo, CB_SETCURSEL, 3, 0); // default 1s
-}
-
 void PopulateBgCombo(HWND hCombo) {
     SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Transparent"));
     for (int i = 0; i < 8; ++i) {
@@ -681,10 +668,11 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
     case WM_INITDIALOG: {
     	LocalizeDialog(hDlg);
         SPVState *st = new SPVState();
+        const ViewerPrefs &pref = ViewerPref(VP_SPRITE);
         st->selected = 0;
         st->autoUpdate = true;
-        st->zoom = 1;
-        st->showOutline = true;
+        st->zoom = pref.zoom >= 1 && pref.zoom <= 9 ? pref.zoom : 1;
+        st->showOutline = pref.overlay;
         st->bgType = BG_TRANSPARENT;
         for (int i = 0; i < 128; ++i) st->visible[i] = true;
         st->priorities = 0x0F;
@@ -698,15 +686,14 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         for (int i = 0; i < 128; ++i) st->sprites[i] = LocalSprite{};
         st->sizeBase = 0;
         st->firstSprite = 0;
-        st->updateRateMs = 1000;   // default: refresh once per second
-        st->lastRefreshTick = 0;
+        st->updateRateMs = ViewerRateNearest(pref.rateMs);
         st->previewSpriteW = 0;
         st->previewSpriteH = 0;
         st->batchUpdating = false;
         SetWindowLongPtr(hDlg, DWLP_USER, (LONG_PTR)st);
 
         CheckDlgButton(hDlg, IDC_SPV_AUTOUPDATE, BST_CHECKED);
-        CheckDlgButton(hDlg, IDC_SPV_SHOW_OUTLINE, BST_CHECKED);
+        CheckDlgButton(hDlg, IDC_SPV_SHOW_OUTLINE, st->showOutline ? BST_CHECKED : BST_UNCHECKED);
         for (int p = 0; p < 4; ++p) CheckDlgButton(hDlg, IDC_SPV_PRI_0 + p, BST_CHECKED);
         {
             HWND hList = GetDlgItem(hDlg, IDC_SPV_LIST);
@@ -718,14 +705,18 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         }
         PopulateZoom(GetDlgItem(hDlg, IDC_SPV_ZOOM));
         PopulateBgCombo(GetDlgItem(hDlg, IDC_SPV_BG));
-        PopulateRate(GetDlgItem(hDlg, IDC_SPV_RATE));
+        FillViewerRateCombo(GetDlgItem(hDlg, IDC_SPV_RATE), st->updateRateMs);
+        st->bgType = ViewerPrefComboIndex(GetDlgItem(hDlg, IDC_SPV_BG), pref.bg);
+        SendDlgItemMessage(hDlg, IDC_SPV_BG, CB_SETCURSEL, st->bgType, 0);
+        SendDlgItemMessage(hDlg, IDC_SPV_ZOOM, CB_SETCURSEL, st->zoom - 1, 0);
 
         InstallDragPan(GetDlgItem(hDlg, IDC_SPV_SCREEN),
                        &st->screenViewX, &st->screenViewY,
                        &st->zoom, &st->screenCurW, &st->screenCurH, IDC_SPV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_SPV_SCREEN), WithScreenPicture, "Sprite Viewer", _T("sprite_screen.png"));
 
-        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen, &st->updateRateMs);
+        AttachControlTips(hDlg, IDD_SPRITE_VIEWER);
         Refresh(hDlg);
         return TRUE;
     }
@@ -734,18 +725,9 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         HandleDrawItem(hDlg, (DRAWITEMSTRUCT *)lParam);
         return TRUE;
 
-    case WM_USER_VIEWER_REFRESH: {
-        SPVState *st = GetState(hDlg);
-        if (st && st->updateRateMs > 0) {
-            DWORD now = GetTickCount();
-            if (now - st->lastRefreshTick < (DWORD)st->updateRateMs) {
-                return TRUE;
-            }
-            st->lastRefreshTick = now;
-        }
+    case WM_USER_VIEWER_REFRESH:   // paced by the Rate (DebugViewers_OnFrame)
         Refresh(hDlg);
         return TRUE;
-    }
 
     case WM_NOTIFY: {
         NMHDR *n = (NMHDR *)lParam;
@@ -910,7 +892,7 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             Refresh(hDlg);
             return TRUE;
         case IDC_SPV_SHOW_OUTLINE:
-            st->showOutline = (IsDlgButtonChecked(hDlg, IDC_SPV_SHOW_OUTLINE) == BST_CHECKED);
+            st->showOutline = ViewerPref(VP_SPRITE).overlay = (IsDlgButtonChecked(hDlg, IDC_SPV_SHOW_OUTLINE) == BST_CHECKED);
             DrawScreen(hDlg);
             return TRUE;
         case IDC_SPV_PRI_0: case IDC_SPV_PRI_1:
@@ -925,7 +907,7 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             if (code == CBN_SELCHANGE) {
                 int sel = (int)SendDlgItemMessage(hDlg, IDC_SPV_ZOOM, CB_GETCURSEL, 0, 0);
                 if (sel >= 0) {
-                    st->zoom = sel + 1;
+                    st->zoom = ViewerPref(VP_SPRITE).zoom = sel + 1;
                     st->screenViewX = 0;
                     st->screenViewY = 0;
                     InvalidateRect(GetDlgItem(hDlg, IDC_SPV_SCREEN), NULL, FALSE);
@@ -936,7 +918,7 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             if (code == CBN_SELCHANGE) {
                 int sel = (int)SendDlgItemMessage(hDlg, IDC_SPV_BG, CB_GETCURSEL, 0, 0);
                 if (sel >= 0) {
-                    st->bgType = sel;
+                    st->bgType = ViewerPref(VP_SPRITE).bg = sel;
                     DrawScreen(hDlg);
                     DrawPreview(hDlg);
                 }
@@ -944,11 +926,7 @@ INT_PTR CALLBACK DlgSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             return TRUE;
         case IDC_SPV_RATE:
             if (code == CBN_SELCHANGE) {
-                int sel = (int)SendDlgItemMessage(hDlg, IDC_SPV_RATE, CB_GETCURSEL, 0, 0);
-                if (sel >= 0 && sel < kRateCount) {
-                    st->updateRateMs = kRateOptions[sel];
-                    st->lastRefreshTick = 0; // refresh on the next tick
-                }
+                st->updateRateMs = ViewerPref(VP_SPRITE).rateMs = ViewerRateFromCombo(GetDlgItem(hDlg, IDC_SPV_RATE));
             }
             return TRUE;
         case IDCANCEL:

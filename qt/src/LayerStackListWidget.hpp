@@ -32,6 +32,9 @@ class LayerStackListWidget : public QWidget
      * so a per-frame refresh doesn't fight a drag or the selection. */
     void sync(const std::vector<int> &hardware, int mode);
 
+    /* The order with only the highlighted rows shown (all of it with none highlighted). */
+    layerstack::Order highlightedOrder() const;
+
   Q_SIGNALS:
     void changed(); // the order or a checkbox
 

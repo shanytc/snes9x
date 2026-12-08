@@ -118,6 +118,9 @@ class Snes9xConfig
     bool lua_break_on_error = false;
     int lua_panel_height = 0; // 0 = the default split
 
+    /* The Toggle backdrop hotkey's color, kept between sessions (S9xSetBackdropStep) */
+    int backdrop_step = 0;
+
     /* Tools > Hex Editor */
     int hex_editor_columns = 16; // 8, 16 or 32
     bool hex_editor_show_characters = true;

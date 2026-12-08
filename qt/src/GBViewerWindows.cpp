@@ -1,5 +1,7 @@
 #include "GBViewerWindows.hpp"
 #include "EmuApplication.hpp"
+#include "EmuConfig.hpp"
+#include "ToolWindows.hpp"
 #include "EmuMainWindow.hpp"
 #include "LayerStackListWidget.hpp"
 
@@ -61,10 +63,10 @@ QString hex(uint32_t value, int digits)
 }
 
 /* The layout every GB viewer shares: the controls on the left, then the
- * picture in a titled, scrolling box with the Export to PNG context menu.
- * Returns the left column for the caller to fill. */
+ * picture in a titled, scrolling box with the Export to PNG and Copy to
+ * Clipboard context menu (`save(true)` copies). Returns the left column. */
 QVBoxLayout *buildFrame(PPUViewerWindow *window, const QString &canvas_title, PPUImageView *canvas,
-                        const std::function<void()> &export_png)
+                        const std::function<void(bool)> &save)
 {
     auto outer = new QHBoxLayout(window);
 
@@ -79,11 +81,15 @@ QVBoxLayout *buildFrame(PPUViewerWindow *window, const QString &canvas_title, PP
     auto canvas_layout = new QVBoxLayout(canvas_box);
     canvas_layout->setContentsMargins(4, 4, 4, 4);
     QObject::connect(canvas, &PPUImageView::contextMenuAt, window,
-                     [export_png](const QPoint &position) {
+                     [save](const QPoint &position) {
                          QMenu menu;
-                         auto action = menu.addAction(PPUViewerWindow::tr("Export to PNG..."));
-                         if (menu.exec(position) == action)
-                             export_png();
+                         auto export_action = menu.addAction(PPUViewerWindow::tr("Export to PNG..."));
+                         auto copy_action = menu.addAction(PPUViewerWindow::tr("Copy to Clipboard"));
+                         auto chosen = menu.exec(position);
+                         if (chosen == export_action)
+                             save(false);
+                         else if (chosen == copy_action)
+                             save(true);
                      });
     auto scroll_area = new QScrollArea;
     scroll_area->setWidget(canvas);
@@ -95,17 +101,22 @@ QVBoxLayout *buildFrame(PPUViewerWindow *window, const QString &canvas_title, PP
     return side;
 }
 
-/* Zoom, the checkbox beside it, Auto update and Refresh. */
-void addUpdateRows(PPUViewerWindow *window, QVBoxLayout *side, PPUImageView *canvas, int zoom,
-                   QWidget *beside_zoom, bool *auto_update, const std::function<void()> &refresh)
+/* Zoom, the checkbox beside it, Auto update, Refresh and Rate; the zoom and
+ * rate come from and go back to `prefs`. */
+void addUpdateRows(PPUViewerWindow *window, QVBoxLayout *side, PPUImageView *canvas,
+                   EmuConfig::ViewerPrefs *prefs, QWidget *beside_zoom, bool *auto_update,
+                   const std::function<void()> &refresh)
 {
     auto top_row = new QHBoxLayout;
     top_row->addWidget(new QLabel(PPUViewerWindow::tr("Zoom:")));
     auto zoom_combo = new QComboBox;
-    ppuFillZoomCombo(zoom_combo, zoom);
-    canvas->setZoom(zoom);
-    QObject::connect(zoom_combo, &QComboBox::currentIndexChanged, window,
-                     [canvas](int index) { canvas->setZoom(index + 1); });
+    ppuFillZoomCombo(zoom_combo, prefs->zoom);
+    canvas->setZoom(prefs->zoom);
+    QObject::connect(zoom_combo, &QComboBox::currentIndexChanged, window, [canvas, prefs](int index) {
+        canvas->setZoom(index + 1);
+        prefs->zoom = index + 1;
+    });
+    setControlTip(zoom_combo, PPUViewerWindow::tr("Zoom of the picture."));
     top_row->addWidget(zoom_combo);
     if (beside_zoom)
         top_row->addWidget(beside_zoom);
@@ -117,12 +128,22 @@ void addUpdateRows(PPUViewerWindow *window, QVBoxLayout *side, PPUImageView *can
     auto_update_check->setChecked(true);
     QObject::connect(auto_update_check, &QCheckBox::toggled, window,
                      [auto_update](bool checked) { *auto_update = checked; });
+    setControlTip(auto_update_check, PPUViewerWindow::tr("Redraw as the game runs. Off: the picture stays on the current frame, whatever you click, until Refresh."));
     update_row->addWidget(auto_update_check);
     auto refresh_button = new QPushButton(PPUViewerWindow::tr("Refresh"));
     QObject::connect(refresh_button, &QPushButton::clicked, window, [refresh] { refresh(); });
+    setControlTip(refresh_button, PPUViewerWindow::tr("Redraw now. With Auto update off, this takes the current frame."));
     update_row->addWidget(refresh_button);
     update_row->addStretch();
     side->addLayout(update_row);
+
+    auto rate_row = new QHBoxLayout;
+    rate_row->addWidget(new QLabel(PPUViewerWindow::tr("Rate:")));
+    auto rate_combo = window->makeRateCombo(&prefs->rate_ms);
+    setControlTip(rate_combo, PPUViewerWindow::tr("How often Auto update redraws: every frame, or at most once per 0.25 to 2 seconds. A slower rate costs less speed."));
+    rate_row->addWidget(rate_combo);
+    rate_row->addStretch();
+    side->addLayout(rate_row);
 }
 
 QLabel *addInfoLabel(QVBoxLayout *side)
@@ -142,16 +163,21 @@ QLabel *addInfoLabel(QVBoxLayout *side)
 GBTileViewerWindow::GBTileViewerWindow(EmuMainWindow *parent, EmuApplication *app_)
     : PPUViewerWindow(parent, app_, tr("GB Tile Viewer"))
 {
+    auto prefs = &app->config->viewers[EmuConfig::eViewerGBTile];
     canvas = new PPUImageView;
-    auto side = buildFrame(this, tr("Tiles"), canvas, [this] { exportTiles(); });
+    auto side = buildFrame(this, tr("Tiles"), canvas, [this](bool copy) { exportTiles(copy); });
 
+    state.show_grid = prefs->grid;
     auto grid_check = new QCheckBox(tr("Show Grid"));
-    connect(grid_check, &QCheckBox::toggled, this, [this](bool checked) {
+    grid_check->setChecked(state.show_grid);
+    connect(grid_check, &QCheckBox::toggled, this, [this, prefs](bool checked) {
         state.show_grid = checked;
+        prefs->grid = checked;
         refresh();
     });
+    setControlTip(grid_check, tr("Draw lines between tiles. Copy and Export leave them out."));
     // GB tiles are small, so this one opens at 3x.
-    addUpdateRows(this, side, canvas, 3, grid_check, &auto_update, [this] { refresh(); });
+    addUpdateRows(this, side, canvas, prefs, grid_check, &auto_update, [this] { refresh(); });
 
     auto form = new QGridLayout;
     form->setHorizontalSpacing(6);
@@ -166,6 +192,7 @@ GBTileViewerWindow::GBTileViewerWindow(EmuMainWindow *parent, EmuApplication *ap
         state.palette_mode = index;
         refresh();
     });
+    setControlTip(palette_combo, tr("The colors for the tiles: Auto follows the game, or pick a Game Boy palette register, a Game Boy Color palette, or the Super Game Boy's."));
     form->addWidget(palette_combo, row++, 1, 1, 3);
 
     form->addWidget(new QLabel(tr("Index:")), row, 0);
@@ -176,6 +203,7 @@ GBTileViewerWindow::GBTileViewerWindow(EmuMainWindow *parent, EmuApplication *ap
         state.palette_index = value;
         refresh();
     });
+    setControlTip(index_spin, tr("Which of the Game Boy Color's 8 palettes, 0-7."));
     form->addWidget(index_spin, row, 1);
     form->addWidget(new QLabel(tr("Bank:")), row, 2);
     auto bank_combo = new QComboBox;
@@ -186,6 +214,7 @@ GBTileViewerWindow::GBTileViewerWindow(EmuMainWindow *parent, EmuApplication *ap
         showTileInfo();
         refresh();
     });
+    setControlTip(bank_combo, tr("VRAM bank. The Game Boy Color has a second bank of tiles."));
     form->addWidget(bank_combo, row++, 3);
 
     form->addWidget(new QLabel(tr("Width:")), row, 0);
@@ -198,6 +227,7 @@ GBTileViewerWindow::GBTileViewerWindow(EmuMainWindow *parent, EmuApplication *ap
         showTileInfo();
         refresh();
     });
+    setControlTip(width_spin, tr("Tiles per row, 8 to 32."));
     form->addWidget(width_spin, row++, 1);
     side->addLayout(form);
 
@@ -234,14 +264,17 @@ void GBTileViewerWindow::refresh()
     canvas->setImage(picture);
 }
 
-void GBTileViewerWindow::exportTiles()
+void GBTileViewerWindow::exportTiles(bool to_clipboard)
 {
     // The grid is a reading aid, not part of the tiles.
     pv::Image exported;
     gv::TileViewerState without_grid = state;
     without_grid.show_grid = false;
     runOnCore([&] { gv::render_tiles(without_grid, exported); });
-    exportImage(exported, QStringLiteral("gb_tiles.png"));
+    if (to_clipboard)
+        copyImage(exported);
+    else
+        exportImage(exported, QStringLiteral("gb_tiles.png"));
 }
 
 /* ---- GB Tilemap Viewer --------------------------------------------------- */
@@ -249,15 +282,24 @@ void GBTileViewerWindow::exportTiles()
 GBTilemapViewerWindow::GBTilemapViewerWindow(EmuMainWindow *parent, EmuApplication *app_)
     : PPUViewerWindow(parent, app_, tr("GB Tilemap Viewer"))
 {
+    auto prefs = &app->config->viewers[EmuConfig::eViewerGBTilemap];
+    state.show_grid = prefs->grid;
+    state.show_viewport = prefs->overlay;
+    if (prefs->background >= 0 && prefs->background < gv::kMapBackgroundCount)
+        state.background = prefs->background;
+    stack = prefs->layer_stack;
     canvas = new PPUImageView;
-    auto side = buildFrame(this, tr("Map"), canvas, [this] { exportMap(); });
+    auto side = buildFrame(this, tr("Map"), canvas, [this](bool copy) { exportMap(copy); });
 
     auto grid_check = new QCheckBox(tr("Show Grid"));
-    connect(grid_check, &QCheckBox::toggled, this, [this](bool checked) {
+    grid_check->setChecked(state.show_grid);
+    connect(grid_check, &QCheckBox::toggled, this, [this, prefs](bool checked) {
         state.show_grid = checked;
+        prefs->grid = checked;
         refresh();
     });
-    addUpdateRows(this, side, canvas, 1, grid_check, &auto_update, [this] { refresh(); });
+    setControlTip(grid_check, tr("Draw lines between tiles. Copy and Export leave them out."));
+    addUpdateRows(this, side, canvas, prefs, grid_check, &auto_update, [this] { refresh(); });
 
     auto form = new QGridLayout;
     form->setHorizontalSpacing(6);
@@ -271,6 +313,7 @@ GBTilemapViewerWindow::GBTilemapViewerWindow(EmuMainWindow *parent, EmuApplicati
         state.map = index;
         refresh();
     });
+    setControlTip(map_combo, tr("The background's map or the window's."));
     form->addWidget(map_combo, row++, 1);
 
     form->addWidget(new QLabel(tr("Tile Data:")), row, 0);
@@ -281,40 +324,58 @@ GBTilemapViewerWindow::GBTilemapViewerWindow(EmuMainWindow *parent, EmuApplicati
         state.tile_data = index;
         refresh();
     });
+    setControlTip(tile_data_combo, tr("Where the map's tiles are read: as the game set it (LCDC), or 0x8000 / 0x8800."));
     form->addWidget(tile_data_combo, row++, 1);
 
     auto viewport_check = new QCheckBox(tr("Show viewport"));
     viewport_check->setChecked(state.show_viewport);
-    connect(viewport_check, &QCheckBox::toggled, this, [this](bool checked) {
+    connect(viewport_check, &QCheckBox::toggled, this, [this, prefs](bool checked) {
         state.show_viewport = checked;
+        prefs->overlay = checked;
         refresh();
     });
+    setControlTip(viewport_check, tr("Outline the part of the map on screen now."));
     form->addWidget(viewport_check, row++, 0, 1, 2);
 
     form->addWidget(new QLabel(tr("Background:")), row, 0);
     auto background_combo = new QComboBox;
     for (int i = 0; i < gv::kMapBackgroundCount; i++)
         background_combo->addItem(tr(gv::map_background_name(i)));
-    connect(background_combo, &QComboBox::currentIndexChanged, this, [this](int index) {
+    background_combo->setCurrentIndex(state.background);
+    connect(background_combo, &QComboBox::currentIndexChanged, this, [this, prefs](int index) {
         state.background = index;
+        prefs->background = index;
         refresh();
     });
+    setControlTip(background_combo, tr("Palette: color 0 as the game shows it. A key color replaces color 0; Transparent exports as see-through PNG pixels."));
     form->addWidget(background_combo, row++, 1);
     side->addLayout(form);
 
     // BG, window and sprites at once, front to back in an order the user rearranges.
     auto stack_check = new QCheckBox(tr("Layer stack (drag to reorder)"));
-    connect(stack_check, &QCheckBox::toggled, this, [this](bool checked) {
+    stack_check->setChecked(stack);
+    connect(stack_check, &QCheckBox::toggled, this, [this, prefs](bool checked) {
         stack = checked;
+        prefs->layer_stack = checked;
         map_combo->setEnabled(!stack);
         stack_list->setEnabled(stack);
+        copy_check->setEnabled(stack);
         refresh();
     });
+    setControlTip(stack_check, tr("Draw every layer, sprites included, in one picture, front to back in the list's order."));
     side->addWidget(stack_check);
     stack_list = new LayerStackListWidget(&order, gb_row_name, layerstack::kProfileGb);
-    stack_list->setEnabled(false);
     connect(stack_list, &LayerStackListWidget::changed, this, [this] { refresh(); });
     side->addWidget(stack_list);
+    copy_check = new QCheckBox(tr("Copy highlighted layers only"));
+    copy_check->setChecked(prefs->copy_highlighted);
+    connect(copy_check, &QCheckBox::toggled, this,
+            [prefs](bool checked) { prefs->copy_highlighted = checked; });
+    setControlTip(copy_check, tr("Copy and Export take only the highlighted rows of the Layer stack, without unticking the others. With no row highlighted, every shown row."));
+    side->addWidget(copy_check);
+    map_combo->setEnabled(!stack);
+    stack_list->setEnabled(stack);
+    copy_check->setEnabled(stack);
 
     cell_info = addInfoLabel(side);
 
@@ -362,7 +423,8 @@ gv::TilemapViewerState GBTilemapViewerWindow::shownState() const
     return shown;
 }
 
-void GBTilemapViewerWindow::renderMap(pv::Image &out, bool for_export, bool overlays)
+void GBTilemapViewerWindow::renderMap(pv::Image &out, bool for_export, bool overlays,
+                                      const layerstack::Order *rows)
 {
     if (!stack)
     {
@@ -381,7 +443,7 @@ void GBTilemapViewerWindow::renderMap(pv::Image &out, bool for_export, bool over
     params.key_color0 = state.background != gv::kMapBackgroundPalette;
     params.background = pv::viewer_bg_color(
         params.key_color0 ? state.background - 1 : pv::kViewerBgTransparent, for_export);
-    layerstack::render_gb(params, order, stack_canvas);
+    layerstack::render_gb(params, rows ? *rows : order, stack_canvas);
     out.pixels = stack_canvas.pixels;
     out.width = stack_canvas.width;
     out.height = stack_canvas.height;
@@ -416,12 +478,17 @@ void GBTilemapViewerWindow::refresh()
     showCellInfo(cell);
 }
 
-void GBTilemapViewerWindow::exportMap()
+void GBTilemapViewerWindow::exportMap(bool to_clipboard)
 {
     // Grid and viewport are reading aids, not part of the map.
     pv::Image exported;
-    runOnCore([&] { renderMap(exported, true, false); });
-    exportImage(exported, QStringLiteral("gb_tilemap.png"));
+    // Read on this thread: the list's highlight is a widget's.
+    const layerstack::Order rows = copy_check->isChecked() ? stack_list->highlightedOrder() : order;
+    runOnCore([&] { renderMap(exported, true, false, &rows); });
+    if (to_clipboard)
+        copyImage(exported);
+    else
+        exportImage(exported, QStringLiteral("gb_tilemap.png"));
 }
 
 /* ---- GB Sprite Viewer ---------------------------------------------------- */
@@ -429,16 +496,22 @@ void GBTilemapViewerWindow::exportMap()
 GBSpriteViewerWindow::GBSpriteViewerWindow(EmuMainWindow *parent, EmuApplication *app_)
     : PPUViewerWindow(parent, app_, tr("GB Sprite Viewer"))
 {
+    auto prefs = &app->config->viewers[EmuConfig::eViewerGBSprite];
+    state.show_viewport = prefs->overlay;
+    if (prefs->background >= 0 && prefs->background < pv::kViewerBgCount)
+        state.background = prefs->background;
     canvas = new PPUImageView;
-    auto side = buildFrame(this, tr("Sprites"), canvas, [this] { exportSprites(); });
+    auto side = buildFrame(this, tr("Sprites"), canvas, [this](bool copy) { exportSprites(copy); });
 
     auto viewport_check = new QCheckBox(tr("Show screen"));
     viewport_check->setChecked(state.show_viewport);
-    connect(viewport_check, &QCheckBox::toggled, this, [this](bool checked) {
+    connect(viewport_check, &QCheckBox::toggled, this, [this, prefs](bool checked) {
         state.show_viewport = checked;
+        prefs->overlay = checked;
         refresh();
     });
-    addUpdateRows(this, side, canvas, 1, viewport_check, &auto_update, [this] { refresh(); });
+    setControlTip(viewport_check, tr("Outline the 160x144 screen. Sprites outside it are off screen."));
+    addUpdateRows(this, side, canvas, prefs, viewport_check, &auto_update, [this] { refresh(); });
 
     auto form = new QGridLayout;
     form->setHorizontalSpacing(6);
@@ -451,6 +524,7 @@ GBSpriteViewerWindow::GBSpriteViewerWindow(EmuMainWindow *parent, EmuApplication
         state.selected = value;
         refresh();
     });
+    setControlTip(sprite_spin, tr("The sprite to describe and highlight, 0-39."));
     form->addWidget(sprite_spin, row++, 1);
 
     form->addWidget(new QLabel(tr("Background:")), row, 0);
@@ -458,10 +532,12 @@ GBSpriteViewerWindow::GBSpriteViewerWindow(EmuMainWindow *parent, EmuApplication
     for (int i = 0; i < pv::kViewerBgCount; i++)
         background_combo->addItem(tr(pv::viewer_bg_name(i)));
     background_combo->setCurrentIndex(state.background);
-    connect(background_combo, &QComboBox::currentIndexChanged, this, [this](int index) {
+    connect(background_combo, &QComboBox::currentIndexChanged, this, [this, prefs](int index) {
         state.background = index;
+        prefs->background = index;
         refresh();
     });
+    setControlTip(background_combo, tr("What shows behind the sprites. Transparent exports as see-through PNG pixels."));
     form->addWidget(background_combo, row++, 1);
 
     // OAM flag bit 7 picks which side of the BG's colours 1-3 a sprite is on.
@@ -471,6 +547,7 @@ GBSpriteViewerWindow::GBSpriteViewerWindow(EmuMainWindow *parent, EmuApplication
         state.show_above = checked;
         refresh();
     });
+    setControlTip(above_check, tr("Show the sprites drawn above the background."));
     form->addWidget(above_check, row, 0);
     auto behind_check = new QCheckBox(tr("Behind BG"));
     behind_check->setChecked(state.show_behind);
@@ -478,6 +555,7 @@ GBSpriteViewerWindow::GBSpriteViewerWindow(EmuMainWindow *parent, EmuApplication
         state.show_behind = checked;
         refresh();
     });
+    setControlTip(behind_check, tr("Show the sprites drawn behind the background's colors 1-3."));
     form->addWidget(behind_check, row++, 1);
 
     auto on_top_check = new QCheckBox(tr("Selected sprite on top"));
@@ -486,6 +564,7 @@ GBSpriteViewerWindow::GBSpriteViewerWindow(EmuMainWindow *parent, EmuApplication
         state.selected_on_top = checked;
         refresh();
     });
+    setControlTip(on_top_check, tr("Draw the selected sprite over the others."));
     form->addWidget(on_top_check, row++, 0, 1, 2);
     side->addLayout(form);
 
@@ -526,12 +605,15 @@ void GBSpriteViewerWindow::refresh()
     sprite_info->setText(text);
 }
 
-void GBSpriteViewerWindow::exportSprites()
+void GBSpriteViewerWindow::exportSprites(bool to_clipboard)
 {
     // The screen outline is a reading aid, and Transparent exports as alpha 0.
     pv::Image exported;
     gv::SpriteViewerState plain = state;
     plain.show_viewport = false;
     runOnCore([&] { gv::render_sprites(plain, exported, true); });
-    exportImage(exported, QStringLiteral("gb_sprites.png"));
+    if (to_clipboard)
+        copyImage(exported);
+    else
+        exportImage(exported, QStringLiteral("gb_sprites.png"));
 }

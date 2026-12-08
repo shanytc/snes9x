@@ -9,6 +9,7 @@
 
 class EmuApplication;
 class EmuMainWindow;
+class QComboBox;
 
 /* The picture half of the Tools menu's viewers: a canvas that paints
  * one ppuviewer::Image at a whole-number zoom, reports clicks back in source
@@ -86,6 +87,10 @@ class PPUViewerWindow : public QWidget
     PPUViewerWindow(EmuMainWindow *parent, EmuApplication *app, const QString &title);
     ~PPUViewerWindow() override;
 
+    /* A Rate combo for Auto update (Every frame, 0.25s .. 2s), set from and
+     * saved to `rate_ms` (0 = every frame); it paces the timer. */
+    QComboBox *makeRateCombo(int *rate_ms);
+
   protected:
     bool event(QEvent *event) override;
 
@@ -97,6 +102,8 @@ class PPUViewerWindow : public QWidget
 
     /* Save-as dialog plus the PNG write, with a message box if it fails. */
     void exportImage(const ppuviewer::Image &image, const QString &default_name);
+    /* The picture on the clipboard, alpha kept. */
+    void copyImage(const ppuviewer::Image &image);
 
     EmuMainWindow *main_window = nullptr;
     EmuApplication *app = nullptr;
@@ -107,7 +114,6 @@ class PPUViewerWindow : public QWidget
 };
 
 /* A zoom combo carrying 1x..9x, with `zoom` selected. */
-class QComboBox;
 void ppuFillZoomCombo(QComboBox *combo, int zoom);
 
 /* Exports are numbered: `default_name` ("tiles.png") comes back as the first free

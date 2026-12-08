@@ -29,6 +29,7 @@ struct GBTVState {
     int  zoom;
     bool showGrid;
     bool autoUpdate;
+    int  rateMs;      // auto update rate, 0 = every frame
     ViewerFrozen frozen;      // what it draws while autoUpdate is off
     int  widthTiles;
     int  bank;        // VRAM bank 0/1 (CGB)
@@ -226,9 +227,11 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
     case WM_INITDIALOG: {
     	LocalizeDialog(hDlg);
         GBTVState *st = new GBTVState();
-        st->zoom = 3;
-        st->showGrid = false;
+        const ViewerPrefs &pref = ViewerPref(VP_GB_TILE);
+        st->zoom = pref.zoom >= 1 && pref.zoom <= 9 ? pref.zoom : 3;
+        st->showGrid = pref.grid;
         st->autoUpdate = true;
+        st->rateMs = ViewerRateNearest(pref.rateMs);
         st->widthTiles = 16;
         st->bank = 0;
         st->palMode = GBPAL_AUTO;
@@ -243,6 +246,9 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         PopulateZoom(GetDlgItem(hDlg, IDC_GBTV_ZOOM));
         PopulateBank(GetDlgItem(hDlg, IDC_GBTV_BANK));
         GbPopulatePalMode(GetDlgItem(hDlg, IDC_GBTV_PALMODE));
+        FillViewerRateCombo(GetDlgItem(hDlg, IDC_GBTV_RATE), st->rateMs);
+        SendDlgItemMessage(hDlg, IDC_GBTV_ZOOM, CB_SETCURSEL, st->zoom - 1, 0);
+        CheckDlgButton(hDlg, IDC_GBTV_SHOWGRID, st->showGrid ? BST_CHECKED : BST_UNCHECKED);
 
         CheckDlgButton(hDlg, IDC_GBTV_AUTOUPDATE, BST_CHECKED);
         SetDlgItemInt(hDlg, IDC_GBTV_WIDTH, st->widthTiles, FALSE);
@@ -252,7 +258,8 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         SendDlgItemMessage(hDlg, IDC_GBTV_PALINDEX_SPIN, UDM_SETRANGE, 0, MAKELPARAM(7, 0));
         SendDlgItemMessage(hDlg, IDC_GBTV_PALINDEX_SPIN, UDM_SETPOS, 0, MAKELPARAM(st->palIndex, 0));
 
-        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen, &st->rateMs);
+        AttachControlTips(hDlg, IDD_GB_TILE_VIEWER);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBTV_CANVAS),
                        &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH, IDC_GBTV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBTV_CANVAS), WithExportPicture, "Tile Viewer", _T("gb_tiles.png"));
@@ -296,7 +303,7 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         case IDC_GBTV_ZOOM:
             if (code == CBN_SELCHANGE) {
                 int sel = (int)SendDlgItemMessage(hDlg, IDC_GBTV_ZOOM, CB_GETCURSEL, 0, 0);
-                if (sel >= 0) { st->zoom = sel + 1; InvalidateRect(GetDlgItem(hDlg, IDC_GBTV_CANVAS), NULL, FALSE); }
+                if (sel >= 0) { st->zoom = ViewerPref(VP_GB_TILE).zoom = sel + 1; InvalidateRect(GetDlgItem(hDlg, IDC_GBTV_CANVAS), NULL, FALSE); }
             }
             return TRUE;
         case IDC_GBTV_BANK:
@@ -312,8 +319,12 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             }
             return TRUE;
         case IDC_GBTV_SHOWGRID:
-            st->showGrid = (IsDlgButtonChecked(hDlg, IDC_GBTV_SHOWGRID) == BST_CHECKED);
+            st->showGrid = ViewerPref(VP_GB_TILE).grid = (IsDlgButtonChecked(hDlg, IDC_GBTV_SHOWGRID) == BST_CHECKED);
             RedrawTiles(hDlg);
+            return TRUE;
+        case IDC_GBTV_RATE:
+            if (code == CBN_SELCHANGE)
+                st->rateMs = ViewerPref(VP_GB_TILE).rateMs = ViewerRateFromCombo(GetDlgItem(hDlg, IDC_GBTV_RATE));
             return TRUE;
         case IDC_GBTV_AUTOUPDATE:
             st->autoUpdate = (IsDlgButtonChecked(hDlg, IDC_GBTV_AUTOUPDATE) == BST_CHECKED);

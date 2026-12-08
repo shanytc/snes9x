@@ -1,4 +1,5 @@
 #include "HexEditorWindow.hpp"
+#include "ToolWindows.hpp"
 #include "EmuApplication.hpp"
 #include "EmuConfig.hpp"
 #include "memdomains.h"
@@ -752,6 +753,19 @@ HexEditorWindow::HexEditorWindow(EmuMainWindow *parent, EmuApplication *app_)
     options_row->addWidget(tooltips_check);
     options_row->addStretch();
     outer->addLayout(options_row);
+
+    setControlTip(domain_combo, tr("Which memory to show: the running game's RAM, ROM, video memory and more."));
+    setControlTip(goto_edit, tr("An address in hex; Enter jumps to it. Ctrl+G comes here."));
+    setControlTip(auto_update_check, tr("Show the values as the game changes them. Off: they stay as they are until Refresh."));
+    setControlTip(refresh_button, tr("Read the memory again now."));
+    setControlTip(find_edit, tr("Bytes in hex (A9 00 8D) or text to find. Enter or F3 finds the next, Shift+F3 the previous. Ctrl+F comes here."));
+    setControlTip(find_mode, tr("Find hex bytes or text."));
+    setControlTip(next_button, tr("Find the next match."));
+    setControlTip(previous_button, tr("Find the previous match."));
+    setControlTip(columns_combo, tr("Bytes per row."));
+    setControlTip(chars_check, tr("Show each row's bytes as characters too."));
+    setControlTip(dense_check, tr("Tighter rows: more of them on screen."));
+    setControlTip(tooltips_check, tr("Show the address and value of the byte under the mouse."));
 
     // Before the view: its setters below already report status.
     status = new QLabel;

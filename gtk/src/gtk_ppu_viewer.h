@@ -7,36 +7,36 @@
 #pragma once
 
 #include "gtk_compat.h"
+#include "gtk_tool_windows.h"
 #include "common/video/ppu_viewer.hpp"
 
 #include <functional>
+#include <vector>
 
-/* Tools > SNES Tile/Tilemap/Sprite Viewer. One window each: Create makes it
- * hidden (or returns the open one) and gtk_tool_windows.cpp shows it, on its
- * own or as a tab; Window is the open one, or nullptr. */
+/* Tools > SNES Tile/Tilemap/Sprite Viewer. Create makes a new copy, hidden,
+ * and gtk_tool_windows.cpp shows it, on its own or as a tab (a copy per place
+ * the Tool Window Manager gives it); Close closes that copy. */
 Gtk::Window *S9xCreateTileViewer();
 Gtk::Window *S9xCreateTilemapViewer();
 Gtk::Window *S9xCreateSpriteViewer();
-Gtk::Window *S9xTileViewerWindow();
-Gtk::Window *S9xTilemapViewerWindow();
-Gtk::Window *S9xSpriteViewerWindow();
 
-void S9xCloseTileViewer();
-void S9xCloseTilemapViewer();
-void S9xCloseSpriteViewer();
+void S9xCloseTileViewer(Gtk::Window *window);
+void S9xCloseTilemapViewer(Gtk::Window *window);
+void S9xCloseSpriteViewer(Gtk::Window *window);
+void S9xCloseTileViewers();      // every copy
+void S9xCloseTilemapViewers();
+void S9xCloseSpriteViewers();
 
 /* Tools > GB Tile/Tilemap/Sprite Viewer: the same three for the Game Boy core
  * (gtk_gb_viewer.cpp). */
 Gtk::Window *S9xCreateGBTileViewer();
 Gtk::Window *S9xCreateGBTilemapViewer();
 Gtk::Window *S9xCreateGBSpriteViewer();
-Gtk::Window *S9xGBTileViewerWindow();
-Gtk::Window *S9xGBTilemapViewerWindow();
-Gtk::Window *S9xGBSpriteViewerWindow();
 
-void S9xCloseGBTileViewer();
-void S9xCloseGBTilemapViewer();
-void S9xCloseGBSpriteViewer();
+void S9xCloseGBTileViewer(Gtk::Window *window);
+void S9xCloseGBTilemapViewer(Gtk::Window *window);
+void S9xCloseGBSpriteViewer(Gtk::Window *window);
+void S9xCloseGBViewers();        // every copy of the three
 /* Shuts every open viewer, for when the main window goes away. */
 void S9xClosePPUViewers();
 
@@ -109,11 +109,15 @@ class PPUViewerWindow : public Gtk::Window
 
   protected:
     void set_update_interval(int milliseconds);
+    /* The Rate: combo's value, in ms; 0 = every frame. */
+    void set_rate(int rate_ms);
     /* Re-read the PPU and repaint. Called by the timer and the Refresh button. */
     virtual void refresh() = 0;
 
     /* Save-as dialog plus the PNG write, with a message dialog if it fails. */
     void export_image(const ppuviewer::Image &image, const char *default_name);
+    /* The picture onto the clipboard, alpha kept. */
+    void copy_image(const ppuviewer::Image &image);
 
     bool auto_update = true;
 
@@ -143,6 +147,48 @@ class PPURepeatButton : public Gtk::Button
 
 /* Adds "1x".."9x" to a combo and selects `zoom`. */
 void S9xFillZoomCombo(Gtk::ComboBoxText &combo, int zoom);
+
+/* The viewers' Rate: combo: Every frame, 0.25s, 0.5s, 1s, 2s (ms, 0 = every frame). */
+void S9xFillRateCombo(Gtk::ComboBoxText &combo, int rate_ms);
+int S9xRateFromCombo(const Gtk::ComboBoxText &combo);
+int S9xRateNearest(int rate_ms);
+
+/* Viewer options kept in the config ([Viewers]) between sessions, one set per viewer. */
+enum S9xViewerId
+{
+    S9X_VIEWER_TILE,
+    S9X_VIEWER_TILEMAP,
+    S9X_VIEWER_SPRITE,
+    S9X_VIEWER_GB_TILE,
+    S9X_VIEWER_GB_TILEMAP,
+    S9X_VIEWER_GB_SPRITE,
+    S9X_VIEWER_COUNT
+};
+struct S9xViewerPrefs
+{
+    int zoom;               // 1..9
+    bool grid;
+    int background;         // the Background combo's entry
+    int rate_ms;            // Auto update rate, 0 = every frame
+    bool stack;             // Layer stack on
+    bool copy_highlighted;  // Copy / Export take only the highlighted stack rows
+    bool overlay;           // viewport / screen outline
+};
+S9xViewerPrefs &S9xViewerPref(int viewer);
+const std::vector<ToolConfigItem> &S9xViewerConfigItems();
+
+/* The viewers' shared hover help, the same text everywhere it appears. */
+enum S9xViewerTip
+{
+    S9X_TIP_ZOOM,
+    S9X_TIP_GRID,        // a viewer with Export only
+    S9X_TIP_GRID_COPY,   // a viewer with Copy and Export
+    S9X_TIP_AUTO_UPDATE,
+    S9X_TIP_REFRESH,
+    S9X_TIP_RATE,
+    S9X_TIP_STACK
+};
+const char *S9xViewerTipText(int tip);
 
 /* Exports are numbered: opens the dialog in the folder the last export went to (the
  * screenshots folder at first) with `default_name` ("tiles.png") as the first free

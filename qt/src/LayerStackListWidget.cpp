@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <functional>
 
+#include "ToolWindows.hpp"
 #include "fscompat.h"
 
 namespace
@@ -58,6 +59,7 @@ LayerStackListWidget::LayerStackListWidget(layerstack::Order *order_, NameFn nam
     list->setDragDropMode(QAbstractItemView::InternalMove);
     list->setDefaultDropAction(Qt::MoveAction);
     list->setMinimumHeight(list->fontMetrics().height() * 9);
+    setControlTip(list, tr("The layers, front first. Drag rows (or use Up/Down) to change which covers which; untick a row to hide it. Ctrl/Shift+click highlights several rows."));
     layout->addWidget(list);
 
     connect(list, &QListWidget::itemChanged, this, [this](QListWidgetItem *item) {
@@ -85,6 +87,9 @@ LayerStackListWidget::LayerStackListWidget(layerstack::Order *order_, NameFn nam
     connect(up, &QPushButton::clicked, this, [this] { step(-1); });
     connect(down, &QPushButton::clicked, this, [this] { step(+1); });
     connect(reset_button, &QPushButton::clicked, this, [this] { reset(); });
+    setControlTip(up, tr("Move the highlighted rows one place to the front."));
+    setControlTip(down, tr("Move the highlighted rows one place to the back."));
+    setControlTip(reset_button, tr("Back to the hardware's order, every row shown."));
     buttons->addWidget(up);
     buttons->addWidget(down);
     buttons->addWidget(reset_button);
@@ -98,6 +103,7 @@ LayerStackListWidget::LayerStackListWidget(layerstack::Order *order_, NameFn nam
     combo->lineEdit()->setMaxLength(120);
     combo->before_popup = [this] { fillProfiles(comboName()); };
     profile_combo = combo;
+    setControlTip(profile_combo, tr("A saved layer order (with its hidden rows). Type a name and Save, or pick one to load it."));
     connect(profile_combo, &QComboBox::textActivated, this,
             [this](const QString &text) { loadNamed(layerstack::profile_name(text.toStdString())); });
     profile_row->addWidget(profile_combo, 1);
@@ -110,6 +116,9 @@ LayerStackListWidget::LayerStackListWidget(layerstack::Order *order_, NameFn nam
     connect(save_button, &QPushButton::clicked, this, [this] { saveProfile(); });
     connect(load_button, &QPushButton::clicked, this, [this] { loadNamed(comboName()); });
     connect(delete_button, &QPushButton::clicked, this, [this] { deleteProfile(); });
+    setControlTip(save_button, tr("Save the current order under the typed name."));
+    setControlTip(load_button, tr("Load the named order."));
+    setControlTip(delete_button, tr("Delete the named order."));
     profile_buttons->addWidget(save_button);
     profile_buttons->addWidget(load_button);
     profile_buttons->addWidget(delete_button);
@@ -153,6 +162,18 @@ void LayerStackListWidget::rebuild(const std::vector<int> &select_ids)
     }
     listed_hidden = order->hidden;
     rebuilding = false;
+}
+
+layerstack::Order LayerStackListWidget::highlightedOrder() const
+{
+    layerstack::Order o = *order;
+    const std::vector<int> ids = selectedIds();
+    if (ids.empty())
+        return o;
+    for (int id = 0; id < o.count; id++)
+        if (std::find(ids.begin(), ids.end(), id) == ids.end())
+            layerstack::set_row_visible(o, id, false);
+    return o;
 }
 
 /* The selected rows, top to bottom. */

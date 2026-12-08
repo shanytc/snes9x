@@ -28,6 +28,7 @@ constexpr int kSrcMax = 256;  // OAM coordinate space (sprite drawn at OAM X,Y)
 struct GBSVState {
     int  zoom;
     bool autoUpdate;
+    int  rateMs;     // auto update rate, 0 = every frame
     ViewerFrozen frozen;      // what it draws while autoUpdate is off
     bool showViewport;
     int  bgType;     // ViewerBgColor
@@ -236,9 +237,11 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
     case WM_INITDIALOG: {
     	LocalizeDialog(hDlg);
         GBSVState *st = new GBSVState();
-        st->zoom = 1;
+        const ViewerPrefs &pref = ViewerPref(VP_GB_SPRITE);
+        st->zoom = pref.zoom >= 1 && pref.zoom <= 9 ? pref.zoom : 1;
         st->autoUpdate = true;
-        st->showViewport = true;
+        st->rateMs = ViewerRateNearest(pref.rateMs);
+        st->showViewport = pref.overlay;
         st->bgType = VBG_TRANSPARENT;
         st->selected = 0;
         st->showAbove = st->showBehind = true;
@@ -250,15 +253,20 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
 
         PopulateZoom(GetDlgItem(hDlg, IDC_GBSV_ZOOM));
         PopulateBg(GetDlgItem(hDlg, IDC_GBSV_BGCOLOR));
+        FillViewerRateCombo(GetDlgItem(hDlg, IDC_GBSV_RATE), st->rateMs);
+        st->bgType = ViewerPrefComboIndex(GetDlgItem(hDlg, IDC_GBSV_BGCOLOR), pref.bg);
+        SendDlgItemMessage(hDlg, IDC_GBSV_BGCOLOR, CB_SETCURSEL, st->bgType, 0);
+        SendDlgItemMessage(hDlg, IDC_GBSV_ZOOM, CB_SETCURSEL, st->zoom - 1, 0);
         CheckDlgButton(hDlg, IDC_GBSV_AUTOUPDATE, BST_CHECKED);
-        CheckDlgButton(hDlg, IDC_GBSV_VIEWPORT, BST_CHECKED);
+        CheckDlgButton(hDlg, IDC_GBSV_VIEWPORT, st->showViewport ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(hDlg, IDC_GBSV_SHOW_ABOVE, BST_CHECKED);
         CheckDlgButton(hDlg, IDC_GBSV_SHOW_BEHIND, BST_CHECKED);
         SetDlgItemInt(hDlg, IDC_GBSV_INDEX, st->selected, FALSE);
         SendDlgItemMessage(hDlg, IDC_GBSV_INDEX_SPIN, UDM_SETRANGE, 0, MAKELPARAM(39, 0));
         SendDlgItemMessage(hDlg, IDC_GBSV_INDEX_SPIN, UDM_SETPOS, 0, MAKELPARAM(st->selected, 0));
 
-        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen);
+        DebugViewers_Register(hDlg, &st->autoUpdate, &st->frozen, &st->rateMs);
+        AttachControlTips(hDlg, IDD_GB_SPRITE_VIEWER);
         InstallDragPan(GetDlgItem(hDlg, IDC_GBSV_CANVAS),
                        &st->viewX, &st->viewY, &st->zoom, &st->curSrcW, &st->curSrcH, IDC_GBSV_ZOOM);
         InstallViewerMarquee(GetDlgItem(hDlg, IDC_GBSV_CANVAS), WithExportPicture, "Sprite Viewer", _T("gb_sprites.png"));
@@ -301,7 +309,7 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         case IDC_GBSV_ZOOM:
             if (code == CBN_SELCHANGE) {
                 int sel = (int)SendDlgItemMessage(hDlg, IDC_GBSV_ZOOM, CB_GETCURSEL, 0, 0);
-                if (sel >= 0) { st->zoom = sel + 1; InvalidateRect(GetDlgItem(hDlg, IDC_GBSV_CANVAS), NULL, FALSE); }
+                if (sel >= 0) { st->zoom = ViewerPref(VP_GB_SPRITE).zoom = sel + 1; InvalidateRect(GetDlgItem(hDlg, IDC_GBSV_CANVAS), NULL, FALSE); }
             }
             return TRUE;
         case IDC_GBSV_AUTOUPDATE:
@@ -312,12 +320,16 @@ INT_PTR CALLBACK DlgGBSpriteViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         case IDC_GBSV_BGCOLOR:
             if (code == CBN_SELCHANGE) {
                 int sel = (int)SendDlgItemMessage(hDlg, IDC_GBSV_BGCOLOR, CB_GETCURSEL, 0, 0);
-                if (sel >= 0) { st->bgType = sel; RedrawSprites(hDlg); }
+                if (sel >= 0) { st->bgType = ViewerPref(VP_GB_SPRITE).bg = sel; RedrawSprites(hDlg); }
             }
             return TRUE;
         case IDC_GBSV_VIEWPORT:
-            st->showViewport = (IsDlgButtonChecked(hDlg, IDC_GBSV_VIEWPORT) == BST_CHECKED);
+            st->showViewport = ViewerPref(VP_GB_SPRITE).overlay = (IsDlgButtonChecked(hDlg, IDC_GBSV_VIEWPORT) == BST_CHECKED);
             RedrawSprites(hDlg);
+            return TRUE;
+        case IDC_GBSV_RATE:
+            if (code == CBN_SELCHANGE)
+                st->rateMs = ViewerPref(VP_GB_SPRITE).rateMs = ViewerRateFromCombo(GetDlgItem(hDlg, IDC_GBSV_RATE));
             return TRUE;
         case IDC_GBSV_SHOW_ABOVE:
         case IDC_GBSV_SHOW_BEHIND:

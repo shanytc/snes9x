@@ -21,6 +21,7 @@ namespace fs = std::filesystem;
 #include "conffile.h"
 #include "memmap.h"
 #include "biosmanager.h"
+#include "gfx.h"
 
 static const char *shortcut_names[] =
 {
@@ -691,17 +692,12 @@ void EmuConfig::config(const std::string &filename, bool write)
     StringList("LuaOpenScript", lua_open_scripts);
     EndSection();
 
-    // The Tools menu's windows: what was open, which open as Tool Window tabs, and where.
+    // The Tools menu's windows: each tool's own window (open, where); the Tool Windows below.
     BeginSection("Tools");
     for (int t = 0; t < num_tools; t++)
     {
         const std::string key = ToolWindows::configKey(t);
-        Bool(key + "Open", tools[t].open, "Open when the emulator last closed (reopens with Tools > Reopen Tool Window at Game Load)");
-        if (ToolWindows::dockable(t))
-        {
-            Bool(key + "InToolWindow", tools[t].in_tool_window, "Opens as a tab of the Tool Window");
-            Int(key + "TabOrder", tools[t].tab_order, "Its place among the Tool Window's tabs, set by dragging them (-1 = the Tools menu's)");
-        }
+        Bool(key + "Open", tools[t].open, "Open in its own window when the emulator last closed (reopens with Tools > Reopen Tool Window at Game Load)");
         if (ToolWindows::keepsPlace(t))
         {
             Int(key + "Left", tools[t].x, "Saved left position in screen pixels (-2147483648 = let the window manager place it)");
@@ -710,19 +706,142 @@ void EmuConfig::config(const std::string &filename, bool write)
             Int(key + "Height", tools[t].height, "Saved height (0 = default)");
         }
     }
-    Int("ToolWindowLeft", tool_window.x, "Saved left position in screen pixels (-2147483648 = let the window manager place it)");
-    Int("ToolWindowTop", tool_window.y, "Saved top position in screen pixels (-2147483648 = let the window manager place it)");
-    Int("ToolWindowWidth", tool_window.width, "Saved width (0 = fit the first tab)");
-    Int("ToolWindowHeight", tool_window.height, "Saved height (0 = fit the first tab)");
-    Int("ToolWindowTab", tool_window_tab, "The tab in front, by its place in the Tools menu (-1 = none)");
     Bool("KeepAboveGame", tools_keep_above, "true to keep tool windows above the game window (Tools > Tool Window Always on Top)");
     Bool("ReopenAtLaunch", tools_reopen, "true to reopen the tools that were open when the emulator closed (Tools > Reopen Tool Window at Game Load)");
+    Bool("ShowTooltips", tools_show_tooltips, "true for the tools' hover help (Tools > Show Tooltips)");
     Int("HexEditorColumns", hex_editor_columns, "Bytes per row in the Hex Editor: 8, 16 or 32");
     Bool("HexEditorShowCharacters", hex_editor_show_characters, "Show the bytes as characters beside the hex");
     Bool("HexEditorHighDensity", hex_editor_high_density, "Tighter rows in the Hex Editor");
     Bool("HexEditorShowTooltips", hex_editor_show_tooltips, "Show a byte's address and value when the mouse rests on it");
     if (!write && hex_editor_columns != 8 && hex_editor_columns != 16 && hex_editor_columns != 32)
         hex_editor_columns = 16;
+    EndSection();
+
+    // The Tool Windows (Tools > Tool Window Manager): each one's name, tabs and place.
+    BeginSection("ToolWindows");
+    {
+        const bool listed = write || cf.Exists(fullkey("Count").c_str());
+        int count = (int)tool_windows.size();
+        Int("Count", count, "How many Tool Windows there are; WindowNTools lists each one's tabs in order");
+        if (!write && listed)
+            tool_windows.assign(std::clamp(count, 0, (int)max_tool_windows), ToolWindow());
+        for (size_t k = 0; k < tool_windows.size() && listed; k++)
+        {
+            ToolWindow &w = tool_windows[k];
+            const std::string key = "Window" + std::to_string(k + 1);
+            String(key + "Name", w.name, "Empty = Tool Window #n");
+            std::string list;
+            for (int t : w.tools)
+                list += (list.empty() ? "" : ",") + std::string(ToolWindows::configKey(t));
+            String(key + "Tools", list, "Its tools, in tab order");
+            if (!write)
+            {
+                w.tools.clear();
+                size_t start = 0;
+                while (start <= list.size())
+                {
+                    size_t end = list.find(',', start);
+                    if (end == std::string::npos)
+                        end = list.size();
+                    std::string name = list.substr(start, end - start);
+                    name.erase(0, name.find_first_not_of(' '));
+                    name.erase(name.find_last_not_of(' ') + 1);
+                    const int t = ToolWindows::toolByKey(name);
+                    if (t >= 0 && ToolWindows::dockable(t) && std::find(w.tools.begin(), w.tools.end(), t) == w.tools.end())
+                        w.tools.push_back(t);
+                    start = end + 1;
+                }
+            }
+            Int(key + "Left", w.x, "Saved left position in screen pixels (-2147483648 = let the window manager place it)");
+            Int(key + "Top", w.y);
+            Int(key + "Width", w.width, "Saved size (0 = fit the first tab)");
+            Int(key + "Height", w.height);
+            std::string front = w.front >= 0 && w.front < num_tools ? ToolWindows::configKey(w.front) : "";
+            String(key + "Front", front, "The tab in front");
+            if (!write)
+                w.front = ToolWindows::toolByKey(front);
+            Bool(key + "Open", w.open, "Open when the emulator last closed");
+        }
+        if (!write && !listed)
+        {
+            // Before the manager: each tool's "in a Tool Window" tick, tab order and window number.
+            struct Old { int tool, window, order; };
+            std::vector<Old> old;
+            int windows = 1;
+            for (int t = 0; t < num_tools; t++)
+            {
+                const std::string key = std::string("Tools::") + ToolWindows::configKey(t);
+                if (!ToolWindows::dockable(t) || !cf.GetBool((key + "InToolWindow").c_str(), false))
+                    continue;
+                const int window = std::clamp((int)cf.GetInt((key + "ToolWindow").c_str(), 1), 1, (int)max_tool_windows);
+                old.push_back({ t, window, (int)cf.GetInt((key + "TabOrder").c_str(), -1) });
+                windows = std::max(windows, window);
+            }
+            std::sort(old.begin(), old.end(), [](const Old &a, const Old &b) {
+                const int ra = a.order >= 0 ? a.order : a.tool, rb = b.order >= 0 ? b.order : b.tool;
+                return ra != rb ? ra < rb : a.tool < b.tool;
+            });
+            tool_windows.clear();
+            for (int n = 1; n <= windows; n++)
+            {
+                ToolWindow w;
+                for (const Old &o : old)
+                    if (o.window == n)
+                        w.tools.push_back(o.tool);
+                const std::string place = n == 1 ? std::string("Tools::ToolWindow") : "Tools::ToolWindow" + std::to_string(n);
+                w.x = cf.GetInt((place + "Left").c_str(), INT_MIN);
+                w.y = cf.GetInt((place + "Top").c_str(), INT_MIN);
+                w.width = cf.GetInt((place + "Width").c_str(), 0);
+                w.height = cf.GetInt((place + "Height").c_str(), 0);
+                const int front = cf.GetInt((place + "Tab").c_str(), -1);
+                w.front = front >= 0 && front < num_tools ? front : -1;
+                // "<tool>Open" was the tool's wherever it was: now its Tool Window's.
+                for (int t : w.tools)
+                    if (tools[t].open)
+                    {
+                        w.open = true;
+                        tools[t].open = false;
+                    }
+                if (n == 1 || !w.tools.empty())
+                    tool_windows.push_back(w);
+            }
+        }
+        if (!write && tool_windows.empty())
+            tool_windows.emplace_back();
+    }
+    EndSection();
+
+    // The Tools viewers' options as last set, named as win32's [Viewers].
+    BeginSection("Viewers");
+    {
+        const char *rate = "Auto update at most once per this many ms: 0 (every frame), 250, 500, 1000 or 2000";
+        static const char *const names[num_viewers] = { "TileViewer", "TilemapViewer", "SpriteViewer",
+                                                        "GBTileViewer", "GBTilemapViewer", "GBSpriteViewer" };
+        for (int v = 0; v < num_viewers; v++)
+        {
+            const std::string key = names[v];
+            ViewerPrefs &p = viewers[v];
+            Int(key + "Zoom", p.zoom, "Zoom, 1-9");
+            if (v != eViewerSprite && v != eViewerGBSprite)
+                Bool(key + "Grid", p.grid, "true to show the tile grid");
+            if (v == eViewerTilemap || v == eViewerSprite || v == eViewerGBTilemap || v == eViewerGBSprite)
+                Int(key + "Background", p.background, "The Background list's entry, counted from 0");
+            Int(key + "RefreshRate", p.rate_ms, rate);
+            if (v == eViewerTilemap || v == eViewerGBTilemap)
+            {
+                Bool(key + "LayerStack", p.layer_stack, "true to open with the Layer stack on");
+                Bool(key + "CopyHighlightedLayers", p.copy_highlighted, "true for Copy and Export to take only the Layer stack's highlighted rows");
+            }
+            if (v == eViewerSprite)
+                Bool(key + "ScreenOutline", p.overlay, "true to outline the visible screen");
+            if (v == eViewerGBTilemap)
+                Bool(key + "Viewport", p.overlay, "true to outline the screen's viewport");
+            if (v == eViewerGBSprite)
+                Bool(key + "ShowScreen", p.overlay, "true to show the screen area");
+            if (!write)
+                p.zoom = std::clamp(p.zoom, 1, 9);
+        }
+    }
     EndSection();
 
     BeginSection("General");
@@ -745,6 +864,11 @@ void EmuConfig::config(const std::string &filename, bool write)
     EndSection();
 
     BeginSection("Display");
+    if (write) // what the Toggle backdrop shortcut left it at
+        backdrop_step = S9xGetBackdropStep();
+    Int("Backdrop", backdrop_step, "The Toggle backdrop color: 0=game's own, 1=magenta, 2=green, 3=cyan, 4=checkerboard");
+    if (!write && (backdrop_step < 0 || backdrop_step >= S9X_BACKDROP_STEPS))
+        backdrop_step = 0;
     String("DisplayDriver", display_driver, "Rendering backend (e.g. vulkan, opengl)");
     Int("DisplayDevice", display_device_index, "Index of the GPU/output to render on (0 = default)");
     Bool("VSync", enable_vsync, "Synchronize to the monitor's refresh to avoid tearing");

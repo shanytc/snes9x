@@ -8,6 +8,7 @@
 #include "gtk_s9x.h"
 #include "gtk_tool_windows.h"
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -15,21 +16,6 @@ namespace pv = ppuviewer;
 
 namespace
 {
-
-/* How often the list and the composition are re-read. The SNES rewrites OAM
- * every frame, so a slower rate is what makes the numbers readable. */
-struct RateOption
-{
-    const char *label;
-    int interval_ms;
-};
-
-const RateOption kRates[] = {
-    { N_("Realtime"), 1000 / 60 }, { N_("0.25s"), 250 }, { N_("0.5s"), 500 },
-    { N_("1s"), 1000 },            { N_("2s"), 2000 },
-};
-constexpr int kRateCount = sizeof(kRates) / sizeof(kRates[0]);
-constexpr int kDefaultRate = 3; // 1s
 
 std::string hex3(uint32_t value)
 {
@@ -102,7 +88,7 @@ class Snes9xSpriteViewer : public PPUViewerWindow
     int8_t draw_order[128] = {}; // +1 brought to front, -1 sent to back
     int selected = 0;
     int background = pv::kBackgroundTransparent;
-    bool show_outline = true;
+    bool show_outline = true;   // overwritten by the saved option
     /* Guards the bulk check-state updates the list's context menu makes, so
      * the screen is redrawn once instead of 128 times. */
     bool updating_list = false;
@@ -139,6 +125,10 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
     set_default_size(850, 720);
     for (bool &shown : visible)
         shown = true;
+    const S9xViewerPrefs &pref = S9xViewerPref(S9X_VIEWER_SPRITE);
+    show_outline = pref.overlay;
+    if (pref.background >= 0 && pref.background < pv::kSpriteBackgroundCount)
+        background = pref.background;
 
     auto screen_frame = Gtk::manage(new Gtk::Frame(_("Screen")));
     screen_view.signal_menu_requested.connect([this](GdkEventButton *event) {
@@ -223,11 +213,15 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
     controls->set_valign(Gtk::ALIGN_START);
     int row = 0;
     controls->attach(*Gtk::manage(new Gtk::Label(_("Zoom:"), Gtk::ALIGN_START)), 0, row, 1, 1);
-    S9xFillZoomCombo(zoom_combo, 1);
+    S9xFillZoomCombo(zoom_combo, pref.zoom);
+    screen_view.set_zoom(std::clamp(pref.zoom, 1, 9));
     zoom_combo.signal_changed().connect([this] {
         const int index = zoom_combo.get_active_row_number();
         if (index >= 0)
+        {
             screen_view.set_zoom(index + 1);
+            S9xViewerPref(S9X_VIEWER_SPRITE).zoom = index + 1;
+        }
     });
     controls->attach(zoom_combo, 1, row++, 1, 1);
 
@@ -240,13 +234,13 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
     controls->attach(refresh_button, 0, row++, 2, 1);
 
     controls->attach(*Gtk::manage(new Gtk::Label(_("Rate:"), Gtk::ALIGN_START)), 0, row, 1, 1);
-    for (const auto &rate : kRates)
-        rate_combo.append(_(rate.label));
-    rate_combo.set_active(kDefaultRate);
+    // The SNES rewrites OAM every frame: a slower rate makes the numbers readable.
+    S9xFillRateCombo(rate_combo, pref.rate_ms);
+    set_rate(S9xRateFromCombo(rate_combo));
     rate_combo.signal_changed().connect([this] {
-        const int index = rate_combo.get_active_row_number();
-        if (index >= 0 && index < kRateCount)
-            set_update_interval(kRates[index].interval_ms);
+        const int rate = S9xRateFromCombo(rate_combo);
+        S9xViewerPref(S9X_VIEWER_SPRITE).rate_ms = rate;
+        set_rate(rate);
     });
     controls->attach(rate_combo, 1, row++, 1, 1);
     preview_box->pack_end(*controls, Gtk::PACK_SHRINK);
@@ -255,7 +249,7 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
 
     outline_check.set_active(show_outline);
     outline_check.signal_toggled().connect([this] {
-        show_outline = outline_check.get_active();
+        show_outline = S9xViewerPref(S9X_VIEWER_SPRITE).overlay = outline_check.get_active();
         draw_screen();
     });
     side.pack_start(outline_check, Gtk::PACK_SHRINK);
@@ -276,7 +270,7 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
         const int index = background_combo.get_active_row_number();
         if (index < 0)
             return;
-        background = index;
+        background = S9xViewerPref(S9X_VIEWER_SPRITE).background = index;
         draw_screen();
         draw_preview();
     });
@@ -364,12 +358,23 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
 
     add(outer);
 
-    signal_delete_event().connect([](GdkEventAny *) -> bool {
-        S9xCloseSpriteViewer();
+    signal_delete_event().connect([this](GdkEventAny *) -> bool {
+        S9xToolWindowsCloseWindow(this);
         return true;
     });
 
-    set_update_interval(kRates[kDefaultRate].interval_ms);
+    S9xToolTip(list, _("Every sprite in OAM. Untick one to hide it on the screen above. Right-click: show only the selected, show all, bring to front, send to back, export."));
+    S9xToolTip(preview, _("The selected sprite, fitted to the box."));
+    S9xToolTip(zoom_combo, _("Zoom of the screen picture."));
+    S9xToolTip(auto_update_check, S9xViewerTipText(S9X_TIP_AUTO_UPDATE));
+    S9xToolTip(refresh_button, S9xViewerTipText(S9X_TIP_REFRESH));
+    S9xToolTip(rate_combo, S9xViewerTipText(S9X_TIP_RATE));
+    S9xToolTip(outline_check, _("Outline the 256x224 area the TV shows. Sprites outside it are off screen."));
+    S9xToolTip(background_combo, _("What shows behind the sprites: see-through, a palette's first color, or a key color."));
+    S9xToolTip(priority_checks[0], _("Show the sprites of priority 0 (furthest back)."));
+    S9xToolTip(priority_checks[1], _("Show the sprites of priority 1."));
+    S9xToolTip(priority_checks[2], _("Show the sprites of priority 2."));
+    S9xToolTip(priority_checks[3], _("Show the sprites of priority 3 (furthest front)."));
     outer.show_all();   // the window itself is shown by gtk_tool_windows.cpp
     refresh();
     list.get_selection()->select(store->children().begin());
@@ -570,28 +575,23 @@ void Snes9xSpriteViewer::export_preview()
     export_image(exported, ("sprite_" + std::to_string(selected) + ".png").c_str());
 }
 
-std::unique_ptr<Snes9xSpriteViewer> sprite_viewer;
+// Its copies: one per place the Tool Window Manager gives it.
+std::vector<std::unique_ptr<Snes9xSpriteViewer>> sprite_viewers;
 
 } // namespace
 
 Gtk::Window *S9xCreateSpriteViewer()
 {
-    if (!sprite_viewer)
-        sprite_viewer = std::make_unique<Snes9xSpriteViewer>();
-    return sprite_viewer.get();
+    sprite_viewers.push_back(std::make_unique<Snes9xSpriteViewer>());
+    return sprite_viewers.back().get();
 }
 
-Gtk::Window *S9xSpriteViewerWindow()
+void S9xCloseSpriteViewer(Gtk::Window *window)
 {
-    return sprite_viewer.get();
+    S9xCloseToolCopy(sprite_viewers, window);
 }
 
-void S9xCloseSpriteViewer()
+void S9xCloseSpriteViewers()
 {
-    if (!sprite_viewer)
-        return;
-    sprite_viewer->shutdown();
-    sprite_viewer->hide();
-    auto *window = sprite_viewer.release();
-    Glib::signal_idle().connect_once([window] { delete window; });
+    S9xCloseToolCopies(sprite_viewers);
 }

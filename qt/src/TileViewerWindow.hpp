@@ -27,7 +27,7 @@ class TileViewerWindow : public PPUViewerWindow
     void showTileInfo();
     void rerender();
     void gotoBaseAddress(int which);
-    void exportTiles();
+    void exportTiles(bool to_clipboard = false);
 
     ppuviewer::TileViewerState state;
     ppuviewer::Image picture;

@@ -19,6 +19,10 @@
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QLabel>
+#include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QSpinBox>
+#include <QTextEdit>
 #include <QVBoxLayout>
 
 #ifdef Q_OS_WIN
@@ -2768,6 +2772,32 @@ bool EmuMainWindow::eventFilter(QObject *watched, QEvent *event)
             app.emu_thread->runOnThread([&] {
                 canvas->paintEvent((QPaintEvent *)event);
             }, true);
+            event->accept();
+            return true;
+        }
+    }
+
+    // A Tools shortcut in a tool window does what it does in the game window: a tool in
+    // another Tool Window comes forward on its tab. Plain keys still type into fields.
+    if ((event->type() == QEvent::KeyPress || event->type() == QEvent::ShortcutOverride) &&
+        watched != this && watched != canvas && !app.binding_callback && tools && watched->isWidgetType() &&
+        tools->owns(static_cast<QWidget *>(watched)))
+    {
+        auto key_event = (QKeyEvent *)event;
+        const auto mods = key_event->modifiers();
+        const std::string name = app.toolShortcut(EmuBinding::keyboard(key_event->key(),
+                                                                       mods.testFlag(Qt::ShiftModifier),
+                                                                       mods.testFlag(Qt::AltModifier),
+                                                                       mods.testFlag(Qt::ControlModifier),
+                                                                       mods.testFlag(Qt::MetaModifier)));
+        const bool typing = !(mods & (Qt::AltModifier | Qt::ControlModifier)) &&
+                            (qobject_cast<QLineEdit *>(watched) || qobject_cast<QTextEdit *>(watched) ||
+                             qobject_cast<QPlainTextEdit *>(watched) || qobject_cast<QAbstractSpinBox *>(watched));
+        if (!name.empty() && !typing)
+        {
+            // Override: the key isn't a menu or widget shortcut here, it comes back as the press.
+            if (event->type() == QEvent::KeyPress && !key_event->isAutoRepeat())
+                toolShortcut(name);
             event->accept();
             return true;
         }

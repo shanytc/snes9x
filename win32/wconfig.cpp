@@ -20,6 +20,8 @@
 #include "wsnes9x.h"
 #include "wlua.h"
 #include "tool_windows.h"
+#include "debug_viewer_common.h"
+#include "debug_viewer_marquee.h"
 #include "wlanguage.h"
 #include "../display.h"
 #include "../conffile.h"
@@ -630,6 +632,7 @@ std::vector<ConfigItem> configItems;
 #define AddAStringC(name, var, buflen, def, comment) configItems.push_back(ConfigItem((const char*)(CATEGORY "::" name), (void*)var, buflen, (void*)(pint)def, (const char*)comment, CIT_ASTRING))
 
 static char filterString [1024], filterString2 [1024], snapVerString [256];
+static int backdropStep;   // Debug > Backdrop, kept between sessions
 static bool niceAlignment, showComments, readOnlyConfig;
 static int configSort;
 
@@ -638,6 +641,8 @@ void WinGBPaletteToText();
 void WinPreSave(ConfigFile& conf)
 {
 	WinGBPaletteToText();
+	backdropStep = S9xGetBackdropStep();
+	ToolWindows_SaveConfig(conf);
 	GUI.WidescreenColumns = (Settings.Widescreen.Mode != WS_MODE_OFF) ? Settings.Widescreen.Aspect : 0;
 	strcpy(filterString, "output filter: ");
 	for(int i=0;i<NUM_FILTERS;i++)
@@ -761,6 +766,8 @@ void WinPostLoad(ConfigFile& conf)
 		*sens = *sens < 10 ? 10 : *sens > 200 ? 200 : *sens;
 	if(GUI.GBTiltSource > 2) GUI.GBTiltSource = 0;
 	WinCheckBackdropCycle();
+	S9xSetBackdropStep(backdropStep, false);
+	ToolWindows_LoadConfig(conf);
 	bool gap = false;
 	for(i=0;i<MAX_RECENT_GAMES_LIST_SIZE;i++) // remove gaps in recent games list
 	{
@@ -999,6 +1006,7 @@ void WinRegisterConfigItems()
 	AddUIntC("GBTiltSensitivityStick", GUI.GBTiltSensitivityStick, 100, "how far a full push of the stick tilts it, in percent of 1 g (10-200)");
 	AddUIntC("GBTiltSensitivityMotion", GUI.GBTiltSensitivityMotion, 100, "how much of the motion sensor's tilt reaches it, in percent (10-200)");
 	AddAStringC("BackdropCycle", GUI.BackdropCycle, sizeof(GUI.BackdropCycle), "1,2,3,4", "the colors the Toggle backdrop hotkey steps through after Game's Own, in order: 1=magenta, 2=green, 3=cyan, 4=checkerboard; a leading - skips one");
+	AddIntC("Backdrop", backdropStep, 0, "the Debug > Backdrop color: 0=Game's Own, 1=magenta, 2=green, 3=cyan, 4=checkerboard");
 	AddUInt("AutoSaveDelay", Settings.AutoSaveDelay, 30);
 	AddBool("BlockInvalidVRAMAccess", Settings.BlockInvalidVRAMAccessMaster, true);
 	AddBool2C("SnapshotScreenshots", Settings.SnapshotScreenshots, true, "on to save the screenshot in each snapshot, for loading-when-paused display");
@@ -1084,6 +1092,39 @@ void WinRegisterConfigItems()
 	AddBoolC("ShowCharacters", GUI.HexEditorShowChars, true, "true to show each row's bytes as characters too");
 	AddBoolC("HighDensity", GUI.HexEditorDense, false, "true for tighter rows");
 	AddBoolC("ShowTooltips", GUI.HexEditorTooltips, true, "true to show the address and value of the byte under the mouse");
+#undef CATEGORY
+#define	CATEGORY "Viewers"
+	// The Tools viewers' options as last set (debug_viewer_common.h).
+#define VIEWER_RATE_COMMENT "auto update at most once per this many ms: 0 (every frame), 250, 500, 1000 or 2000"
+	AddBoolC("SnapToGrid", ViewerMarqueeSnap(), false, "true for the viewers' Snap to Grid: the Rectangle Select takes whole tiles");
+	AddIntC("TileViewer:Zoom", ViewerPref(VP_TILE).zoom, 3, "SNES Tile Viewer zoom, 1-9");
+	AddBoolC("TileViewer:Grid", ViewerPref(VP_TILE).grid, false, "true to show the tile grid");
+	AddIntC("TileViewer:RefreshRate", ViewerPref(VP_TILE).rateMs, 0, VIEWER_RATE_COMMENT);
+	AddIntC("TilemapViewer:Zoom", ViewerPref(VP_TILEMAP).zoom, 1, "SNES Tilemap Viewer zoom, 1-9");
+	AddBoolC("TilemapViewer:Grid", ViewerPref(VP_TILEMAP).grid, false, "true to show the tile grid");
+	AddIntC("TilemapViewer:Background", ViewerPref(VP_TILEMAP).bg, 0, "0=backdrop (color 0), 1=transparent, 2=magenta, 3=cyan, 4=white, 5=black");
+	AddIntC("TilemapViewer:RefreshRate", ViewerPref(VP_TILEMAP).rateMs, 0, VIEWER_RATE_COMMENT);
+	AddBoolC("TilemapViewer:LayerStack", ViewerPref(VP_TILEMAP).stack, false, "true to open with the Layer stack on");
+	AddBoolC("TilemapViewer:CopyHighlightedLayers", ViewerPref(VP_TILEMAP).copyHighlighted, false, "true for Copy and Export to take only the Layer stack's highlighted rows");
+	AddIntC("SpriteViewer:Zoom", ViewerPref(VP_SPRITE).zoom, 1, "SNES Sprite Viewer screen zoom, 1-9");
+	AddIntC("SpriteViewer:Background", ViewerPref(VP_SPRITE).bg, 0, "0=transparent, 1-8=sprite palette 0-7, 9=magenta, 10=cyan, 11=white, 12=black");
+	AddIntC("SpriteViewer:RefreshRate", ViewerPref(VP_SPRITE).rateMs, 1000, VIEWER_RATE_COMMENT);
+	AddBoolC("SpriteViewer:ScreenOutline", ViewerPref(VP_SPRITE).overlay, true, "true to outline the visible screen");
+	AddIntC("GBTileViewer:Zoom", ViewerPref(VP_GB_TILE).zoom, 3, "GB Tile Viewer zoom, 1-9");
+	AddBoolC("GBTileViewer:Grid", ViewerPref(VP_GB_TILE).grid, false, "true to show the tile grid");
+	AddIntC("GBTileViewer:RefreshRate", ViewerPref(VP_GB_TILE).rateMs, 0, VIEWER_RATE_COMMENT);
+	AddIntC("GBTilemapViewer:Zoom", ViewerPref(VP_GB_TILEMAP).zoom, 1, "GB Tilemap Viewer zoom, 1-9");
+	AddBoolC("GBTilemapViewer:Grid", ViewerPref(VP_GB_TILEMAP).grid, false, "true to show the tile grid");
+	AddIntC("GBTilemapViewer:Background", ViewerPref(VP_GB_TILEMAP).bg, 0, "0=palette, 1=transparent, 2=magenta, 3=cyan, 4=white, 5=black");
+	AddIntC("GBTilemapViewer:RefreshRate", ViewerPref(VP_GB_TILEMAP).rateMs, 0, VIEWER_RATE_COMMENT);
+	AddBoolC("GBTilemapViewer:LayerStack", ViewerPref(VP_GB_TILEMAP).stack, false, "true to open with the Layer stack on");
+	AddBoolC("GBTilemapViewer:CopyHighlightedLayers", ViewerPref(VP_GB_TILEMAP).copyHighlighted, false, "true for Copy and Export to take only the Layer stack's highlighted rows");
+	AddBoolC("GBTilemapViewer:Viewport", ViewerPref(VP_GB_TILEMAP).overlay, true, "true to outline the screen's viewport");
+	AddIntC("GBSpriteViewer:Zoom", ViewerPref(VP_GB_SPRITE).zoom, 1, "GB Sprite Viewer zoom, 1-9");
+	AddIntC("GBSpriteViewer:Background", ViewerPref(VP_GB_SPRITE).bg, 0, "0=transparent, 1=magenta, 2=cyan, 3=white, 4=black");
+	AddIntC("GBSpriteViewer:RefreshRate", ViewerPref(VP_GB_SPRITE).rateMs, 0, VIEWER_RATE_COMMENT);
+	AddBoolC("GBSpriteViewer:ShowScreen", ViewerPref(VP_GB_SPRITE).overlay, true, "true to show the screen area");
+#undef VIEWER_RATE_COMMENT
 #undef CATEGORY
 #define	CATEGORY "Sound"
 	AddIntC("Sync", Settings.SoundSync, 1, "1 to sync emulation to sound output, 0 to disable.");

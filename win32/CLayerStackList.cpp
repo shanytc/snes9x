@@ -72,6 +72,17 @@ void LayerStackList::Rebuild(const std::vector<int> &selectIds) {
 }
 
 // The selected rows, top to bottom.
+layerstack::Order LayerStackList::HighlightedOrder() const {
+    if (!order) return layerstack::Order(0);
+    layerstack::Order o = *order;
+    std::vector<int> ids = SelectedIds();
+    if (ids.empty()) return o;
+    for (int id = 0; id < o.count; ++id)
+        if (std::find(ids.begin(), ids.end(), id) == ids.end())
+            layerstack::set_row_visible(o, id, false);
+    return o;
+}
+
 std::vector<int> LayerStackList::SelectedIds() const {
     std::vector<int> ids;
     if (!list) return ids;

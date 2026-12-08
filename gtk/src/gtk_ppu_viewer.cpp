@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace
@@ -214,6 +215,11 @@ void PPUViewerWindow::shutdown()
     tick_connection.disconnect();
 }
 
+void PPUViewerWindow::set_rate(int rate_ms)
+{
+    set_update_interval(rate_ms > 0 ? rate_ms : 1000 / 60);
+}
+
 void PPUViewerWindow::set_update_interval(int milliseconds)
 {
     interval = std::max(1, milliseconds);
@@ -264,6 +270,29 @@ void PPUViewerWindow::export_image(const ppuviewer::Image &image, const char *de
         Gtk::MessageDialog(parent, _("Failed to save PNG."), false, Gtk::MESSAGE_ERROR,
                            Gtk::BUTTONS_CLOSE, true)
             .run();
+}
+
+void PPUViewerWindow::copy_image(const ppuviewer::Image &image)
+{
+    if (image.empty())
+        return;
+    auto pixbuf = Gdk::Pixbuf::create(Gdk::COLORSPACE_RGB, true, 8, image.width, image.height);
+    guint8 *pixels = pixbuf->get_pixels();
+    const int stride = pixbuf->get_rowstride();
+    for (int y = 0; y < image.height; y++)
+    {
+        const ppuviewer::Pixel *src = image.row(y);
+        guint8 *dst = pixels + (size_t)y * stride;
+        for (int x = 0; x < image.width; x++, dst += 4)
+        {
+            // 0xAARRGGBB to the pixbuf's R, G, B, A bytes.
+            dst[0] = (src[x] >> 16) & 0xFF;
+            dst[1] = (src[x] >> 8) & 0xFF;
+            dst[2] = src[x] & 0xFF;
+            dst[3] = (src[x] >> 24) & 0xFF;
+        }
+    }
+    Gtk::Clipboard::get()->set_image(pixbuf);
 }
 
 /* ---- PPURepeatButton ----------------------------------------------------- */
@@ -350,12 +379,126 @@ void S9xFillZoomCombo(Gtk::ComboBoxText &combo, int zoom)
     combo.set_active(std::clamp(zoom, 1, 9) - 1);
 }
 
+namespace
+{
+
+struct RateOption
+{
+    const char *label;
+    int rate_ms;
+};
+
+const RateOption kRates[] = {
+    { N_("Every frame"), 0 }, { N_("0.25s"), 250 }, { N_("0.5s"), 500 },
+    { N_("1s"), 1000 },       { N_("2s"), 2000 },
+};
+constexpr int kRateCount = sizeof(kRates) / sizeof(kRates[0]);
+
+S9xViewerPrefs viewer_prefs[S9X_VIEWER_COUNT] = {
+    { 3, false, 0, 0, false, false, false },     // SNES Tile Viewer
+    { 1, false, 0, 0, false, false, false },     // SNES Tilemap Viewer
+    { 1, false, 0, 1000, false, false, true },   // SNES Sprite Viewer: screen outline
+    { 3, false, 0, 0, false, false, false },     // GB Tile Viewer
+    { 1, false, 0, 0, false, false, true },      // GB Tilemap Viewer: viewport
+    { 1, false, 0, 0, false, false, true },      // GB Sprite Viewer: screen
+};
+
+} // namespace
+
+int S9xRateNearest(int rate_ms)
+{
+    int best = 0;
+    for (int i = 1; i < kRateCount; i++)
+        if (std::abs(kRates[i].rate_ms - rate_ms) < std::abs(kRates[best].rate_ms - rate_ms))
+            best = i;
+    return kRates[best].rate_ms;
+}
+
+void S9xFillRateCombo(Gtk::ComboBoxText &combo, int rate_ms)
+{
+    const int nearest = S9xRateNearest(rate_ms);
+    for (int i = 0; i < kRateCount; i++)
+    {
+        combo.append(_(kRates[i].label));
+        if (kRates[i].rate_ms == nearest)
+            combo.set_active(i);
+    }
+}
+
+int S9xRateFromCombo(const Gtk::ComboBoxText &combo)
+{
+    const int index = combo.get_active_row_number();
+    return index >= 0 && index < kRateCount ? kRates[index].rate_ms : 0;
+}
+
+S9xViewerPrefs &S9xViewerPref(int viewer)
+{
+    return viewer_prefs[viewer >= 0 && viewer < S9X_VIEWER_COUNT ? viewer : 0];
+}
+
+const std::vector<ToolConfigItem> &S9xViewerConfigItems()
+{
+    static std::vector<ToolConfigItem> items;
+    if (!items.empty())
+        return items;
+    static const char *const keys[S9X_VIEWER_COUNT] = { "TileViewer",   "TilemapViewer",   "SpriteViewer",
+                                                        "GBTileViewer", "GBTilemapViewer", "GBSpriteViewer" };
+    const char *rate = "Auto update at most once per this many ms: 0 (every frame), 250, 500, 1000 or 2000";
+    for (int v = 0; v < S9X_VIEWER_COUNT; v++)
+    {
+        S9xViewerPrefs &p = viewer_prefs[v];
+        const std::string key = keys[v];
+        const bool sprite = v == S9X_VIEWER_SPRITE || v == S9X_VIEWER_GB_SPRITE;
+        const bool tilemap = v == S9X_VIEWER_TILEMAP || v == S9X_VIEWER_GB_TILEMAP;
+        const bool tiles = v == S9X_VIEWER_TILE || v == S9X_VIEWER_GB_TILE;
+        items.push_back({ key + "Zoom", &p.zoom, nullptr, "Zoom, 1-9" });
+        if (!sprite)
+            items.push_back({ key + "Grid", nullptr, &p.grid, "true to show the tile grid" });
+        if (!tiles)
+            items.push_back({ key + "Background", &p.background, nullptr, "The Background list's entry, from 0" });
+        items.push_back({ key + "RefreshRate", &p.rate_ms, nullptr, rate });
+        if (tilemap)
+        {
+            items.push_back({ key + "LayerStack", nullptr, &p.stack, "true to open with the Layer stack on" });
+            items.push_back({ key + "CopyHighlightedLayers", nullptr, &p.copy_highlighted,
+                              "true for Copy and Export to take only the Layer stack's highlighted rows" });
+        }
+        if (v == S9X_VIEWER_SPRITE)
+            items.push_back({ key + "ScreenOutline", nullptr, &p.overlay, "true to outline the visible screen" });
+        else if (v == S9X_VIEWER_GB_TILEMAP)
+            items.push_back({ key + "Viewport", nullptr, &p.overlay, "true to outline the screen's viewport" });
+        else if (v == S9X_VIEWER_GB_SPRITE)
+            items.push_back({ key + "ShowScreen", nullptr, &p.overlay, "true to show the screen area" });
+    }
+    return items;
+}
+
+const char *S9xViewerTipText(int tip)
+{
+    switch (tip)
+    {
+    case S9X_TIP_ZOOM:
+        return _("Zoom: each pixel of the picture drawn this many times larger.");
+    case S9X_TIP_GRID:
+        return _("Draw lines between tiles. Export leaves them out.");
+    case S9X_TIP_GRID_COPY:
+        return _("Draw lines between tiles. Copy and Export leave them out.");
+    case S9X_TIP_AUTO_UPDATE:
+        return _("Redraw as the game runs. Off: the picture only changes when you press Refresh or change a setting.");
+    case S9X_TIP_REFRESH:
+        return _("Redraw now. With Auto update off, this takes the current frame.");
+    case S9X_TIP_RATE:
+        return _("How often Auto update redraws: every frame, or at most once per 0.25 to 2 seconds. A slower rate costs less speed.");
+    case S9X_TIP_STACK:
+        return _("Draw every layer, sprites included, in one picture, front to back in the list's order.");
+    }
+    return "";
+}
+
 void S9xClosePPUViewers()
 {
-    S9xCloseTileViewer();
-    S9xCloseTilemapViewer();
-    S9xCloseSpriteViewer();
-    S9xCloseGBTileViewer();
-    S9xCloseGBTilemapViewer();
-    S9xCloseGBSpriteViewer();
+    S9xCloseTileViewers();
+    S9xCloseTilemapViewers();
+    S9xCloseSpriteViewers();
+    S9xCloseGBViewers();
 }

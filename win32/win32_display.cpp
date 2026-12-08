@@ -232,9 +232,11 @@ bool WinDisplayReset(void)
 	}
 
 	if (initialized) {
+		const int backdrop = S9xGetBackdropStep();   // Debug > Backdrop outlives the reset
 		S9xGraphicsDeinit();
 		S9xSetWinPixelFormat();
 		S9xGraphicsInit();
+		S9xSetBackdropStep(backdrop, false);
 
 		if (GUI.DWMSync)
 		{
@@ -730,10 +732,12 @@ void ToggleFullScreen ()
 				S9xUpdateDynamicRate(1, 2);
 			}
 		}
+		const int backdrop = S9xGetBackdropStep();
 		S9xGraphicsDeinit();
 		S9xSetWinPixelFormat ();
 		S9xInitUpdate();
 		S9xGraphicsInit();
+		S9xSetBackdropStep(backdrop, false);
 	}
 	IPPU.RenderThisFrame = true;
 

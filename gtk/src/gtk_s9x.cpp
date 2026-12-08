@@ -106,6 +106,7 @@ int main(int argc, char *argv[])
     top_level->show();
 
     S9xInitDisplay(argc, argv);
+    S9xSetBackdropStep(gui_config->backdrop_step, false);   // after S9xGraphicsInit cleared it
 
     S9xPortSoundInit();
 

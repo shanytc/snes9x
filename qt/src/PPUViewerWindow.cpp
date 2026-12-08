@@ -5,6 +5,7 @@
 #include "fscompat.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include <QDir>
@@ -15,6 +16,7 @@
 #include <QPainter>
 
 #include <algorithm>
+#include <cstdlib>
 
 /* ---- PPUImageView -------------------------------------------------------- */
 
@@ -225,6 +227,30 @@ void PPUViewerWindow::setUpdateInterval(int milliseconds)
     timer.start(std::max(1, milliseconds));
 }
 
+QComboBox *PPUViewerWindow::makeRateCombo(int *rate_ms)
+{
+    // As win32's: what the picture's redraw costs is up to the user.
+    static const int rates[] = { 0, 250, 500, 1000, 2000 };
+    auto combo = new QComboBox;
+    combo->addItem(tr("Every frame"), 0);
+    combo->addItem(tr("0.25s"), 250);
+    combo->addItem(tr("0.5s"), 500);
+    combo->addItem(tr("1s"), 1000);
+    combo->addItem(tr("2s"), 2000);
+    int index = 0;
+    for (int i = 0; i < (int)(sizeof(rates) / sizeof(rates[0])); i++)
+        if (std::abs(rates[i] - *rate_ms) < std::abs(rates[index] - *rate_ms))
+            index = i;
+    *rate_ms = rates[index];
+    combo->setCurrentIndex(index);
+    setUpdateInterval(*rate_ms > 0 ? *rate_ms : 1000 / 60);
+    connect(combo, &QComboBox::currentIndexChanged, this, [this, combo, rate_ms](int) {
+        *rate_ms = combo->currentData().toInt();
+        setUpdateInterval(*rate_ms > 0 ? *rate_ms : 1000 / 60);
+    });
+    return combo;
+}
+
 void PPUViewerWindow::runOnCore(const std::function<void()> &function)
 {
     app->emu_thread->runOnThread(function, true);
@@ -264,6 +290,16 @@ void PPUViewerWindow::exportImage(const ppuviewer::Image &image, const QString &
 
     if (!ppuviewer::write_png(filename.toStdString(), image))
         QMessageBox::warning(this, tr("Export"), tr("Failed to save PNG."));
+}
+
+void PPUViewerWindow::copyImage(const ppuviewer::Image &image)
+{
+    if (image.empty())
+        return;
+    QGuiApplication::clipboard()->setImage(
+        QImage((const uchar *)image.pixels.data(), image.width, image.height, image.width * 4,
+               QImage::Format_ARGB32)
+            .copy());
 }
 
 /* Where the last export went; the next one starts there. */

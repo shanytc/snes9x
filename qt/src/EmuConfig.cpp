@@ -135,6 +135,17 @@ static const char *shortcut_names[] =
     "BarcodeConnect",
     "BarcodeScan",
     "BarcodeRescan",
+    // Tools menu, named as win32's [Keys] entries.
+    "ToolCheatEditor",
+    "ToolTileViewer",
+    "ToolTilemapViewer",
+    "ToolSpriteViewer",
+    "ToolGBTileViewer",
+    "ToolGBTilemapViewer",
+    "ToolGBSpriteViewer",
+    "ToolHexEditor",
+    "ToolLuaScripting",
+    "ToolWindow",
 };
 
 static const char *default_controller_keys[] =
@@ -246,7 +257,17 @@ static const char *default_controller_keys[] =
     "", //    SFC-Box Keyswitch Power OFF
     "", //    Barcodes: Connect
     "", //    Barcodes: Scan Barcode
-    ""  //    Barcodes: Use Last Barcode Again
+    "", //    Barcodes: Use Last Barcode Again
+    "", //    Tools: Cheat Editor
+    "", //    Tools: SNES Tile Viewer
+    "", //    Tools: SNES Tilemap Viewer
+    "", //    Tools: SNES Sprite Viewer
+    "", //    Tools: GB Tile Viewer
+    "", //    Tools: GB Tilemap Viewer
+    "", //    Tools: GB Sprite Viewer
+    "", //    Tools: Hex Editor
+    "", //    Tools: Lua Scripting
+    ""  //    Tools: Tool Window
 };
 
 static_assert(std::size(shortcut_names) == EmuConfig::num_shortcuts &&

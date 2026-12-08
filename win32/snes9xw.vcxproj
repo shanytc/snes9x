@@ -531,6 +531,8 @@
     <ClInclude Include="..\common\video\layer_stack.hpp" />
     <ClInclude Include="..\common\video\viewer_source.hpp" />
     <ClInclude Include="CGBSpriteViewerDlg.h" />
+    <ClInclude Include="CHexEditorDlg.h" />
+    <ClInclude Include="..\memdomains.h" />
     <ClInclude Include="gb_viewer_common.h" />
     <ClInclude Include="debug_viewer_common.h" />
     <ClInclude Include="tool_windows.h" />
@@ -831,6 +833,7 @@
     <ClCompile Include="CLayerStackList.cpp" />
     <ClCompile Include="..\common\video\layer_stack.cpp" />
     <ClCompile Include="CGBSpriteViewerDlg.cpp" />
+    <ClCompile Include="CHexEditorDlg.cpp" />
     <ClCompile Include="AcidTestsDlg.cpp" />
     <ClCompile Include="debug_viewer_common.cpp" />
     <ClCompile Include="tool_windows.cpp" />

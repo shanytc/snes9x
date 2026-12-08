@@ -276,7 +276,7 @@ void S9xWinScanJoypads();
 #define WM_GBSEAT_NEWS (WM_APP + 5)
 
 constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS = 18;
-constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES = 10;
+constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES = 11;
 constexpr int HOTKEY_TAB_SFCBOX = 4;
 constexpr int HOTKEY_TAB_EMULATION  = 0;
 constexpr int HOTKEY_TAB_SAVESTATES = 1;
@@ -284,6 +284,7 @@ constexpr int HOTKEY_TAB_TURBO      = 2;
 constexpr int HOTKEY_TAB_DISPLAY    = 3;
 constexpr int HOTKEY_TAB_GBMODEL    = 5;
 constexpr int HOTKEY_TAB_BARCODES   = 8;
+constexpr int HOTKEY_TAB_TOOLS      = 10;
 
 #ifdef UNICODE
 #define S9XW_SHARD_PATH SHARD_PATHW
@@ -7539,8 +7540,8 @@ static void UpdateHardwarePopups ()
 		{ 0,                         NULL },
 		{ ID_EMULATION_RUNAHEAD_OFF, TEXT("Run &Ahead") },
 		{ 0,                         NULL },
-		{ ID_DEBUG_VRAM_VIEWER,      TEXT("&S-PPU") },
-		{ ID_DEBUG_GB_TILE_VIEWER,   TEXT("&GB-PPU") },
+		{ ID_DEBUG_SHOW_BG1,         TEXT("&S-PPU") },
+		{ ID_DEBUG_GB_SHOW_BG,       TEXT("&GB-PPU") },
 	};
 	static HMENU s_parent = NULL;
 	static int   s_first  = 0;   // NSS's slot while Game Boy Link, Game Boy Model and RTC are hidden
@@ -23910,6 +23911,15 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.TvRemote[12], &CustomKeysExtra.TvRemote[12], HOTKEYS_TVREMOTE_KEY11 },
         { &CustomKeys.TvRemote[13], &CustomKeysExtra.TvRemote[13], HOTKEYS_TVREMOTE_KEY12 },
     },
+    // Tab 10: the Tools menu, filled from tool_windows.cpp's table (FillToolsHotkeyTab).
+    {
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+    },
 };
 
 // The Tools tab: one key per tool, in Tools menu order, then the Tool Window's.
@@ -24165,8 +24175,9 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			TCITEM tie = {};
 			tie.mask = TCIF_TEXT;
 			static TCHAR tabTexts[][24] = {
-				TEXT("Emulation"), TEXT("States"), TEXT("Turbo"), TEXT("Display && Tools"),
-				TEXT("SFC Box"), TEXT("Game Boy"), TEXT("Super System"), TEXT("Super Disc"), TEXT("Barcodes"), TEXT("TV Remote")
+				TEXT("Emulation"), TEXT("States"), TEXT("Turbo"), TEXT("Display"),
+				TEXT("SFC Box"), TEXT("Game Boy"), TEXT("Super System"), TEXT("Super Disc"), TEXT("Barcodes"),
+				TEXT("TV Remote"), TEXT("Tools")
 			};
 			FillToolsHotkeyTab();
 			for (i = 0; i < MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES; i++)

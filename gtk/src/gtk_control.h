@@ -157,7 +157,9 @@ enum {
     // Super Famicom Box keyswitch position 4 (Power OFF), menu-only otherwise
     PORT_SFCBOX_POWER_OFF   = 87,
     // Input -> Barcodes: Connect, Scan Barcode, Use Last Barcode Again
-    PORT_BARCODE0           = 88
+    PORT_BARCODE0           = 88,
+    // Tools: one per tool, then the Tool Window (TOOL_HOTKEY_COUNT of them)
+    PORT_TOOL0              = 91
 };
 
 typedef struct BindingLink
@@ -172,7 +174,7 @@ extern const int b_breaks[];
 const int NUM_JOYPAD_LINKS = 24;
 // Emulator-wide entries in b_links, after the NUM_JOYPAD_LINKS joypad ones; a
 // static_assert in gtk_control.cpp pins it to that table's real length.
-const int NUM_EMU_LINKS = 112;
+const int NUM_EMU_LINKS = 122;
 
 typedef struct JoypadBinding
 {

@@ -399,6 +399,8 @@ int GetNumHotKeysAssignedTo (WORD Key, int modifiers)
 		for(int i = 0 ; i < 2 ; i++)
 			if(MATCHES_KEY(GBTiltSens[i]))  count++;
 		if(MATCHES_KEY(GBTiltMode))        count++;
+		for(int i = 0 ; i < TOOL_HOTKEY_SLOTS ; i++)
+			if(MATCHES_KEY(Tools[i]))       count++;
 		for(int i = 0 ; i < TVREMOTE_HOTKEYS ; i++)
 			if(MATCHES_KEY(TvRemote[i]))       count++;
 

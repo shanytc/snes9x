@@ -458,6 +458,7 @@ bool EmuConfig::setDefaults(int section)
         snapshot_screenshots = true;
         allow_opposing_dpad_directions = false;
         overclock = eNoOverclock;
+        overclock_scanlines = 0;
         remove_sprite_limit = false;
         enable_shadow_buffer = false;
         superfx_clock_multiplier = 100;
@@ -848,6 +849,7 @@ void EmuConfig::config(const std::string &filename, bool write)
     Bool("SnapshotScreenshots", snapshot_screenshots, "Store a screenshot inside each save state, for the save/load-with-preview dialog");
     Bool("AllowOpposingDpadDirections", allow_opposing_dpad_directions, "Allow the D-Pad to press both left+right or up+down at once");
     Int("Overclock", overclock, "CPU overclock: 0 none, 1 auto-FastROM, 2 low, 3 high (reduces slowdown; inaccurate, can break games)");
+    Int("OverclockScanlines", overclock_scanlines, "CPU overclock: extra scanlines per frame where only the CPU runs, so sound timing is unchanged (0 = off; works with Overclock; reduces slowdown, can break games)");
     Bool("RemoveSpriteLimit", remove_sprite_limit, "Draw more sprites per line than the hardware allows (reduces flicker, may glitch)");
     Bool("EnableShadowBuffer", enable_shadow_buffer, "Use a separate echo buffer so the SPC echo can't overwrite APU RAM");
     Int("SuperFXClockMultiplier", superfx_clock_multiplier, "SuperFX (GSU) chip speed as a percentage of normal (50-400; 100 = accurate). Higher reduces slowdown in Star Fox and other SuperFX games");

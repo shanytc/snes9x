@@ -4197,7 +4197,8 @@ void S9xSGBSyncToSnesCycle(int32_t cpu_cycles)
 	// the "toggle reset to re-boot GB" pattern the SGB BIOS uses after
 	// the splash animation. Match bsnes: GB thread only runs while
 	// r6003.d7 is 1.
-	if (!S9xSGBBIOSGBIsReleased()) return;
+	// Overclock lines past V_Max (OverclockMode 4) are CPU-only: the GB waits too.
+	if (!S9xSGBBIOSGBIsReleased() || CPU.V_Counter >= Timings.V_Max) return;
 	if (delta > 0) S9xSGBTickSnes(delta);
 }
 

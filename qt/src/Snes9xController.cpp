@@ -91,6 +91,8 @@ void Snes9xController::init()
     Settings.SuperFXClockMultiplier = 100;
     Settings.SFCBoxKeyswitch = 1;
     Settings.MaxSpriteTilesPerLine = 34;
+    Settings.OverclockMode = 0;
+    Settings.OverclockExtraScanlines = 0;
     Settings.OneClockCycle = 6;
     Settings.OneSlowClockCycle = 8;
     Settings.TwoClockCycles = 12;
@@ -298,6 +300,17 @@ void Snes9xController::updateSettings(EmuConfig *config)
     Settings.OneClockCycle = overclock_cycles[config->overclock][0];
     Settings.OneSlowClockCycle = overclock_cycles[config->overclock][1];
     Settings.TwoClockCycles = overclock_cycles[config->overclock][0] * 2;
+
+    if (config->overclock_scanlines > 0)
+    {
+        Settings.OverclockMode = 4;
+        Settings.OverclockExtraScanlines = config->overclock_scanlines;
+    }
+    else
+    {
+        Settings.OverclockMode = 0;
+        Settings.OverclockExtraScanlines = 0;
+    }
 
     Settings.ShowOverscan = config->show_overscan;
     Settings.Transparency = config->transparency_effects;

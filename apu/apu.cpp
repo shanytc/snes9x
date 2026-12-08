@@ -1044,6 +1044,10 @@ void S9xAPUSetReferenceTime(int32 cpucycles)
 
 static void S9xAPUExecuteTo(int32 cpucycles)
 {
+    // overclock lines past V_Max (OverclockMode 4) are CPU-only: the SPC waits
+    if (CPU.V_Counter >= Timings.V_Max)
+        return;
+
     int cycles = S9xAPUGetClock(cpucycles);
     spc::remainder = S9xAPUGetClockRemainder(cpucycles);
     SNES::smp.clock -= cycles;

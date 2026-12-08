@@ -424,7 +424,7 @@ void S9xMainLoop (void)
 			(*Opcodes[Op].S9xOpcode)();
 		}
 
-		if (Settings.SA1)
+		if (Settings.SA1 && CPU.V_Counter < Timings.V_Max)
 			S9xSA1MainLoop();
 
 		// Per-SNES-opcode GB sync — instruction-level interleaving.
@@ -581,7 +581,7 @@ int32 S9xSkipPollTurns (SPollSkip &p, uint64 line, bool loop, int64 room)
 
 	const int32		c = CPU.Cycles;
 	const uint32	pbpc = Registers.PBPC;
-	const uint32	key = pbpc | (CheckEmulation() ? 0x80000000 : 0) | (CPU.FastROMSpeed == ONE_CYCLE ? 0x40000000 : 0);
+	const uint32	key = pbpc | (CheckEmulation() ? 0x80000000 : 0) | ((Memory.FillRAM[0x420d] & 1) ? 0x40000000 : 0);
 	const int32		period = (pbpc == p.pbpc && line == p.line && CPU.NextEvent == p.next) ? c - p.cycles : 0;
 	p.pbpc = pbpc;
 	p.cycles = c;
@@ -699,70 +699,85 @@ void S9xDoHEventProcessing (void)
 
 			const int32	finishedLine = Timings.H_Max;
 
-			if (Settings.SuperFX)
+			// overclock lines past V_Max (OverclockMode 4) run the CPU alone; every other chip waits
+			if (CPU.V_Counter < Timings.V_Max)
 			{
-				if (!SuperFX.oneLineDone)
-					S9xSuperFXExec();
-				SuperFX.oneLineDone = FALSE;
+				if (Settings.SuperFX)
+				{
+					if (!SuperFX.oneLineDone)
+						S9xSuperFXExec();
+					SuperFX.oneLineDone = FALSE;
+				}
+
+				// Per-scanline GB sync in BIOS-released mode. Replaces the
+				// old per-opcode hook for performance (millions of calls/sec
+				// → ~262×60 = 15k/sec). ICD2-register accesses in getset.h
+				// also call SyncToSnesCycle inline so $7800/$6002 reads
+				// still see freshest GB state mid-opcode; this scanline-end
+				// sync just guarantees forward progress on scanlines that
+				// have no ICD2 traffic.
+				if (Settings.SGB_BIOSModeActive && S9xSGBBIOSGBIsReleased())
+					S9xSGBSyncToSnesCycle(CPU.Cycles);
+
+				// SFC-Box: the supervisor HD64180 runs its slice of every
+				// scanline whether or not the SNES itself is executing.
+				if (Settings.SFCBox)
+					S9xSFCBoxEndScanline();
+
+				// NSS: likewise for its Z80, which owns the timer and the
+				// reset line and so must keep running while the game is held.
+				if (Settings.NSS)
+					S9xNSSEndScanline();
+
+				// Super Disc: mechacon replies and the drive's 75Hz sector clock.
+				if (Settings.SuperDisc)
+					S9xSuperDiscEndScanline();
+
+				// RP2040 cart: the chip runs on between the SNES's accesses to it.
+				if (Settings.RP2040Cart)
+					S9xRP2040CartEndScanline();
+
+				// DSP-n firmware and the Cx4: likewise, so a long gap isn't one burst of catch-up.
+				if (S9xUPD7725Active())
+					S9xUPD7725EndScanline();
+				if (S9xHG51BActive())
+					S9xHG51BEndScanline();
+
+				S9xAPUEndScanline();
+				CPU.Cycles -= Timings.H_Max;
+				// Keep the SGB sync anchor continuous across the wrap so
+				// multi-scanline deltas (DMA bursts) aren't discarded.
+				if (Settings.SGB_BIOSModeActive)
+					S9xSGBNotifyScanlineWrap(Timings.H_Max);
+				if (Timings.NMITriggerPos != 0xffff)
+					Timings.NMITriggerPos -= Timings.H_Max;
+				if (Timings.NextIRQTimer != 0x0fffffff)
+					Timings.NextIRQTimer -= Timings.H_Max;
+				S9xSettleLastBus(Timings.H_Max);
+				S9xAPUSetReferenceTime(CPU.Cycles);
+
+				PPU.CentreXLatched = false;
+				PPU.CentreYLatched = false;
+				PPU.M7HOFSLatched = false;
+				PPU.M7VOFSLatched = false;
+
+				if (Settings.SA1)
+					SA1.Cycles -= Timings.H_Max * 3;
+			}
+			else
+			{
+				CPU.Cycles -= Timings.H_Max;
+				// the GB is held past V_Max (S9xSGBSyncToSnesCycle); its anchor still follows the wrap
+				if (Settings.SGB_BIOSModeActive)
+					S9xSGBNotifyScanlineWrap(Timings.H_Max);
+				S9xSettleLastBus(Timings.H_Max);
 			}
 
-			// Per-scanline GB sync in BIOS-released mode. Replaces the
-			// old per-opcode hook for performance (millions of calls/sec
-			// → ~262×60 = 15k/sec). ICD2-register accesses in getset.h
-			// also call SyncToSnesCycle inline so $7800/$6002 reads
-			// still see freshest GB state mid-opcode; this scanline-end
-			// sync just guarantees forward progress on scanlines that
-			// have no ICD2 traffic.
-			if (Settings.SGB_BIOSModeActive && S9xSGBBIOSGBIsReleased())
-				S9xSGBSyncToSnesCycle(CPU.Cycles);
-
-			// SFC-Box: the supervisor HD64180 runs its slice of every
-			// scanline whether or not the SNES itself is executing.
-			if (Settings.SFCBox)
-				S9xSFCBoxEndScanline();
-
-			// NSS: likewise for its Z80, which owns the timer and the
-			// reset line and so must keep running while the game is held.
-			if (Settings.NSS)
-				S9xNSSEndScanline();
-
-			// Super Disc: mechacon replies and the drive's 75Hz sector clock.
-			if (Settings.SuperDisc)
-				S9xSuperDiscEndScanline();
-
-			// RP2040 cart: the chip runs on between the SNES's accesses to it.
-			if (Settings.RP2040Cart)
-				S9xRP2040CartEndScanline();
-
-			// DSP-n firmware and the Cx4: likewise, so a long gap isn't one burst of catch-up.
-			if (S9xUPD7725Active())
-				S9xUPD7725EndScanline();
-			if (S9xHG51BActive())
-				S9xHG51BEndScanline();
-
-			S9xAPUEndScanline();
-			CPU.Cycles -= Timings.H_Max;
-			// Keep the SGB sync anchor continuous across the wrap so
-			// multi-scanline deltas (DMA bursts) aren't discarded.
-			if (Settings.SGB_BIOSModeActive)
-				S9xSGBNotifyScanlineWrap(Timings.H_Max);
-			if (Timings.NMITriggerPos != 0xffff)
-				Timings.NMITriggerPos -= Timings.H_Max;
-			if (Timings.NextIRQTimer != 0x0fffffff)
-				Timings.NextIRQTimer -= Timings.H_Max;
-			S9xSettleLastBus(Timings.H_Max);
-			S9xAPUSetReferenceTime(CPU.Cycles);
-
-			PPU.CentreXLatched = false;
-			PPU.CentreYLatched = false;
-			PPU.M7HOFSLatched = false;
-			PPU.M7VOFSLatched = false;
-
-			if (Settings.SA1)
-				SA1.Cycles -= Timings.H_Max * 3;
-
 			CPU.V_Counter++;
-			if (CPU.V_Counter >= Timings.V_Max)	// V ranges from 0 to Timings.V_Max - 1
+
+			// V ranges from 0 to Timings.V_Max - 1. On overclock, we go past that.
+			if (CPU.V_Counter >= Timings.V_Max +
+				(Settings.OverclockMode == 4 ? Settings.OverclockExtraScanlines : 0))
 			{
 				CPU.V_Counter = 0;
 

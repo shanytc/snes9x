@@ -425,6 +425,8 @@ struct SSettings
 	// Toggle Backdrop's checkerboard step: hidden layers show 8x8 squares that scroll with
 	// the layer (SNES: the hidden BG). ForcedBackdrop keeps a colour, the SGB BIOS pane's marker.
 	bool8	ForcedBackdropChecker;
+	// OverclockMode 4: CPU-only scanlines added after each frame's last line
+	int		OverclockExtraScanlines;
 };
 
 struct SSNESGameFixes

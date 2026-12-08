@@ -248,6 +248,7 @@ struct EmuConfig
         eHigh = 3
     };
     int overclock;
+    int overclock_scanlines;
     bool remove_sprite_limit;
     bool enable_shadow_buffer;
     int superfx_clock_multiplier;

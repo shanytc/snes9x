@@ -558,6 +558,12 @@
     <ClInclude Include="CGBSpriteViewerDlg.h">
       <Filter>GUI</Filter>
     </ClInclude>
+    <ClInclude Include="CHexEditorDlg.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
+    <ClInclude Include="..\memdomains.h">
+      <Filter>Lua</Filter>
+    </ClInclude>
     <ClInclude Include="gb_viewer_common.h">
       <Filter>GUI</Filter>
     </ClInclude>
@@ -1212,6 +1218,9 @@
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="CGBSpriteViewerDlg.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="CHexEditorDlg.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="AcidTestsDlg.cpp">

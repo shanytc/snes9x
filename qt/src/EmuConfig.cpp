@@ -955,7 +955,7 @@ void EmuConfig::config(const std::string &filename, bool write)
 
     BeginSection("Ports");
     Bool("AutomapGamepads", automap_gamepads, "Automatically map newly connected gamepads to a sensible default layout");
-    Bool("EnableRumble", enable_rumble, "on to pass rumble-cart motor effects (LRG SNES releases) to the port-1 gamepad");
+    Bool("EnableRumble", enable_rumble, "on to pass rumble-cart motor effects (LRG SNES releases, Game Boy rumble carts) to the port-1 gamepad");
     // Names follow the PortConfiguration enum order. The first three
     // devices keep the values older configs wrote; the two legacy joypad
     // names (OneController, TwoControllers) simply fall through to the

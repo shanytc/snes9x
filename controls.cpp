@@ -26,6 +26,7 @@
 #include "superdisc.h"
 #include "voicekun.h"
 #include "barcodebattler.h"
+#include "sgb/sgb.h"
 #ifdef NETPLAY_SUPPORT
 #include "netplay.h"
 #endif
@@ -429,6 +430,9 @@ void S9xGetRumble (uint8 &left, uint8 &right)
 {
 	left  = rumble_left;
 	right = rumble_right;
+	// A Game Boy rumble cart has one motor: it drives both.
+	if (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive)
+		left = right = (uint8) S9xSGBGetRumble();
 }
 
 void S9xControlsSoftReset (void)

@@ -265,6 +265,11 @@ public:
 	// +y = top side down. The next $AA latch reads it.
 	void SetTilt(float x, float y);
 
+	// MBC5 rumble motor: RumbleFrame closes the frame, Rumble() is the share
+	// of it the motor ran, 0-15 (0 without a rumble cart).
+	void    RumbleFrame();
+	uint8_t Rumble() const;
+
 	// Called by the SNES $4016 write path; feeds the SGB command-packet sniffer.
 	void OnJoyserWrite(uint8_t value);
 
@@ -554,6 +559,11 @@ unsigned S9xSGBTiltSensorWord(float g);
 void S9xSGBTiltFlip(void);
 // Once per frame: feeds the keys' tilt to the cart.
 void S9xSGBTiltFrame(void);
+
+// MBC5 rumble carts: call once per emulated frame; the getter is the share
+// of the last frame the motor ran, 0-15.
+void     S9xSGBRumbleFrame(void);
+unsigned S9xSGBGetRumble(void);
 
 // Composite the current frame (border + GB screen + mask mode) into a
 // 256 × 224 BGR555 buffer. `pitch_pixels` is the stride in uint16_t

@@ -3204,6 +3204,16 @@ void Emulator::SetTilt(float x, float y)
 	impl_->cart.tilt_y = TiltUnits(y);
 }
 
+void Emulator::RumbleFrame()
+{
+	if (impl_->cart.mbc5_rumble) CartRumbleFrame(impl_->cart, impl_->ppu.t_cycles);
+}
+
+uint8_t Emulator::Rumble() const
+{
+	return (impl_->has_rom && impl_->cart.mbc5_rumble) ? impl_->cart.rumble_level : 0;
+}
+
 // ICD2 packet decoder. The GB drives $FF00 bits 4/5 in four states:
 //   $00 — reset pulse: start a new packet
 //   $10 — arms a 1-bit
@@ -4194,6 +4204,10 @@ void S9xSGBSyncToSnesCycle(int32_t cpu_cycles)
 void S9xSGBOnPpuHBlank(void) { SGB::ActiveEmulator().OnPpuHBlank(); }
 void S9xSGBOnPpuVBlank(void) { SGB::ActiveEmulator().OnPpuVBlank(); }
 uint32_t S9xSGBGetGBFrameCount(void) { return SGB::g_gb_vblank_count; }
+
+void     S9xSGBRumbleFrame(void) { SGB::Instance().RumbleFrame(); }
+unsigned S9xSGBGetRumble(void)   { return SGB::Instance().Rumble(); }
+
 uint32_t S9xSGBGetPacketCount(void) { return SGB::Instance().GetPacketCount(); }
 const uint8_t *S9xSGBGetGBLayerMask(void) { return SGB::Instance().GBLayerMask(); }
 bool S9xSGBScreenTransparentAt(int x, int y) { return SGB::Instance().ShotTransparentAt(x, y); }

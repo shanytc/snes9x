@@ -2911,6 +2911,13 @@ int64_t SerialSplitYieldCommon()             { return g_splitlink.yield_common; 
 
 bool SerialSplitActive() { return g_splitlink.count > 0; }
 
+bool SerialSplitWired(const Serial *s)
+{
+	for (int i = 0; i < g_splitlink.count; ++i)
+		if (s && g_splitlink.s[i] == s) return true;
+	return false;
+}
+
 bool SerialSplitBurst()
 {
 	for (int i = 0; i < g_splitlink.count; ++i)

@@ -174,6 +174,7 @@ static void WinStartGBSplit(int players, unsigned places = 0);
 static void WinStopGBSplit(bool quiet = false);
 static void WinStartGBViewerSession(int players, unsigned places = 0);
 static void GBLinkViewerWatch();
+static void GBSeatsWatchCable();
 static void GBSeatWindowsCreate(int players, unsigned places = 0);
 static void GBSeatWindowsDestroy();
 static void GBSeatPresentFrame();
@@ -7196,6 +7197,7 @@ int WINAPI WinMain(
         GBLinkAutoCloseAbandonedHub ();
         GBLinkViewerWatch ();
         WinGBTableReleaseGhosts ();
+        GBSeatsWatchCable ();
 
         // Never stay frozen waiting on an instance that has gone away.
         if ((Settings.ForcedPause & PAUSE_LINK_PEER) && !S9xSGBLinkIsConnected ())
@@ -17536,6 +17538,8 @@ static volatile LONG GBSeatTable  = 0;
 #define GBSEAT_TM_OPEN  (WM_APP + 10)
 #define GBSEAT_TM_CLOSE (WM_APP + 11)
 #define GBSEAT_TM_RETITLE (WM_APP + 12)
+// Each seat's Game Boy is on the live cable: set by the master thread, read by the titles.
+static volatile LONG GBSeatOnCable[SGB_MAX_LINK_PLAYERS - 1];
 
 // Render thread only, from here down.
 static HDC     GBSeatMemDC   = NULL;
@@ -17834,25 +17838,26 @@ static LRESULT CALLBACK GBSeatWndProc (HWND hWnd, UINT msg, WPARAM wParam, LPARA
 	return DefWindowProc (hWnd, msg, wParam, lParam);
 }
 
-// Seat k's title: its player, console (or Other Game) and whether it is unlinked.
+// Seat k's title: its player, console (or Other Game) and whether it is linked.
 static void GBSeatWindowTitle (int k, TCHAR *title, int cap)
 {
 	uint8 pick = S9xSGBSplitGetSeatModel (k + 2);
 	if (GBSeatModelIsMachine (GBSeatModelEffective (k + 2))) pick = GBSeatModelEffective (k + 2);
-	const TCHAR *off = S9xSGBSplitSeatPresent (k + 2) && !S9xSGBSplitSeatLinked (k + 2)
-	                 ? TEXT(" (unlinked)") : TEXT("");
+	const TCHAR *tag = S9xSGBSplitSeatPresent (k + 2) && !S9xSGBSplitSeatLinked (k + 2) ? TEXT(" (unlinked)")
+	                 : GBSeatOnCable[k]                                                ? TEXT(" (linked)")
+	                                                                                   : TEXT("");
 	if (k == 0 && GBLinkOtherRom[0])
 	{
 		TCHAR game[_MAX_FNAME];
 		_tsplitpath (GBLinkOtherRom, NULL, NULL, game, NULL);
 		_sntprintf (title, cap, TEXT("Player 2 - %s (%s)%s"), game,
-		            (TCHAR *)_tFromChar (GBSeatModelName (pick)), off);
+		            (TCHAR *)_tFromChar (GBSeatModelName (pick)), tag);
 	}
 	else if (pick == SGB_SEAT_MODEL_MASTER)
-		_sntprintf (title, cap, TEXT("Player %d%s"), k + 2, off);
+		_sntprintf (title, cap, TEXT("Player %d%s"), k + 2, tag);
 	else
 		_sntprintf (title, cap, TEXT("Player %d - %s%s"), k + 2,
-		            (TCHAR *)_tFromChar (GBSeatModelName (pick)), off);
+		            (TCHAR *)_tFromChar (GBSeatModelName (pick)), tag);
 	title[cap - 1] = TEXT('\0');
 }
 
@@ -17982,9 +17987,22 @@ static DWORD WINAPI GBSeatThreadProc (LPVOID)
 	return 0;
 }
 
+// Master thread, once a frame: a seat whose Game Boy went on or off the cable is retitled.
+static void GBSeatsWatchCable ()
+{
+	if (!GBSeatThread) return;
+	for (int k = 0; k < SGB_MAX_LINK_PLAYERS - 1; k++)
+	{
+		const LONG on = S9xSGBSplitSeatOnCable (k + 2) ? 1 : 0;
+		if (InterlockedExchange (&GBSeatOnCable[k], on) != on)
+			PostThreadMessage (GetThreadId (GBSeatThread), GBSEAT_TM_RETITLE, (WPARAM)k, 0);
+	}
+}
+
 // Master thread: have the render thread open or close a player's window.
 static void GBSeatWindowPost (UINT what, int player)
 {
+	GBSeatsWatchCable ();   // paused too: the title it may build reads the cable as it is now
 	if (GBSeatThread && player >= 2 && player <= SGB_MAX_LINK_PLAYERS)
 		PostThreadMessage (GetThreadId (GBSeatThread), what, (WPARAM)(player - 2), 0);
 }
@@ -18777,6 +18795,9 @@ static void GBSeatWindowsCreate (int players, unsigned places)
 	GBSeatGeom.sh   = (int)(seat.bottom - seat.top);
 	GBSeatCount     = count;
 	InterlockedIncrement (&GBSeatTable);   // closes from an earlier table are not this one's
+
+	for (int k = 0; k < SGB_MAX_LINK_PLAYERS - 1; k++)
+		GBSeatOnCable[k] = S9xSGBSplitSeatOnCable (k + 2) ? 1 : 0;   // the windows open titled from it
 
 	GBSeatQuit  = 0;
 	GBSeatBusy  = 0;

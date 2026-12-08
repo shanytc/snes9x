@@ -6368,6 +6368,13 @@ int S9xSGBSplitUnlinkedSeats(void)
 	return n;
 }
 
+bool S9xSGBSplitSeatOnCable(int player)
+{
+	if (!S9xSGBSplitSeatPresent(player)) return false;
+	SGB::Emulator *core = SeatCore(player - 2);
+	return core && SGB::SerialSplitWired(&core->DebugImpl()->serial);
+}
+
 // The player stays seated and their Game Boy plays on, no reset. Unlinked, it
 // leaves infrared at once and the cable now or, mid-game, once the game lets go
 // (S9xSGBSplitReleaseGhosts); relinked, it is back on both.

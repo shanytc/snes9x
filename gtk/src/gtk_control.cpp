@@ -172,13 +172,14 @@ const BindingLink b_links[] =
         { "b_barcode_scan",        "GTK_barcode_1"     },
         { "b_barcode_rescan",      "GTK_barcode_2"     },
         // Tools, in gtk_tool_windows.cpp's order, then the Tool Window
+        { "b_tool_cheat_editor",        "ToolCheatEditor"     },
         { "b_tool_tile_viewer",         "ToolTileViewer"      },
         { "b_tool_tilemap_viewer",      "ToolTilemapViewer"   },
         { "b_tool_sprite_viewer",       "ToolSpriteViewer"    },
         { "b_tool_gb_tile_viewer",      "ToolGBTileViewer"    },
         { "b_tool_gb_tilemap_viewer",   "ToolGBTilemapViewer" },
         { "b_tool_gb_sprite_viewer",    "ToolGBSpriteViewer"  },
-        { "b_tool_cheat_editor",        "ToolCheatEditor"     },
+        { "b_tool_hex_editor",          "ToolHexEditor"       },
         { "b_tool_lua_scripting",       "ToolLuaScripting"    },
         { "b_tool_window",              "ToolWindow"          },
 

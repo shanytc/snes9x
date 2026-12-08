@@ -24,8 +24,10 @@
 #include "CGBTileViewerDlg.h"
 #include "CGBTilemapViewerDlg.h"
 #include "CGBSpriteViewerDlg.h"
+#include "CHexEditorDlg.h"
 #include "../snes9x.h"
 #include "../display.h"
+#include "../memdomains.h"
 #ifdef RETROACHIEVEMENTS_SUPPORT
 #include "../retroachievements.h"
 #endif
@@ -82,6 +84,7 @@ const ToolAnchor kSpriteAnchors[]    = { { IDC_SPV_SCREEN, A_SIZE_X }, { IDC_SPV
 const ToolAnchor kGBTileAnchors[]    = { { IDC_GBTV_CANVAS, A_SIZE_X | A_SIZE_Y } };
 const ToolAnchor kGBTilemapAnchors[] = { { IDC_GBMV_CANVAS, A_SIZE_X | A_SIZE_Y } };
 const ToolAnchor kGBSpriteAnchors[]  = { { IDC_GBSV_CANVAS, A_SIZE_X | A_SIZE_Y } };
+const ToolAnchor kHexAnchors[]       = { { IDC_HEX_GRID, A_SIZE_X | A_SIZE_Y }, { IDC_HEX_STATUS, A_MOVE_Y | A_SIZE_X } };
 #define ANCHORS(a) a, (int)_countof(a)
 
 // The tools, in Tools menu order. Add a row (and a ToolId) for a new tool.
@@ -112,9 +115,12 @@ const ToolDesc kTools[TOOL_COUNT] = {
 	{ "GBSpriteViewer", TOOLS_MENU_GB_SPRITE_VIEWER, HOTKEYS_TOOL_GB_SPRITE_VIEWER, ID_DEBUG_GB_SPRITE_VIEWER,
 	  NEEDS_GB, 2, WinCreateGBSpriteViewerDialog, NULL, &GUI.gbSpriteViewerPos, true, true, false,
 	  ANCHORS(kGBSpriteAnchors), 0, NULL, NULL, "ToolGBSpriteViewer" },
+	{ "HexEditor", TOOLS_MENU_HEX_EDITOR, HOTKEYS_TOOL_HEX_EDITOR, ID_DEBUG_HEX_EDITOR,
+	  NEEDS_GAME, 3, WinCreateHexEditorDialog, NULL, &GUI.hexEditorPos, true, true, false,
+	  ANCHORS(kHexAnchors), 0, NULL, NULL, "ToolHexEditor" },
 	// Its own place and close (it hides); as a tab, its menu bar shows on the Tool Window.
 	{ "LuaScripting", TOOLS_MENU_LUA_SCRIPTING, HOTKEYS_TOOL_LUA_SCRIPTING, ID_FILE_LUA,
-	  NEEDS_NOTHING, 3, CreateLua, WinLuaWindow, NULL, true, true, false,
+	  NEEDS_NOTHING, 4, CreateLua, WinLuaWindow, NULL, true, true, false,
 	  NULL, 0, 0, NULL, NULL, "ToolLuaScripting", ID_FILE_LUA_STOP_ALL, TOOLS_MENU_STOP_ALL_SCRIPTS },
 };
 
@@ -1103,6 +1109,7 @@ void ToolWindows_UpdateMenu()
 
 void ToolWindows_OnContentChanged()
 {
+	S9xMemClearFreezes();   // the Hex Editor's frozen bytes were the last game's
 	OpenPending();
 }
 

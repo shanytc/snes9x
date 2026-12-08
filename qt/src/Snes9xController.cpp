@@ -13,6 +13,7 @@ namespace fs = std::filesystem;
 #include "apu/apu.h"
 #include "sgb/sgb.h"
 #include "biosmanager.h"
+#include "memdomains.h"
 #include "common/audio/audio_waveform.hpp"
 #include "gfx.h"
 #include "ppu.h"
@@ -527,6 +528,7 @@ void Snes9xController::mainLoop()
         mainLoopWithRunAhead();
     else
         S9xMainLoop();
+    S9xMemApplyFreezes(); // Tools > Hex Editor's frozen bytes
 
     S9xAVIEndFrame();
 }

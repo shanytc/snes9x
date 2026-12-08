@@ -118,6 +118,12 @@ class Snes9xConfig
     bool lua_break_on_error = false;
     int lua_panel_height = 0; // 0 = the default split
 
+    /* Tools > Hex Editor */
+    int hex_editor_columns = 16; // 8, 16 or 32
+    bool hex_editor_show_characters = true;
+    bool hex_editor_high_density = false;
+    bool hex_editor_show_tooltips = true;
+
     /* Controls */
     std::array<JoypadBinding, NUM_JOYPADS + 1> pad;  // + the Sunsoft Pachinko (PACHINKO_SLOT)
     std::array<Binding, NUM_EMU_LINKS> shortcut;

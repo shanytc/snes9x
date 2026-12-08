@@ -9705,3 +9705,143 @@ msgstr ""
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Ta_bs"
 msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Address: $%1"
+msgstr ""
+
+#: memdomains.cpp
+msgid "CG RAM"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Columns:"
+msgstr ""
+
+#: memdomains.cpp
+msgid "CPU Memory"
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "Freeze"
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "Frozen"
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "Go To"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Go to:"
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "Hex"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Hex Editor"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Hex Editor:"
+msgstr ""
+
+#: memdomains.cpp
+msgid "High RAM"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "High-density text"
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Location: $%1"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Memory:"
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "Not found."
+msgstr ""
+
+#: memdomains.cpp
+msgid "PRG ROM"
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "Read-only"
+msgstr ""
+
+#: memdomains.cpp
+msgid "Save RAM"
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Selection: %1 bytes"
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "Selection: %u bytes"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Show characters"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Show tooltips"
+msgstr ""
+
+#: memdomains.cpp
+msgid "SPC RAM"
+msgstr ""
+
+#: memdomains.cpp
+msgid "Sprite RAM"
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "Text"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tools: Hex Editor"
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "Unfreeze"
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "Unfreeze All"
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "Value:"
+msgstr ""
+
+#: qt/src/HexEditorWindow.cpp
+msgid "Value: $%1 (%2)"
+msgstr ""
+
+#: memdomains.cpp
+msgid "Video RAM"
+msgstr ""
+
+#: memdomains.cpp
+msgid "Work RAM"
+msgstr ""
+
+#: gtk/src/gtk_hex_editor.cpp
+msgid "Go To..."
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "He_x Editor..."
+msgstr ""

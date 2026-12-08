@@ -1079,6 +1079,12 @@ void WinRegisterConfigItems()
 	AddBoolC("BreakOnError", GUI.LuaBreakOnError, false, "true to stop a Lua script in the debugger when it errors");
 	AddIntC("PanelHeight", GUI.LuaPanelHeight, 0, "height of the panel under the Lua editor in pixels, 0 for the default");
 #undef CATEGORY
+#define	CATEGORY "HexEditor"
+	AddIntC("Columns", GUI.HexEditorColumns, 16, "bytes per row in Tools > Hex Editor: 8, 16 or 32");
+	AddBoolC("ShowCharacters", GUI.HexEditorShowChars, true, "true to show each row's bytes as characters too");
+	AddBoolC("HighDensity", GUI.HexEditorDense, false, "true for tighter rows");
+	AddBoolC("ShowTooltips", GUI.HexEditorTooltips, true, "true to show the address and value of the byte under the mouse");
+#undef CATEGORY
 #define	CATEGORY "Sound"
 	AddIntC("Sync", Settings.SoundSync, 1, "1 to sync emulation to sound output, 0 to disable.");
 	AddUIntC("Rate", Settings.SoundPlaybackRate, 48000, "sound playback quality, in Hz");

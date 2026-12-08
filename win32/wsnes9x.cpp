@@ -45,6 +45,8 @@
 #include "AcidTestsDlg.h"
 #include "CGBTilemapViewerDlg.h"
 #include "CGBSpriteViewerDlg.h"
+#include "CHexEditorDlg.h"
+#include "../memdomains.h"
 #include "debug_viewer_export.h"   // ViewerCopyMessage, ViewerSaveMessage
 #include "debug_viewer_common.h"
 #include "win32_webcam.h"
@@ -3614,6 +3616,9 @@ LRESULT CALLBACK WinProc(
 		case ID_DEBUG_GB_SPRITE_VIEWER:
             WinShowGBSpriteViewerDialog();
 			break;
+		case ID_DEBUG_HEX_EDITOR:
+			WinShowHexEditorDialog();
+			break;
 		// The 1-5 hotkeys drive the same mask, and the checkmarks are derived
 		// in CheckMenuStates, so the two stay in step either way round.
 		case ID_DEBUG_SHOW_BG1:
@@ -6171,6 +6176,7 @@ static void WinEmulateFrame (void)
 				}
 			}
 		}
+		S9xMemApplyFreezes();   // the Hex Editor's frozen bytes, once a frame
 		DebugViewers_OnFrame();
 		if (GUI.CursorTimer)
 		{

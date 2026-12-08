@@ -618,6 +618,11 @@
      </row>
      <row>
       <property name="text">
+       <string>Tools: Hex Editor</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
        <string>Tools: Lua Scripting</string>
       </property>
      </row>

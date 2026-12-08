@@ -141,6 +141,8 @@ set(SNES9X_CORE_SOURCES
     ../lua/lua_debug.cpp
     ../lua/lua_api_emu.cpp
     ../lua/lua_api_memory.cpp
+    ../memdomains.cpp
+    ../memdomains.h
     ../lua/lua_api_input.cpp
     ../lua/lua_api_gui.cpp
     ../lua/lua_syntax.cpp
@@ -380,6 +382,8 @@ list(APPEND QT_GUI_SOURCES
     src/LayerStackListWidget.hpp
     src/LuaScriptWindow.cpp
     src/LuaScriptWindow.hpp
+    src/HexEditorWindow.cpp
+    src/HexEditorWindow.hpp
     src/ToolWindows.cpp
     src/ToolWindows.hpp
     ../common/video/ppu_viewer.cpp

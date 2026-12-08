@@ -706,6 +706,7 @@
 #define ID_EMULATION_GB_REV_CGB_B       40351
 #define ID_EMULATION_GB_REV_CGB_D       40352
 #define IDD_GB_RTC                      203
+#define IDD_HEX_EDITOR                  204
 #define IDC_GBRTC_ON                    3722
 #define IDC_GBRTC_DATE                  3723
 #define IDC_GBRTC_TIME                  3724
@@ -823,6 +824,7 @@
 #define ID_DEBUG_GB_TILE_VIEWER         40203
 #define ID_DEBUG_GB_TILEMAP_VIEWER      40204
 #define ID_DEBUG_GB_SPRITE_VIEWER       40205
+#define ID_DEBUG_HEX_EDITOR             40209
 #define ID_DEBUG_GB_SHOW_BG             40206
 #define ID_DEBUG_GB_SHOW_WIN            40207
 #define ID_DEBUG_GB_SHOW_OBJ            40208
@@ -907,6 +909,20 @@
 #define IDC_GBMV_PROFILE_DELETE         3298
 
 #define IDC_GBSV_CANVAS                 3300
+#define IDC_HEX_MEMORY                  3400
+#define IDC_HEX_GOTO                    3401
+#define IDC_HEX_AUTOUPDATE              3402
+#define IDC_HEX_REFRESH                 3403
+#define IDC_HEX_FIND                    3404
+#define IDC_HEX_FIND_MODE               3405
+#define IDC_HEX_FIND_NEXT               3406
+#define IDC_HEX_FIND_PREV               3407
+#define IDC_HEX_COLUMNS                 3408
+#define IDC_HEX_SHOWCHARS               3409
+#define IDC_HEX_DENSE                   3410
+#define IDC_HEX_TOOLTIPS                3411
+#define IDC_HEX_GRID                    3412
+#define IDC_HEX_STATUS                  3413
 #define IDC_GBSV_ZOOM                   3301
 #define IDC_GBSV_AUTOUPDATE             3302
 #define IDC_GBSV_REFRESH                3303

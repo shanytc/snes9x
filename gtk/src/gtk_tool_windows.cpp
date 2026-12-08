@@ -14,6 +14,7 @@
 #include "gtk_ppu_viewer.h"
 #include "gtk_cheat.h"
 #include "gtk_lua_window.h"
+#include "gtk_hex_editor.h"
 #include "lua/lua_engine.h"
 
 #include "snes9x.h"
@@ -66,8 +67,10 @@ const ToolDesc kTools[TOOL_COUNT] = {
       S9xCreateGBTilemapViewer, S9xGBTilemapViewerWindow, S9xCloseGBTilemapViewer, false, true, false },
     { "GBSpriteViewer", N_("GB Sp_rite Viewer..."), "ToolGBSpriteViewer", NEEDS_GB, 2,
       S9xCreateGBSpriteViewer, S9xGBSpriteViewerWindow, S9xCloseGBSpriteViewer, false, true, false },
+    { "HexEditor", N_("He_x Editor..."), "ToolHexEditor", NEEDS_GAME, 3,
+      S9xCreateHexEditor, S9xHexEditorWindow, S9xCloseHexEditor, false, true, false },
     // Keeps its own place and size; closing it only hides it, so its scripts live on.
-    { "LuaScripting", N_("_Lua Scripting..."), "ToolLuaScripting", NEEDS_NOTHING, 3,
+    { "LuaScripting", N_("_Lua Scripting..."), "ToolLuaScripting", NEEDS_NOTHING, 4,
       S9xCreateLuaWindow, S9xLuaWindow, S9xCloseLuaWindow, true, true, false,
       N_("Stop All Scri_pts"), [] { S9xLuaStop(0); }, [] { return !S9xLuaScripts().empty(); } },
 };

@@ -142,6 +142,7 @@ static const char *shortcut_names[] =
     "ToolGBTileViewer",
     "ToolGBTilemapViewer",
     "ToolGBSpriteViewer",
+    "ToolHexEditor",
     "ToolLuaScripting",
     "ToolWindow",
 };
@@ -263,6 +264,7 @@ static const char *default_controller_keys[] =
     "", //    Tools: GB Tile Viewer
     "", //    Tools: GB Tilemap Viewer
     "", //    Tools: GB Sprite Viewer
+    "", //    Tools: Hex Editor
     "", //    Tools: Lua Scripting
     ""  //    Tools: Tool Window
 };
@@ -711,6 +713,12 @@ void EmuConfig::config(const std::string &filename, bool write)
     Int("ToolWindowTab", tool_window_tab, "The tab in front, by its place in the Tools menu (-1 = none)");
     Bool("KeepAboveGame", tools_keep_above, "true to keep tool windows above the game window (Tools > Tool Window Always on Top)");
     Bool("ReopenAtLaunch", tools_reopen, "true to reopen the tools that were open when the emulator closed (Tools > Reopen Tool Window at Game Load)");
+    Int("HexEditorColumns", hex_editor_columns, "Bytes per row in the Hex Editor: 8, 16 or 32");
+    Bool("HexEditorShowCharacters", hex_editor_show_characters, "Show the bytes as characters beside the hex");
+    Bool("HexEditorHighDensity", hex_editor_high_density, "Tighter rows in the Hex Editor");
+    Bool("HexEditorShowTooltips", hex_editor_show_tooltips, "Show a byte's address and value when the mouse rests on it");
+    if (!write && hex_editor_columns != 8 && hex_editor_columns != 16 && hex_editor_columns != 32)
+        hex_editor_columns = 16;
     EndSection();
 
     BeginSection("General");

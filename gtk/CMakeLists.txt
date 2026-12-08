@@ -331,6 +331,8 @@ list(APPEND SOURCES
     src/gtk_lua_window.cpp
     src/gtk_lua_window.h
     src/gtk_tool_windows.cpp
+    src/gtk_hex_editor.cpp
+    src/gtk_hex_editor.h
     src/gtk_tool_windows.h
     ../lua/lua_core.cpp
     ../lua/lua_engine.cpp
@@ -338,6 +340,8 @@ list(APPEND SOURCES
     ../lua/lua_debug.cpp
     ../lua/lua_api_emu.cpp
     ../lua/lua_api_memory.cpp
+    ../memdomains.cpp
+    ../memdomains.h
     ../lua/lua_api_input.cpp
     ../lua/lua_api_gui.cpp
     ../lua/lua_syntax.cpp

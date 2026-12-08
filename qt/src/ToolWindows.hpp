@@ -25,6 +25,7 @@ class ToolWindows : public QObject
         GBTileViewer,
         GBTilemapViewer,
         GBSpriteViewer,
+        HexEditor,
         LuaScripting,
         Count
     };
@@ -44,6 +45,7 @@ class ToolWindows : public QObject
     void close(int tool);
     void adopt(QWidget *window);             // a tool window made elsewhere: the right owner
     void startup();                          // marks last session's tools to reopen
+    void gameChanging();                     // before a load: the old game's frozen bytes go
     void contentChanged();                   // after a load: opens the tools that waited for it
     void shutdown();                         // at exit: notes what is open, then closes it all
     void updateOwners();                     // Always on Top changed

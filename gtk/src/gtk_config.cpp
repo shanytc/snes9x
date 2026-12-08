@@ -137,6 +137,10 @@ int Snes9xConfig::load_defaults()
     lua_show_reference = true;
     lua_break_on_error = false;
     lua_panel_height = 0;
+    hex_editor_columns = 16;
+    hex_editor_show_characters = true;
+    hex_editor_high_density = false;
+    hex_editor_show_tooltips = true;
     window_width = -1;
     window_height = -1;
     preferences_width = -1;
@@ -462,6 +466,10 @@ int Snes9xConfig::save_config_file()
         else
             outint(item.name, *item.int_value, item.comment);
     }
+    outint("HexEditorColumns", hex_editor_columns, "Bytes per row in the Hex Editor: 8, 16 or 32");
+    outbool("HexEditorShowCharacters", hex_editor_show_characters, "Show the bytes as characters beside the Hex Editor's hex");
+    outbool("HexEditorHighDensity", hex_editor_high_density, "Tighter rows in the Hex Editor");
+    outbool("HexEditorShowTooltips", hex_editor_show_tooltips, "Show a byte's address and value when the mouse rests on it in the Hex Editor");
 
     section = "Netplay";
     outbool("ActAsServer", netplay_is_server, "true to host the session, false to join one");
@@ -779,6 +787,10 @@ int Snes9xConfig::load_config_file()
         else
             inint(item.name, *item.int_value);
     }
+    inint("HexEditorColumns", hex_editor_columns);
+    inbool("HexEditorShowCharacters", hex_editor_show_characters);
+    inbool("HexEditorHighDensity", hex_editor_high_density);
+    inbool("HexEditorShowTooltips", hex_editor_show_tooltips);
 
     section = "Netplay";
     inbool("ActAsServer", netplay_is_server);

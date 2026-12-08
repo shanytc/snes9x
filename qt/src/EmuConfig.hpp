@@ -61,7 +61,7 @@ struct EmuConfig
     bool movie_default_clear_sram = false;
 
     // The Tools menu's windows (ToolWindows.cpp), one slot per tool in its table order.
-    static const int num_tools = 8;
+    static const int num_tools = 9;
     struct ToolPlace
     {
         bool open = false;           // open when the emulator last closed
@@ -73,6 +73,11 @@ struct EmuConfig
     int tool_window_tab = -1;
     bool tools_keep_above = false;
     bool tools_reopen = true;
+    // Tools > Hex Editor's options.
+    int hex_editor_columns = 16;
+    bool hex_editor_show_characters = true;
+    bool hex_editor_high_density = false;
+    bool hex_editor_show_tooltips = true;
 
     // General
     bool fullscreen_on_open;
@@ -363,7 +368,7 @@ struct EmuConfig
     // Then the five Game Boy Model consoles in S9xGBModelHotkeys order, the
     // BIOS Manager, the coin-op front panels, the Super Disc's Insert/Eject,
     // the barcode readers and the Tools menu's windows last.
-    static const int num_shortcuts = 114;
+    static const int num_shortcuts = 115;
 
     /* Save states are organized in banks of slots, as on win32. The state
      * file extension is the flat index, bank * save_slots_per_bank + slot. */

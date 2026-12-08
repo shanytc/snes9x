@@ -23,6 +23,7 @@
 #include "gtk_ppu_viewer.h"
 #include "gtk_cheat.h"
 #include "gtk_tool_windows.h"
+#include "gtk_hex_editor.h"
 #include "gtk_display.h"
 #include "gtk_netplay.h"
 #include "gtk_retroachievements.h"
@@ -44,6 +45,7 @@
 #include "fmt/format.h"
 #include "gtk_lua_window.h"
 #include "lua/lua_engine.h"
+#include "memdomains.h"
 
 static void check_pointer_timer();
 static void install_quit_signal_handlers();
@@ -238,6 +240,8 @@ void S9xROMLoaded()
 #endif
 
     S9xCheatsRefresh();
+    S9xMemClearFreezes();   // the Hex Editor's frozen bytes were the last game's
+    S9xHexEditorContentChanged();
     S9xToolWindowsOnContentChanged();
 
     if (gui_config->full_screen_on_open)
@@ -445,6 +449,8 @@ static void game_loop()
         {
             S9xMainLoop();
         }
+
+        S9xMemApplyFreezes();   // the Hex Editor's frozen bytes, once a frame
 
         S9xAVIEndFrame();
         S9xUpdateRumble();

@@ -2874,6 +2874,7 @@ void EmuMainWindow::updateShaderSettingsItem()
 void EmuMainWindow::gameChanging()
 {
     tools->close(ToolWindows::CheatEditor);
+    tools->gameChanging();
     if (barcode_dialog)
         barcode_dialog->close();
 }

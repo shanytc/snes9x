@@ -413,6 +413,11 @@ struct sGUI {
 	// The stick's and the motion sensor's own tilt sensitivity (GBTiltSensitivity is the keys').
 	unsigned int GBTiltSensitivityStick;
 	unsigned int GBTiltSensitivityMotion;
+
+	// Tools > Hex Editor: its place and view options.
+	sDialogPos hexEditorPos;
+	int HexEditorColumns;
+	bool HexEditorShowChars, HexEditorDense, HexEditorTooltips;
 };
 
 // The fast-forward cap for the loaded system: SNES or Game Boy.

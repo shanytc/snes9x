@@ -7,11 +7,13 @@
 #include "EmuConfig.hpp"
 #include "EmuMainWindow.hpp"
 #include "GBViewerWindows.hpp"
+#include "HexEditorWindow.hpp"
 #include "LuaScriptWindow.hpp"
 #include "SpriteViewerWindow.hpp"
 #include "TileViewerWindow.hpp"
 #include "TilemapViewerWindow.hpp"
 #include "lua/lua_engine.h"
+#include "memdomains.h"
 #include "snes9x.h"
 #ifdef RETROACHIEVEMENTS_SUPPORT
 #include "retroachievements.h"
@@ -103,8 +105,10 @@ const ToolDesc kTools[ToolWindows::Count] = {
       make<GBTilemapViewerWindow>, nullptr, nullptr, nullptr, nullptr },
     { "GBSpriteViewer", QT_TR_NOOP("GB Sp&rite Viewer..."), "ToolGBSpriteViewer", NeedsGB, 2, true, false,
       make<GBSpriteViewerWindow>, nullptr, nullptr, nullptr, nullptr },
+    { "HexEditor", QT_TR_NOOP("He&x Editor..."), "ToolHexEditor", NeedsGame, 3, true, false,
+      make<HexEditorWindow>, nullptr, nullptr, nullptr, nullptr },
     // Its own place and close (it hides); its menu bar goes into the tab with it.
-    { "LuaScripting", QT_TR_NOOP("&Lua Scripting..."), "ToolLuaScripting", NeedsNothing, 3, true, false,
+    { "LuaScripting", QT_TR_NOOP("&Lua Scripting..."), "ToolLuaScripting", NeedsNothing, 4, true, false,
       makeLua, existingLua, QT_TR_NOOP("Stop All Scri&pts"), stopAllScripts, scriptsRunning },
 };
 
@@ -749,8 +753,18 @@ void ToolWindows::startup()
     QTimer::singleShot(0, this, [this] { openPending(); });
 }
 
+void ToolWindows::gameChanging()
+{
+    if (app->emu_thread)
+        app->emu_thread->runOnThread([] { S9xMemClearFreezes(); }, true);
+    else
+        S9xMemClearFreezes();
+}
+
 void ToolWindows::contentChanged()
 {
+    if (auto editor = qobject_cast<HexEditorWindow *>(state[HexEditor].widget.data()))
+        editor->contentChanged();
     openPending();
 }
 

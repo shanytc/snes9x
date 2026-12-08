@@ -583,6 +583,11 @@
      </row>
      <row>
       <property name="text">
+       <string>Tools: Cheat Editor</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
        <string>Tools: SNES Tile Viewer</string>
       </property>
      </row>
@@ -609,11 +614,6 @@
      <row>
       <property name="text">
        <string>Tools: GB Sprite Viewer</string>
-      </property>
-     </row>
-     <row>
-      <property name="text">
-       <string>Tools: Cheat Editor</string>
       </property>
      </row>
      <row>

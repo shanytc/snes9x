@@ -2663,6 +2663,8 @@ static LRESULT CALLBACK MenuKeepOpenFilter (int code, WPARAM wParam, LPARAM lPar
 {
 	if (code == MSGF_MENU && MenuLayerFilter ((const MSG *)lParam))
 		return TRUE;
+	if (code == MSGF_MENU && ToolWindows_MenuFilter ((const MSG *)lParam))
+		return TRUE;
 	if (code == MSGF_MENU && s_barcodes_hmenu)
 	{
 		MSG *msg = (MSG *)lParam;

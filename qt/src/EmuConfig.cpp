@@ -135,13 +135,13 @@ static const char *shortcut_names[] =
     "BarcodeScan",
     "BarcodeRescan",
     // Tools menu, named as win32's [Keys] entries.
+    "ToolCheatEditor",
     "ToolTileViewer",
     "ToolTilemapViewer",
     "ToolSpriteViewer",
     "ToolGBTileViewer",
     "ToolGBTilemapViewer",
     "ToolGBSpriteViewer",
-    "ToolCheatEditor",
     "ToolLuaScripting",
     "ToolWindow",
 };
@@ -256,13 +256,13 @@ static const char *default_controller_keys[] =
     "", //    Barcodes: Connect
     "", //    Barcodes: Scan Barcode
     "", //    Barcodes: Use Last Barcode Again
+    "", //    Tools: Cheat Editor
     "", //    Tools: SNES Tile Viewer
     "", //    Tools: SNES Tilemap Viewer
     "", //    Tools: SNES Sprite Viewer
     "", //    Tools: GB Tile Viewer
     "", //    Tools: GB Tilemap Viewer
     "", //    Tools: GB Sprite Viewer
-    "", //    Tools: Cheat Editor
     "", //    Tools: Lua Scripting
     ""  //    Tools: Tool Window
 };

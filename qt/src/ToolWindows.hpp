@@ -18,13 +18,13 @@ class ToolWindows : public QObject
   public:
     enum Tool
     {
+        CheatEditor,
         TileViewer,
         TilemapViewer,
         SpriteViewer,
         GBTileViewer,
         GBTilemapViewer,
         GBSpriteViewer,
-        CheatEditor,
         LuaScripting,
         Count
     };
@@ -90,6 +90,7 @@ class ToolWindows : public QObject
     State state[Count];
     QPointer<QWidget> host;     // the Tool Window
     QPointer<QTabWidget> tabs;
+    QMenu *tabs_menu = nullptr; // Tool Window Tabs: its checks toggle with the menu kept open
     bool moving = false;        // our own reparenting: its hide events aren't a close
     bool closing_host = false;
 };

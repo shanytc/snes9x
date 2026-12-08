@@ -87,32 +87,32 @@ const ToolAnchor kGBSpriteAnchors[]  = { { IDC_GBSV_CANVAS, A_SIZE_X | A_SIZE_Y 
 
 // The tools, in Tools menu order. Add a row (and a ToolId) for a new tool.
 const ToolDesc kTools[TOOL_COUNT] = {
-	{ "TileViewer", TOOLS_MENU_TILE_VIEWER, HOTKEYS_TOOL_TILE_VIEWER, ID_DEBUG_VRAM_VIEWER,
-	  NEEDS_SNES, 0, WinCreateVRAMViewerDialog, NULL, &GUI.vramViewerPos, true, true, false,
-	  ANCHORS(kTileAnchors), 0, NULL, NULL, "ToolTileViewer" },
-	{ "TilemapViewer", TOOLS_MENU_TILEMAP_VIEWER, HOTKEYS_TOOL_TILEMAP_VIEWER, ID_DEBUG_TILEMAP_VIEWER,
-	  NEEDS_SNES, 0, WinCreateTilemapViewerDialog, NULL, &GUI.tilemapViewerPos, true, true, false,
-	  ANCHORS(kTilemapAnchors), 0, NULL, NULL, "ToolTilemapViewer" },
-	{ "SpriteViewer", TOOLS_MENU_SPRITE_VIEWER, HOTKEYS_TOOL_SPRITE_VIEWER, ID_DEBUG_SPRITE_VIEWER,
-	  NEEDS_SNES, 0, WinCreateSpriteViewerDialog, NULL, &GUI.spriteViewerPos, true, true, false,
-	  ANCHORS(kSpriteAnchors), 272, NULL, NULL, "ToolSpriteViewer" },
-	{ "GBTileViewer", TOOLS_MENU_GB_TILE_VIEWER, HOTKEYS_TOOL_GB_TILE_VIEWER, ID_DEBUG_GB_TILE_VIEWER,
-	  NEEDS_GB, 1, WinCreateGBTileViewerDialog, NULL, &GUI.gbTileViewerPos, true, true, false,
-	  ANCHORS(kGBTileAnchors), 0, NULL, NULL, "ToolGBTileViewer" },
-	{ "GBTilemapViewer", TOOLS_MENU_GB_TILEMAP_VIEWER, HOTKEYS_TOOL_GB_TILEMAP_VIEWER, ID_DEBUG_GB_TILEMAP_VIEWER,
-	  NEEDS_GB, 1, WinCreateGBTilemapViewerDialog, NULL, &GUI.gbTilemapViewerPos, true, true, false,
-	  ANCHORS(kGBTilemapAnchors), 0, NULL, NULL, "ToolGBTilemapViewer" },
-	{ "GBSpriteViewer", TOOLS_MENU_GB_SPRITE_VIEWER, HOTKEYS_TOOL_GB_SPRITE_VIEWER, ID_DEBUG_GB_SPRITE_VIEWER,
-	  NEEDS_GB, 1, WinCreateGBSpriteViewerDialog, NULL, &GUI.gbSpriteViewerPos, true, true, false,
-	  ANCHORS(kGBSpriteAnchors), 0, NULL, NULL, "ToolGBSpriteViewer" },
 	// The cheat editor lays itself out; Cheat Search is fixed.
 	{ "CheatEditor", TOOLS_MENU_CHEAT_EDITOR, HOTKEYS_TOOL_CHEAT_EDITOR, ID_CHEAT_ENTER,
-	  NEEDS_GAME, 2, WinCreateCheatEditorDialog, NULL, &GUI.cheatEditorPos, true, true, true,
+	  NEEDS_GAME, 0, WinCreateCheatEditorDialog, NULL, &GUI.cheatEditorPos, true, true, true,
 	  NULL, 0, 0, &CustomKeys.CheatEditorDialog, &CustomKeysExtra.CheatEditorDialog, NULL },
 	{ "CheatSearch", TOOLS_MENU_CHEAT_SEARCH, HOTKEYS_TOOL_CHEAT_SEARCH, ID_CHEAT_SEARCH,
-	  NEEDS_GAME_WINDOWED, 2, WinCreateCheatSearchDialog, NULL, &GUI.cheatSearchPos, false, true, true,
+	  NEEDS_GAME_WINDOWED, 0, WinCreateCheatSearchDialog, NULL, &GUI.cheatSearchPos, false, true, true,
 	  NULL, 0, 0, &CustomKeys.CheatSearchDialog, &CustomKeysExtra.CheatSearchDialog, NULL,
 	  ID_CHEAT_APPLY, TOOLS_MENU_APPLY_CHEATS },
+	{ "TileViewer", TOOLS_MENU_TILE_VIEWER, HOTKEYS_TOOL_TILE_VIEWER, ID_DEBUG_VRAM_VIEWER,
+	  NEEDS_SNES, 1, WinCreateVRAMViewerDialog, NULL, &GUI.vramViewerPos, true, true, false,
+	  ANCHORS(kTileAnchors), 0, NULL, NULL, "ToolTileViewer" },
+	{ "TilemapViewer", TOOLS_MENU_TILEMAP_VIEWER, HOTKEYS_TOOL_TILEMAP_VIEWER, ID_DEBUG_TILEMAP_VIEWER,
+	  NEEDS_SNES, 1, WinCreateTilemapViewerDialog, NULL, &GUI.tilemapViewerPos, true, true, false,
+	  ANCHORS(kTilemapAnchors), 0, NULL, NULL, "ToolTilemapViewer" },
+	{ "SpriteViewer", TOOLS_MENU_SPRITE_VIEWER, HOTKEYS_TOOL_SPRITE_VIEWER, ID_DEBUG_SPRITE_VIEWER,
+	  NEEDS_SNES, 1, WinCreateSpriteViewerDialog, NULL, &GUI.spriteViewerPos, true, true, false,
+	  ANCHORS(kSpriteAnchors), 272, NULL, NULL, "ToolSpriteViewer" },
+	{ "GBTileViewer", TOOLS_MENU_GB_TILE_VIEWER, HOTKEYS_TOOL_GB_TILE_VIEWER, ID_DEBUG_GB_TILE_VIEWER,
+	  NEEDS_GB, 2, WinCreateGBTileViewerDialog, NULL, &GUI.gbTileViewerPos, true, true, false,
+	  ANCHORS(kGBTileAnchors), 0, NULL, NULL, "ToolGBTileViewer" },
+	{ "GBTilemapViewer", TOOLS_MENU_GB_TILEMAP_VIEWER, HOTKEYS_TOOL_GB_TILEMAP_VIEWER, ID_DEBUG_GB_TILEMAP_VIEWER,
+	  NEEDS_GB, 2, WinCreateGBTilemapViewerDialog, NULL, &GUI.gbTilemapViewerPos, true, true, false,
+	  ANCHORS(kGBTilemapAnchors), 0, NULL, NULL, "ToolGBTilemapViewer" },
+	{ "GBSpriteViewer", TOOLS_MENU_GB_SPRITE_VIEWER, HOTKEYS_TOOL_GB_SPRITE_VIEWER, ID_DEBUG_GB_SPRITE_VIEWER,
+	  NEEDS_GB, 2, WinCreateGBSpriteViewerDialog, NULL, &GUI.gbSpriteViewerPos, true, true, false,
+	  ANCHORS(kGBSpriteAnchors), 0, NULL, NULL, "ToolGBSpriteViewer" },
 	// A window with its own menu bar, place and close (it hides): never in tabs.
 	{ "LuaScripting", TOOLS_MENU_LUA_SCRIPTING, HOTKEYS_TOOL_LUA_SCRIPTING, ID_FILE_LUA,
 	  NEEDS_NOTHING, 3, CreateLua, WinLuaWindow, NULL, true, false, false,
@@ -924,6 +924,22 @@ void BuildMenu()
 		LocalizeMenu(s_toolsMenu);
 }
 
+// Tool Window Tabs: in or out of the Tool Window, moving it now if it is open.
+void ToggleTab(int t, bool activate)
+{
+	if (!kTools[t].dockable)
+		return;
+	ToolState &s = s_tools[t];
+	s.inToolWindow = !s.inToolWindow;
+	if (Window(t))
+	{
+		if (s.inToolWindow)
+			Dock(t, activate);
+		else
+			Float(t, activate);
+	}
+}
+
 void SetState(HMENU menu, UINT item, bool byPosition, bool enabled, bool checked)
 {
 	MENUITEMINFO mi = { sizeof(mi) };
@@ -956,18 +972,7 @@ bool ToolWindows_Command(UINT id)
 	}
 	if (id >= ID_TOOLS_TAB_FIRST && id < ID_TOOLS_TAB_FIRST + TOOL_COUNT)
 	{
-		const int t = id - ID_TOOLS_TAB_FIRST;
-		if (!kTools[t].dockable)
-			return true;
-		ToolState &s = s_tools[t];
-		s.inToolWindow = !s.inToolWindow;
-		if (Window(t))
-		{
-			if (s.inToolWindow)
-				Dock(t, true);
-			else
-				Float(t, true);
-		}
+		ToggleTab(id - ID_TOOLS_TAB_FIRST, true);
 		return true;
 	}
 	switch (id)
@@ -1050,6 +1055,46 @@ void ToolWindows_UpdateOwners()
 		if (!s_tools[t].docked)
 			reown(Window(t));
 	reown(s_dock);
+}
+
+bool ToolWindows_MenuFilter(const MSG *msg)
+{
+	if (!s_tabsMenu)
+		return false;
+	UINT id = (UINT)-1;
+	if (msg->message == WM_LBUTTONDOWN || msg->message == WM_LBUTTONUP)
+	{
+		int idx = MenuItemFromPoint(NULL, s_tabsMenu, msg->pt);
+		if (idx < 0)
+			idx = MenuItemFromPoint(GUI.hWnd, s_tabsMenu, msg->pt);
+		if (idx >= 0)
+			id = GetMenuItemID(s_tabsMenu, idx);
+	}
+	else if (msg->message == WM_KEYDOWN && msg->wParam == VK_RETURN)
+	{
+		for (int i = 0; i < GetMenuItemCount(s_tabsMenu); i++)
+		{
+			MENUITEMINFO mi = { sizeof(mi) };
+			mi.fMask = MIIM_STATE | MIIM_ID;
+			if (GetMenuItemInfo(s_tabsMenu, i, TRUE, &mi) && (mi.fState & MFS_HILITE))
+				id = mi.wID;
+		}
+	}
+	if (id < ID_TOOLS_TAB_FIRST || id >= ID_TOOLS_TAB_FIRST + TOOL_COUNT)
+		return false;
+	if (msg->message != WM_LBUTTONDOWN)
+	{
+		// Without activating anything: that would close the menu.
+		ToggleTab(id - ID_TOOLS_TAB_FIRST, false);
+		ToolWindows_UpdateMenu();
+		EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM) -> BOOL {
+			TCHAR cls[16];
+			if (GetClassName(w, cls, 16) && _tcscmp(cls, TEXT("#32768")) == 0)
+				RedrawWindow(w, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
+			return TRUE;
+		}, 0);
+	}
+	return true;
 }
 
 bool ToolWindows_TakesKey(const MSG *msg)

@@ -58,20 +58,20 @@ Gtk::Window *CreateLua()
 
 // The tools, in Tools menu order. Add a row (and a ToolId) for a new tool.
 const ToolDesc kTools[TOOL_COUNT] = {
-    { "TileViewer", N_("SNES _Tile Viewer..."), "ToolTileViewer", NEEDS_SNES, 0,
-      S9xCreateTileViewer, S9xTileViewerWindow, S9xCloseTileViewer, false, true, false },
-    { "TilemapViewer", N_("SNES Tile_map Viewer..."), "ToolTilemapViewer", NEEDS_SNES, 0,
-      S9xCreateTilemapViewer, S9xTilemapViewerWindow, S9xCloseTilemapViewer, false, true, false },
-    { "SpriteViewer", N_("SNES _Sprite Viewer..."), "ToolSpriteViewer", NEEDS_SNES, 0,
-      S9xCreateSpriteViewer, S9xSpriteViewerWindow, S9xCloseSpriteViewer, false, true, false },
-    { "GBTileViewer", N_("GB T_ile Viewer..."), "ToolGBTileViewer", NEEDS_GB, 1,
-      S9xCreateGBTileViewer, S9xGBTileViewerWindow, S9xCloseGBTileViewer, false, true, false },
-    { "GBTilemapViewer", N_("GB Tilem_ap Viewer..."), "ToolGBTilemapViewer", NEEDS_GB, 1,
-      S9xCreateGBTilemapViewer, S9xGBTilemapViewerWindow, S9xCloseGBTilemapViewer, false, true, false },
-    { "GBSpriteViewer", N_("GB Sp_rite Viewer..."), "ToolGBSpriteViewer", NEEDS_GB, 1,
-      S9xCreateGBSpriteViewer, S9xGBSpriteViewerWindow, S9xCloseGBSpriteViewer, false, true, false },
-    { "CheatEditor", N_("_Cheat Editor..."), "ToolCheatEditor", NEEDS_GAME, 2,
+    { "CheatEditor", N_("_Cheat Editor..."), "ToolCheatEditor", NEEDS_GAME, 0,
       S9xCreateCheatsWindow, S9xCheatsWindow, S9xCloseCheatsWindow, false, true, true },
+    { "TileViewer", N_("SNES _Tile Viewer..."), "ToolTileViewer", NEEDS_SNES, 1,
+      S9xCreateTileViewer, S9xTileViewerWindow, S9xCloseTileViewer, false, true, false },
+    { "TilemapViewer", N_("SNES Tile_map Viewer..."), "ToolTilemapViewer", NEEDS_SNES, 1,
+      S9xCreateTilemapViewer, S9xTilemapViewerWindow, S9xCloseTilemapViewer, false, true, false },
+    { "SpriteViewer", N_("SNES _Sprite Viewer..."), "ToolSpriteViewer", NEEDS_SNES, 1,
+      S9xCreateSpriteViewer, S9xSpriteViewerWindow, S9xCloseSpriteViewer, false, true, false },
+    { "GBTileViewer", N_("GB T_ile Viewer..."), "ToolGBTileViewer", NEEDS_GB, 2,
+      S9xCreateGBTileViewer, S9xGBTileViewerWindow, S9xCloseGBTileViewer, false, true, false },
+    { "GBTilemapViewer", N_("GB Tilem_ap Viewer..."), "ToolGBTilemapViewer", NEEDS_GB, 2,
+      S9xCreateGBTilemapViewer, S9xGBTilemapViewerWindow, S9xCloseGBTilemapViewer, false, true, false },
+    { "GBSpriteViewer", N_("GB Sp_rite Viewer..."), "ToolGBSpriteViewer", NEEDS_GB, 2,
+      S9xCreateGBSpriteViewer, S9xGBSpriteViewerWindow, S9xCloseGBSpriteViewer, false, true, false },
     // A window with its own menu bar, place and close (it hides): never in tabs.
     { "LuaScripting", N_("_Lua Scripting..."), "ToolLuaScripting", NEEDS_NOTHING, 3,
       CreateLua, S9xLuaWindow, nullptr, true, false, false,
@@ -653,17 +653,27 @@ Gtk::MenuItem *S9xToolWindowsCreateMenu()
         if (!kTools[t].dockable)
             continue;
         s_tab_items[t] = Gtk::manage(new Gtk::CheckMenuItem(_(kTools[t].menu_text), true));
-        s_tab_items[t]->signal_activate().connect([t] {
+        s_tab_items[t]->signal_toggled().connect([t] {
             ToolState &s = s_tools[t];
+            if (s.in_tool_window == s_tab_items[t]->get_active())
+                return; // UpdateMenu setting the check
             s.in_tool_window = s_tab_items[t]->get_active();
+            // Without activating anything: the menu stays open for the next one.
             if (ToolWindowOf(t) && IsOpen(t))
             {
                 if (s.in_tool_window)
-                    Dock(t, true);
+                    Dock(t, false);
                 else
-                    Float(t, true);
+                    Float(t, false);
             }
         });
+        // A click flips it in place instead of closing the menu (Space already does).
+        s_tab_items[t]->signal_button_release_event().connect([t](GdkEventButton *event) {
+            if (event->button != 1)
+                return false;
+            s_tab_items[t]->set_active(!s_tab_items[t]->get_active());
+            return true;
+        }, false);
         tabs_menu->append(*s_tab_items[t]);
     }
     auto tabs_item = Gtk::manage(new Gtk::MenuItem(_("Tool Window Ta_bs"), true));

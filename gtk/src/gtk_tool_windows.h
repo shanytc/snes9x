@@ -16,13 +16,13 @@
 // is added or removed there (plus its b_links row and preferences entry).
 enum ToolId
 {
+    TOOL_CHEAT_EDITOR,
     TOOL_TILE_VIEWER,
     TOOL_TILEMAP_VIEWER,
     TOOL_SPRITE_VIEWER,
     TOOL_GB_TILE_VIEWER,
     TOOL_GB_TILEMAP_VIEWER,
     TOOL_GB_SPRITE_VIEWER,
-    TOOL_CHEAT_EDITOR,
     TOOL_LUA_SCRIPTING,
     TOOL_COUNT
 };

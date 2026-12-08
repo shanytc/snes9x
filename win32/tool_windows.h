@@ -8,14 +8,14 @@
 // the Tools hotkey tab, the tabbed Tool Window and reopening at launch all read
 // it, so a tool is added or removed there.
 enum ToolId {
+	TOOL_CHEAT_EDITOR,
+	TOOL_CHEAT_SEARCH,
 	TOOL_TILE_VIEWER,
 	TOOL_TILEMAP_VIEWER,
 	TOOL_SPRITE_VIEWER,
 	TOOL_GB_TILE_VIEWER,
 	TOOL_GB_TILEMAP_VIEWER,
 	TOOL_GB_SPRITE_VIEWER,
-	TOOL_CHEAT_EDITOR,
-	TOOL_CHEAT_SEARCH,
 	TOOL_LUA_SCRIPTING,
 	TOOL_COUNT
 };
@@ -55,5 +55,6 @@ void ToolWindows_OnContentChanged();  // after a load: opens the tools that wait
 void ToolWindows_Shutdown();          // at exit: notes what is open, then closes it all
 void ToolWindows_UpdateOwners();      // Always on Top changed
 bool ToolWindows_TakesKey(const MSG *msg);   // Ctrl+(Shift+)Tab in the Tool Window: next/previous tab
+bool ToolWindows_MenuFilter(const MSG *msg); // a Tool Window Tabs check, toggled with the menu kept open
 
 #endif

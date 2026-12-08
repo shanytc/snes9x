@@ -20,7 +20,9 @@
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QKeyEvent>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QShortcut>
 #include <QTabBar>
 #include <QTabWidget>
@@ -87,20 +89,20 @@ bool scriptsRunning()
 
 // The tools, in Tools menu order. Add a row (and a Tool) for a new tool.
 const ToolDesc kTools[ToolWindows::Count] = {
-    { "TileViewer", QT_TR_NOOP("SNES &Tile Viewer..."), "ToolTileViewer", NeedsSNES, 0, true, false,
-      make<TileViewerWindow>, nullptr, nullptr, nullptr, nullptr },
-    { "TilemapViewer", QT_TR_NOOP("SNES Tile&map Viewer..."), "ToolTilemapViewer", NeedsSNES, 0, true, false,
-      make<TilemapViewerWindow>, nullptr, nullptr, nullptr, nullptr },
-    { "SpriteViewer", QT_TR_NOOP("SNES &Sprite Viewer..."), "ToolSpriteViewer", NeedsSNES, 0, true, false,
-      make<SpriteViewerWindow>, nullptr, nullptr, nullptr, nullptr },
-    { "GBTileViewer", QT_TR_NOOP("GB T&ile Viewer..."), "ToolGBTileViewer", NeedsGB, 1, true, false,
-      make<GBTileViewerWindow>, nullptr, nullptr, nullptr, nullptr },
-    { "GBTilemapViewer", QT_TR_NOOP("GB Tilem&ap Viewer..."), "ToolGBTilemapViewer", NeedsGB, 1, true, false,
-      make<GBTilemapViewerWindow>, nullptr, nullptr, nullptr, nullptr },
-    { "GBSpriteViewer", QT_TR_NOOP("GB Sp&rite Viewer..."), "ToolGBSpriteViewer", NeedsGB, 1, true, false,
-      make<GBSpriteViewerWindow>, nullptr, nullptr, nullptr, nullptr },
-    { "CheatEditor", QT_TR_NOOP("&Cheat Editor..."), "ToolCheatEditor", NeedsGame, 2, true, true,
+    { "CheatEditor", QT_TR_NOOP("&Cheat Editor..."), "ToolCheatEditor", NeedsGame, 0, true, true,
       makeCheatEditor, nullptr, nullptr, nullptr, nullptr },
+    { "TileViewer", QT_TR_NOOP("SNES &Tile Viewer..."), "ToolTileViewer", NeedsSNES, 1, true, false,
+      make<TileViewerWindow>, nullptr, nullptr, nullptr, nullptr },
+    { "TilemapViewer", QT_TR_NOOP("SNES Tile&map Viewer..."), "ToolTilemapViewer", NeedsSNES, 1, true, false,
+      make<TilemapViewerWindow>, nullptr, nullptr, nullptr, nullptr },
+    { "SpriteViewer", QT_TR_NOOP("SNES &Sprite Viewer..."), "ToolSpriteViewer", NeedsSNES, 1, true, false,
+      make<SpriteViewerWindow>, nullptr, nullptr, nullptr, nullptr },
+    { "GBTileViewer", QT_TR_NOOP("GB T&ile Viewer..."), "ToolGBTileViewer", NeedsGB, 2, true, false,
+      make<GBTileViewerWindow>, nullptr, nullptr, nullptr, nullptr },
+    { "GBTilemapViewer", QT_TR_NOOP("GB Tilem&ap Viewer..."), "ToolGBTilemapViewer", NeedsGB, 2, true, false,
+      make<GBTilemapViewerWindow>, nullptr, nullptr, nullptr, nullptr },
+    { "GBSpriteViewer", QT_TR_NOOP("GB Sp&rite Viewer..."), "ToolGBSpriteViewer", NeedsGB, 2, true, false,
+      make<GBSpriteViewerWindow>, nullptr, nullptr, nullptr, nullptr },
     // A window with its own menu bar and place: never in tabs.
     { "LuaScripting", QT_TR_NOOP("&Lua Scripting..."), "ToolLuaScripting", NeedsNothing, 3, false, false,
       makeLua, existingLua, QT_TR_NOOP("Stop All Scri&pts"), stopAllScripts, scriptsRunning },
@@ -406,12 +408,13 @@ void ToolWindows::toggleInToolWindow(int t)
     config.in_tool_window = !config.in_tool_window;
     if (!isOpen(t))
         return;
+    // Without activating anything: the Tabs menu stays open for the next one.
     if (config.in_tool_window)
-        dock(t, true);
+        dock(t, false);
     else
     {
         undock(t);
-        bringUp(window(t), true);
+        bringUp(window(t), false);
     }
 }
 
@@ -572,6 +575,28 @@ void ToolWindows::cycleTabs(int step)
 
 bool ToolWindows::eventFilter(QObject *object, QEvent *event)
 {
+    if (object == tabs_menu && (event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::KeyPress))
+    {
+        // A Tool Window Tabs check toggles in place; the menu stays open.
+        QAction *action = nullptr;
+        if (event->type() == QEvent::MouseButtonRelease)
+        {
+            auto mouse = static_cast<QMouseEvent *>(event);
+            if (mouse->button() == Qt::LeftButton)
+                action = tabs_menu->actionAt(mouse->position().toPoint());
+        }
+        else
+        {
+            const int key = static_cast<QKeyEvent *>(event)->key();
+            if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Space)
+                action = tabs_menu->activeAction();
+        }
+        if (!action || !action->isCheckable() || !action->isEnabled())
+            return false;
+        action->trigger();
+        return true;
+    }
+
     if (event->type() != QEvent::Hide || event->spontaneous())
         return false;
     auto w = qobject_cast<QWidget *>(object);
@@ -617,7 +642,8 @@ QMenu *ToolWindows::createMenu()
     window_action->setCheckable(true);
     connect(window_action, &QAction::triggered, this, [this] { openToolWindow(); });
 
-    auto tabs_menu = menu->addMenu(tr("Tool Window Ta&bs"));
+    tabs_menu = menu->addMenu(tr("Tool Window Ta&bs"));
+    tabs_menu->installEventFilter(this);
     for (int t = 0; t < Count; t++)
     {
         if (!kTools[t].dockable)

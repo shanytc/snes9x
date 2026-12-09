@@ -693,6 +693,34 @@ void SDLInput_Rumble(int slot, uint16_t low, uint16_t high)
         SDL_RumbleJoystick(dev->joystick, low, high, 120);
 }
 
+bool SDLInput_HasRumble(int slot)
+{
+    auto *dev = FindDeviceBySlot(slot);
+    return dev && dev->joystick &&
+           SDL_GetBooleanProperty(SDL_GetJoystickProperties(dev->joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, false);
+}
+
+std::string SDLInput_TestRumble(int slot)
+{
+    auto *dev = FindDeviceBySlot(slot);
+    if (!dev || !dev->joystick)
+        return "device not found";
+    // 1 s is a backstop; the caller stops it sooner.
+    const bool ok = dev->gamepad ? SDL_RumbleGamepad(dev->gamepad, 0xFFFF, 0xFFFF, 1000)
+                                 : SDL_RumbleJoystick(dev->joystick, 0xFFFF, 0xFFFF, 1000);
+    if (ok)
+        return "";
+    // SDL's own error first (the next SDL call may replace it), then what identifies the setup.
+    const char *sdlErr = SDL_GetError();
+    std::string err = (sdlErr && *sdlErr) ? sdlErr : "rumble failed";
+    if (!SDLInput_HasRumble(slot))
+        err = "this device reports no rumble support (" + err + ")";
+    char info[64];
+    SDL_snprintf(info, sizeof(info), " [%s build, VID %04X PID %04X]", sizeof(void *) == 8 ? "x64" : "x86",
+                 (unsigned)SDL_GetJoystickVendor(dev->joystick), (unsigned)SDL_GetJoystickProduct(dev->joystick));
+    return err + info;
+}
+
 bool SDLInput_AutoMapGamepad(int slot, SJoypad &out)
 {
     auto *dev = FindDeviceBySlot(slot);

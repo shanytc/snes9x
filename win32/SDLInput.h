@@ -72,6 +72,13 @@ bool SDLInput_IsGamepad(int slot);
 // low/high are the 0-65535 low- and high-frequency motor magnitudes.
 void SDLInput_Rumble(int slot, uint16_t low, uint16_t high);
 
+// True if the device at a Joystick[] slot reports rumble support.
+bool SDLInput_HasRumble(int slot);
+
+// Run both motors of the device at a slot at full strength for the rumble test.
+// Returns "" when the device took it, else why it did not.
+std::string SDLInput_TestRumble(int slot);
+
 // Auto-map a recognized gamepad's buttons to SNES joypad bindings.
 // Returns true if the device is a gamepad and mapping was successful.
 bool SDLInput_AutoMapGamepad(int slot, SJoypad &out);

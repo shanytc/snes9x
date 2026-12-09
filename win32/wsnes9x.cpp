@@ -18516,6 +18516,23 @@ static void UpdateBindingMode(HWND hDlg, int index)
 // Per-controller device pick from the device combo; -1 = derive from bindings
 static int s_deviceChoice[NUM_JOYPAD_BINDS];
 
+// Test Rumble shows for any device that reports rumble support (Enable Rumble not needed).
+// The status line is rewritten only when the device changes, so a test result stays up.
+static int s_rumbleUiSlot = -2;
+static bool s_rumbleUiHas = false;
+
+static void UpdateRumbleTestButton(HWND hDlg, int slot)
+{
+	const bool has = slot >= 0 && SDLInput_HasRumble(slot);
+	ShowWindow(GetDlgItem(hDlg, IDC_TESTRUMBLE), has ? SW_SHOW : SW_HIDE);
+	if (slot == s_rumbleUiSlot && has == s_rumbleUiHas)
+		return;
+	s_rumbleUiSlot = slot;
+	s_rumbleUiHas = has;
+	SetDlgItemText(hDlg, IDC_TESTRUMBLE_STATUS,
+		(slot >= 0 && !has) ? TEXT("This device reports no rumble support.") : TEXT(""));
+}
+
 // Helper: update device combo contents/selection and auto-assign button state
 static void UpdateDeviceInfo(HWND hDlg, int index)
 {
@@ -18537,6 +18554,7 @@ static void UpdateDeviceInfo(HWND hDlg, int index)
 		SendMessage(combo, CB_SETCURSEL, 0, 0);
 		EnableWindow(combo, FALSE);
 		EnableWindow(GetDlgItem(hDlg, IDC_AUTOASSIGN), FALSE);
+		UpdateRumbleTestButton(hDlg, -1);
 		return;
 	}
 	EnableWindow(combo, TRUE);
@@ -18578,6 +18596,7 @@ static void UpdateDeviceInfo(HWND hDlg, int index)
 		if (devices[i].slot == prefer) { sel = (int)i; break; }
 	SendMessage(combo, CB_SETCURSEL, sel, 0);
 	EnableWindow(GetDlgItem(hDlg, IDC_AUTOASSIGN), devices[sel].is_gamepad ? TRUE : FALSE);
+	UpdateRumbleTestButton(hDlg, devices[sel].slot);
 }
 
 // Set by DlgInputConfig while the Input Config dialog is open. Read from
@@ -18597,6 +18616,18 @@ static int s_padLit = -1;
 static int s_hoverField = 0, s_markedField = 0;	// outlined: the field under the mouse, the one being edited
 
 #define INPUT_PICTURE_TIMER 98
+
+// Test Rumble: the slot now shaking (-1 = none) and the timer that stops it.
+#define RUMBLE_TEST_TIMER 97
+static int s_rumbleTestSlot = -1;
+
+static void StopRumbleTest(HWND hDlg)
+{
+	KillTimer(hDlg, RUMBLE_TEST_TIMER);
+	if (s_rumbleTestSlot >= 0)
+		SDLInput_Rumble(s_rumbleTestSlot, 0, 0);
+	s_rumbleTestSlot = -1;
+}
 
 // The Sunsoft Pachinko row's power gauge: a preview dial, 0 each time the dialog opens.
 static S9xPachinkoPreview s_pachinkoPreview;
@@ -19024,6 +19055,7 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 
 		EnableDisableKeyFields(index,hDlg);
 
+		s_rumbleUiSlot = -2;	// make the first update write the status line
 		UpdateDeviceInfo(hDlg, index);
 
 		PostMessage(hDlg,WM_COMMAND, MAKEWPARAM(IDC_JPCOMBO, CBN_SELCHANGE), 0);
@@ -19045,6 +19077,7 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 		return TRUE;
 	case WM_DESTROY:
 		KillTimer(hDlg, INPUT_PICTURE_TIMER);
+		StopRumbleTest(hDlg);
 		FreeInputPicture();
 		break;
 	case WM_CONTEXTMENU:
@@ -19080,6 +19113,8 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 	case WM_TIMER:
 		if(wParam == INPUT_PICTURE_TIMER)
 			UpdateInputPictureLit(hDlg);
+		if(wParam == RUMBLE_TEST_TIMER)
+			StopRumbleTest(hDlg);
 		if(wParam == 99)
 		{
 			// Poll SDL for device add/remove events
@@ -19220,7 +19255,28 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 				{
 					s_deviceChoice[index] = slot;
 					EnableWindow(GetDlgItem(hDlg,IDC_AUTOASSIGN), SDLInput_IsGamepad(slot) ? TRUE : FALSE);
+					UpdateRumbleTestButton(hDlg, slot);
 				}
+			}
+			break;
+
+		case IDC_TESTRUMBLE: // half-second shake of the device picked in the device combo
+			{
+				int sel = SendDlgItemMessage(hDlg,IDC_DEVICECOMBO,CB_GETCURSEL,0,0);
+				int slot = (sel >= 0) ? (int)SendDlgItemMessage(hDlg,IDC_DEVICECOMBO,CB_GETITEMDATA,sel,0) : -1;
+				if (slot < 0)
+					break;
+				StopRumbleTest(hDlg);
+				const std::string err = SDLInput_TestRumble(slot);
+				const std::string text = SDLInput_GetDeviceName(slot) + ": " + (err.empty() ? "rumble sent" : err);
+				SetDlgItemTextW(hDlg, IDC_TESTRUMBLE_STATUS, (wchar_t *)Utf8ToWide(text.c_str()));
+				if (err.empty())
+				{
+					s_rumbleTestSlot = slot;
+					SetTimer(hDlg, RUMBLE_TEST_TIMER, 500, NULL);
+				}
+				// back to the list, so a bound Space/Enter can't press the button again
+				SetFocus(GetDlgItem(hDlg, IDC_JPCOMBO));
 			}
 			break;
 

@@ -32,7 +32,13 @@ if [ ! -f "$LINUXDEPLOY" ]; then
 fi
 
 DESTDIR=$PWD/AppDir cmake --install . --prefix /usr --strip
-"./$LINUXDEPLOY" --appimage-extract-and-run --appdir=AppDir
+
+FREETYPE_LIBRARY=$(ldd AppDir/usr/bin/super-snes9x-gtk | grep libfreetype.so | awk '{ print $3 }')
+FONTCONFIG_LIBRARY=$(ldd AppDir/usr/bin/super-snes9x-gtk | grep libfontconfig.so | awk '{ print $3 }')
+
+"./$LINUXDEPLOY" --appimage-extract-and-run --appdir=AppDir \
+	--library=$FREETYPE_LIBRARY \
+	--library=$FONTCONFIG_LIBRARY
 
 # linuxdeploy leaves copies of the icon, desktop file and AppRun at the AppDir
 # root; replace them with symlinks into the installed tree (which root-level

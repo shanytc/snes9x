@@ -244,7 +244,7 @@ void S9xMainLoop (void)
 			}
 		}
 
-		if (CPU.Cycles >= Timings.NextIRQTimer)
+		if (CPU.Cycles >= Timings.NextIRQTimer && CPU.V_Counter < Timings.V_Max)
 		{
 			#ifdef DEBUGGER
 			S9xTraceMessage ("Timer triggered\n");
@@ -612,7 +612,9 @@ int32 S9xSkipPollTurns (SPollSkip &p, uint64 line, bool loop, int64 room)
 		return (0);
 #endif
 
-	int64	lim = (int64) (CPU.NextEvent < Timings.NextIRQTimer ? CPU.NextEvent : Timings.NextIRQTimer) - 1 - c;
+	// overclock lines never fire the IRQ timer, so only NextEvent bounds them
+	const int32	irq = CPU.V_Counter < Timings.V_Max ? Timings.NextIRQTimer : CPU.NextEvent;
+	int64	lim = (int64) (CPU.NextEvent < irq ? CPU.NextEvent : irq) - 1 - c;
 	if (room < lim)
 		lim = room;
 	if (lim < turn)

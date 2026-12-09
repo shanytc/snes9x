@@ -1921,7 +1921,7 @@ uint8 S9xGetCPU (uint16 Address)
 				// H/V-timer trigger cycle but before that boundary would miss the IRQ; latch it here as hardware would
 				// (Traverse: Starlight & Prairie polls $4210 as a 16-bit read and waits on this flag in bit 15).
 				if (!CPU.IRQLine && Timings.NextIRQTimer != 0x0fffffff &&
-					CPU.Cycles >= Timings.NextIRQTimer)
+					CPU.Cycles >= Timings.NextIRQTimer && CPU.V_Counter < Timings.V_Max)
 				{
 					S9xUpdateIRQPositions(false);
 					CPU.IRQLine = TRUE;

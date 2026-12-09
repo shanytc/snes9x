@@ -512,7 +512,7 @@
            <string>Adds scanlines to each frame where only the CPU runs. Sound timing is unchanged.</string>
           </property>
           <property name="maximum">
-           <number>1000</number>
+           <number>9999</number>
           </property>
          </widget>
         </item>

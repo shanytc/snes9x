@@ -32,6 +32,7 @@ void S9xSA1Init (void)
 	Memory.FillRAM[0x2228] = 0x0f;
 
 	SA1.in_char_dma = FALSE;
+	SA1.CC2Line = 0;
 	SA1.TimerIRQLastState = FALSE;
 	SA1.HTimerIRQPos = 0;
 	SA1.VTimerIRQPos = 0;
@@ -443,6 +444,8 @@ void S9xSetSA1 (uint8 byte, uint32 address)
 			// 0x10: BW-RAM -> I-RAM / SA-1 -> I-RAM
 			// 0x04: destinatin (BW-RAM / I-RAM)
 			// 0x03: source
+			if (!(byte & 0x80))
+				SA1.CC2Line = 0;
 			break;
 
 		case 0x2231: // character conversion DMA parameters
@@ -513,20 +516,14 @@ void S9xSetSA1 (uint8 byte, uint32 address)
 		case 0x224c: // bitmap register C
 		case 0x224d: // bitmap register D
 		case 0x224e: // bitmap register E
-			break;
-
 		case 0x224f: // bitmap register F
-			Memory.FillRAM[0x224f] = byte;
+			Memory.FillRAM[address] = byte;
 
-			if ((Memory.FillRAM[0x2230] & 0xb0) == 0xa0) // CC2
-			{
-				memmove(&Memory.ROM[CMemory::MAX_ROM_SIZE - 0x10000] + SA1.in_char_dma * 16, &Memory.FillRAM[0x2240], 16);
-				SA1.in_char_dma = (SA1.in_char_dma + 1) & 7;
-				if ((SA1.in_char_dma & 3) == 0)
-					S9xSA1CharConv2();
-			}
+			// CC2 converts one row per write to $2247 / $224F
+			if ((address & 7) == 7 && (Memory.FillRAM[0x2230] & 0xb0) == 0xa0)
+				S9xSA1CharConv2();
 
-			break;
+			return;
 
 		case 0x2250: // arithmetic control
 			if (byte & 2)
@@ -608,68 +605,27 @@ void S9xSetSA1 (uint8 byte, uint32 address)
 
 static void S9xSA1CharConv2 (void)
 {
-	uint32	dest           = Memory.FillRAM[0x2235] | (Memory.FillRAM[0x2236] << 8);
-	uint32	offset         = (SA1.in_char_dma & 7) ? 0 : 1;
-	int		depth          = (Memory.FillRAM[0x2231] & 3) == 0 ? 8 : (Memory.FillRAM[0x2231] & 3) == 1 ? 4 : 2;
-	int		bytes_per_char = 8 * depth;
-	uint8	*p             = &Memory.FillRAM[0x3000] + (dest & 0x7ff) + offset * bytes_per_char;
-	uint8	*q             = &Memory.ROM[CMemory::MAX_ROM_SIZE - 0x10000] + offset * 64;
+	// One 8-pixel row from BRF $2240-7 (even rows) or $2248-F (odd rows);
+	// rows 0-7 fill the first tile at the 2-tile aligned destination, 8-15 the second.
+	const uint8	*brf = &Memory.FillRAM[0x2240 + ((SA1.CC2Line & 1) << 3)];
+	int			cb   = Memory.FillRAM[0x2231] & 3;
+	if (cb > 2)
+		cb = 2;
+	int			bpp  = 2 << (2 - cb);
+	uint32		addr = (Memory.FillRAM[0x2235] | (Memory.FillRAM[0x2236] << 8)) & 0x7ff;
+	addr &= ~((1u << (7 - cb)) - 1);
+	addr += (SA1.CC2Line & 8) * bpp;
+	addr += (SA1.CC2Line & 7) * 2;
 
-	switch (depth)
+	for (int plane = 0; plane < bpp; plane++)
 	{
-		case 2:
-			for (int l = 0; l < 8; l++, q += 8)
-			{
-				for (int b = 0; b < 8; b++)
-				{
-					uint8	r = *(q + b);
-					*(p +  0) = (*(p +  0) << 1) | ((r >> 0) & 1);
-					*(p +  1) = (*(p +  1) << 1) | ((r >> 1) & 1);
-				}
-
-				p += 2;
-			}
-
-			break;
-
-		case 4:
-			for (int l = 0; l < 8; l++, q += 8)
-			{
-				for (int b = 0; b < 8; b++)
-				{
-					uint8	r = *(q + b);
-					*(p +  0) = (*(p +  0) << 1) | ((r >> 0) & 1);
-					*(p +  1) = (*(p +  1) << 1) | ((r >> 1) & 1);
-					*(p + 16) = (*(p + 16) << 1) | ((r >> 2) & 1);
-					*(p + 17) = (*(p + 17) << 1) | ((r >> 3) & 1);
-				}
-
-				p += 2;
-			}
-
-			break;
-
-		case 8:
-			for (int l = 0; l < 8; l++, q += 8)
-			{
-				for (int b = 0; b < 8; b++)
-				{
-					uint8	r = *(q + b);
-					*(p +  0) = (*(p +  0) << 1) | ((r >> 0) & 1);
-					*(p +  1) = (*(p +  1) << 1) | ((r >> 1) & 1);
-					*(p + 16) = (*(p + 16) << 1) | ((r >> 2) & 1);
-					*(p + 17) = (*(p + 17) << 1) | ((r >> 3) & 1);
-					*(p + 32) = (*(p + 32) << 1) | ((r >> 4) & 1);
-					*(p + 33) = (*(p + 33) << 1) | ((r >> 5) & 1);
-					*(p + 48) = (*(p + 48) << 1) | ((r >> 6) & 1);
-					*(p + 49) = (*(p + 49) << 1) | ((r >> 7) & 1);
-				}
-
-				p += 2;
-			}
-
-			break;
+		uint8	out = 0;
+		for (int x = 0; x < 8; x++)
+			out |= ((brf[x] >> plane) & 1) << (7 - x);
+		Memory.FillRAM[0x3000 + ((addr + ((plane & 6) << 3) + (plane & 1)) & 0x7ff)] = out;
 	}
+
+	SA1.CC2Line = (SA1.CC2Line + 1) & 15;
 }
 
 static void S9xSA1DMA (void)

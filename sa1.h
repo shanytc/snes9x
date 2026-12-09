@@ -56,6 +56,7 @@ struct SSA1
 	bool8	overflow;
 	uint8	VirtualBitmapFormat;
 	uint8	variable_bit_pos;
+	uint8	CC2Line;	// character conversion 2 row, 0-15
 };
 
 #define SA1CheckCarry()		(SA1._Carry)

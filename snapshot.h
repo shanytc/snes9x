@@ -14,7 +14,8 @@
 #define SNAPSHOT_VERSION_BAPU		8
 #define SNAPSHOT_VERSION_IRQ_2018	11		// irq changes were introduced earlier, since this we store NextIRQTimer directly
 #define SNAPSHOT_VERSION_RTO		13		// PPU.RangeTimeOver ($213E bits 6-7) is saved
-#define SNAPSHOT_VERSION			13
+#define SNAPSHOT_VERSION_SA1CC2		14		// SA1.CC2Line (character conversion 2 row) is saved
+#define SNAPSHOT_VERSION			14
 
 #define SUCCESS					1
 #define WRONG_FORMAT			(-1)

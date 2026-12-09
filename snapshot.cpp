@@ -526,7 +526,8 @@ static FreezeData	SnapSA1[] =
 	INT_ENTRY(7, VCounter),
 	INT_ENTRY(7, PrevHCounter),
 	INT_ENTRY(7, MemSpeed),
-	INT_ENTRY(7, MemSpeedx2)
+	INT_ENTRY(7, MemSpeedx2),
+	INT_ENTRY(SNAPSHOT_VERSION_SA1CC2, CC2Line)
 };
 
 #undef STRUCT
@@ -2014,7 +2015,11 @@ int S9xUnfreezeFromStream (STREAM stream)
 		}
 
 		if (local_sa1)
+		{
 			UnfreezeStructFromCopy(&SA1, SnapSA1, COUNT(SnapSA1), local_sa1, version);
+			if (version < SNAPSHOT_VERSION_SA1CC2)
+				SA1.CC2Line = 0;
+		}
 
 		if (local_sa1_registers)
 			UnfreezeStructFromCopy(&SA1Registers, SnapSA1Registers, COUNT(SnapSA1Registers), local_sa1_registers, version);

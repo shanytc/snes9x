@@ -559,6 +559,8 @@ unsigned S9xSGBTiltSensorWord(float g);
 void S9xSGBTiltFlip(void);
 // Once per frame: feeds the keys' tilt to the cart.
 void S9xSGBTiltFrame(void);
+// The loaded cart has a tilt sensor (MBC7).
+bool S9xSGBCartHasTilt(void);
 
 // MBC5 rumble carts: call once per emulated frame; the getter is the share
 // of the last frame the motor ran, 0-15.

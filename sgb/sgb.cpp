@@ -4092,6 +4092,11 @@ bool S9xSGBCartHasClock(void)
 	SGB::Emulator &prim = SGB::Instance();
 	return prim.HasROM() && SGB::CartHasClock(prim.DebugImpl()->cart);
 }
+bool S9xSGBCartHasTilt(void)
+{
+	SGB::Emulator &prim = SGB::Instance();
+	return prim.HasROM() && prim.DebugImpl()->cart.mbc.type == SGB::MbcType::MBC7;
+}
 unsigned char *S9xSGBGetSRAM(void)  { return SGB::Instance().GetSRAMData(); }
 size_t S9xSGBGetSRAMSize(void)      { return SGB::Instance().GetSRAMSize(); }
 void S9xSGBRunFrame(void)           { SGB::Instance().RunFrame(); }

@@ -2129,42 +2129,46 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
             PostMenuCommand(ID_EMULATION_BIOS_POLICY0 + S9xGBModelHotkeys[gbm].policy);
             hitHotKey = true;
         }
-        for(int t = 0; t < 4; t++)
+        // Tilt hotkeys only while a cart with a tilt sensor (MBC7) is loaded.
+        if((Settings.SuperGameBoy || Settings.SGB_BIOSModeActive) && S9xSGBCartHasTilt())
         {
-            if(!HKmatch(GBTilt[t]))
-                continue;
-            g_gbTiltHeld |= 1u << t;
-            hitHotKey = true;
-        }
-        if(HKmatch(GBTiltFlip))
-        {
-            if(!g_gbTiltOnce[0])
+            for(int t = 0; t < 4; t++)
             {
-                g_gbTiltOnce[0] = true;
-                S9xSGBTiltFlip();
+                if(!HKmatch(GBTilt[t]))
+                    continue;
+                g_gbTiltHeld |= 1u << t;
+                hitHotKey = true;
             }
-            hitHotKey = true;
-        }
-        for(int d = 0; d < 2; d++)
-        {
-            if(!HKmatch(GBTiltSens[d]))
-                continue;
-            if(!g_gbTiltOnce[1 + d])
+            if(HKmatch(GBTiltFlip))
             {
-                g_gbTiltOnce[1 + d] = true;
-                g_gbTiltSensDue[d] = timeGetTime() + 400;
-                StepTiltSensitivity(d == 0 ? 10 : -10);
+                if(!g_gbTiltOnce[0])
+                {
+                    g_gbTiltOnce[0] = true;
+                    S9xSGBTiltFlip();
+                }
+                hitHotKey = true;
             }
-            hitHotKey = true;
-        }
-        if(HKmatch(GBTiltMode))
-        {
-            if(!g_gbTiltOnce[3])
+            for(int d = 0; d < 2; d++)
             {
-                g_gbTiltOnce[3] = true;
-                StepTiltMode();
+                if(!HKmatch(GBTiltSens[d]))
+                    continue;
+                if(!g_gbTiltOnce[1 + d])
+                {
+                    g_gbTiltOnce[1 + d] = true;
+                    g_gbTiltSensDue[d] = timeGetTime() + 400;
+                    StepTiltSensitivity(d == 0 ? 10 : -10);
+                }
+                hitHotKey = true;
             }
-            hitHotKey = true;
+            if(HKmatch(GBTiltMode))
+            {
+                if(!g_gbTiltOnce[3])
+                {
+                    g_gbTiltOnce[3] = true;
+                    StepTiltMode();
+                }
+                hitHotKey = true;
+            }
         }
 
 		//if(wParam == CustomKeys.BGLHack.key

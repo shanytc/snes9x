@@ -546,7 +546,12 @@ Instance *Create(int t)
 				if (IsWindow(w))
 					return Adopt(t, w);
 	}
+	// A new dialog takes activation even while hidden; docked, it leaves Windows nothing
+	// to activate when its Tabbed Window closes, so the game fell behind other apps.
+	HWND before = GetActiveWindow();
 	HWND w = kTools[t].create(ToolWindows_Owner());
+	if (w && GetActiveWindow() == w && before && IsWindow(before))
+		SetActiveWindow(before);
 	return w ? Adopt(t, w) : nullptr;
 }
 

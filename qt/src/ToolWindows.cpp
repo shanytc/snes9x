@@ -288,7 +288,7 @@ ToolWindows::Host *ToolWindows::hostAt(int index) const
 
 QString ToolWindows::defaultHostName(int index) const
 {
-    return tr("Tool Window #%1").arg(index + 1);
+    return tr("Tabbed Window #%1").arg(index + 1);
 }
 
 QString ToolWindows::hostName(const Host *h, bool) const
@@ -1188,7 +1188,7 @@ void ToolWindows::manager()
         grid = new QGridLayout(grid_holder);
         grid->setContentsMargins(0, 0, 0, 0);
         grid->setHorizontalSpacing(10);
-        grid->addWidget(new QLabel(tr("Own window")), 0, 1, 2, 1, Qt::AlignHCenter | Qt::AlignVCenter);
+        grid->addWidget(new QLabel(tr("Single Window")), 0, 1, 2, 1, Qt::AlignHCenter | Qt::AlignVCenter);
         const int columns = (int)m.cols.size();
         for (int c = 0; c < columns; c++)
         {

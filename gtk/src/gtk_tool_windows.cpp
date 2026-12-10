@@ -112,7 +112,7 @@ class ToolHost : public Gtk::Window
 // A Tool Window: a tabbed window holding the tools the Tool Window Manager put in it.
 struct Host
 {
-    std::string name;                  // UTF-8; empty: "Tool Window #n"
+    std::string name;                  // UTF-8; empty: "Tabbed Window #n"
     std::vector<int> tools;            // its tools, in tab order
     int x = INT_MIN, y = INT_MIN, width = 0, height = 0;
     int front = -1;                    // the tool in front
@@ -210,7 +210,7 @@ Host *HostAt(int k)
 Glib::ustring DefaultHostName(int k)
 {
     char name[128];
-    snprintf(name, sizeof(name), _("Tool Window #%d"), k + 1);
+    snprintf(name, sizeof(name), _("Tabbed Window #%d"), k + 1);
     return name;
 }
 
@@ -1049,7 +1049,7 @@ void SyncTool(int t)
 struct ManagerColumn
 {
     Host *host;          // null: added here, made on OK
-    std::string name;    // empty: "Tool Window #n"
+    std::string name;    // empty: "Tabbed Window #n"
 };
 
 struct Manager
@@ -1134,7 +1134,7 @@ void ManagerBuild(Manager &m)
     grid.set_column_spacing(12);
     const int columns = (int)m.cols.size();
 
-    auto own = Gtk::manage(new Gtk::Label(_("Own window")));
+    auto own = Gtk::manage(new Gtk::Label(_("Single Window")));
     own->set_valign(Gtk::ALIGN_START);
     grid.attach(*own, 1, 0, 1, 1);
     for (int c = 0; c < columns; c++)
@@ -1387,7 +1387,7 @@ void SaveHostConfig(ConfigFile &cf, int n, const Host &h)
     std::string tools;
     for (int t : h.tools)
         tools += (tools.empty() ? "" : ",") + std::string(kTools[t].config_key);
-    cf.SetString(HostKey(n, "Name").c_str(), h.name, "Empty = Tool Window #n");
+    cf.SetString(HostKey(n, "Name").c_str(), h.name, "Empty = Tabbed Window #n");
     cf.SetString(HostKey(n, "Tools").c_str(), tools, "Its tabs, in order");
     cf.SetInt(HostKey(n, "X").c_str(), h.x, "Saved left position in screen pixels (-2147483648 = place it automatically)");
     cf.SetInt(HostKey(n, "Y").c_str(), h.y);

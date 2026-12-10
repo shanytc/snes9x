@@ -149,7 +149,7 @@ struct Instance {
 
 // A Tool Window: a tabbed window holding the tools the Tool Window Manager put in it.
 struct Host {
-	tstr name;                   // empty: "Tool Window #n"
+	tstr name;                   // empty: "Tabbed Window #n"
 	std::vector<int> tools;      // its tools, in tab order
 	sDialogPos pos = { SDIALOGPOS_UNSET_X, SDIALOGPOS_UNSET_Y, 0, 0 };
 	int front = -1;              // the tool in front
@@ -1360,7 +1360,7 @@ void SyncTool(int t)
 // ticked in a Tool Window has no own window; ticked in several, it opens in each.
 struct ManagerColumn {
 	Host *host;   // null: added here, made on OK
-	tstr name;    // empty: "Tool Window #n"
+	tstr name;    // empty: "Tabbed Window #n"
 };
 
 struct Manager {
@@ -2067,7 +2067,7 @@ void ToolWindows_SaveConfig(ConfigFile &conf)
 		std::string tools;
 		for (int t : h.tools)
 			tools += (tools.empty() ? "" : ",") + std::string(kTools[t].configKey);
-		conf.SetString(HostKey(n, "Name").c_str(), ToUtf8(h.name), "empty = Tool Window #n");
+		conf.SetString(HostKey(n, "Name").c_str(), ToUtf8(h.name), "empty = Tabbed Window #n");
 		conf.SetString(HostKey(n, "Tools").c_str(), tools);
 		conf.SetInt(HostKey(n, "Left").c_str(), h.pos.x, "saved left position in screen pixels (INT_MIN = use default)");
 		conf.SetInt(HostKey(n, "Top").c_str(), h.pos.y);

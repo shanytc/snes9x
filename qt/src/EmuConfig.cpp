@@ -729,7 +729,7 @@ void EmuConfig::config(const std::string &filename, bool write)
         {
             ToolWindow &w = tool_windows[k];
             const std::string key = "Window" + std::to_string(k + 1);
-            String(key + "Name", w.name, "Empty = Tool Window #n");
+            String(key + "Name", w.name, "Empty = Tabbed Window #n");
             std::string list;
             for (int t : w.tools)
                 list += (list.empty() ? "" : ",") + std::string(ToolWindows::configKey(t));

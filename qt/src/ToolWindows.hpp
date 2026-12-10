@@ -70,7 +70,7 @@ class ToolWindows : public QObject
     // A Tool Window: a tabbed window holding the tools the manager put in it.
     struct Host
     {
-        QString name;              // empty: "Tool Window #n"
+        QString name;              // empty: "Tabbed Window #n"
         std::vector<int> tools;    // its tools, in tab order
         int x = INT_MIN, y = INT_MIN, width = 0, height = 0;
         int front = -1;            // the tool in front

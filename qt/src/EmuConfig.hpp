@@ -72,7 +72,7 @@ struct EmuConfig
     // The Tool Windows the Tool Window Manager sets up.
     struct ToolWindow
     {
-        std::string name;       // empty: "Tool Window #n"
+        std::string name;       // empty: "Tabbed Window #n"
         std::vector<int> tools; // its tools by table index, in tab order
         int x = INT_MIN, y = INT_MIN, width = 0, height = 0;
         int front = -1;         // the tool in front

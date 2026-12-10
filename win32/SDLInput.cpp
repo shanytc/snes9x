@@ -681,16 +681,22 @@ bool SDLInput_IsGamepad(int slot)
     return dev->is_gamepad;
 }
 
+// low/high = left/right motor; Input > Rumble (Shake) > Swap R/L Motors flips them for pads wired the other way.
+static bool RumbleDevice(SDLDeviceInfo *dev, Uint16 low, Uint16 high, Uint32 ms)
+{
+    if (GUI.SwapRumbleMotors)
+        std::swap(low, high);
+    return dev->gamepad ? SDL_RumbleGamepad(dev->gamepad, low, high, ms)
+                        : SDL_RumbleJoystick(dev->joystick, low, high, ms);
+}
+
 void SDLInput_Rumble(int slot, uint16_t low, uint16_t high)
 {
     auto *dev = FindDeviceBySlot(slot);
-    if (!dev)
+    if (!dev || !dev->joystick)
         return;
     // 120ms outlives one refresh interval; auto-stops if the caller goes quiet.
-    if (dev->gamepad)
-        SDL_RumbleGamepad(dev->gamepad, low, high, 120);
-    else if (dev->joystick)
-        SDL_RumbleJoystick(dev->joystick, low, high, 120);
+    RumbleDevice(dev, low, high, 120);
 }
 
 bool SDLInput_HasRumble(int slot)
@@ -700,14 +706,14 @@ bool SDLInput_HasRumble(int slot)
            SDL_GetBooleanProperty(SDL_GetJoystickProperties(dev->joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, false);
 }
 
-std::string SDLInput_TestRumble(int slot)
+std::string SDLInput_TestRumble(int slot, bool left, bool right)
 {
     auto *dev = FindDeviceBySlot(slot);
     if (!dev || !dev->joystick)
         return "device not found";
+    const Uint16 low = left ? 0xFFFF : 0, high = right ? 0xFFFF : 0;
     // 1 s is a backstop; the caller stops it sooner.
-    const bool ok = dev->gamepad ? SDL_RumbleGamepad(dev->gamepad, 0xFFFF, 0xFFFF, 1000)
-                                 : SDL_RumbleJoystick(dev->joystick, 0xFFFF, 0xFFFF, 1000);
+    const bool ok = RumbleDevice(dev, low, high, 1000);
     if (ok)
         return "";
     // SDL's own error first (the next SDL call may replace it), then what identifies the setup.

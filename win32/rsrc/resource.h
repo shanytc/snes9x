@@ -676,6 +676,8 @@
 #define IDC_DEVICECOMBO                 3107
 #define IDC_TESTRUMBLE                  3144
 #define IDC_TESTRUMBLE_STATUS           3145
+#define IDC_TESTRUMBLE_L                3146
+#define IDC_TESTRUMBLE_R                3147
 #define IDC_MASTERHOTKEY_ENABLE         3108
 #define IDC_MASTERHOTKEY_BIND           3109
 #define IDC_LABEL_MASTERHOTKEY          3110
@@ -1073,6 +1075,7 @@
 
 #define ID_SOUND_AUDIOWAVEFORM          40198
 #define ID_INPUT_ENABLERUMBLE           40211
+#define ID_INPUT_SWAPRUMBLEMOTORS       44580
 
 /* Nintendo Super System front panel (Emulation menu) */
 #define ID_EMULATION_NSS                44400
@@ -1142,7 +1145,7 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        206
-#define _APS_NEXT_COMMAND_VALUE         44580
+#define _APS_NEXT_COMMAND_VALUE         44581
 #define _APS_NEXT_CONTROL_VALUE         3751
 #define _APS_NEXT_SYMED_VALUE           101
 #endif

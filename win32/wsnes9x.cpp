@@ -3228,6 +3228,10 @@ LRESULT CALLBACK WinProc(
             GUI.EnableRumble = !GUI.EnableRumble;
             break;
 
+        case ID_INPUT_SWAPRUMBLEMOTORS:
+            GUI.SwapRumbleMotors = !GUI.SwapRumbleMotors;
+            break;
+
 		case ID_FILE_LOADMULTICART:
 			{
 				RestoreGUIDisplay ();
@@ -7631,6 +7635,8 @@ static void CheckMenuStates ()
 
     mii.fState = GUI.EnableRumble ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo(GUI.hMenu, ID_INPUT_ENABLERUMBLE, FALSE, &mii);
+    mii.fState = GUI.SwapRumbleMotors ? MFS_CHECKED : MFS_UNCHECKED;
+    SetMenuItemInfo(GUI.hMenu, ID_INPUT_SWAPRUMBLEMOTORS, FALSE, &mii);
 
 	UINT validFlag;
     ControllerOptionsFromControllers();
@@ -18524,7 +18530,8 @@ static bool s_rumbleUiHas = false;
 static void UpdateRumbleTestButton(HWND hDlg, int slot)
 {
 	const bool has = slot >= 0 && SDLInput_HasRumble(slot);
-	ShowWindow(GetDlgItem(hDlg, IDC_TESTRUMBLE), has ? SW_SHOW : SW_HIDE);
+	for (int id : {IDC_TESTRUMBLE, IDC_TESTRUMBLE_L, IDC_TESTRUMBLE_R})
+		ShowWindow(GetDlgItem(hDlg, id), has ? SW_SHOW : SW_HIDE);
 	if (slot == s_rumbleUiSlot && has == s_rumbleUiHas)
 		return;
 	s_rumbleUiSlot = slot;
@@ -19261,14 +19268,18 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 			break;
 
 		case IDC_TESTRUMBLE: // half-second shake of the device picked in the device combo
+		case IDC_TESTRUMBLE_L: // L / R: that motor alone
+		case IDC_TESTRUMBLE_R:
 			{
 				int sel = SendDlgItemMessage(hDlg,IDC_DEVICECOMBO,CB_GETCURSEL,0,0);
 				int slot = (sel >= 0) ? (int)SendDlgItemMessage(hDlg,IDC_DEVICECOMBO,CB_GETITEMDATA,sel,0) : -1;
 				if (slot < 0)
 					break;
+				const int id = LOWORD(wParam);
 				StopRumbleTest(hDlg);
-				const std::string err = SDLInput_TestRumble(slot);
-				const std::string text = SDLInput_GetDeviceName(slot) + ": " + (err.empty() ? "rumble sent" : err);
+				const std::string err = SDLInput_TestRumble(slot, id != IDC_TESTRUMBLE_R, id != IDC_TESTRUMBLE_L);
+				const char *which = id == IDC_TESTRUMBLE_L ? " (left motor)" : id == IDC_TESTRUMBLE_R ? " (right motor)" : "";
+				const std::string text = SDLInput_GetDeviceName(slot) + ": " + (err.empty() ? std::string("rumble sent") + which : err);
 				SetDlgItemTextW(hDlg, IDC_TESTRUMBLE_STATUS, (wchar_t *)Utf8ToWide(text.c_str()));
 				if (err.empty())
 				{

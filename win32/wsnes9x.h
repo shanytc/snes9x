@@ -418,6 +418,9 @@ struct sGUI {
 	sDialogPos hexEditorPos;
 	int HexEditorColumns;
 	bool HexEditorShowChars, HexEditorDense, HexEditorTooltips;
+
+	// Input > Rumble (Shake) > Swap R/L Motors: for pads whose motors are wired the other way round.
+	bool SwapRumbleMotors;
 };
 
 // The fast-forward cap for the loaded system: SNES or Game Boy.

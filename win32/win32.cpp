@@ -752,8 +752,8 @@ void S9xWinScanJoypads ()
     // Legacy DLL-based Kaillera removed — native client handles everything above
 #endif
 
-    // LRG rumble dongle or GB rumble cart -> the SDL device holding SNES Port 1's bindings.
-    // Refresh while active (finite SDL duration), one zero-send on idle.
+    // LRG rumble dongle or GB rumble cart -> every SDL device bound to SNES Port 1 (main and extra binds),
+    // so the pad in hand shakes when two are bound. Refresh while active (finite SDL duration), one zero-send on idle.
     {
         static uint16 lastLow = 0, lastHigh = 0;
         uint8 l = 0, r = 0;
@@ -762,12 +762,18 @@ void S9xWinScanJoypads ()
         const uint16 low = l * 0x1111, high = r * 0x1111;
         if (low || high || lastLow || lastHigh)
         {
-            int slot = -1;
+            unsigned slots = 0; // bit per bound slot
             const WORD *binds = &Joypad[0].Left;
-            for (int i = 0; i < 16 && slot < 0; i++)
+            for (int i = 0; i < 16; i++)
                 if (binds[i] & 0x8000)
-                    slot = (binds[i] >> 8) & 0xF;
-            SDLInput_Rumble(slot, low, high);
+                    slots |= 1u << ((binds[i] >> 8) & 0xF);
+            const WORD *extra = &JoypadExtra[0].Left[0];
+            for (size_t i = 0; i < sizeof(JoypadExtra[0]) / sizeof(WORD); i++)
+                if (extra[i] & 0x8000)
+                    slots |= 1u << ((extra[i] >> 8) & 0xF);
+            for (int s = 0; s < 16; s++)
+                if (slots & (1u << s))
+                    SDLInput_Rumble(s, low, high);
         }
         lastLow = low, lastHigh = high;
     }

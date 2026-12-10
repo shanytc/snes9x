@@ -82,6 +82,8 @@ struct Cart
 	// down, +y = top side down. Host input, so savestates leave it out.
 	int16_t               tilt_x = 0;
 	int16_t               tilt_y = 0;
+	// Kirby Tilt 'n' Tumble / Korokoro Kirby: a fast drop of y is the jump.
+	bool                  tilt_flick_jump = false;
 	// The sensor word held level; 1 g moves it by about $70 (Pan Docs).
 	static constexpr uint16_t kTiltLevel = 0x81D0;
 	// DMG palette-transition unit this ROM's reference photos came from:

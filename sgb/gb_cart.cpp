@@ -760,6 +760,9 @@ bool CartLoad(Cart &c, const uint8_t *data, size_t size, const char *path)
 		c.sram.assign(h.ram_size, 0xFF);
 	}
 
+	c.tilt_flick_jump = c.mbc.type == MbcType::MBC7 && c.rom.size() >= 0x150 &&
+	                    (std::memcmp(&c.rom[0x134], "KIRBY TNT", 9) == 0 ||
+	                     std::memcmp(&c.rom[0x134], "KORO2 KIRBY", 11) == 0);
 	c.mbc5_rumble  = (c.mbc.type == MbcType::MBC5) && c.has_rumble;
 	c.rumble_start = c.rumble_since = c.rumble_on = 0;
 	c.rumble_level = 0;

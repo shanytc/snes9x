@@ -4282,6 +4282,7 @@ static int      g_tilt_apercent = 100;                  // the stick's or the ac
 static int      g_tilt_source  = S9X_GB_TILT_SRC_KEYS;
 static float    g_tilt_ax = 0.0f, g_tilt_ay = 0.0f;   // the stick's or the accelerometer's reading
 static float    g_tilt_x = 0.0f, g_tilt_y = 0.0f;       // where the keys hold the console, slewed
+static float    g_tilt_sent_y  = 0.0f;                  // the last y sent, flip aside
 static int      g_tilt_flip = 0;                       // 1 = flick due, 2 = lifted, the drop comes next
 
 void S9xSGBSetTiltKeys(unsigned dirs, int percent)
@@ -4356,6 +4357,13 @@ void S9xSGBTiltFrame(void)
 		x += g_tilt_x - kx;
 		y += g_tilt_y - ky;
 	}
+	// Kirby jumps on a fast drop of y, so a stick may lower it only as fast as the keys
+	// do; Command Master's shaking needs the stick unslowed.
+	SGB::Emulator &emu = SGB::Instance();
+	if (g_tilt_source == S9X_GB_TILT_SRC_STICK && y < g_tilt_sent_y && emu.HasROM() &&
+	    emu.DebugImpl()->cart.tilt_flick_jump)
+		y = TiltSlew(g_tilt_sent_y, y);
+	g_tilt_sent_y = y;
 	if (g_tilt_flip == 1)
 	{
 		// The top edge snapped up: a 1 g drop the slew above never makes. Held

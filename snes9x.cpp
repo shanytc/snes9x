@@ -386,30 +386,27 @@ void S9xLoadConfigFiles (char **argv, int argc)
 	S9xVerifyControllers();
 }
 
-// See SMachineState: the console this machine is, lifted out of the shared
-// Settings so two machines cannot overwrite each other's.
+// See SMachineState: the console and cart this machine is, kept apart from Settings.
 void S9xMachineCapture (struct SMachineState *out)
 {
 	if (!out) return;
-	out->SuperGameBoy       = Settings.SuperGameBoy;
-	out->SGB_BIOSModeActive = Settings.SGB_BIOSModeActive;
-	out->GB_BIOSActive      = Settings.GB_BIOSActive;
-	out->PAL                = Settings.PAL;
-	out->GameBoyRunMode     = Settings.GameBoyRunMode;
-	out->GBClockMultiplier  = Settings.GBClockMultiplier;
-	out->FrameTime          = Settings.FrameTime;
+#define S9X_MACHINE_GET(f) out->f = Settings.f;
+	S9X_MACHINE_SETTINGS(S9X_MACHINE_GET)
+#undef S9X_MACHINE_GET
+	memcpy(out->SGB_BIOSPath, Settings.SGB_BIOSPath, sizeof out->SGB_BIOSPath);
+	memcpy(out->GB_BIOSPath, Settings.GB_BIOSPath, sizeof out->GB_BIOSPath);
+	memcpy(out->GBRomPath, Settings.GBRomPath, sizeof out->GBRomPath);
 }
 
 void S9xMachineApply (const struct SMachineState *in)
 {
 	if (!in) return;
-	Settings.SuperGameBoy       = in->SuperGameBoy;
-	Settings.SGB_BIOSModeActive = in->SGB_BIOSModeActive;
-	Settings.GB_BIOSActive      = in->GB_BIOSActive;
-	Settings.PAL                = in->PAL;
-	Settings.GameBoyRunMode     = in->GameBoyRunMode;
-	Settings.GBClockMultiplier  = in->GBClockMultiplier;
-	Settings.FrameTime          = in->FrameTime;
+#define S9X_MACHINE_SET(f) Settings.f = in->f;
+	S9X_MACHINE_SETTINGS(S9X_MACHINE_SET)
+#undef S9X_MACHINE_SET
+	memcpy(Settings.SGB_BIOSPath, in->SGB_BIOSPath, sizeof in->SGB_BIOSPath);
+	memcpy(Settings.GB_BIOSPath, in->GB_BIOSPath, sizeof in->GB_BIOSPath);
+	memcpy(Settings.GBRomPath, in->GBRomPath, sizeof in->GBRomPath);
 }
 
 void S9xUsage (void)

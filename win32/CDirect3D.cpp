@@ -12,6 +12,7 @@
 #include "../gfx.h"
 #include "../display.h"
 #include "wsnes9x.h"
+#include "../sgb/sgb.h"
 #include "dxerr.h"
 #include <commctrl.h>
 
@@ -48,6 +49,7 @@ CDirect3D::CDirect3D()
 	afterRenderWidth = 0;
 	afterRenderHeight = 0;
 	quadTextureSize = 0;
+	wideSurface = false;
 	fullscreen = false;
 	filterScale = 1;
 	for(int i = 0; i < MAX_SHADER_TEXTURES; i++) {
@@ -284,7 +286,7 @@ void CDirect3D::Render(SSurface Src)
 	//create a new draw surface if the filter scale changes
 	//at least factor 2 so we can display unscaled hi-res images
 	newFilterScale = max(2,max(GetFilterScale(GUI.ScaleHiRes),GetFilterScale(GUI.Scale)));
-	if(newFilterScale!=filterScale) {
+	if(newFilterScale!=filterScale || S9xSGBSplitActive()!=wideSurface) {
 		ChangeDrawSurfaceSize(newFilterScale);
 	}
 
@@ -391,9 +393,10 @@ void CDirect3D::CreateDrawSurface()
 
 	//we need at least 512 pixels (SNES_WIDTH * 2) so we can start with that value
 	quadTextureSize = 512;
-	//the widest source the emulation hands us is the composition buffer's
-	//full stride (the GB split view's 5x160 grid), not just SNES output
-	neededSize = GFX_SCREEN_PITCH * filterScale;
+	//only a split-screen session hands us the composition buffer's full stride (the
+	//GB split view's 5x160 grid); sized for it always, every frame uploaded 16x the texture
+	wideSurface = S9xSGBSplitActive();
+	neededSize = (wideSurface ? GFX_SCREEN_PITCH : SNES_WIDTH) * filterScale;
 	while(quadTextureSize < neededSize)
 		quadTextureSize *=2;
 

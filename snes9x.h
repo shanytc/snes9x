@@ -458,21 +458,20 @@ enum
 	PAUSE_LINK_PEER				= (1 << 10)
 };
 
-// A handful of fields in Settings describe THIS machine rather than the
-// program: which console it is and how fast it runs. With a second SNES in the
-// process - a Super Game Boy seat - each machine keeps its own set and swaps
-// them in around its slice. Far cheaper than moving 236 use sites out of
-// Settings, and it leaves SSettings' layout alone. Safe because machines run
-// cooperatively: only one is inside S9xMainLoop at a time.
+// The fields of Settings that describe THIS machine - its console and its cart's
+// chips - rather than the program. A Super Game Boy seat's process takes the
+// master's Settings every turn and keeps its own of these.
+#define S9X_MACHINE_SETTINGS(X) \
+	X(SuperGameBoy) X(SGB_BIOSModeActive) X(GB_BIOSActive) X(PAL) X(GameBoyRunMode) \
+	X(GBClockMultiplier) X(FrameTime) X(SuperFX) X(DSP) X(SA1) X(C4) X(SDD1) X(SPC7110) \
+	X(SPC7110RTC) X(OBC1) X(SETA) X(SRTC) X(BS) X(BSXItself) X(BSXBootup) X(SFCBox) X(MSU1) \
+	X(CartProtection) X(NSS) X(SuperDisc) X(RP2040Cart) X(IsPatched) X(BlockInvalidVRAMAccess)
 struct SMachineState
 {
-	bool8	SuperGameBoy;
-	bool8	SGB_BIOSModeActive;
-	bool8	GB_BIOSActive;
-	bool8	PAL;
-	uint8	GameBoyRunMode;
-	float	GBClockMultiplier;
-	uint32	FrameTime;
+#define S9X_MACHINE_FIELD(f) decltype(SSettings::f) f;
+	S9X_MACHINE_SETTINGS(S9X_MACHINE_FIELD)
+#undef S9X_MACHINE_FIELD
+	char	SGB_BIOSPath[260], GB_BIOSPath[260], GBRomPath[260];
 };
 
 void S9xMachineCapture(struct SMachineState *out);       // Settings -> out

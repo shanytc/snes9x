@@ -58,7 +58,8 @@ namespace {
 FILE *g_trace         = nullptr;
 bool  g_trace_checked = false;
 char  g_trace_rom[48] = "";
-char  g_trace_file[128] = "";
+char  g_trace_file[512] = "";
+bool  g_trace_joined  = false;   // writing into another process's file: never renamed
 
 void TraceFileName(char *out, size_t cap)
 {
@@ -80,8 +81,9 @@ bool TraceOn()
 		{
 			TraceFileName(g_trace_file, sizeof g_trace_file);
 			// Unqualified: the win32 build remaps fopen to its wide-path
-			// wrapper via a forced include.
-			g_trace = fopen(g_trace_file, "w");
+			// wrapper via a forced include. Appending, so a seat process's lines land in order.
+			if (FILE *f = fopen(g_trace_file, "w")) fclose(f);
+			g_trace = fopen(g_trace_file, "a");
 		}
 	}
 	return g_trace != nullptr;
@@ -3044,6 +3046,68 @@ bool SerialSplitCableLoad(const uint8_t *in, size_t size)
 	return true;
 }
 
+int SerialSplitWiring(const Memory *mems[kLinkMaxSeats], bool *hub, bool *ring)
+{
+	for (int i = 0; i < kLinkMaxSeats; ++i)
+		mems[i] = i < g_splitlink.count ? g_splitlink.m[i] : nullptr;
+	*hub  = g_hub.local;
+	*ring = g_ring.active;
+	return g_splitlink.count;
+}
+
+// What the cable reads of a port's console beyond its Serial: SB, SC, IF and the PPU clock.
+struct HandoffPort
+{
+	int64_t t_cycles;
+	uint8_t sb, sc, if_, dmg_compat;
+};
+
+size_t SerialSplitHandoffBytes()
+{
+	return sizeof(DirectState) + SerialSplitCableBytes() + g_splitlink.count * sizeof(HandoffPort);
+}
+
+void SerialSplitHandoffSave(uint8_t *out)
+{
+	std::memcpy(out, &g_direct, sizeof g_direct);
+	out += sizeof g_direct;
+	SerialSplitCableSave(out);
+	out += SerialSplitCableBytes();
+	for (int i = 0; i < g_splitlink.count; ++i, out += sizeof(HandoffPort))
+	{
+		HandoffPort h = {};
+		if (const Memory *m = g_splitlink.m[i])
+		{
+			h.sb = m->serial_data;
+			h.sc = m->serial_control;
+			h.if_ = m->if_;
+			if (m->ppu) { h.t_cycles = m->ppu->t_cycles; h.dmg_compat = m->ppu->dmg_compat; }
+		}
+		std::memcpy(out, &h, sizeof h);
+	}
+}
+
+bool SerialSplitHandoffLoad(const uint8_t *in, size_t size)
+{
+	const size_t cable = SerialSplitCableBytes();
+	if (!in || size != SerialSplitHandoffBytes() || !SerialSplitCableLoad(in + sizeof(DirectState), cable))
+		return false;
+	std::memcpy(&g_direct, in, sizeof g_direct);
+	const uint8_t *p = in + sizeof(DirectState) + cable;
+	for (int i = 0; i < g_splitlink.count; ++i, p += sizeof(HandoffPort))
+	{
+		Memory *m = g_splitlink.m[i];
+		if (!m) continue;
+		HandoffPort h;
+		std::memcpy(&h, p, sizeof h);
+		m->serial_data    = h.sb;
+		m->serial_control = h.sc;
+		m->if_            = h.if_;
+		if (m->ppu) { m->ppu->t_cycles = h.t_cycles; m->ppu->dmg_compat = h.dmg_compat != 0; }
+	}
+	return true;
+}
+
 void SerialTraceMsg(const char *msg)
 {
 	Trace("%s", msg);
@@ -3058,7 +3122,7 @@ void SerialTraceSetRom(const char *label, bool from_path)
 	// A file basename beats a header title: the seats' null-path loads
 	// must not override the primary's real name.
 	static bool have_path = false;
-	if (have_path && !from_path) return;
+	if (g_trace_joined || (have_path && !from_path)) return;
 	if (from_path) have_path = true;
 
 	char clean[sizeof g_trace_rom];
@@ -3084,6 +3148,21 @@ void SerialTraceSetRom(const char *label, bool from_path)
 		std::strcpy(g_trace_file, fresh);
 	g_trace = fopen(g_trace_file, "a");
 	Trace("rom: %s", label);
+}
+
+const char *SerialTraceFile()
+{
+	return TraceOn() ? g_trace_file : "";
+}
+
+void SerialTraceJoin(const char *file)
+{
+	if (!file || !*file || std::strlen(file) >= sizeof g_trace_file) return;
+	if (g_trace) fclose(g_trace);
+	std::strcpy(g_trace_file, file);
+	g_trace         = fopen(g_trace_file, "a");
+	g_trace_checked = true;
+	g_trace_joined  = true;
 }
 
 void SerialSetTraceSeat(int seat)

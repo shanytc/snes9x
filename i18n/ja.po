@@ -96,7 +96,7 @@ msgstr "接続エラー"
 
 #: src/gtk_preferences.cpp:18
 msgid "Same location as current game"
-msgstr "ロムファイルと同じフォルダ"
+msgstr "ROMファイルと同じフォルダ"
 
 #: src/gtk_preferences.cpp:417
 msgid "Current joystick centers have been saved."
@@ -292,7 +292,7 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"このロムは自動パッチが適用されています"
+"このROMは自動パッチが適用されています"
 
 #: src/gtk_s9xwindow.cpp:1369
 msgid ""
@@ -302,7 +302,7 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"このロムは改変されているか壊れています"
+"このROMは改変されているか壊れています"
 
 #: src/gtk_s9xwindow.cpp:1375
 msgid "File Information"
@@ -322,11 +322,11 @@ msgstr "シェーダーパラメーター"
 
 #: src/gtk_file.cpp:424
 msgid "Open SNES ROM Image"
-msgstr "スーパーファミコンロムイメージを開く"
+msgstr "スーパーファミコンROMイメージを開く"
 
 #: src/gtk_file.cpp:432
 msgid "SNES ROM Images"
-msgstr "スーパーファミコンロムイメージ"
+msgstr "スーパーファミコンROMイメージ"
 
 #: src/snes9x.ui:9
 msgid "About SuperSnes9x"
@@ -654,11 +654,11 @@ msgstr "ファイル(_F)"
 
 #: src/snes9x.ui:1208
 msgid "_Open ROM Image..."
-msgstr "ロムイメージを開く(_O)..."
+msgstr "ROMイメージを開く(_O)..."
 
 #: src/snes9x.ui:1222
 msgid "Open Recent"
-msgstr "最近開いたロム"
+msgstr "最近開いたROM"
 
 #: src/snes9x.ui:1234
 msgid "Open with _NetPlay..."
@@ -666,11 +666,11 @@ msgstr "ネットプレイ(_N)..."
 
 #: src/snes9x.ui:1237
 msgid "Open a ROM to use with NetPlay"
-msgstr "ネットプレイするロムを開く"
+msgstr "ネットプレイするROMを開く"
 
 #: src/snes9x.ui:1248
 msgid "Open _MultiCart..."
-msgstr "マルチロムを開く(_M)..."
+msgstr "マルチROMを開く(_M)..."
 
 #: src/snes9x.ui:1263
 msgid "_Load State"
@@ -738,7 +738,7 @@ msgstr "SPCを保存..."
 
 #: src/snes9x.ui:1537
 msgid "Show ROM _Info..."
-msgstr "ロム情報を表示(_I)..."
+msgstr "ROM情報を表示(_I)..."
 
 #: src/snes9x.ui:1554
 msgid "_Quit"
@@ -866,7 +866,7 @@ msgstr "設定(_P)..."
 
 #: src/snes9x.ui:2029
 msgid "Open Multiple ROM Images (MultiCart)"
-msgstr "マルチロムを開く"
+msgstr "マルチROMを開く"
 
 #: src/snes9x.ui:2092
 msgid "Slot A:"
@@ -890,7 +890,7 @@ msgstr "SuperSnes9x ネットプレイ"
 
 #: src/snes9x.ui:2249
 msgid "The game chosen will be loaded before connecting. This field can be blank if the server will send the ROM image"
-msgstr "選んだロムはサーバー接続前にロードされます。この欄はサーバーからロムイメージを転送する場合空欄でも構いません"
+msgstr "選んだROMはサーバー接続前にロードされます。この欄はサーバーからROMイメージを転送する場合空欄でも構いません"
 
 #: src/snes9x.ui:2264 src/snes9x.ui:3982 src/snes9x.ui:5097 src/snes9x.ui:5112
 #: src/snes9x.ui:5129 src/snes9x.ui:5146 src/snes9x.ui:5163
@@ -903,7 +903,7 @@ msgstr "エントリをクリア"
 
 #: src/snes9x.ui:2306
 msgid "<b>ROM Image</b>"
-msgstr "<b>ロムイメージ</b>"
+msgstr "<b>ROMメージ</b>"
 
 #: src/snes9x.ui:2335
 msgid "Connect to another computer"
@@ -953,11 +953,11 @@ msgstr "信頼性の低い可能性があるフリーズステートを転送す
 
 #: src/snes9x.ui:2493
 msgid "Send ROM image to clients"
-msgstr "クライアントにロムイメージを送信"
+msgstr "クライアントにROMイメージを送信"
 
 #: src/snes9x.ui:2497
 msgid "Send the running game image to players instead of requiring them to have their own copies"
-msgstr "各プレイヤーがロムを用意する代わりにサーバーから実行するゲームのロムイメージを送ります"
+msgstr "各プレイヤーがROMを用意する代わりにサーバーから実行するゲームのROMイメージを送ります"
 
 #: src/snes9x.ui:2515
 msgid "Default port:"
@@ -985,11 +985,11 @@ msgstr "SuperSnes9x 設定"
 
 #: src/snes9x.ui:2756
 msgid "Use fullscreen on ROM open"
-msgstr "ロムを開いたらフルスクリーンモードに"
+msgstr "ROMを開いたらフルスクリーンモードに"
 
 #: src/snes9x.ui:2760
 msgid "Go to fullscreen mode immediately after opening a ROM"
-msgstr "ロムを開いたらフルスクリーンモードにします"
+msgstr "ROMを開いたらフルスクリーンモードにします"
 
 #: src/snes9x.ui:2772
 msgid "Show local time"
@@ -1309,7 +1309,7 @@ msgstr "無効なVRAMアクセスを許可"
 
 #: src/snes9x.ui:4740
 msgid "Allows ROM hacks to write to screen at the wrong time. Only use if you know your ROM hack expects this"
-msgstr "ロムハックが誤ったタイミングで画面に書き込むことを許可します。ロムハックがこれを必要とすると分かっている場合のみ使用してください"
+msgstr "ROMハックが誤ったタイミングで画面に書き込むことを許可します。ROMハックがこれを必要とすると分かっている場合のみ使用してください"
 
 #: src/snes9x.ui:4750
 msgid "Allow opposing dpad directions"
@@ -1393,7 +1393,7 @@ msgstr "SRAMの保存:"
 
 #: src/snes9x.ui:5306
 msgid "Automatically save the game's SRAM at this interval. Setting this to 0 will only save when quitting or changing ROMs"
-msgstr "自動セーブの間隔です。0に設定した時はゲーム終了時とロム変更時のみセーブされます"
+msgstr "自動セーブの間隔です。0に設定した時はゲーム終了時とROM変更時のみセーブされます"
 
 #: src/snes9x.ui:5325
 msgid "seconds after change"
@@ -1583,7 +1583,7 @@ msgstr "ターボ（押してる間だけ）"
 
 #: src/snes9x.ui:6905
 msgid "Open ROM"
-msgstr "ロムを開く"
+msgstr "ROMを開く"
 
 #: src/snes9x.ui:7164
 msgid "Toggle BG layer 0"
@@ -2457,11 +2457,11 @@ msgstr "crc32=%08X, name=%s"
 
 #: win32/wlanguage.h
 msgid "Current ROM:"
-msgstr "現在のロム:"
+msgstr "現在のROM:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Current ROM: CRC32=Unknown, Name=Unknown"
-msgstr "現在のロム：CRC32=不明、名称=不明"
+msgstr "現在のROM：CRC32=不明、名称=不明"
 
 #: win32/rsrc/snes9x.rc
 msgid "Current Value"
@@ -2469,7 +2469,7 @@ msgstr "現在の値"
 
 #: win32/rsrc/snes9x.rc
 msgid "Custom ROM Open Dialog"
-msgstr "カスタムロム読み込みダイアログ"
+msgstr "カスタムROM読み込みダイアログ"
 
 #: win32/rsrc/snes9x.rc
 msgid "Custom Screen Mode"
@@ -2777,7 +2777,7 @@ msgstr "フルスクリーンディスプレイ設定"
 
 #: win32/rsrc/snes9x.rc
 msgid "Fullscreen on ROM Open"
-msgstr "ロムを開いたらフルスクリーン"
+msgstr "ROMを開いたらフルスクリーン"
 
 #: win32/rsrc/snes9x.rc
 msgid "Game Boy Image"
@@ -2793,15 +2793,15 @@ msgstr "GB"
 
 #: win32/rsrc/snes9x.rc
 msgid "GB Sprite Viewer"
-msgstr "ゲームボーイスプライトビューア"
+msgstr "ゲームボーイ スプライトビューア"
 
 #: win32/rsrc/snes9x.rc
 msgid "GB Tile Viewer"
-msgstr "ゲームボーイタイルビューア"
+msgstr "ゲームボーイ タイルビューア"
 
 #: win32/rsrc/snes9x.rc
 msgid "GB Tilemap Viewer"
-msgstr "ゲームボーイタイルマップビューア"
+msgstr "ゲームボーイ タイルマップビューア"
 
 #: win32/rsrc/snes9x.rc
 msgid "GB-PPU"
@@ -3061,7 +3061,7 @@ msgstr "ゲーム状態をロード"
 
 #: win32/rsrc/snes9x.rc
 msgid "Load MultiCart"
-msgstr "マルチロムをロード"
+msgstr "マルチROMをロード"
 
 #: win32/rsrc/snes9x.rc
 msgid "Load Watches"
@@ -3165,11 +3165,11 @@ msgstr "ムービー停止"
 
 #: win32/wlanguage.h
 msgid "Movie's ROM:"
-msgstr "ムービーのロム:"
+msgstr "ムービーのROM:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Movie's ROM: CRC32=Unknown, Name=Unknown"
-msgstr "ムービーのロム：CRC32=不明、名称=不明"
+msgstr "ムービーのROM：CRC32=不明、名称=不明"
 
 #: win32/wlanguage.h
 msgid "Movies"
@@ -3205,7 +3205,7 @@ msgstr "BIOSなし"
 
 #: win32/wlanguage.h
 msgid "Not a ROM"
-msgstr "ロムではありません"
+msgstr "ROMではありません"
 
 #: win32/rsrc/snes9x.rc
 msgid "Not connected."
@@ -3217,7 +3217,7 @@ msgstr "見つかりません"
 
 #: win32/wlanguage.h
 msgid "not found!"
-msgstr "見つかりません!"
+msgstr "見つかりません！"
 
 #: win32/rsrc/snes9x.rc
 msgid "NTSC Filter Scanlines"
@@ -3249,7 +3249,7 @@ msgstr "Oopsファイル"
 
 #: win32/rsrc/snes9x.rc
 msgid "Open MultiCart"
-msgstr "マルチロムを開く"
+msgstr "マルチROMを開く"
 
 #: win32/rsrc/snes9x.rc
 msgid "Open Read-Only"
@@ -3481,23 +3481,23 @@ msgstr "右"
 
 #: win32/wlanguage.h
 msgid "ROM files or archives"
-msgstr "ロムファイルまたはアーカイブ"
+msgstr "ROMファイルまたはアーカイブ"
 
 #: win32/rsrc/snes9x.rc
 msgid "Rom Info"
-msgstr "ロム情報"
+msgstr "ROM情報"
 
 #: win32/rsrc/snes9x.rc
 msgid "ROM Information"
-msgstr "ロム情報"
+msgstr "ROM情報"
 
 #: win32/rsrc/snes9x.rc
 msgid "ROM:"
-msgstr "ロム:"
+msgstr "ROM:"
 
 #: win32/wlanguage.h
 msgid "Roms"
-msgstr "ロム"
+msgstr "ROM"
 
 #: win32/rsrc/snes9x.rc
 msgid "Run Ahead"
@@ -3725,15 +3725,15 @@ msgstr "送信"
 
 #: win32/rsrc/snes9x.rc
 msgid "Send ROM Image to Client on Connect"
-msgstr "接続時にクライアントにロムイメージを送信"
+msgstr "接続時にクライアントにROMイメージを送信"
 
 #: win32/rsrc/snes9x.rc
 msgid "Send ROM Image to Clients"
-msgstr "クライアントにロムイメージを送信"
+msgstr "クライアントにROMイメージを送信"
 
 #: win32/rsrc/snes9x.rc
 msgid "Send ROM Image to Clients Now"
-msgstr "今すぐクライアントにロムイメージを送信"
+msgstr "今すぐクライアントにROMイメージを送信"
 
 #: win32/rsrc/snes9x.rc
 msgid "Separate Echo Buffer from RAM"
@@ -4109,7 +4109,7 @@ msgstr "実績画像を切り替え"
 
 #: win32/wlanguage.h
 msgid "Toggle backdrop:"
-msgstr "バックドロップを切り替え:"
+msgstr "背景を切り替え:"
 
 #: win32/wlanguage.h
 msgid "Toggle cheats:"
@@ -4185,7 +4185,7 @@ msgstr "ターボ Yモード:"
 
 #: win32/wlanguage.h
 msgid "Uncompressed ROM files"
-msgstr "非圧縮ロムファイル"
+msgstr "非圧縮ROMファイル"
 
 #: win32/wlanguage.h
 msgid "Unrecognized format."
@@ -4305,7 +4305,7 @@ msgstr "垂直同期"
 
 #: win32/wlanguage.h
 msgid "WARNING: You don't have the right ROM loaded!"
-msgstr "警告：正しいロムがロードされていません！"
+msgstr "警告：正しいROMがロードされていません！"
 
 #: win32/rsrc/snes9x.rc
 msgid "Watch"
@@ -4432,11 +4432,11 @@ msgstr "<html><head/><body><p>音声を最初にどの程度引き伸ばすか�
 
 #: qt/src/FoldersPanel.ui
 msgid "<html><head/><body><p>Determines where to look for optional BIOS / boot ROM files (Super Game Boy boot ROM, BS-X.bin, etc).</p><p><span style=\" font-style:italic;\">ROM Folder</span> looks next to the loaded ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> uses a \"bios\" subfolder of the config folder.</p><p><span style=\" font-style:italic;\">Custom</span> uses an explicit path (default: \"Bios\" relative to the working directory).</p></body></html>"
-msgstr "<html><head/><body><p>オプションのBIOS / 起動ロムファイル（スーパーゲームボーイ起動ロム、BS-X.binなど）を探す場所を指定します。</p><p><span style=\" font-style:italic;\">ROMフォルダ</span>は、ロードしたロムと同じ場所を参照します。</p><p><span style=\" font-style:italic;\">設定フォルダ</span>は、設定フォルダ内の「bios」サブフォルダを使用します。</p><p><span style=\" font-style:italic;\">カスタム</span>は、明示的に指定したパスを使用します（既定：作業ディレクトリからの相対パス「Bios」）。</p></body></html>"
+msgstr "<html><head/><body><p>オプションのBIOS / 起動ROMファイル（スーパーゲームボーイ起動ROM、BS-X.binなど）を探す場所を指定します。</p><p><span style=\" font-style:italic;\">ROMフォルダ</span>は、ロードしたROMと同じ場所を参照します。</p><p><span style=\" font-style:italic;\">設定フォルダ</span>は、設定フォルダ内の「bios」サブフォルダを使用します。</p><p><span style=\" font-style:italic;\">カスタム</span>は、明示的に指定したパスを使用します（既定：作業ディレクトリからの相対パス「Bios」）。</p></body></html>"
 
 #: qt/src/FoldersPanel.ui
 msgid "<html><head/><body><p>Determines where to save these files.</p><p><span style=\" font-style:italic;\">ROM Folder</span> will always save to the same folder as the ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> will save to a subfolder of the config folder that is shown. If there is a snes9x.conf file next to your executable, SuperSnes9x will operate in portable mode and the config folder will be the folder the executable is in.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
-msgstr "<html><head/><body><p>これらのファイルの保存先を指定します。</p><p><span style=\" font-style:italic;\">ロムフォルダ</span>は、常にロムと同じフォルダに保存します。</p><p><span style=\" font-style:italic;\">設定フォルダ</span>は、表示されている設定フォルダのサブフォルダに保存します。実行ファイルの隣にsnes9x.confファイルがある場合、Snes9xはポータブルモードで動作し、設定フォルダは実行ファイルのあるフォルダになります。</p><p><span style=\" font-style:italic;\">カスタム</span>では、これらのファイルの保存先を正確に指定できます。</p></body></html>"
+msgstr "<html><head/><body><p>これらのファイルの保存先を指定します。</p><p><span style=\" font-style:italic;\">ROMフォルダ</span>は、常にROMと同じフォルダに保存します。</p><p><span style=\" font-style:italic;\">設定フォルダ</span>は、表示されている設定フォルダのサブフォルダに保存します。実行ファイルの隣にsnes9x.confファイルがある場合、Snes9xはポータブルモードで動作し、設定フォルダは実行ファイルのあるフォルダになります。</p><p><span style=\" font-style:italic;\">カスタム</span>では、これらのファイルの保存先を正確に指定できます。</p></body></html>"
 
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>Erases all emulated sound output and just sends out silence.</p></body></html>"
@@ -4908,7 +4908,7 @@ msgstr "画面表示のサイズ:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Open a ROM File"
-msgstr "ロムファイルを開く"
+msgstr "ROMファイルを開く"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Open File"
@@ -5072,11 +5072,11 @@ msgstr "巻き戻しバッファサイズ（0で無効）:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "ROM Files (*.sfc *.smc *.bin *.fig *.msu *.zip)"
-msgstr "ロムファイル (*.sfc *.smc *.bin *.fig *.msu *.zip)"
+msgstr "ROMファイル (*.sfc *.smc *.bin *.fig *.msu *.zip)"
 
 #: qt/src/FoldersPanel.ui
 msgid "ROM Folder"
-msgstr "ロムフォルダ"
+msgstr "ROMフォルダ"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Run"
@@ -5260,7 +5260,7 @@ msgstr "入れ替え先"
 
 #: qt/src/GeneralPanel.ui
 msgid "Switch to fullscreen after opening a ROM"
-msgstr "ロムを開いた後にフルスクリーンに切り替える"
+msgstr "ROMを開いた後にフルスクリーンに切り替える"
 
 #: qt/src/DisplayPanel.ui
 msgid "Sync the display to vertical retrace to eliminate tearing."
@@ -5463,7 +5463,7 @@ msgstr "拡大時に、元の高さの整数倍のみを使用します。"
 # === Win32 strings (added by i18n/extract_strings.py) ===
 #: qt/src/FoldersPanel.ui
 msgid "<html><head/><body><p>Determines where to save these files.</p><p><span style=\" font-style:italic;\">ROM Folder</span> will always save to the same folder as the ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> will save to a subfolder of the config folder that is shown. If there is a snes9x.conf file next to your executable, Snes9x will operate in portable mode and the config folder will be the folder the executable is in.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
-msgstr "<html><head/><body><p>これらのファイルの保存場所を指定します。</p><p><span style=\" font-style:italic;\">ロムフォルダ</span>を選択すると、常にロムファイルと同じフォルダに保存されます。</p><p><span style=\" font-style:italic;\">Config フォルダ</span>を選択すると、表示されている設定フォルダ内のサブフォルダに保存されます。実行ファイルと同じ場所にsnes9x.confファイルが存在する場合、Snes9xはポータブルモードで動作し、設定フォルダは実行ファイルのあるフォルダに設定されます。</p><p><span style=\" font-style:italic;\">カスタム</span>を使用すると、これらのファイルを保存する場所を正確に指定できます。</p></body></html>"
+msgstr "<html><head/><body><p>これらのファイルの保存場所を指定します。</p><p><span style=\" font-style:italic;\">ROMフォルダ</span>を選択すると、常にROMファイルと同じフォルダに保存されます。</p><p><span style=\" font-style:italic;\">Config フォルダ</span>を選択すると、表示されている設定フォルダ内のサブフォルダに保存されます。実行ファイルと同じ場所にsnes9x.confファイルが存在する場合、Snes9xはポータブルモードで動作し、設定フォルダは実行ファイルのあるフォルダに設定されます。</p><p><span style=\" font-style:italic;\">カスタム</span>を使用すると、これらのファイルを保存する場所を正確に指定できます。</p></body></html>"
 
 #: qt/src/FoldersPanel.ui
 msgid "<html><head/><body><p>Setting this to anything other than 0 will save the SRAM (internal game saves) file regularly. If it is set to to 0, it will only save when exiting Snes9x or changing games, and you will lose any progress since the last save if your device crashes.</p></body></html>"
@@ -5686,7 +5686,7 @@ msgstr "SPCゲイン:"
 
 #: win32/rsrc/snes9x.rc
 msgid "The settings in this dialog should only be used for compatibility with old ROM hacks or if you otherwise know what you're doing. If any problems occur, click \"Set Defaults\" to reset the options to normal."
-msgstr "この設定は、古いロムハックとの互換性を確保するため、または設定内容を十分に理解している場合にのみ使用してください。問題が発生した場合は、「リセット」をクリックすると設定を最初の状態に戻すことができます。"
+msgstr "この設定は、古いROMハックとの互換性を確保するため、または設定内容を十分に理解している場合にのみ使用してください。問題が発生した場合は、「リセット」をクリックすると設定を最初の状態に戻すことができます。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid ""
@@ -5838,7 +5838,7 @@ msgstr "crc32=%1, name=%2"
 
 #: qt/src/MovieDialogs.cpp
 msgid "Current ROM: %1"
-msgstr "現在のロム：%1"
+msgstr "現在のROM：%1"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Decrease Current Save Bank"
@@ -5922,7 +5922,7 @@ msgstr "ゲームボーイモデル：スーパーゲームボーイカラー"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Game Boy ROM Files (*.gb *.gbc *.sgb)"
-msgstr "ゲームボーイロムファイル (*.gb *.gbc *.sgb)"
+msgstr "ゲームボーイROMファイル (*.gb *.gbc *.sgb)"
 
 #: qt/src/DisplayPanel.ui
 msgid "Hi-res filter:"
@@ -5974,11 +5974,11 @@ msgstr "ムービーファイル:"
 
 #: qt/src/MovieDialogs.cpp
 msgid "Movie's ROM: %1"
-msgstr "ムービーのロム：%1"
+msgstr "ムービーのROM：%1"
 
 #: qt/src/MovieDialogs.cpp
 msgid "Movie's ROM: (not stored in movie file)"
-msgstr "ムービーのロム：（ムービーファイルには保存されていません）"
+msgstr "ムービーのROM：（ムービーファイルには保存されていません）"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "MSU-1 Pack Detected"
@@ -6054,7 +6054,7 @@ msgstr "解決済みBIOS:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "ROM Files (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.gb *.gbc *.sgb *.msu *.msu1 *.zip *.gz)"
-msgstr "ロムファイル (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.gb *.gbc *.sgb *.msu *.msu1 *.zip *.gz)"
+msgstr "ROMファイル (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.gb *.gbc *.sgb *.msu *.msu1 *.zip *.gz)"
 
 #: qt/src/EmulationPanel.ui
 msgid "Run ahead (0 to disable):"
@@ -6202,7 +6202,7 @@ msgstr "スーパーマルチタップ（5人プレイ）"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Super Nintendo ROM Files (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin)"
-msgstr "スーパーファミコンロムファイル (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin)"
+msgstr "スーパーファミコンROMファイル (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin)"
 
 #: qt/src/ControllerPanel.ui
 msgid "Super Scope"
@@ -6427,19 +6427,19 @@ msgstr "GTKポートのオプション:\n-filter [option]               画像�
 
 #: src/gtk_s9xwindow.cpp:839
 msgid "Open ROM Image"
-msgstr "ロムイメージを開く"
+msgstr "ROMイメージを開く"
 
 #: src/gtk_s9xwindow.cpp:850
 msgid "ROM Images"
-msgstr "ロムイメージ"
+msgstr "ROMイメージ"
 
 #: src/gtk_s9xwindow.cpp:857
 msgid "Super Nintendo ROM Images"
-msgstr "スーパーファミコンロムイメージ"
+msgstr "スーパーファミコンROMイメージ"
 
 #: src/gtk_s9xwindow.cpp:862
 msgid "Game Boy ROM Images"
-msgstr "ゲームボーイロムイメージ"
+msgstr "ゲームボーイROMイメージ"
 
 #: src/gtk_s9xwindow.cpp:740
 msgid "Couldn't load file: "
@@ -6516,7 +6516,7 @@ msgstr "32ビット (GL_BGRA)"
 
 #: src/snes9x.ui:1202
 msgid "_Open ROM Image…"
-msgstr "ロムイメージを開く(_O)…"
+msgstr "ROMイメージを開く(_O)…"
 
 #: src/snes9x.ui:1225
 msgid "Clear Recent Items"
@@ -6528,7 +6528,7 @@ msgstr "ネットプレイ(_N)…"
 
 #: src/snes9x.ui:1251
 msgid "Open _MultiCart…"
-msgstr "マルチロムを開く(_M)…"
+msgstr "マルチROMを開く(_M)…"
 
 #: src/snes9x.ui:1372
 msgid "From _File…"
@@ -6544,7 +6544,7 @@ msgstr "SPCを保存…"
 
 #: src/snes9x.ui:1540
 msgid "Show ROM _Info…"
-msgstr "ロム情報を表示(_I)…"
+msgstr "ROM情報を表示(_I)…"
 
 #: src/snes9x.ui:1557
 msgid "gtk-quit"
@@ -6657,7 +6657,7 @@ msgstr "生成するデータ量を増減するよう調整します。ノイズ
 
 #: src/snes9x.ui:5325
 msgid "Automatically save the game’s SRAM at this interval. Setting this to 0 will only save when quitting or changing ROMs"
-msgstr "自動セーブの間隔です。0に設定した時はゲーム終了時とロム変更時のみセーブされます"
+msgstr "自動セーブの間隔です。0に設定した時はゲーム終了時とROM変更時のみセーブされます"
 
 #: src/snes9x.ui:5542
 msgid "Use _modifier keys (Ctrl, Shift, Alt) directly"
@@ -6713,11 +6713,11 @@ msgstr "プレビュー付きでセーブ(_V)…"
 
 #: gtk/src/snes9x.ui
 msgid "Loa_d with Preview…"
-msgstr "プレビュー付きでロード(_d)…"
+msgstr "プレビュー付きでロード(_D)…"
 
 #: gtk/src/snes9x.ui
 msgid "Save Ot_her"
-msgstr "その他を保存(_h)"
+msgstr "その他を保存(_H)"
 
 #: gtk/src/snes9x.ui
 msgid "Save S_creenshot"
@@ -7265,11 +7265,11 @@ msgstr "参照(_B)…"
 
 #: gtk/src/gtk_movie.cpp
 msgid "Current ROM: {}"
-msgstr "現在のロム: {}"
+msgstr "現在のROM: {}"
 
 #: gtk/src/gtk_movie.cpp
 msgid "Movie's ROM: {}"
-msgstr "ムービーのロム: {}"
+msgstr "ムービーのROM: {}"
 
 #: gtk/src/gtk_movie.cpp
 msgid " <-- MISMATCH !!!"
@@ -7425,7 +7425,7 @@ msgstr "このアーカイブにはMSU-1オーディオデータが含まれて�
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid " already exists, so it can't be renamed. Load that file instead, or unpack the archive and load the ROM from the folder."
-msgstr "既に存在するため、名前を変更できません。そのファイルを直接読み込むか、アーカイブを解凍してフォルダーからロムを読み込んでください。"
+msgstr "既に存在するため、名前を変更できません。そのファイルを直接読み込むか、アーカイブを解凍してフォルダーからROMを読み込んでください。"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid " holds MSU-1 audio data. Snes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n\nRename it to "
@@ -7477,7 +7477,7 @@ msgstr "スロット #{}"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "\"%1\" holds MSU-1 audio data, but \"%2\" already exists, so it can't be renamed. Load that file instead, or unpack the archive and load the ROM from the folder."
-msgstr "「%1」にはMSU-1オーディオデータが格納されていますが、「%2」は既に存在するため、名前を変更できません。そのファイルを直接読み込むか、アーカイブを解凍してフォルダーからロムを読み込んでください。"
+msgstr "「%1」にはMSU-1オーディオデータが格納されていますが、「%2」は既に存在するため、名前を変更できません。そのファイルを直接読み込むか、アーカイブを解凍してフォルダーからROMを読み込んでください。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "\"%1\" holds MSU-1 audio data. SuperSnes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n\nRename it to \"%2\" and load it?"
@@ -7601,7 +7601,7 @@ msgstr "8×16（同じ行）"
 
 #: qt/src/DisplayPanel.ui
 msgid "<html><head/><body><p>The SNES scanned out 256 columns, but its backgrounds, Mode 7 matrix and sprites all carry on past them. Widescreen draws what was there.</p><p>Games that were not made for it would show artifacts at the edges, since they culled sprites and clamped scrolling there, so the choice is offered only for games the emulator has a widescreen hack for. Picking a width patches the cart in memory into that hack and restarts it; picking None puts the original cart back.</p></body></html>"
-msgstr "<html><head/><body><p>スーパーファミコンは256列を走査して映像を出力しますが、背景、Mode 7の変換行列、スプライトはその範囲を超えて描画されます。ワイドスクリーンでは、本来そこに存在していた映像を表示します。</p><p>ワイドスクリーン向けに作られていないゲームでは、画面端でスプライトを間引いたり、スクロール範囲を制限したりしているため、画面端に表示の乱れが生じます。そのため、この選択肢はエミュレーターにワイドスクリーン用ハックが用意されているゲームでのみ利用できます。幅を選択すると、メモリ上のロムにそのハックを適用してゲームを再起動します。「なし」を選択すると、元のロムに戻ります。</p></body></html>"
+msgstr "<html><head/><body><p>スーパーファミコンは256列を走査して映像を出力しますが、背景、Mode 7の変換行列、スプライトはその範囲を超えて描画されます。ワイドスクリーンでは、本来そこに存在していた映像を表示します。</p><p>ワイドスクリーン向けに作られていないゲームでは、画面端でスプライトを間引いたり、スクロール範囲を制限したりしているため、画面端に表示の乱れが生じます。そのため、この選択肢はエミュレーターにワイドスクリーン用ハックが用意されているゲームでのみ利用できます。幅を選択すると、メモリ上のROMにそのハックを適用してゲームを再起動します。「なし」を選択すると、元のROMに戻ります。</p></body></html>"
 
 #: win32/wlua.cpp
 msgid "Add a watch: type an expression and press Enter"
@@ -7697,11 +7697,11 @@ msgstr "バイリニアモード7"
 
 #: biosmanager.cpp
 msgid "Boot ROM"
-msgstr "起動ロム"
+msgstr "起動ROM"
 
 #: win32/rsrc/snes9x.rc
 msgid "Boot ROMs"
-msgstr "起動ロム"
+msgstr "起動ROM"
 
 #: win32/wlua.cpp
 msgid "break"
@@ -7753,7 +7753,7 @@ msgstr "カートリッジRAM"
 
 #: common/video/ppu_viewer.cpp
 msgid "Cartridge ROM"
-msgstr "カートリッジロム"
+msgstr "カートリッジROM"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "CD Images (*.cue *.iso *.bin)"
@@ -8005,7 +8005,7 @@ msgstr "英語"
 
 #: win32/rsrc/snes9x.rc
 msgid "Enter a card's 13-digit (EAN-13), 12-digit (UPC-A) or 8-digit (EAN-8) barcode, pick a known card, or read it with a camera or from a picture."
-msgstr "カードの13桁（EAN-13）、12桁（UPC-A）、または8桁（EAN-8）のバーコードを入力するか、既知のカードを選ぶか、カメラや画像から読み取ってください。"
+msgstr "カードの13桁（EAN-13）、12桁（UPC-A）、8桁（EAN-8）のバーコードを入力するか、既知のカードを選ぶか、カメラや画像から読み取ってください。"
 
 #: win32/wlua.cpp
 msgid "error:"
@@ -8033,7 +8033,7 @@ msgstr "ZIPの保存に失敗しました。"
 
 #: win32/wsnes9x.cpp
 msgid "Fast (chip accurate)"
-msgstr "高速（チップ精度）"
+msgstr "高速（チップに忠実な再現）"
 
 #: qt/src/EmuCanvasQt.cpp
 msgid "Fast Forwarding"
@@ -8129,11 +8129,11 @@ msgstr "ゲーム特有"
 
 #: win32/rsrc/snes9x.rc
 msgid "GAME/TV Switch"
-msgstr "ゲーム/TVスイッチ"
+msgstr "GAME/TVスイッチ"
 
 #: win32/wlanguage.h
 msgid "GAME/TV Switch:"
-msgstr "ゲーム/TVスイッチ:"
+msgstr "GAME/TVスイッチ:"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Globals"
@@ -8289,7 +8289,7 @@ msgstr "レガシー（HLE）：古い高レベルコードでは、いくつか
 
 #: qt/src/BiosManagerDialog.cpp
 msgid "Legacy (HLE): the old high-level code, some games glitch\nNative (LLE): the chip itself, exact, no file needed\nFirmware: the chip running the dump picked here, exact but slower\nTakes effect at the next load or hard reset"
-msgstr "レガシー（HLE）：古い高レベルコードでは、いくつかのゲームがバグります\nネイティブ（LLE）：チップ自体、正確、ファイル不要\nファームウェア：ここで選んだダンプを動かしているチップ、正確だけど遅い\n次にロードするか、ハードリセットしたときに有効になる"
+msgstr "レガシー（HLE）：古い高レベルコードでは、いくつかのゲームがバグります\nネイティブ（LLE）：チップ自体、正確、ファイル不要\nファームウェア：ここで選択したダンプデータでチップを動作させます。正確ですが、遅くなります。\n次にロードするか、ハードリセットしたときに有効になる"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Line %1, Col %2"
@@ -8385,7 +8385,7 @@ msgstr "装着/排出 スロット3:"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "Name, set or barcode"
-msgstr "名称、セット、またはバーコード"
+msgstr "名称、セット、バーコード"
 
 #: qt/src/BiosManagerDialog.cpp
 msgid "Native (LLE)"
@@ -8429,7 +8429,7 @@ msgstr "ノーマル"
 
 #: win32/wsnes9x.cpp
 msgid "Nothing selected: Slow (chip accurate)"
-msgstr "何も選択されていません：遅い（チップ精度）"
+msgstr "何も選択されていません：低速（チップに忠実な再現）"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "NSS Cartridges (*.zip *.bin *.sfc)"
@@ -8625,7 +8625,7 @@ msgstr "Pri"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Programming in Lua"
-msgstr "Luaでのプログラミング"
+msgstr "Luaでプログラミング"
 
 #: lua/lua_examples.cpp
 msgid "RAM Heat Map"
@@ -8653,11 +8653,11 @@ msgstr "リアルタイム"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Redo"
-msgstr "取り消し"
+msgstr "やり直し"
 
 #: win32/wlua.cpp
 msgid "Remove All Breakpoints"
-msgstr "すべてのブレークポイントを削除"
+msgstr "すべてのブレークポイントを解除"
 
 #: win32/wlua.cpp
 msgid "Remove Breakpoint"
@@ -8669,11 +8669,11 @@ msgstr "ウォッチを外す"
 
 #: win32/rsrc/snes9x.rc
 msgid "Reset Switch"
-msgstr "リセットスイッチ"
+msgstr "RESETスイッチ"
 
 #: win32/wlanguage.h
 msgid "Reset Switch:"
-msgstr "リセットスイッチ:"
+msgstr "RESETスイッチ:"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Reset Zoom"
@@ -8701,7 +8701,7 @@ msgstr "再開"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "ROM Files (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.cue *.iso *.gb *.gbc *.sgb *.msu *.msu1 *.zip *.gz)"
-msgstr "ロムファイル (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.cue *.iso *.gb *.gbc *.sgb *.msu *.msu1 *.zip *.gz)"
+msgstr "ROMファイル (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.cue *.iso *.gb *.gbc *.sgb *.msu *.msu1 *.zip *.gz)"
 
 #: lua/lua_examples.cpp
 msgid "Routine Profiler"
@@ -8853,7 +8853,7 @@ msgstr "SFCボックス キースイッチ：セルフテスト"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "SFC-Box: GAME/TV Switch"
-msgstr "SFCボックス：ゲーム/TVスイッチ"
+msgstr "SFCボックス：GAME/TVスイッチ"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "SFC-Box: Mount/Eject Slot 1"
@@ -8865,7 +8865,7 @@ msgstr "SFCボックス：装着/排出 スロット2"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "SFC-Box: Reset Switch"
-msgstr "SFCボックス：リセットスイッチ"
+msgstr "SFCボックス：RESETスイッチ"
 
 #: common/video/ppu_viewer.cpp
 msgid "SFX Bus"
@@ -8893,7 +8893,7 @@ msgstr "スロット2：装着"
 
 #: win32/wsnes9x.cpp
 msgid "Slow (chip accurate)"
-msgstr "遅い（チップ精度）"
+msgstr "低速（チップに忠実な再現）"
 
 #: qt/src/DisplayPanel.ui
 msgid "Smooth the rotated and scaled Mode 7 backgrounds (F-Zero, Super Mario Kart, Pilotwings) by blending neighbouring pixels. A real SNES draws them blocky."
@@ -8961,15 +8961,15 @@ msgstr "ステップ"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Step Into"
-msgstr "ステップイン"
+msgstr "ｽﾃｯﾌﾟｲﾝ"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Step Out"
-msgstr "ステップアウト"
+msgstr "ｽﾃｯﾌﾟｱｳﾄ"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Step Over"
-msgstr "ステップオーバー"
+msgstr "ｽﾃｯﾌﾟｵｰﾊﾞｰ"
 
 #: win32/wlanguage.h
 msgid "Stop"
@@ -9045,15 +9045,15 @@ msgstr "スーパーファミコンボックス OSDフォント"
 
 #: biosmanager.cpp
 msgid "Super Game Boy 2 Boot ROM"
-msgstr "スーパーゲームボーイ2 起動ロム"
+msgstr "スーパーゲームボーイ2 起動ROM"
 
 #: biosmanager.cpp
 msgid "Super Game Boy Boot ROM"
-msgstr "スーパーゲームボーイ 起動ロム"
+msgstr "スーパーゲームボーイ 起動ROM"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Super Nintendo ROM Files (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.cue *.iso)"
-msgstr "スーパーファミコンロムファイル (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.cue *.iso)"
+msgstr "スーパーファミコンROMファイル (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.cue *.iso)"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Switch %1"
@@ -9189,7 +9189,7 @@ msgstr "コロンの後に行番号を入力し、Enterキーを押してくだ�
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Undo"
-msgstr "取り消す"
+msgstr "元に戻す"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Upvalues"
@@ -9309,7 +9309,7 @@ msgstr "#"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "<b>Information for %s</b>\n\n<i>Name:</i> %s\n<i>Speed:</i> %02X/%s\n<i>Map:</i> %s\n<i>Type:</i> %02x\n<i>Contents:</i> %s\n<i>ROM Size:</i> %s\n<i>Calculated Size:</i> %d\n<i>SRAM Size:</i> %s\n<i>Header Checksum:</i> %04X\n<i>Checksum Complement:</i> %04X\n<i>Actual Checksum:</i> %04X\n<i>Video:</i> %s\n<i>CRC32:</i> %08X\n<i>Revision:</i> %s\n<b><i>%s%s</i></b>"
-msgstr "<b>%sの情報</b>\n\n<i>名称:</i> %s\n<i>速度:</i> %02X/%s\n<i>マップ:</i> %s\n<i>タイプ:</i> %02x\n<i>内容:</i> %s\n<i>ロムサイズ:</i> %s\n<i>計算上のサイズ:</i> %d\n<i>SRAMサイズ:</i> %s\n<i>ヘッダーチェックサム:</i> %04X\n<i>チェックサムの補数:</i> %04X\n<i>実際のチェックサム:</i> %04X\n<i>映像方式:</i> %s\n<i>CRC32:</i> %08X\n<i>リビジョン:</i> %s\n<b><i>%s%s</i></b>"
+msgstr "<b>%sの情報</b>\n\n<i>名称:</i> %s\n<i>速度:</i> %02X/%s\n<i>マップ:</i> %s\n<i>タイプ:</i> %02x\n<i>内容:</i> %s\n<i>ROMサイズ:</i> %s\n<i>計算上のサイズ:</i> %d\n<i>SRAMサイズ:</i> %s\n<i>ヘッダーチェックサム:</i> %04X\n<i>チェックサムの補数:</i> %04X\n<i>実際のチェックサム:</i> %04X\n<i>映像方式:</i> %s\n<i>CRC32:</i> %08X\n<i>リビジョン:</i> %s\n<b><i>%s%s</i></b>"
 
 #: gtk/src/snes9x.ui
 msgid "_Auto-Assign"
@@ -9373,7 +9373,7 @@ msgstr "検索(_F)..."
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_GAME/TV Switch"
-msgstr "ゲーム/TVスイッチ(_G)"
+msgstr "GAME/TVスイッチ(_G)"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_GB-PPU"
@@ -9441,7 +9441,7 @@ msgstr "PowerFest '94(_P)"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Programming in Lua"
-msgstr "Luaでのプログラミング"
+msgstr "Luaでプログラミング(_P)"
 
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "_Random"
@@ -9449,15 +9449,15 @@ msgstr "ランダム(_R)"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Redo"
-msgstr "取り消し(_R)"
+msgstr "やり直し(_R)"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Remove All Breakpoints"
-msgstr "すべてのブレークポイントを削除"
+msgstr "すべてのブレークポイントを解除"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_Reset Switch"
-msgstr "リセットスイッチ(_R)"
+msgstr "RESETスイッチ(_R)"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Reset Zoom"
@@ -9505,7 +9505,7 @@ msgstr "ブレークポイントを設定/解除(_T)"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Undo"
-msgstr "取り消す(_U)"
+msgstr "元に戻す(_U)"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_Window Title"
@@ -9701,7 +9701,7 @@ msgstr "画面上(_S)"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "Open _Recent"
-msgstr "最近開いたロム(_R)"
+msgstr "最近開いたROM(_R)"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "OSD _Backdrop"
@@ -9907,7 +9907,7 @@ msgstr "{}（{}から）。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Fast-forward (SNES):"
-msgstr "早送り:"
+msgstr "早送り（スーパーファミコン）:"
 
 #: win32/wsnes9x.cpp
 msgid "Unlimited"
@@ -10053,7 +10053,7 @@ msgstr "ウィンドウ優先タイル"
 
 #: qt/src/FoldersPanel.ui
 msgid "<html><head/><body><p>Determines where saved profiles go, such as the tilemap viewers' layer stack orders. They are not tied to a game.</p><p><span style=\" font-style:italic;\">ROM Folder</span> uses the folder of the loaded ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> uses a \"profiles\" subfolder of the config folder.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
-msgstr "<html><head/><body><p>タイルマップビューアのレイヤースタック順などのプロファイルが、どこに保存されるかを指定します。それらは特定のゲームには紐づきません。</p><p><span style=\" font-style:italic;\">ROMフォルダ</span>は、ロードしたロムと同じ場所を参照します。</p><p><span style=\" font-style:italic;\">設定フォルダ</span>は、設定フォルダ内の「profiles」サブフォルダを使用します。</p><p><span style=\" font-style:italic;\">カスタム</span>は、明示的に指定したパスを使用します</p></body></html>"
+msgstr "<html><head/><body><p>タイルマップビューアのレイヤースタック順などのプロファイルが、どこに保存されるかを指定します。それらは特定のゲームには紐づきません。</p><p><span style=\" font-style:italic;\">ROMフォルダ</span>は、ロードしたROMと同じ場所を参照します。</p><p><span style=\" font-style:italic;\">設定フォルダ</span>は、設定フォルダ内の「profiles」サブフォルダを使用します。</p><p><span style=\" font-style:italic;\">カスタム</span>は、明示的に指定したパスを使用します</p></body></html>"
 
 #: win32/CLayerStackList.cpp
 msgid "Could not write the profile to the Profiles folder."
@@ -10207,958 +10207,958 @@ msgstr "上に向ける:"
 
 #: win32/wlanguage.h
 msgid "Analog stick"
-msgstr ""
+msgstr "アナログスティック"
 
 #: win32/wlanguage.h
 msgid "Keys only"
-msgstr ""
+msgstr "キーのみ"
 
 #: win32/wlanguage.h
 msgid "Motion controls"
-msgstr ""
+msgstr "モーションコントロール"
 
 #: win32/rsrc/snes9x.rc
 msgid "The hotkey steps through the ticked colors in this order. Drag or use Up/Down to reorder."
-msgstr ""
+msgstr "このホットキーを押すと、チェックされた色がこの順番で切り替わります。ドラッグするか、上下キーで順序を変更できます。"
 
 #: win32/wlanguage.h
 msgid "Tilt Flip:"
-msgstr ""
+msgstr "傾き反転:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tilt mode (GBC):"
-msgstr ""
+msgstr "傾きモード（ゲームボーイカラー）"
 
 #: win32/wlanguage.h
 msgid "Tilt Mode:"
-msgstr ""
+msgstr "傾きモード:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tilt sensitivity (GBC):"
-msgstr ""
+msgstr "傾き感度（ゲームボーイカラー）"
 
 #: win32/wlanguage.h
 msgid "Tilt Sensitivity +:"
-msgstr ""
+msgstr "傾き感度 +:"
 
 #: win32/wlanguage.h
 msgid "Tilt Sensitivity -:"
-msgstr ""
+msgstr "傾き感度 -:"
 
 # === Added by i18n/extract_strings.py ===
 
 #: win32/wlanguage.h
 msgid "Click the box, then hold tilt keys."
-msgstr ""
+msgstr "ボックスをクリックしてから、傾き操作キーを押し続けてください。"
 
 #: win32/wlanguage.h
 msgid "No gamepad found."
-msgstr ""
+msgstr "ゲームパッドが見つかりません。"
 
 #: win32/wlanguage.h
 msgid "No motion sensor found."
-msgstr ""
+msgstr "モーションセンサーが見つかりません。"
 
 #: win32/wlanguage.h
 msgid "Push the left stick."
-msgstr ""
+msgstr "左スティックを倒してください。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tilt test (GBC):"
-msgstr ""
+msgstr "傾きテスト（ゲームボーイカラー）:"
 
 #: win32/wlanguage.h
 msgid "Tilt the controller."
-msgstr ""
+msgstr "コントローラーを傾けてください。"
 
 # === Added by i18n/extract_strings.py ===
 
 #: win32/wlanguage.h
 msgid "Cheat Editor:"
-msgstr ""
+msgstr "チート編集:"
 
 #: win32/wlanguage.h
 msgid "Cheat Search:"
-msgstr ""
+msgstr "チート検索:"
 
 #: win32/wlanguage.h
 msgid "GB Sprite Viewer:"
-msgstr ""
+msgstr "ゲームボーイ スプライトビューア:"
 
 #: win32/wlanguage.h
 msgid "GB Tile Viewer:"
-msgstr ""
+msgstr "ゲームボーイ タイルビューア:"
 
 #: win32/wlanguage.h
 msgid "GB Tilemap Viewer:"
-msgstr ""
+msgstr "ゲームボーイ タイルマップビューア:"
 
 #: win32/wlanguage.h
 msgid "Lua Scripting:"
-msgstr ""
+msgstr "Luaスクリプト:"
 
 #: win32/wlanguage.h
 msgid "Move Out of Tool Window"
-msgstr ""
+msgstr "ツールウィンドウの外へ移動"
 
 #: win32/wlanguage.h
 msgid "Move to Tool Window"
-msgstr ""
+msgstr "ツールウィンドウに移動"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tool Window"
-msgstr ""
+msgstr "ツールウィンドウ"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tool Window Tabs"
-msgstr ""
+msgstr "ツールウィンドウタブ"
 
 #: win32/wlanguage.h
 msgid "Tool Window:"
-msgstr ""
+msgstr "ツールウィンドウ:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tools"
-msgstr ""
+msgstr "ツール"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES Sprite Viewer"
-msgstr ""
+msgstr "スーパーファミコン スプライトビューア"
 
 #: win32/wlanguage.h
 msgid "SNES Sprite Viewer:"
-msgstr ""
+msgstr "スーパーファミコン スプライトビューア:"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES Tile Viewer"
-msgstr ""
+msgstr "スーパーファミコン タイルビューア"
 
 #: win32/wlanguage.h
 msgid "SNES Tile Viewer:"
-msgstr ""
+msgstr "スーパーファミコン タイルビューア:"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES Tilemap Viewer"
-msgstr ""
+msgstr "スーパーファミコン タイルマップビューア"
 
 #: win32/wlanguage.h
 msgid "SNES Tilemap Viewer:"
-msgstr ""
+msgstr "スーパーファミコン タイルマップビューア:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Reopen Tool Window at Game Load"
-msgstr ""
+msgstr "ゲームの読み込み時にツールウィンドウを再度開く"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tool Window Always on Top"
-msgstr ""
+msgstr "ツールウィンドウを常に最前面に表示"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Tools: Cheat Editor"
-msgstr ""
+msgstr "ツール：チート編集"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Tools: GB Sprite Viewer"
-msgstr ""
+msgstr "ツール：ゲームボーイ スプライトビューア"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Tools: GB Tile Viewer"
-msgstr ""
+msgstr "ツール：ゲームボーイ タイルビューア"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Tools: GB Tilemap Viewer"
-msgstr ""
+msgstr "ツール：ゲームボーイ タイルマップビューア"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Tools: Lua Scripting"
-msgstr ""
+msgstr "ツール：Luaスクリプト"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Tools: SNES Sprite Viewer"
-msgstr ""
+msgstr "ツール：スーパーファミコン スプライトビューア"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Tools: SNES Tile Viewer"
-msgstr ""
+msgstr "ツール：スーパーファミコン タイルビューア"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Tools: SNES Tilemap Viewer"
-msgstr ""
+msgstr "ツール：スーパーファミコン タイルマップビューア"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Tools: Tool Window"
-msgstr ""
+msgstr "ツール：ツールウィンドウ"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "_Cheat Editor..."
-msgstr ""
+msgstr "チート編集(_C)..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "_Lua Scripting..."
-msgstr ""
+msgstr "Luaスクリプト(_L)..."
 
 #: gtk/src/snes9x.ui
 msgid "_Netplay"
-msgstr ""
+msgstr "ネットプレイ(_N)"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "_Tools"
-msgstr ""
+msgstr "ツール(_T)"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "GB Sp_rite Viewer..."
-msgstr ""
+msgstr "ゲームボーイ スプライトビューア(_R)..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "GB T_ile Viewer..."
-msgstr ""
+msgstr "ゲームボーイ タイルビューア(_I)..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "GB Tilem_ap Viewer..."
-msgstr ""
+msgstr "ゲームボーイ タイルマップビューア(_A)..."
 
 #: gtk/src/snes9x.ui
 msgid "Re_troAchievements"
-msgstr ""
+msgstr "RetroAchievements(_T)"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Reopen Tool Window at _Game Load"
-msgstr ""
+msgstr "ゲームの読み込み時にツールウィンドウを再度開く(_G)"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "SNES _Sprite Viewer..."
-msgstr ""
+msgstr "スーパーファミコン スプライトビューア(_S)..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "SNES _Tile Viewer..."
-msgstr ""
+msgstr "スーパーファミコン タイルビューア(_T)..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "SNES Tile_map Viewer..."
-msgstr ""
+msgstr "スーパーファミコン タイルマップビューア(_M)..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Stop All Scri_pts"
-msgstr ""
+msgstr "すべてのスクリプトを停止(_P)"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Tool _Window"
-msgstr ""
+msgstr "ツールウィンドウ(_W)"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Always _on Top"
-msgstr ""
+msgstr "ツールウィンドウを常に最前面に表示(_O)"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Ta_bs"
-msgstr ""
+msgstr "ツールウィンドウタブ(_B)"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Address: $%1"
-msgstr ""
+msgstr "アドレス：$%1"
 
 #: memdomains.cpp
 msgid "CG RAM"
-msgstr ""
+msgstr "CG RAM"
 
 #: win32/rsrc/snes9x.rc
 msgid "Columns:"
-msgstr ""
+msgstr "列数:"
 
 #: memdomains.cpp
 msgid "CPU Memory"
-msgstr ""
+msgstr "CPUメモリ"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Freeze"
-msgstr ""
+msgstr "フリーズ"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Frozen"
-msgstr ""
+msgstr "固定"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Go To"
-msgstr ""
+msgstr "移動"
 
 #: win32/rsrc/snes9x.rc
 msgid "Go to:"
-msgstr ""
+msgstr "移動:"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Hex"
-msgstr ""
+msgstr "16進数"
 
 #: win32/rsrc/snes9x.rc
 msgid "Hex Editor"
-msgstr ""
+msgstr "16進数編集"
 
 #: win32/wlanguage.h
 msgid "Hex Editor:"
-msgstr ""
+msgstr "16進数編集:"
 
 #: memdomains.cpp
 msgid "High RAM"
-msgstr ""
+msgstr "ハイRAM"
 
 #: win32/rsrc/snes9x.rc
 msgid "High-density text"
-msgstr ""
+msgstr "高密度テキスト"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Location: $%1"
-msgstr ""
+msgstr "場所：$%1"
 
 #: win32/rsrc/snes9x.rc
 msgid "Memory:"
-msgstr ""
+msgstr "メモリ:"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Not found."
-msgstr ""
+msgstr "見つかりません。"
 
 #: memdomains.cpp
 msgid "PRG ROM"
-msgstr ""
+msgstr "PRG ROM"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Read-only"
-msgstr ""
+msgstr "読み取り専用"
 
 #: memdomains.cpp
 msgid "Save RAM"
-msgstr ""
+msgstr "セーブRAM"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Selection: %1 bytes"
-msgstr ""
+msgstr "選択範囲：%1バイト"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Selection: %u bytes"
-msgstr ""
+msgstr "選択範囲：%uバイト"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show characters"
-msgstr ""
+msgstr "文字を表示"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show tooltips"
-msgstr ""
+msgstr "ツールチップを表示"
 
 #: memdomains.cpp
 msgid "SPC RAM"
-msgstr ""
+msgstr "SPC RAM"
 
 #: memdomains.cpp
 msgid "Sprite RAM"
-msgstr ""
+msgstr "スプライトRAM"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Text"
-msgstr ""
+msgstr "テキスト"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Tools: Hex Editor"
-msgstr ""
+msgstr "ツール：16進数編集"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Unfreeze"
-msgstr ""
+msgstr "固定を解除"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Unfreeze All"
-msgstr ""
+msgstr "すべての固定を解除"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Value:"
-msgstr ""
+msgstr "値:"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Value: $%1 (%2)"
-msgstr ""
+msgstr "値：$%1 (%2)"
 
 #: memdomains.cpp
 msgid "Video RAM"
-msgstr ""
+msgstr "ビデオRAM"
 
 #: memdomains.cpp
 msgid "Work RAM"
-msgstr ""
+msgstr "ワークRAM"
 
 #: gtk/src/gtk_hex_editor.cpp
 msgid "Go To..."
-msgstr ""
+msgstr "移動..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "He_x Editor..."
-msgstr ""
+msgstr "16進数編集(_X)..."
 
 # === Added by i18n/extract_strings.py ===
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "8x8 or 16x16 tiles."
-msgstr ""
+msgstr "8×8または16×16ピクセルのタイル。"
 
 #: qt/src/CheatsDialog.cpp
 msgid "A Game Genie or Pro Action Replay code, or an address and value such as 7E0DBF=63. Join several codes with + to make one cheat."
-msgstr ""
+msgstr "ゲームジーニーまたはプロアクションリプレイのコード、あるいは7E0DBF=63のようなアドレスと値を入力してください。複数のコードを「+」で連結すると、1つのチートとして登録できます。"
 
 #: qt/src/CheatsDialog.cpp
 msgid "A name for the cheat."
-msgstr ""
+msgstr "チートの名前。"
 
 #: qt/src/LayerStackListWidget.cpp
 msgid "A saved layer order (with its hidden rows). Type a name and Save, or pick one to load it."
-msgstr ""
+msgstr "非表示の行を含むレイヤー順序を保存したものです。名前を入力して「保存」をクリックするか、読み込むものを選択してください。"
 
 #: win32/wlanguage.h
 msgid "Add a Tool Window, then tick the tools it holds."
-msgstr ""
+msgstr "ツールウィンドウを追加し、そのウィンドウに含めるツールにチェックを入れてください。"
 
 #: qt/src/CheatsDialog.cpp
 msgid "Add the code below as a new cheat."
-msgstr ""
+msgstr "下のコードを新しいチートとして追加します。"
 
 #: win32/wlanguage.h
 msgid "Add Tool Window"
-msgstr ""
+msgstr "ツールウィンドウを追加"
 
 #: qt/src/EmulationPanel.ui
 msgid "Adds scanlines to each frame where only the CPU runs. Sound timing is unchanged."
-msgstr ""
+msgstr "CPUのみが動作する各フレームに走査線を追加します。サウンドのタイミングは変わりません。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "An address in hex; Enter jumps to it. Ctrl+G comes here."
-msgstr ""
+msgstr "16進数のアドレスを入力します。Enterキーでそのアドレスに移動します。Ctrl+Gキーでもここを開けます。"
 
 #: win32/control_tips.cpp
 msgid "An address in hex; Enter jumps to it. Ctrl+G in the bytes comes here."
-msgstr ""
+msgstr "16進数のアドレスを入力します。Enterキーでそのアドレスに移動します。バイト表示欄でCtrl+Gキーでここを開けます。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Back one screen of tiles; hold to keep going."
-msgstr ""
+msgstr "タイルを1画面分戻します。押し続けると連続して戻ります。"
 
 #: qt/src/LayerStackListWidget.cpp
 msgid "Back to the hardware's order, every row shown."
-msgstr ""
+msgstr "ハードウェア本来の順序に戻し、すべての行を表示します。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Bits per pixel of the tiles."
-msgstr ""
+msgstr "タイルのピクセルあたりのビット数。"
 
 #: win32/control_tips.cpp
 msgid "Bytes in hex (A9 00 8D) or text to find. Enter finds the next, Shift+Enter the previous. Ctrl+F in the bytes comes here."
-msgstr ""
+msgstr "検索するバイト列を16進数（A9 00 8D）またはテキストで入力します。Enterキーで次を検索し、Shift+Enterキーで前を検索します。バイト表示欄でCtrl+Fキーを押すと、ここを開けます。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Bytes in hex (A9 00 8D) or text to find. Enter or F3 finds the next, Shift+F3 the previous. Ctrl+F comes here."
-msgstr ""
+msgstr "検索するバイト列を16進数（A9 00 8D）またはテキストで入力します。EnterキーまたはF3キーで次を検索し、Shift+F3キーで前を検索します。Ctrl+Fキーでここを開けます。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Bytes per row."
-msgstr ""
+msgstr "1行あたりのバイト数。"
 
 #: qt/src/CheatsDialog.cpp
 msgid "Change the selected cheat to the code and description below."
-msgstr ""
+msgstr "選択したチートのコードと説明を下の内容に変更します。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Color the tiles with the game's palette (CGRAM). Off: shades of grey, handy when the palette is black."
-msgstr ""
+msgstr "ゲームのパレット（CGRAM）を使ってタイルに色を付けます。オフにするとグレースケールで表示されます。パレットが黒一色の場合に便利です。"
 
 #: win32/control_tips.cpp
 msgid "Compare each value with the value at the address entered below."
-msgstr ""
+msgstr "各値を下に入力したアドレスの値と比較します。"
 
 #: win32/control_tips.cpp
 msgid "Compare each value with the value entered below."
-msgstr ""
+msgstr "各値を下に入力した値と比較します。"
 
 #: win32/control_tips.cpp
 msgid "Compare each value with what it was at the last search."
-msgstr ""
+msgstr "各値を前回の検索時の値と比較します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Copy and Export take only the highlighted rows of the Layer stack, without unticking the others. With no row highlighted, every shown row."
-msgstr ""
+msgstr "コピーとエクスポートではレイヤースタックで選択した行のみが対象となり、ほかの行のチェック状態は変更されません。行が選択されていない場合は表示されているすべての行が対象になります。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Copy highlighted layers only"
-msgstr ""
+msgstr "選択したレイヤーのみコピー"
 
 #: win32/control_tips.cpp
 msgid "Copy, Export and the screenshot hotkeys take only the highlighted rows of the Layer stack, without unticking the others. With no row highlighted, every shown row."
-msgstr ""
+msgstr "コピー、エクスポート、スクリーンショットの各ホットキーでは、レイヤースタックで選択した行のみが対象となり、ほかの行のチェック状態は変更されません。行が選択されていない場合は、表示されているすべての行が対象になります。"
 
 #: qt/src/CheatsDialog.cpp
 msgid "Delete every cheat of this game."
-msgstr ""
+msgstr "このゲームのすべてのチートを削除します。"
 
 #: qt/src/LayerStackListWidget.cpp
 msgid "Delete the named order."
-msgstr ""
+msgstr "指定した順序を削除します。"
 
 #: qt/src/CheatsDialog.cpp
 msgid "Delete the selected cheat."
-msgstr ""
+msgstr "選択したチートを削除します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Draw every layer, sprites included, in one picture, front to back in the list's order."
-msgstr ""
+msgstr "スプライトを含むすべてのレイヤーをリストの順序に従って手前から奥へ1枚の画像に描画します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Draw lines between tiles. Copy and Export leave them out."
-msgstr ""
+msgstr "タイル間に境界線を描画します。コピーおよびエクスポートには境界線は含まれません。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Draw the map in a screen mode (0-7) of your choice instead of the game's."
-msgstr ""
+msgstr "ゲームで使用されているものではなく任意の画面モード（0～7）でマップを描画します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Draw the selected sprite over the others."
-msgstr ""
+msgstr "選択したスプライトをほかのスプライトより手前に描画します。"
 
 #: win32/control_tips.cpp
 msgid "Edit the codes of a cheat made of several, one per line."
-msgstr ""
+msgstr "複数のコードで構成されたチートのコードを、1行に1つずつ編集します。"
 
 #: win32/control_tips.cpp
 msgid "Empty the code and description boxes, to type a new cheat."
-msgstr ""
+msgstr "コードと説明の入力欄を空にして、新しいチートを入力できるようにします。"
 
 #: qt/src/PPUViewerWindow.cpp
 msgid "Every frame"
-msgstr ""
+msgstr "毎フレーム"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "Every sprite in OAM. Untick one to hide it on the screen above. Right-click: show only the selected, show all, bring to front, send to back, export."
-msgstr ""
+msgstr "OAM内のすべてのスプライトが表示されます。チェックを外すと上の画面で非表示になります。右クリックすると選択したものだけを表示、すべて表示、最前面へ移動、最背面へ移動、エクスポートを実行できます。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Find hex bytes or text."
-msgstr ""
+msgstr "16進数のバイト列またはテキストを検索します。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Find the next match."
-msgstr ""
+msgstr "次の一致箇所を検索します。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Find the previous match."
-msgstr ""
+msgstr "前の一致箇所を検索します。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Forward one screen of tiles; hold to keep going."
-msgstr ""
+msgstr "タイルを1画面分進めます。押し続けると連続して進みます。"
 
 #: win32/control_tips.cpp
 msgid "Hide addresses you don't want from the results."
-msgstr ""
+msgstr "検索結果から不要なアドレスを非表示にします。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "How often Auto update redraws: every frame, or at most once per 0.25 to 2 seconds. A slower rate costs less speed."
-msgstr ""
+msgstr "自動更新で再描画する頻度を指定します。毎フレーム、または0.25～2秒に1回までの間隔を選択できます。間隔を長くすると処理速度への負荷が軽減されます。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "How the bytes are read as pixels: 2, 4 or 8 bits per pixel (4, 16 or 256 colors), or Mode 7's layout. Pick the depth the layer or sprite uses."
-msgstr ""
+msgstr "バイトデータをピクセルとして読み取る方法を指定します。1ピクセルあたり2、4、8ビット（それぞれ4色、16色、256色）、またはMode 7形式から選択します。レイヤーやスプライトで使用されている色深度を選んでください。"
 
 #: win32/control_tips.cpp
 msgid "Keep only the addresses whose value passes the comparison below."
-msgstr ""
+msgstr "下の比較条件を満たす値を持つアドレスだけを残します。"
 
 #: qt/src/LayerStackListWidget.cpp
 msgid "Load the named order."
-msgstr ""
+msgstr "指定した順序を読み込みます。"
 
 #: win32/control_tips.cpp
 msgid "Load watches saved before."
-msgstr ""
+msgstr "以前に保存したウォッチを読み込みます。"
 
 #: qt/src/CheatsDialog.cpp
 msgid "Look this game up in the cheat database and add its cheats."
-msgstr ""
+msgstr "チートデータベースでこのゲームを検索し、チートコードを追加します。"
 
 #: win32/control_tips.cpp
 msgid "Make a cheat of the selected address, with a value you choose."
-msgstr ""
+msgstr "選択したアドレスに、任意の値を設定したチートを作成します。"
 
 #: qt/src/LayerStackListWidget.cpp
 msgid "Move the highlighted rows one place to the back."
-msgstr ""
+msgstr "選択した行を1つ後ろに移動します。"
 
 #: qt/src/LayerStackListWidget.cpp
 msgid "Move the highlighted rows one place to the front."
-msgstr ""
+msgstr "選択した行を1つ前に移動します。"
 
 #: qt/src/ToolWindows.cpp
 msgid "Move the open tools to their new places."
-msgstr ""
+msgstr "開いているツールを新しい位置に移動します。"
 
 #: win32/wlanguage.h
 msgid "Move To"
-msgstr ""
+msgstr "移動先"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Normal: tiles in memory order. 8x16 and 16x16 put the tiles of each 8x16 or 16x16 sprite together, as the PPU joins them."
-msgstr ""
+msgstr "通常：メモリ上の順序でタイルを表示します。8x16および16x16：PPUが結合するように、各8x16または16x16スプライトを構成するタイルをまとめて表示します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Outline the 160x144 screen. Sprites outside it are off screen."
-msgstr ""
+msgstr "160x144の画面範囲を枠で示します。範囲外のスプライトは画面外にあります。"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "Outline the 256x224 area the TV shows. Sprites outside it are off screen."
-msgstr ""
+msgstr "テレビに表示される256x224の範囲を枠で示します。範囲外のスプライトは画面外にあります。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Outline the part of the map on screen now."
-msgstr ""
+msgstr "現在画面に表示されているマップの範囲を枠で示します。"
 
 #: qt/src/EmulationPanel.ui
 msgid "Overclock scanlines:"
-msgstr ""
+msgstr "スキャンラインのオーバークロック:"
 
 #: win32/wlanguage.h
 msgid "Own window"
-msgstr ""
+msgstr "独立したウィンドウ"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Palette: color 0 as the game shows it. A key color replaces color 0; Transparent exports as see-through PNG pixels."
-msgstr ""
+msgstr "パレット：ゲーム内で表示される色0を使用します。キー色を選択すると色0がその色に置き換わります。「透明」を選択すると、透過PNGピクセルとして出力されます。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Read the map from settings of your own instead of the layer's registers: depth, map size and address, tile size and address."
-msgstr ""
+msgstr "レイヤーのレジスタ設定ではなく、独自に指定した設定からマップを読み込みます。色深度、マップのサイズとアドレス、タイルのサイズとアドレスを指定します。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Read the memory again now."
-msgstr ""
+msgstr "メモリを再読み込みします。"
 
 #: win32/control_tips.cpp
 msgid "Read values as 0 and up."
-msgstr ""
+msgstr "値を0以上の符号なし整数として読み取ります。"
 
 #: win32/control_tips.cpp
 msgid "Read values as negative or positive."
-msgstr ""
+msgstr "値を正負のある符号付き整数として読み取ります。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Redraw as the game runs. Off: the picture stays on the current frame, whatever you click, until Refresh."
-msgstr ""
+msgstr "ゲームの進行に合わせて再描画します。オフの場合は、何をクリックしても「更新」を押すまで現在のフレームの画像が維持されます。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Redraw now. With Auto update off, this takes the current frame."
-msgstr ""
+msgstr "今すぐ再描画します。自動更新がオフの場合、現在のフレームを取得します。"
 
 #: win32/wlanguage.h
 msgid "Remove this Tool Window. A tool left in no Tool Window gets its own window."
-msgstr ""
+msgstr "このツールウィンドウを削除します。どのツールウィンドウにも属さなくなったツールは、独立したウィンドウになります。"
 
 #: qt/src/LayerStackListWidget.cpp
 msgid "Save the current order under the typed name."
-msgstr ""
+msgstr "現在の並び順を入力した名前で保存します。"
 
 #: win32/control_tips.cpp
 msgid "Save the watches to a file."
-msgstr ""
+msgstr "ウォッチをファイルに保存します。"
 
 #: qt/src/EmulationPanel.ui
 msgid "Shortens CPU cycles, so the CPU also runs faster against the sound chip."
-msgstr ""
+msgstr "CPUサイクルを短縮し、サウンドチップに対するCPUの動作速度も上げます。"
 
 #: win32/control_tips.cpp
 msgid "Show and enter values in hex."
-msgstr ""
+msgstr "値を16進数で表示および入力します。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Show background layer 1. In the Layer stack, the layer whose map and scroll the picture follows."
-msgstr ""
+msgstr "背景レイヤー1を表示します。レイヤースタックでは、画像がマップとスクロールに従うレイヤーです。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Show background layer 2. In the Layer stack, the layer whose map and scroll the picture follows."
-msgstr ""
+msgstr "背景レイヤー2を表示します。レイヤースタックでは、画像がマップとスクロールに従うレイヤーです。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Show background layer 3. In the Layer stack, the layer whose map and scroll the picture follows."
-msgstr ""
+msgstr "背景レイヤー3を表示します。レイヤースタックでは、画像がマップとスクロールに従うレイヤーです。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Show background layer 4. In the Layer stack, the layer whose map and scroll the picture follows."
-msgstr ""
+msgstr "背景レイヤー4を表示します。レイヤースタックでは、画像がマップとスクロールに従うレイヤーです。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Show BG1's tiles: jumps to its tile data and depth."
-msgstr ""
+msgstr "BG1のタイルを表示します。対応するタイルデータと色深度に切り替わります。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Show BG2's tiles: jumps to its tile data and depth."
-msgstr ""
+msgstr "BG2のタイルを表示します。対応するタイルデータと色深度に切り替わります。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Show BG3's tiles: jumps to its tile data and depth."
-msgstr ""
+msgstr "BG3のタイルを表示します。対応するタイルデータと色深度に切り替わります。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Show BG4's tiles: jumps to its tile data and depth."
-msgstr ""
+msgstr "BG4のタイルを表示します。対応するタイルデータと色深度に切り替わります。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Show each row's bytes as characters too."
-msgstr ""
+msgstr "各行のバイト値を文字としても表示します。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Show the address and value of the byte under the mouse."
-msgstr ""
+msgstr "マウスポインターの下にあるバイトのアドレスと値を表示します。"
 
 #: win32/control_tips.cpp
 msgid "Show the selected address's value on the game screen as it plays."
-msgstr ""
+msgstr "ゲームのプレイ中に、選択したアドレスの値をゲーム画面に表示します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Show the sprites drawn above the background."
-msgstr ""
+msgstr "背景の手前に描画されるスプライトを表示します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Show the sprites drawn behind the background's colors 1-3."
-msgstr ""
+msgstr "背景色1～3の背後に描画されるスプライトを表示します。"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "Show the sprites of priority 0 (furthest back)."
-msgstr ""
+msgstr "優先度0（最も奥）のスプライトを表示します。"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "Show the sprites of priority 1."
-msgstr ""
+msgstr "優先度1のスプライトを表示します。"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "Show the sprites of priority 2."
-msgstr ""
+msgstr "優先度2のスプライトを表示します。"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "Show the sprites of priority 3 (furthest front)."
-msgstr ""
+msgstr "優先度3（最も手前）のスプライトを表示します。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Show the sprites' first tile table."
-msgstr ""
+msgstr "スプライトの第1タイルテーブルを表示します。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Show the sprites' second tile table."
-msgstr ""
+msgstr "スプライトの第2タイルテーブルを表示します。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Show the tiles drawn behind (priority bit clear)."
-msgstr ""
+msgstr "背後に描画されるタイル（優先度ビットがクリアされたタイル）を表示します。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Show the tiles drawn in front (priority bit set)."
-msgstr ""
+msgstr "手前に描画されるタイル（優先度ビットがセットされたタイル）を表示します。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Show the values as the game changes them. Off: they stay as they are until Refresh."
-msgstr ""
+msgstr "ゲームによる値の変化を反映して表示します。オフの場合は、「更新」を押すまで値は変化しません。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Tooltips"
-msgstr ""
+msgstr "ツールチップを表示"
 
 #: win32/debug_viewer_marquee.cpp
 msgid "Snap to Grid (G): Rectangle Select and moves follow the tile grid"
-msgstr ""
+msgstr "グリッドにスナップ（G）：範囲選択と移動をタイルのグリッドに合わせます。"
 
 #: win32/control_tips.cpp
 msgid "Start a new search: every address matches again."
-msgstr ""
+msgstr "新しい検索を開始します。すべてのアドレスが再び検索対象になります。"
 
 #: win32/control_tips.cpp
 msgid "SuperSnes9xControlTips"
-msgstr ""
+msgstr "SuperSnes9xの操作ヒント"
 
 #: win32/control_tips.cpp
 msgid "Take every watch off the game screen."
-msgstr ""
+msgstr "ゲーム画面からすべてのウォッチ表示を削除します。"
 
 #: win32/control_tips.cpp
 msgid "The addresses that still match the searches so far."
-msgstr ""
+msgstr "これまでの検索条件に一致しているアドレスです。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "The background's map or the window's."
-msgstr ""
+msgstr "背景のマップ、またはウィンドウのマップを指定します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "The colors for the tiles: Auto follows the game, or pick a Game Boy palette register, a Game Boy Color palette, or the Super Game Boy's."
-msgstr ""
+msgstr "タイルに使用する色を指定します。「自動」ではゲームに合わせて変更されます。また、ゲームボーイのパレットレジスタ、ゲームボーイカラーのパレット、スーパーゲームボーイのパレットを選択できます。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "The first byte shown, in hex."
-msgstr ""
+msgstr "表示する先頭バイトのアドレスを16進数で指定します。"
 
 #: win32/control_tips.cpp
 msgid "The game's 256 colors. Click a row to color the tiles with that palette."
-msgstr ""
+msgstr "ゲームで使用される256色です。行をクリックすると、そのパレットでタイルを着色します。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "The game's 256 colors. Click one to color the tiles from that color on."
-msgstr ""
+msgstr "ゲームで使用される256色です。色をクリックすると、その色以降の色でタイルを着色します。"
 
 #: qt/src/LayerStackListWidget.cpp
 msgid "The layers, front first. Drag rows (or use Up/Down) to change which covers which; untick a row to hide it. Ctrl/Shift+click highlights several rows."
-msgstr ""
+msgstr "レイヤーを手前から順に表示します。行をドラッグするか、上下キーを使って重なり順を変更できます。チェックを外すとそのレイヤーが非表示になります。CtrlキーまたはShiftキーを押しながらクリックすると、複数の行を選択できます。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "The map's size in tiles."
-msgstr ""
+msgstr "マップのサイズをタイル数で指定します。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "The screen mode to draw with, 0-7."
-msgstr ""
+msgstr "描画に使用する画面モードを0～7から指定します。"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "The selected sprite, fitted to the box."
-msgstr ""
+msgstr "選択したスプライトを枠内に収まるように表示します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "The sprite to describe and highlight, 0-39."
-msgstr ""
+msgstr "詳細を表示して強調表示するスプライトを0～39から指定します。"
 
 #: win32/control_tips.cpp
 msgid "The value (or address) to compare with."
-msgstr ""
+msgstr "比較対象となる値（またはアドレス）です。"
 
 #: win32/control_tips.cpp
 msgid "This game's cheats. Tick to turn one on; click one to edit it below."
-msgstr ""
+msgstr "このゲームのチートコードです。チェックを入れると有効になります。クリックすると下で編集できます。"
 
 #: qt/src/CheatsDialog.cpp
 msgid "This game's cheats. Tick to turn one on; double-click one to edit it below."
-msgstr ""
+msgstr "このゲームのチートコードです。チェックを入れると有効になります。ダブルクリックすると下で編集できます。"
 
 #: win32/wlanguage.h
 msgid "This Tool Window's name. Type to rename it."
-msgstr ""
+msgstr "このツールウィンドウの名前です。入力して名前を変更できます。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tick where each tool runs: its own window, or as a tab of one or more Tool Windows. The cheat tools and Lua run in one place."
-msgstr ""
+msgstr "各ツールの表示場所をチェックして指定します。独立したウィンドウ、または1つ以上のツールウィンドウ内のタブとして表示できます。チートツールとLuaは同じ場所で動作します。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Tighter rows: more of them on screen."
-msgstr ""
+msgstr "行の間隔を狭くして、画面により多くの行を表示します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Tiles per row, 8 to 32."
-msgstr ""
+msgstr "1行あたりのタイル数を8～32で指定します。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Tiles per row, 8 to 64."
-msgstr ""
+msgstr "1行あたりのタイル数を8～64で指定します。"
 
 #: qt/src/ToolWindows.cpp
 msgid "Tool Window #%1"
-msgstr ""
+msgstr "ツールウィンドウ #%1"
 
 #: win32/wlanguage.h
 msgid "Tool Window #%d"
-msgstr ""
+msgstr "ツールウィンドウ #%d"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tool Window Manager"
-msgstr ""
+msgstr "ツールウィンドウマネージャー"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tool Windows"
-msgstr ""
+msgstr "ツールウィンドウ"
 
 #: win32/control_tips.cpp
 msgid "Values of four bytes."
-msgstr ""
+msgstr "4バイトの値。"
 
 #: win32/control_tips.cpp
 msgid "Values of one byte (0-255)."
-msgstr ""
+msgstr "1バイトの値（0～255）。"
 
 #: win32/control_tips.cpp
 msgid "Values of three bytes."
-msgstr ""
+msgstr "3バイトの値。"
 
 #: win32/control_tips.cpp
 msgid "Values of two bytes."
-msgstr ""
+msgstr "2バイトの値。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "VRAM bank. The Game Boy Color has a second bank of tiles."
-msgstr ""
+msgstr "VRAMバンク。ゲームボーイカラーには、タイル用の第2バンクがあります。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "What shows behind the sprites. Transparent exports as see-through PNG pixels."
-msgstr ""
+msgstr "スプライトの背後に表示するものを指定します。「透明」を選択すると、透過PNGピクセルとして出力されます。"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "What shows behind the sprites: see-through, a palette's first color, or a key color."
-msgstr ""
+msgstr "スプライトの背後に表示するものを指定します。透明、パレットの先頭色、キー色から選択できます。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "What shows where no tile has a pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."
-msgstr ""
+msgstr "タイルにピクセルが存在しない部分に表示する色を指定します。ゲームの背景色またはキー色を選択できます。「透明」を選択すると、透過PNGピクセルとして出力されます。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Where the map starts in VRAM, in hex."
-msgstr ""
+msgstr "VRAM内のマップの開始アドレスを16進数で指定します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Where the map's tiles are read: as the game set it (LCDC), or 0x8000 / 0x8800."
-msgstr ""
+msgstr "マップのタイルの読み込み元を指定します。ゲームの設定（LCDC）に従うか、0x8000または0x8800を選択します。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Where the tile bytes come from: video RAM, the CPU's address space, the cartridge's ROM or RAM, or the SA-1 / Super FX chip's bus."
-msgstr ""
+msgstr "タイルデータの読み込み元を指定します。ビデオRAM、CPUのアドレス空間、カートリッジのROMまたはRAM、SA-1 / Super FXチップのバスから選択できます。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Where the tiles start in VRAM, in hex."
-msgstr ""
+msgstr "VRAM内のタイルデータの開始アドレスを16進数で指定します。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Which memory to show: the running game's RAM, ROM, video memory and more."
-msgstr ""
+msgstr "表示するメモリを指定します。実行中のゲームのRAM、ROM、ビデオメモリなどを選択できます。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Which of the Game Boy Color's 8 palettes, 0-7."
-msgstr ""
+msgstr "ゲームボーイカラーの8種類のパレットから、使用するパレットを0～7で指定します。"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Zoom of the picture."
-msgstr ""
+msgstr "画像を拡大します。"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "Zoom of the screen picture."
-msgstr ""
+msgstr "画面の画像を拡大します。"
 
 #: win32/control_tips.cpp
 msgid "Zoom of the screen picture. Ctrl+mouse wheel over it zooms around the mouse."
-msgstr ""
+msgstr "画面表示の拡大率を指定します。画像上でCtrlキーを押しながらマウスホイールを回すと、マウスポインターを中心に拡大・縮小します。"
 
 #: win32/control_tips.cpp
 msgid "Zoom. Ctrl+mouse wheel over the picture zooms around the mouse."
-msgstr ""
+msgstr "拡大率。画像上でCtrlキーを押しながらマウスホイールを回すと、マウスポインターを中心に拡大・縮小します。"
 
 #: gtk/src/gtk_ppu_viewer.cpp
 msgid "Draw lines between tiles. Export leaves them out."
-msgstr ""
+msgstr "タイル間に線を表示します。エクスポート時には線は含まれません。"
 
 #: gtk/src/gtk_ppu_viewer.cpp
 msgid "Redraw as the game runs. Off: the picture only changes when you press Refresh or change a setting."
-msgstr ""
+msgstr "ゲームの進行に合わせて再描画します。オフの場合は、「更新」を押すか設定を変更したときのみ画像が更新されます。"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Ma_nager..."
-msgstr ""
+msgstr "ツールウィンドウマネージャー(_N)..."
 
 #: gtk/src/gtk_cheat.cpp
 msgid "Turn every cheat off."
-msgstr ""
+msgstr "すべてのチートを無効にします。"
 
 #: gtk/src/gtk_ppu_viewer.cpp
 msgid "Zoom: each pixel of the picture drawn this many times larger."
-msgstr ""
+msgstr "拡大率：画像の各ピクセルを指定した倍率で拡大して描画します。"

@@ -64,6 +64,8 @@ constexpr unsigned int WINDOW_SIZE_FACTORS = 10;
 #define GBLINK_PEER_SWITCH_A "-gblinkpeer"
 #define GBVIEW_SWITCH TEXT("-gbview")
 #define GBVIEW_SWITCH_A "-gbview"
+// A Super Game Boy seat's own SNES (see GBSeatMachine): -sgbseat <master pid>.<player>
+#define GBSEAT_SWITCH_A "-sgbseat"
 
 // The other end this instance talks to directly: the direct-cable
 // partner, or the hub host that spawned it.
@@ -101,10 +103,10 @@ extern bool GBLinkGbKiss;
 // Input > TV Remote: the maker of the remote (and TV) at player 1's Game Boy Color, -1 none. Persisted.
 extern int GBTvRemoteVendor;
 
-// True on a thread that is a Super Game Boy seat's own SNES (see
-// GBSeatMachine): the frame hooks the core calls from S9xMainLoop - blit,
-// pacing, SRAM autosave - belong to the master and do nothing here.
-extern thread_local bool S9xMachineIsSeat;
+// True in a Super Game Boy seat's own process (see GBSeatMachine): the frame
+// hooks the core calls from S9xMainLoop - blit, pacing, SRAM autosave -
+// belong to the master and do nothing here.
+extern bool S9xMachineIsSeat;
 
 // The user's own Game Boy Model, captured before a launch switch
 // overrides it; the config file keeps this, not the session's value.

@@ -186,6 +186,7 @@ static int   GBSeatPlayerOfWindow(HWND w);
 static int   GBSeatClipboardPlayer = 0;
 static bool8 GBSeatScreenshotToClipboard(int width, int height);
 static void  GBSeatMachinesCreate(int players, unsigned places = 0);
+static int   WinGBSeatMain(const char *arg);
 static void  WinGBTableResize(int want);
 static void  WinGBLinkPlayerItem(int n);
 static void  WinGBSeatSetLink(int p, bool linked);
@@ -6975,6 +6976,13 @@ int WINAPI WinMain(
 			std::vector<char *> argv;
 			for (std::string &a : args) argv.push_back(&a[0]);
 			return S9xAcidSgbChildMain((int) argv.size(), argv.data());
+		}
+		// A Super Game Boy seat's SNES: no window either, and stdout.txt is the master's.
+		if (wargv && wargc >= 3 && !strcmp(WideToUtf8(wargv[1]), GBSEAT_SWITCH_A))
+		{
+			const std::string arg = WideToUtf8(wargv[2]);
+			LocalFree(wargv);
+			return WinGBSeatMain(arg.c_str());
 		}
 		if (wargv) LocalFree(wargv);
 	}
@@ -18007,72 +18015,126 @@ static void GBSeatWindowPost (UINT what, int player)
 		PostThreadMessage (GetThreadId (GBSeatThread), what, (WPARAM)(player - 2), 0);
 }
 
-// A Super Game Boy seat is a SNES of its own. Every piece of machine state is
-// S9X_MACHINE (per-thread), so a thread that runs Memory.Init, LoadROM and
-// S9xMainLoop IS a second SNES: it boots the real SGB BIOS and the game on
-// it, its Game Boy is its own SGB::Instance(), its SPC runs unheard. The
-// master hands it exactly one frame per turn and waits, so only one machine
-// is ever inside a frame - which is what makes the cable's cross-thread
-// pointers and the shared Settings swap safe.
-//
-// Known limit: a frame per turn is a whole frame the other Game Boys sit
-// parked for. Byte-and-retry link protocols ride that out; the sub-frame
-// ones (the DMG-07 hub, Faceball's ring) want a finer turn, which is the
-// follow-up.
+// A Super Game Boy seat is a SNES of its own, run by a second copy of this
+// program started with -sgbseat: machine state is plain globals, one SNES per
+// process, so normal play pays nothing for seats. The master hands a machine
+// exactly one turn at a time and waits, so only one machine ever runs; the
+// cable crosses with each turn (SerialSplitHandoffSave/Load), and a stand-in
+// Game Boy holds the seat's place on the master's cable. A turn is one yield
+// slice (456 Game Boy cycles), plus a bring-up turn per frame until it loads.
+static const uint32 kGBSeatMagic = 0x47425350;   // 'GBSP'
+
+// One seat's mailbox. The master fills the top half before each turn; the
+// seat fills the rest during it; the handoff goes both ways.
+struct GBSeatShm
+{
+	uint32           magic, size;
+	DWORD            master_pid;
+	int              player;
+	uint8            policy;
+	char             rom[_MAX_PATH + 1];
+	volatile LONG    quit, reset, save_battery;
+	char             battery[_MAX_PATH + 1];   // its seat's file, once it is on the cable
+	char             trace[_MAX_PATH * 3 + 1]; // SGB_LINK_TRACE: the master's file, UTF-8 ("" = off)
+	struct SSettings settings;                 // the master's, live, as a seat thread shared them
+	int64            target;                   // its SNES runs to this many scanlines
+	int32            pay;                      // this turn's Game Boy dose
+	uint16           pad;
+	SgbCableTopology topo;
+	uint32           handoff_size;             // 0 = no cable, or the seat could not take it
+	uint8            handoff[64 * 1024];
+	// The seat's.
+	int32            ready, failed;
+	char             stage[32];
+	int64            base_lines;
+	int32            frame_valid;
+	uint16           frame[SNES_WIDTH * SNES_HEIGHT];
+};
+
 struct GBSeatMachine
 {
-	HANDLE         thread, go, done;
-	volatile LONG  quit, reset;
+	HANDLE         process, map, go, done;
+	GBSeatShm     *shm;
 	int            player;
-	uint8          policy;
 	bool           ready, failed;
-	SMachineState  state;
-	uint16         frame[SNES_WIDTH * SNES_HEIGHT];
-	bool           frame_valid;
-	// Its Game Boy, reported by the machine; put on the cable by the master
-	// thread, whose SGB::Instance() is the master's when the cable rewires.
+	// The stand-in on the master's cable, once the machine has loaded.
 	SGB::Emulator *core;
 	bool           on_cable;
-	// The cart, captured on the master thread; and how far bring-up got.
-	char           rom[_MAX_PATH + 1];
-	const char    *stage;
 	bool           reported;
 	// Where this machine's SNES must run to on its next turn, in its own
 	// scanlines: base at bring-up plus the master's Game Boy cycles so far,
-	// converted. And the last frame it copied out, so a slice that crosses a
-	// frame end stages it.
+	// converted.
 	int64          base_lines, gb_total, target;
 	int            pay;          // this yield's Game Boy dose
-	uint32         frames_seen;
 };
 static GBSeatMachine GBSeatMachines[SGB_MAX_LINK_PLAYERS - 1] = {};
-thread_local bool S9xMachineIsSeat = false;
+static HANDLE        GBSeatJob = NULL;   // takes the seats' processes down with the master
+bool S9xMachineIsSeat = false;
 
 static GBSeatMachine *GBSeatMachineFor (int player)
 {
 	const int k = player - 2;
 	if (k < 0 || k >= SGB_MAX_LINK_PLAYERS - 1) return NULL;
-	return GBSeatMachines[k].thread ? &GBSeatMachines[k] : NULL;
+	return GBSeatMachines[k].process ? &GBSeatMachines[k] : NULL;
 }
 
-// Written by the machine on its turn, read by the emulation thread on the
-// master's - never at the same time.
+// Written by the machine on its turn, read by the master on its own - never at the same time.
 static bool GBSeatMachineCopyFrame (int player, uint16 *dest)
 {
 	GBSeatMachine *m = GBSeatMachineFor (player);
-	if (!m || !m->frame_valid) return false;
-	memcpy (dest, m->frame, sizeof m->frame);
+	if (!m || !m->shm->frame_valid) return false;
+	memcpy (dest, m->shm->frame, sizeof m->shm->frame);
 	return true;
 }
 
-static DWORD WINAPI GBSeatMachineThread (LPVOID arg)
+static void GBSeatNames (unsigned long pid, int player, char *map, char *go, char *done, size_t n)
 {
-	GBSeatMachine *m = (GBSeatMachine *)arg;
-	S9xMachineIsSeat = true;   // this thread's frame hooks are no-ops
+	snprintf (map,  n, "Local\\SuperSnes9x.GBSeat.%lu.%d",      pid, player);
+	snprintf (go,   n, "Local\\SuperSnes9x.GBSeat.%lu.%d.Go",   pid, player);
+	snprintf (done, n, "Local\\SuperSnes9x.GBSeat.%lu.%d.Done", pid, player);
+}
 
-	while (WaitForSingleObject (m->go, INFINITE) == WAIT_OBJECT_0 && !m->quit)
+// The seat's process: one SNES, run a turn at a time for the master.
+static int WinGBSeatMain (const char *arg)
+{
+	S9xMachineIsSeat = true;   // the frame hooks - blit, pacing, SRAM - are the master's
+	SetErrorMode (SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+	SetCurrentDirectory (S9xGetDirectoryT (DEFAULT_DIR));
+
+	unsigned long pid = 0;
+	int player = 0;
+	if (sscanf (arg, "%lu.%d", &pid, &player) != 2) return 1;
+	char mapName[96], goName[96], doneName[96];
+	GBSeatNames (pid, player, mapName, goName, doneName, sizeof mapName);
+	HANDLE map    = OpenFileMappingA (FILE_MAP_ALL_ACCESS, FALSE, mapName);
+	GBSeatShm *s  = map ? (GBSeatShm *)MapViewOfFile (map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof (GBSeatShm)) : NULL;
+	HANDLE go     = OpenEventA (SYNCHRONIZE, FALSE, goName);
+	HANDLE done   = OpenEventA (EVENT_MODIFY_STATE, FALSE, doneName);
+	HANDLE master = OpenProcess (SYNCHRONIZE, FALSE, pid);
+	if (!s || s->magic != kGBSeatMagic || s->size != sizeof *s || !go || !done || !master)
+		return 1;
+	S9xSGBLinkTraceJoin (s->trace);   // its cable lines go in the master's trace, in turn order
+
+	// The master's config, read and never written: the BIOS Manager's paths, the folders.
+	WinRegisterConfigItems ();
+	char arg0[] = "";
+	char *argv[] = { arg0 };
+	S9xLoadConfigFiles (argv, 1);
+	// Pads on both ports, as the master's: its BIOS reads player 1's on the first.
+	S9xSetController (0, CTL_JOYPAD, 0, 0, 0, 0);
+	S9xSetController (1, CTL_JOYPAD, 1, 0, 0, 0);
+
+	SMachineState state = {};
+	bool   ready = false, failed = false;
+	uint32 frames_seen = 0;
+	char   battery[_MAX_PATH + 1] = "";
+	HANDLE waits[2] = { go, master };
+	while (WaitForMultipleObjects (2, waits, FALSE, INFINITE) == WAIT_OBJECT_0 && !s->quit)
 	{
-		if (!m->ready && !m->failed)
+		// The master's Settings, its own console's on top.
+		memcpy (&Settings, &s->settings, sizeof Settings);
+		Settings.GBBootPolicy = s->policy;
+		if (!ready && !failed)
 		{
 			// First turn: bring this SNES up and load the game through the
 			// same path the master used, onto the console this seat picked.
@@ -18081,127 +18143,153 @@ static DWORD WINAPI GBSeatMachineThread (LPVOID arg)
 			S9xSGBSetSeatMachine (true);   // its tick drives only its own Game Boy
 			S9xAPUSetMachineSilent (true);
 			CPU.Flags = 0;
-			Settings.GBBootPolicy = m->policy;
-			bool ok = true;
-			if (ok) { m->stage = "sound chip";  ok = S9xInitAPU () && S9xInitSound (0); }
-			if (ok) { m->stage = "memory";      ok = Memory.Init () != FALSE; }
-			if (ok) { m->stage = "graphics";    ok = S9xGraphicsInit () != FALSE; }
-			if (ok) { m->stage = "loading";     ok = m->rom[0] && Memory.LoadROM (m->rom); }
-			if (ok) { m->stage = "Super Game Boy BIOS";
+			const char *stage = "sound chip";
+			bool ok = S9xInitAPU () && S9xInitSound (0);
+			if (ok) { stage = "memory";   ok = Memory.Init () != FALSE; }
+			if (ok) { stage = "graphics"; ok = S9xGraphicsInit () != FALSE; }
+			if (ok) { stage = "loading";  ok = s->rom[0] && Memory.LoadROM (s->rom); }
+			if (ok) { stage = "Super Game Boy BIOS";
 			          ok = Settings.SGB_BIOSModeActive != FALSE; }   // no BIOS = not an SGB
-			if (!ok)
+			if (ok)
 			{
-				m->failed = true;
-				SetEvent (m->done);
-				continue;
+				stage = "running";
+				S9xMachineCapture (&state);
+				S9xReset ();
+				s->base_lines = S9xSGBMachineLines ();
+				frames_seen   = IPPU.TotalEmulatedFrames;
+				ready = true;
 			}
-			m->stage = "running";
-			S9xMachineCapture (&m->state);
-			m->core = &SGB::Instance ();   // this thread's: the seat's own Game Boy
-			S9xReset ();
-			m->base_lines  = S9xSGBMachineLines ();
-			m->gb_total    = 0;
-			m->target      = m->base_lines;
-			m->frames_seen = IPPU.TotalEmulatedFrames;
-			m->ready = true;
+			else
+				failed = true;
+			strncpy (s->stage, stage, sizeof s->stage - 1);
+			s->ready  = ready;
+			s->failed = failed;
 		}
-		else if (m->ready)
+		else if (ready)
 		{
-			S9xMachineApply (&m->state);
-			if (InterlockedExchange (&m->reset, 0)) S9xReset ();
+			S9xMachineApply (&state);
+			if (InterlockedExchange (&s->reset, 0)) S9xReset ();
+			// Its seat's battery file, once it took its place on the cable.
+			if (s->battery[0] && strcmp (battery, s->battery) != 0)
+			{
+				strcpy (battery, s->battery);
+				S9xSGBSeatLoadBattery (battery);
+			}
+			if (InterlockedExchange (&s->save_battery, 0)) S9xSGBSeatSaveBattery (battery);
+
+			// The cable as the last machine to run left it.
+			S9xSGBSeatWireCable (&s->topo, player);
+			const bool wired = s->handoff_size && S9xSGBSplitHandoffLoad (s->handoff, s->handoff_size);
+			if (!wired) s->handoff_size = 0;   // the master keeps its own
 
 			// This player's pad, on this SNES's first controller port: the
 			// BIOS reads it there and hands it to the Game Boy, exactly as
 			// the real console does.
-			const uint16 saved = MovieGetJoypad (0);
-			// A ghost's player got up: nobody holds its pad.
-			MovieSetJoypad (0, S9xSGBSplitSeatGhost (m->player) ? 0 : MovieGetJoypad (m->player - 1));
+			MovieSetJoypad (0, s->pad);
 
 			// Run until this machine's SNES reaches the slice target, in its
 			// scanlines - the one clock that ticks while its BIOS holds the
 			// Game Boy in reset for the splash. S9xMainLoop returns there,
 			// and at frame ends, so loop; a frame end inside the slice stages
 			// the picture.
-			S9xSGBMachineRunUntilLines (m->target);
-			for (int guard = 0; guard < 8 && S9xSGBMachineLines () < m->target; guard++)
+			S9xSGBMachineRunUntilLines (s->target);
+			for (int guard = 0; guard < 8 && S9xSGBMachineLines () < s->target; guard++)
 			{
 				S9xMainLoop ();
-				if (IPPU.TotalEmulatedFrames != m->frames_seen && GFX.Screen)
+				if (IPPU.TotalEmulatedFrames != frames_seen && GFX.Screen)
 				{
-					m->frames_seen = IPPU.TotalEmulatedFrames;
+					frames_seen = IPPU.TotalEmulatedFrames;
 					const int pitch = (int)GFX.RealPPL;
 					for (int y = 0; y < SNES_HEIGHT; y++)
-						memcpy (m->frame + y * SNES_WIDTH, GFX.Screen + y * pitch,
+						memcpy (s->frame + y * SNES_WIDTH, GFX.Screen + y * pitch,
 						        SNES_WIDTH * sizeof (uint16));
-					m->frame_valid = true;
+					s->frame_valid = 1;
 				}
 			}
 			S9xSGBMachineRunUntilLines (0);
-			S9xSGBMachinePayGb (m->pay);   // its Game Boy, in the cable's dose
+			S9xSGBMachinePayGb (s->pay);   // its Game Boy, in the cable's dose
+			S9xMachineCapture (&state);
 
-			MovieSetJoypad (0, saved);
-			S9xMachineCapture (&m->state);
+			// The cable as this turn leaves it, for whoever runs next.
+			if (wired) S9xSGBSplitHandoffSave (s->handoff);
 		}
-		SetEvent (m->done);
+		SetEvent (done);
 	}
 
-	// This machine's own state goes with its thread; the master took its
-	// Game Boy off the cable before asking it to quit.
-	if (m->ready)
+	// Its battery goes with it, as a seat's does when it leaves the cable.
+	if (ready)
 	{
+		S9xSGBSeatSaveBattery (battery);
 		Memory.Deinit ();
 		S9xGraphicsDeinit ();
 		S9xDeinitAPU ();
 	}
-	SetEvent (m->done);
+	SetEvent (done);
 	return 0;
 }
 
-// Wait for a seat's turn to end while still servicing cross-thread SENT
-// messages: a plain wait cannot, so any window touched from the seat thread
-// would deadlock both. Posted messages stay queued for the main loop.
-static bool GBSeatMachineWaitDone (HANDLE done, DWORD budget)
+// Wait for a seat's turn to end, or its process to: still servicing
+// cross-thread SENT messages, which a plain wait cannot, so a window another
+// thread touches meanwhile does not deadlock. Posted messages stay queued
+// for the main loop.
+static bool GBSeatMachineWaitDone (GBSeatMachine *m, DWORD budget)
 {
 	const DWORD start = GetTickCount ();
+	HANDLE h[2] = { m->done, m->process };
 	for (;;)
 	{
 		const DWORD spent = GetTickCount () - start;
 		if (spent >= budget) return false;
-		const DWORD r = MsgWaitForMultipleObjects (1, &done, FALSE, budget - spent,
-		                                           QS_SENDMESSAGE);
+		const DWORD r = MsgWaitForMultipleObjects (2, h, FALSE, budget - spent, QS_SENDMESSAGE);
 		if (r == WAIT_OBJECT_0) return true;
-		if (r == WAIT_TIMEOUT)  return false;
+		if (r != WAIT_OBJECT_0 + 2) return false;   // its process ended, or time ran out
 		MSG msg;   // a sent message is serviced inside PeekMessage
 		PeekMessage (&msg, NULL, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
 	}
 }
 
+// One turn of machine m: the master's Settings, its pad, its slice and the
+// cable go over; the cable comes back as the turn left it.
+static bool GBSeatMachineRun (GBSeatMachine *m, DWORD budget)
+{
+	GBSeatShm *s = m->shm;
+	memcpy (&s->settings, &Settings, sizeof Settings);
+	s->target = m->target;
+	s->pay    = m->pay;
+	// A ghost's player got up: nobody holds its pad.
+	s->pad    = S9xSGBSplitSeatGhost (m->player) ? 0 : m->player >= 5 ? S9xSGBSplitEchoPad (m->player)
+	          : (uint16)MovieGetJoypad (m->player - 1);   // Faceball: seats 5+ replay Joypad #5
+	S9xSGBSplitCableTopology (&s->topo);
+	size_t n = s->topo.count >= 2 ? S9xSGBSplitHandoffBytes () : 0;
+	if (n > sizeof s->handoff) n = 0;   // never: the cable is a few KB
+	s->handoff_size = (uint32)n;
+	if (n) S9xSGBSplitHandoffSave (s->handoff);
+	SetEvent (m->go);
+	if (!GBSeatMachineWaitDone (m, budget)) return false;
+	if (n && s->handoff_size == n) S9xSGBSplitHandoffLoad (s->handoff, n);
+	return true;
+}
+
 // Called by the split engine from inside the master's frame, every few Game
 // Boy lines of stepping: each ready machine runs its own SNES until its Game
-// Boy has advanced the same amount, so its link replies land in time. The
-// master's console identity and policy are put back after every turn.
+// Boy has advanced the same amount, so its link replies land in time.
 static void GBSeatMachinesYield (int gb_cycles)
 {
 	bool any = false;
 	for (int k = 0; k < SGB_MAX_LINK_PLAYERS - 1; k++)
-		if (GBSeatMachines[k].thread && GBSeatMachines[k].ready && !GBSeatMachines[k].failed)
+		if (GBSeatMachines[k].process && GBSeatMachines[k].ready && !GBSeatMachines[k].failed)
 		{ any = true; break; }
 	if (!any) return;
-
-	SMachineState master;
-	S9xMachineCapture (&master);
-	const uint8 policy = Settings.GBBootPolicy;
 
 	// The engine counts in the master's Game Boy cycles; a machine's slice is
 	// the same span of time in its SNES scanlines (1364 master cycles each).
 	// The master's Game Boy runs at the SGB1 clock in run mode 1, the exact
 	// one otherwise. Absolute from a running total, so nothing drifts.
 	const int64 gb_hz = (Settings.GameBoyRunMode == 1) ? 4295454 : 4194304;
-
 	for (int k = 0; k < SGB_MAX_LINK_PLAYERS - 1; k++)
 	{
 		GBSeatMachine *m = &GBSeatMachines[k];
-		if (!m->thread || !m->ready || m->failed) continue;
+		if (!m->process || !m->ready || m->failed) continue;
 		// A head start (switched on first) runs as its own slices while the master waits.
 		int32 lead = S9xSGBSplitTakeSeatHeadStart (m->player);
 		if (S9xSGBSplitSeatHeld (m->player, gb_cycles)) continue;   // master switched on first
@@ -18212,8 +18300,7 @@ static void GBSeatMachinesYield (int gb_cycles)
 			m->gb_total += sc;
 			m->target = m->base_lines + (m->gb_total * 21477272) / (gb_hz * 1364);
 			m->pay    = sc;
-			SetEvent (m->go);
-			if (!GBSeatMachineWaitDone (m->done, 1000))
+			if (!GBSeatMachineRun (m, 1000))
 			{
 				m->failed = true;
 				S9xSetInfoString ("Link cable: a Super Game Boy seat stopped responding");
@@ -18223,34 +18310,20 @@ static void GBSeatMachinesYield (int gb_cycles)
 			lead -= c;
 		}
 	}
-
-	S9xMachineApply (&master);
-	Settings.GBBootPolicy = policy;
 }
 
 // Master side, once per frame: bring machines up, report the ones that could
-// not, and put a freshly loaded one's Game Boy on the cable. Running is the
+// not, and put a freshly loaded one's stand-in on the cable. Running is the
 // yield's job.
 static void GBSeatMachinesTurn ()
 {
-	bool any = false;
-	for (int k = 0; k < SGB_MAX_LINK_PLAYERS - 1; k++)
-		if (GBSeatMachines[k].thread && !GBSeatMachines[k].failed) { any = true; break; }
-	if (!any) return;
-
-	SMachineState master;
-	S9xMachineCapture (&master);
-	const uint8 policy = Settings.GBBootPolicy;
-
 	for (int k = 0; k < SGB_MAX_LINK_PLAYERS - 1; k++)
 	{
 		GBSeatMachine *m = &GBSeatMachines[k];
-		if (!m->thread || m->failed) continue;
+		if (!m->process || m->failed) continue;
 		if (m->ready && m->on_cable) continue;   // running: the yield drives it
 		// The first turn loads a BIOS and a cart.
-		const DWORD budget = m->ready ? 1000 : 10000;
-		SetEvent (m->go);
-		if (!GBSeatMachineWaitDone (m->done, budget))
+		if (!GBSeatMachineRun (m, m->ready ? 1000 : 10000))
 		{
 			// A machine that never comes back is dropped rather than
 			// freezing the master with it.
@@ -18258,49 +18331,59 @@ static void GBSeatMachinesTurn ()
 			S9xSetInfoString ("Link cable: a Super Game Boy seat stopped responding");
 			continue;
 		}
+		if (!m->ready)
+		{
+			m->failed = m->shm->failed != 0;
+			m->ready  = m->shm->ready != 0;
+			if (m->ready) m->target = m->base_lines = m->shm->base_lines;
+		}
 		if (m->failed && !m->reported)
 		{
 			m->reported = true;
 			char msg[160];
 			snprintf (msg, sizeof (msg), "Player %d: Super Game Boy could not start (%s)",
-			          m->player, m->stage ? m->stage : "?");
+			          m->player, m->shm->stage[0] ? m->shm->stage : "?");
 			S9xSetInfoString (msg);
 			continue;
 		}
-		// Loaded: its Game Boy takes its seat on the cable - from here, so
-		// the rewire sees the master's own Instance().
-		if (m->ready && m->core && !m->on_cable)
+		// Loaded: its stand-in takes the seat on the cable, and the machine
+		// loads the seat's battery file on its next turn.
+		if (m->ready && !m->on_cable)
 		{
+			if (!m->core) m->core = S9xSGBNewStandIn ();
 			S9xSGBSplitSetExternalCore (m->player, m->core);
 			m->on_cable = true;
+			S9xSGBSplitSeatBatteryFile (m->player, m->shm->battery, sizeof m->shm->battery);
 		}
 	}
-
-	S9xMachineApply (&master);
-	Settings.GBBootPolicy = policy;
 }
 
 static void GBSeatMachinesRequestReset ()
 {
 	for (int k = 0; k < SGB_MAX_LINK_PLAYERS - 1; k++)
-		if (GBSeatMachines[k].thread)
-			InterlockedExchange (&GBSeatMachines[k].reset, 1);
+		if (GBSeatMachines[k].process)
+			InterlockedExchange (&GBSeatMachines[k].shm->reset, 1);
 }
 
 // Player p's machine stops; a seat leaving the table has already taken its
-// Game Boy off the cable, so the handover below then does nothing.
+// stand-in off the cable, so the handover below then does nothing.
 static void GBSeatMachineDestroy (int p)
 {
 	if (p < 2 || p > SGB_MAX_LINK_PLAYERS) return;
 	GBSeatMachine *m = &GBSeatMachines[p - 2];
-	if (!m->thread) return;
-	if (m->on_cable) S9xSGBSplitSetExternalCore (m->player, NULL);   // master thread
-	InterlockedExchange (&m->quit, 1);
+	if (!m->process) return;
+	if (m->on_cable) S9xSGBSplitSetExternalCore (m->player, NULL);
+	// It saves its battery on the way out.
+	InterlockedExchange (&m->shm->quit, 1);
 	SetEvent (m->go);
-	WaitForSingleObject (m->thread, 5000);
-	CloseHandle (m->thread);
+	if (WaitForSingleObject (m->process, 5000) != WAIT_OBJECT_0)
+		TerminateProcess (m->process, 1);
+	CloseHandle (m->process);
 	CloseHandle (m->go);
 	CloseHandle (m->done);
+	UnmapViewOfFile (m->shm);
+	CloseHandle (m->map);
+	if (m->core) S9xSGBFreeStandIn (m->core);
 	memset (m, 0, sizeof *m);
 }
 
@@ -18310,35 +18393,72 @@ static void GBSeatMachinesDestroy ()
 	for (int p = 2; p <= SGB_MAX_LINK_PLAYERS; p++) GBSeatMachineDestroy (p);
 }
 
-// Player p's machine when the pick is a Super Game Boy. A thread only: the
-// machine comes up on its first turn, from the master's frame loop, so a
-// seat's load never overlaps a master frame.
+// Player p's machine when the pick is a Super Game Boy: a process, which
+// comes up on its first turn from the master's frame loop, so a seat's load
+// never overlaps a master frame.
 static void GBSeatMachineCreate (int p)
 {
 	const uint8 pick = GBSeatModelEffective (p);
 	if (p < 2 || p > SGB_MAX_LINK_PLAYERS || !GBSeatModelIsMachine (pick)) return;
 
 	GBSeatMachine *m = &GBSeatMachines[p - 2];
-	if (m->thread) return;
+	if (m->process) return;
 	memset (m, 0, sizeof *m);
 	m->player = p;
-	m->policy = pick;
-	// The cart the master has: its path when it came from a file, its
-	// name otherwise (the master's Memory - this is the master thread).
-	// Link Other Game's player 2 plays its own.
-	const std::string other = (p == 2 && GBLinkOtherRom[0])
-	                        ? std::string ((const char *)_tToChar (GBLinkOtherRom)) : std::string ();
-	const char *rom = !other.empty ()      ? other.c_str ()
-	                : Settings.GBRomPath[0] ? Settings.GBRomPath
-	                                        : Memory.ROMFilename.c_str ();
-	strncpy (m->rom, rom ? rom : "", _MAX_PATH);
-	m->rom[_MAX_PATH] = '\0';
-	m->go     = CreateEvent (NULL, FALSE, FALSE, NULL);
-	m->done   = CreateEvent (NULL, FALSE, FALSE, NULL);
-	m->thread = (m->go && m->done)
-	          ? CreateThread (NULL, 0, GBSeatMachineThread, m, 0, NULL) : NULL;
-	if (!m->thread)
+
+	if (!GBSeatJob)
 	{
+		GBSeatJob = CreateJobObject (NULL, NULL);
+		JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim = {};
+		lim.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+		if (GBSeatJob) SetInformationJobObject (GBSeatJob, JobObjectExtendedLimitInformation, &lim, sizeof lim);
+	}
+
+	const unsigned long pid = GetCurrentProcessId ();
+	char mapName[96], goName[96], doneName[96];
+	GBSeatNames (pid, p, mapName, goName, doneName, sizeof mapName);
+	m->map  = CreateFileMappingA (INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof (GBSeatShm), mapName);
+	m->shm  = m->map ? (GBSeatShm *)MapViewOfFile (m->map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof (GBSeatShm)) : NULL;
+	m->go   = CreateEventA (NULL, FALSE, FALSE, goName);
+	m->done = CreateEventA (NULL, FALSE, FALSE, doneName);
+	if (m->shm && m->go && m->done)
+	{
+		GBSeatShm *s = m->shm;
+		memset (s, 0, sizeof *s);
+		s->magic      = kGBSeatMagic;
+		s->size       = sizeof *s;
+		s->master_pid = pid;
+		s->player     = p;
+		s->policy     = pick;
+		// The cart the master has: its path when it came from a file, its
+		// name otherwise. Link Other Game's player 2 plays its own.
+		const std::string other = (p == 2 && GBLinkOtherRom[0])
+		                        ? std::string ((const char *)_tToChar (GBLinkOtherRom)) : std::string ();
+		const char *rom = !other.empty ()      ? other.c_str ()
+		                : Settings.GBRomPath[0] ? Settings.GBRomPath
+		                                        : Memory.ROMFilename.c_str ();
+		strncpy (s->rom, rom ? rom : "", _MAX_PATH);
+		const char *trace = S9xSGBLinkTraceFile ();
+		if (*trace && !_twfullpath (s->trace, trace, (int)sizeof s->trace)) s->trace[0] = 0;
+
+		WCHAR exe[MAX_PATH];
+		WCHAR cmd[MAX_PATH + 64];
+		STARTUPINFOW si = { sizeof si };
+		PROCESS_INFORMATION pi = {};
+		if (GetModuleFileNameW (NULL, exe, MAX_PATH) &&
+		    _snwprintf (cmd, MAX_PATH + 64, L"\"%s\" %hs %lu.%d", exe, GBSEAT_SWITCH_A, pid, p) > 0 &&
+		    CreateProcessW (exe, cmd, NULL, NULL, FALSE, CREATE_SUSPENDED, NULL, NULL, &si, &pi))
+		{
+			if (GBSeatJob) AssignProcessToJobObject (GBSeatJob, pi.hProcess);
+			ResumeThread (pi.hThread);
+			CloseHandle (pi.hThread);
+			m->process = pi.hProcess;
+		}
+	}
+	if (!m->process)
+	{
+		if (m->shm)  UnmapViewOfFile (m->shm);
+		if (m->map)  CloseHandle (m->map);
 		if (m->go)   CloseHandle (m->go);
 		if (m->done) CloseHandle (m->done);
 		memset (m, 0, sizeof *m);
@@ -18604,7 +18724,7 @@ static void WinGBSeatReset (int p)
 {
 	if (!S9xSGBSplitActive () || !S9xSGBSplitSeatPresent (p)) return;
 	if (GBSeatMachine *m = GBSeatMachineFor (p))
-		InterlockedExchange (&m->reset, 1);
+		InterlockedExchange (&m->shm->reset, 1);
 	else if (!S9xSGBSplitResetSeat (p))
 		return;
 	char msg[32];

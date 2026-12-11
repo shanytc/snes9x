@@ -202,6 +202,16 @@ bool SerialSplitPristine();
 size_t SerialSplitCableBytes();
 void   SerialSplitCableSave(uint8_t *out);
 bool   SerialSplitCableLoad(const uint8_t *in, size_t size);
+// A Super Game Boy seat in its own process: everything one machine's turn can
+// change on the cable - the cable above, the direct link's state and each
+// port's SB, SC, IF and PPU clock - so the next machine to run carries on from
+// it. Both sides must be wired alike (same count, adapter and ring).
+// The cable as wired: each port's bus (null = an empty place) and whether the
+// DMG-07 or the Faceball ring carries it; returns the port count (0 = none).
+int    SerialSplitWiring(const Memory *mems[kLinkMaxSeats], bool *hub, bool *ring);
+size_t SerialSplitHandoffBytes();
+void   SerialSplitHandoffSave(uint8_t *out);
+bool   SerialSplitHandoffLoad(const uint8_t *in, size_t size);
 
 // Emit one line into the SGB_LINK_TRACE log (no-op when tracing is off).
 // Lets the split runner log per-core state the serial layer cannot see.
@@ -214,6 +224,10 @@ bool SerialTraceEnabled();
 // Stamp the trace file name with the loaded cartridge's name. A label
 // derived from a file path outranks one from the cart's header title.
 void SerialTraceSetRom(const char *label, bool from_path);
+
+// The open trace file ("" when off); a seat process joins its master's, appending.
+const char *SerialTraceFile();
+void        SerialTraceJoin(const char *file);
 
 // Tell the PC tracer which split seat is currently executing (-1 = none).
 void SerialSetTraceSeat(int seat);

@@ -503,6 +503,34 @@ void S9xSGBSplitSetSeatRom(int player /*2..15*/, const unsigned char *data, size
 bool S9xSGBSplitSeatHasRom(int player);
 void S9xSGBSplitSetExternalCore(int player, SGB::Emulator *core);
 
+// A Super Game Boy seat in its own process. The master puts a stand-in on the
+// cable in its place: a Game Boy that never runs, whose port each turn's
+// handoff (SerialSplitHandoffSave/Load) keeps as the seat left it. The seat's
+// process holds stand-ins for everyone else's and wires its copy of the cable
+// from the master's topology: each port's player (0 = an empty place).
+struct SgbCableTopology
+{
+	int           count;
+	bool          hub, ring;
+	unsigned char player[15];
+};
+SGB::Emulator *S9xSGBNewStandIn(void);
+void S9xSGBFreeStandIn(SGB::Emulator *standin);
+void S9xSGBSplitCableTopology(SgbCableTopology *out);
+void S9xSGBSeatWireCable(const SgbCableTopology *t, int self_player);
+size_t S9xSGBSplitHandoffBytes(void);
+void   S9xSGBSplitHandoffSave(unsigned char *out);
+bool   S9xSGBSplitHandoffLoad(const unsigned char *in, size_t size);
+// The seat's process: its own Game Boy's battery file.
+bool S9xSGBSeatLoadBattery(const char *path);
+bool S9xSGBSeatSaveBattery(const char *path);
+// Seat `player`'s battery file, with the master's save cloned there first when
+// a same-game seat has none yet (as a seat core's load does). False = none.
+bool S9xSGBSplitSeatBatteryFile(int player, char *path, size_t cap);
+// SGB_LINK_TRACE: the master's trace file ("" when off), which a seat process joins.
+const char *S9xSGBLinkTraceFile(void);
+void S9xSGBLinkTraceJoin(const char *file);
+
 // Seat machines run in step with the cable, not a frame behind it. The split
 // engine calls the yield every `every_gb_cycles` of stepping, from both of its
 // loops; the frontend then runs each seat machine until its Game Boy has

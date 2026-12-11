@@ -6471,6 +6471,99 @@ void S9xSGBSplitSetExternalCore(int player, SGB::Emulator *core)
 	if (g_split_players >= 2) SplitAttachLink(false);   // the others play on
 }
 
+// Only what the cable reaches through a port's bus is wired: no reset, which
+// would touch the live cable's globals.
+SGB::Emulator *S9xSGBNewStandIn(void)
+{
+	SGB::Emulator *e = new SGB::Emulator;
+	SGB::Emulator::Impl *im = e->DebugImpl();
+	im->mem.sgb_owner = e;
+	im->mem.ppu       = &im->ppu;
+	im->mem.serial    = &im->serial;
+	im->mem.joypad    = &im->joypad;
+	return e;
+}
+
+void S9xSGBFreeStandIn(SGB::Emulator *standin) { delete standin; }
+
+size_t S9xSGBSplitHandoffBytes(void) { return SGB::SerialSplitHandoffBytes(); }
+void   S9xSGBSplitHandoffSave(unsigned char *out) { SGB::SerialSplitHandoffSave(out); }
+bool   S9xSGBSplitHandoffLoad(const unsigned char *in, size_t size) { return SGB::SerialSplitHandoffLoad(in, size); }
+const char *S9xSGBLinkTraceFile(void) { return SGB::SerialTraceFile(); }
+void   S9xSGBLinkTraceJoin(const char *file) { SGB::SerialTraceJoin(file); }
+
+bool S9xSGBSeatLoadBattery(const char *path)
+{
+	return path && *path && SGB::Instance().HasBattery() && SGB::Instance().LoadBatteryFromPath(path);
+}
+
+bool S9xSGBSeatSaveBattery(const char *path)
+{
+	return path && *path && SGB::Instance().HasBattery() && SGB::Instance().SaveBatteryToPath(path);
+}
+
+void S9xSGBSplitCableTopology(SgbCableTopology *out)
+{
+	const SGB::Memory *mm[SGB::kLinkMaxSeats];
+	*out = SgbCableTopology();
+	out->count = SGB::SerialSplitWiring(mm, &out->hub, &out->ring);
+	SGB::Emulator *cs[SGB_MAX_LINK_PLAYERS];
+	const int n = SplitCollect(cs);
+	for (int i = 0; i < out->count && i < SGB::kLinkMaxSeats; ++i)
+		for (int j = 0; j < n; ++j)
+			if (cs[j] && mm[i] == &cs[j]->DebugImpl()->mem)
+			{
+				out->player[i] = static_cast<unsigned char>(j + 1);
+				break;
+			}
+}
+
+// The seat's process: its own Game Boy in its place, a stand-in in each other.
+static std::unique_ptr<SGB::Emulator> g_seat_standins[SGB_MAX_LINK_PLAYERS];
+static SgbCableTopology g_seat_wired = {};
+
+void S9xSGBSeatWireCable(const SgbCableTopology *t, int self_player)
+{
+	bool same = t->count == g_seat_wired.count && t->hub == g_seat_wired.hub &&
+	            t->ring == g_seat_wired.ring;
+	for (int i = 0; same && i < t->count && i < SGB::kLinkMaxSeats; ++i)
+		same = t->player[i] == g_seat_wired.player[i];
+	if (same) return;
+	g_seat_wired = *t;
+	if (t->count < 2) { SGB::SerialSplitDetach(); return; }
+
+	SGB::Serial *ss[SGB::kLinkMaxSeats] = {};
+	SGB::Memory *mm[SGB::kLinkMaxSeats] = {};
+	for (int i = 0; i < t->count && i < SGB::kLinkMaxSeats; ++i)
+	{
+		const int p = t->player[i];
+		if (p < 1 || p > SGB_MAX_LINK_PLAYERS) continue;
+		SGB::Emulator *e = &SGB::Instance();
+		if (p != self_player)
+		{
+			if (!g_seat_standins[p - 1]) g_seat_standins[p - 1].reset(S9xSGBNewStandIn());
+			e = g_seat_standins[p - 1].get();
+		}
+		ss[i] = &e->DebugImpl()->serial;
+		mm[i] = &e->DebugImpl()->mem;
+	}
+	SGB::SerialSplitAttach(ss, mm, t->count, t->hub, t->ring);
+}
+
+bool S9xSGBSplitSeatBatteryFile(int player, char *path, size_t cap)
+{
+	const int k = player - 2;
+	if (k < 0 || k >= SGB_MAX_LINK_PLAYERS - 1 || !path || !cap) return false;
+	const char *base = g_split_battery_base.c_str();
+	const std::string sav = SeatBatteryPath(k, base);
+	if (sav.empty() || sav.size() >= cap) return false;
+	if (g_seat_rom[k].empty() && !FileExists(sav) && SGB::Instance().HasBattery() &&
+	    (FileExists(base) || (Settings.GBSramPathOverride[0] && FileExists(Settings.GBSramPathOverride))))
+		SGB::Instance().SaveBatteryToPath(sav.c_str());
+	std::memcpy(path, sav.c_str(), sav.size() + 1);
+	return true;
+}
+
 unsigned char S9xSGBSplitGetSeatModel(int player)
 {
 	SeatModelInit();

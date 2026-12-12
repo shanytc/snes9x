@@ -10432,3 +10432,29 @@ msgstr ""
 #: gtk/src/gtk_ppu_viewer.cpp
 msgid "Zoom: each pixel of the picture drawn this many times larger."
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/rsrc/snes9x.rc
+msgid "Rumble (Shake)"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Single Window"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Swap R/L Motors"
+msgstr ""
+
+#: qt/src/ToolWindows.cpp
+msgid "Tabbed Window #%1"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Tabbed Window #%d"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Test Rumble"
+msgstr ""

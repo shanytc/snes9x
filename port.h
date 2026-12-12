@@ -21,6 +21,10 @@
 #endif
 #include <sys/types.h>
 
+// Marks state that belongs to ONE SNES (CPU, memory map, PPU, renderer). Plain
+// globals: a Super Game Boy seat's SNES runs in its own process (win32 GBSeatMachine).
+#define S9X_MACHINE
+
 #ifdef __WIN32__
 #define NOMINMAX 1
 #include <windows.h>

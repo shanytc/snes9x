@@ -62,6 +62,8 @@
 #include "gb_knob.h"
 #include "gb_cart.h"
 #include "gb_joypad.h"
+#include "gb_kisslink.h"
+#include "gb_tvremote.h"
 #include "gb_cpu.h"
 #include "sgb.h"
 
@@ -904,7 +906,7 @@ void FinalizeScanline(Ppu &p)
 
 	std::memcpy(&p.raw_framebuffer[p.ly * GB_SCREEN_WIDTH],
 	            p.scanline_raw, GB_SCREEN_WIDTH);
-	S9xSGBCaptureScanline(line);
+	if (p.icd_feed) S9xSGBCaptureScanline(line);
 }
 
 // ===================================================================
@@ -2309,7 +2311,7 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 			p.ly_change_t = p.t_cycles;
 			p.ly_change_dot = p.dot_time;
 			++p.ly;
-			S9xSGBOnPpuHBlank();
+			if (p.icd_feed) S9xSGBOnPpuHBlank();
 			if (p.ly == VISIBLE_LINES)
 			{
 				p.mode          = PpuMode::VBlank;
@@ -2323,6 +2325,7 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 					p.stat_irq_delay = static_cast<uint8_t>(Grid(p) ? vpc.at(p) : vp);
 				}
 				p.frame_ready   = true;
+				++p.frame_no;
 				p.present_hold  = false;
 				p.tm.window_line = -1;
 				p.om.window_line = -1;
@@ -2332,7 +2335,9 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 					static ACID_CONST SpeedKnob vbc = CgbKnob("ACID_VBC", -1000);
 					p.vblank_irq_at = p.t_cycles + ((Grid(p) && vbc.at(p) > -1000) ? vbc.at(p) : GB_VBLANK_IRQ_OFFSET);
 				}
-				S9xSGBOnPpuVBlank();
+				if (p.icd_feed) S9xSGBOnPpuVBlank();
+				KissLinkFrame(mem);
+				TvRemoteFrame(mem);
 			}
 			else
 			{
@@ -3455,7 +3460,7 @@ void PpuWriteReg(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
 						// this band yet — trailing raster writes arrive
 						// within ~35 dots of HBlank entry. Idempotent memcpy;
 						// no-op in BIOS-less mode and in the harness.
-						if (x_end == GB_SCREEN_WIDTH)
+						if (x_end == GB_SCREEN_WIDTH && p.icd_feed)
 							S9xSGBCaptureScanline(line);
 					}
 				}

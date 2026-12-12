@@ -10,7 +10,7 @@
 #include "memmap.h"   // S9X_NUM_GBBOOT_POLICIES sizes the BIOS menu array
 
 class EmuApplication;
-class BarcodeBattlerDialog;
+class BarcodeDialog;
 class AudioWaveformWindow;
 class LuaScriptWindow;
 class ToolWindows;
@@ -110,7 +110,7 @@ class EmuMainWindow : public QMainWindow
 
     static const size_t recent_menu_size = 10;
 
-    std::unique_ptr<BarcodeBattlerDialog> barcode_dialog;
+    std::unique_ptr<BarcodeDialog> barcode_dialog;
     // Sound->Show Audio Waveform; deletes itself on close, so this goes null.
     QPointer<AudioWaveformWindow> audio_waveform_window;
     // The Tools menu's windows; a child of this window.

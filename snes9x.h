@@ -267,6 +267,10 @@ struct SSettings
 	bool8	GB_BIOSActive;       // runtime: the currently-loaded GB/GBC cart is booting through such a boot ROM
 	char	GB_BIOSPath[260];    // runtime: absolute path of the GB/GBC boot ROM in use (empty otherwise)
 	char	GBRomPath[260];      // runtime: path of the currently-loaded GB/GBC ROM (for BIOS-mode reload)
+	uint16	GBLinkPort;          // loopback port for the GB link cable (8765 = BGB's default)
+	bool8	GBLinkPeerInstance;  // runtime: launched as the auto-spawned second instance, so never spawns one itself
+	uint8	GBLinkPlayerIndex;   // 1..15, fixed for the process; players past the first get their own .sav and save states
+	char	GBSramPathOverride[260]; // runtime: battery file picked via File > Load S-RAM Data; saves go back to it. Empty = derive from the player index
 	bool8	MouseMaster;
 	bool8	SuperScopeMaster;
 	bool8	JustifierMaster;
@@ -427,6 +431,7 @@ struct SSettings
 	bool8	ForcedBackdropChecker;
 	// OverclockMode 4: CPU-only scanlines added after each frame's last line
 	int		OverclockExtraScanlines;
+	bool8	GBCartSpeaker;  // unused: was the Cartridge Speaker toggle (kept for the struct layout)
 };
 
 struct SSNESGameFixes
@@ -447,8 +452,30 @@ enum
 	PAUSE_RESTORE_GUI			= (1 << 6),
 	PAUSE_FREEZE_FILE			= (1 << 7),
 	PAUSE_SOUND_DIALOG			= (1 << 8),
-	PAUSE_LUA_DEBUGGER			= (1 << 9)	// a Lua script is stopped at a breakpoint
+	PAUSE_LUA_DEBUGGER			= (1 << 9),	// a Lua script is stopped at a breakpoint
+	// The linked instance paused, so this one holds with it: a Game Boy
+	// that stops answering reads to the other game as an unplugged cable.
+	PAUSE_LINK_PEER				= (1 << 10)
 };
+
+// The fields of Settings that describe THIS machine - its console and its cart's
+// chips - rather than the program. A Super Game Boy seat's process takes the
+// master's Settings every turn and keeps its own of these.
+#define S9X_MACHINE_SETTINGS(X) \
+	X(SuperGameBoy) X(SGB_BIOSModeActive) X(GB_BIOSActive) X(PAL) X(GameBoyRunMode) \
+	X(GBClockMultiplier) X(FrameTime) X(SuperFX) X(DSP) X(SA1) X(C4) X(SDD1) X(SPC7110) \
+	X(SPC7110RTC) X(OBC1) X(SETA) X(SRTC) X(BS) X(BSXItself) X(BSXBootup) X(SFCBox) X(MSU1) \
+	X(CartProtection) X(NSS) X(SuperDisc) X(RP2040Cart) X(IsPatched) X(BlockInvalidVRAMAccess)
+struct SMachineState
+{
+#define S9X_MACHINE_FIELD(f) decltype(SSettings::f) f;
+	S9X_MACHINE_SETTINGS(S9X_MACHINE_FIELD)
+#undef S9X_MACHINE_FIELD
+	char	SGB_BIOSPath[260], GB_BIOSPath[260], GBRomPath[260];
+};
+
+void S9xMachineCapture(struct SMachineState *out);       // Settings -> out
+void S9xMachineApply(const struct SMachineState *in);    // in -> Settings
 
 void S9xSetPause(uint32);
 void S9xClearPause(uint32);
@@ -456,8 +483,8 @@ void S9xExit(void);
 void S9xMessage(int, int, const char *);
 
 extern struct SSettings			Settings;
-extern struct SCPUState			CPU;
-extern struct STimings			Timings;
+extern S9X_MACHINE struct SCPUState			CPU;
+extern S9X_MACHINE struct STimings			Timings;
 extern struct SSNESGameFixes	SNESGameFixes;
 extern char						String[513];
 

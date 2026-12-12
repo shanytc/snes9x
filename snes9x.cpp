@@ -255,6 +255,13 @@ void S9xLoadConfigFiles (char **argv, int argc)
 	Settings.GB_BIOSPath[0] = '\0';
 	Settings.GBRomPath[0] = '\0';
 
+	// Game Boy link cable. Loopback only and no role to pick, so the port
+	// is the sole knob — and only here, for the rare case something else on
+	// the machine already owns 8765.
+	Settings.GBLinkPort                 =  static_cast<uint16>(conf.GetUInt("SGB::LinkPort", 8765));
+	Settings.GBLinkPlayerIndex          =  1;   // raised only by the -gblinkpeer launch
+	if (Settings.GBLinkPort == 0) Settings.GBLinkPort = 8765;
+
 	// Display
 
 	Settings.Transparency               =  conf.GetBool("Display::Transparency",               true);
@@ -377,6 +384,29 @@ void S9xLoadConfigFiles (char **argv, int argc)
 	S9xUpdateWidescreen();
 
 	S9xVerifyControllers();
+}
+
+// See SMachineState: the console and cart this machine is, kept apart from Settings.
+void S9xMachineCapture (struct SMachineState *out)
+{
+	if (!out) return;
+#define S9X_MACHINE_GET(f) out->f = Settings.f;
+	S9X_MACHINE_SETTINGS(S9X_MACHINE_GET)
+#undef S9X_MACHINE_GET
+	memcpy(out->SGB_BIOSPath, Settings.SGB_BIOSPath, sizeof out->SGB_BIOSPath);
+	memcpy(out->GB_BIOSPath, Settings.GB_BIOSPath, sizeof out->GB_BIOSPath);
+	memcpy(out->GBRomPath, Settings.GBRomPath, sizeof out->GBRomPath);
+}
+
+void S9xMachineApply (const struct SMachineState *in)
+{
+	if (!in) return;
+#define S9X_MACHINE_SET(f) Settings.f = in->f;
+	S9X_MACHINE_SETTINGS(S9X_MACHINE_SET)
+#undef S9X_MACHINE_SET
+	memcpy(Settings.SGB_BIOSPath, in->SGB_BIOSPath, sizeof in->SGB_BIOSPath);
+	memcpy(Settings.GB_BIOSPath, in->GB_BIOSPath, sizeof in->GB_BIOSPath);
+	memcpy(Settings.GBRomPath, in->GBRomPath, sizeof in->GBRomPath);
 }
 
 void S9xUsage (void)

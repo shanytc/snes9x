@@ -23,8 +23,8 @@
 #endif
 
 extern struct SCheatData		Cheat;
-extern struct SLineData			LineData[240];
-extern struct SLineMatrixData	LineMatrixData[240];
+extern S9X_MACHINE struct SLineData			LineData[240];
+extern S9X_MACHINE struct SLineMatrixData	LineMatrixData[240];
 
 void S9xComputeClipWindows (void);
 
@@ -331,7 +331,7 @@ bool8 S9xGraphicsInit (void)
 	S9xFixColourBrightness();
 	S9xBuildDirectColourMaps();
 
-	GFX.ScreenBuffer.resize(MAX_SNES_WIDTH * (MAX_SNES_HEIGHT + 64));
+	GFX.ScreenBuffer.resize(GFX_SCREEN_PITCH * (MAX_SNES_HEIGHT + 64));
 	GFX.Screen = &GFX.ScreenBuffer[GFX.RealPPL * 32];
 	GFX.ZERO = (uint16 *) malloc(sizeof(uint16) * 0x10000);
 	GFX.SubScreen  = (uint16 *) malloc(GFX.ScreenSize * sizeof(uint16));
@@ -453,12 +453,12 @@ void S9xBuildDirectColourMaps (void)
 // brightness each line was actually drawn with, so the pass is exact for
 // any Timings.RenderPos.
 #define MAX_BRIGHT_EVENTS 64
-static struct
+static S9X_MACHINE struct
 {
 	uint8	line, x, oldB, newB;
 }	bright_events[MAX_BRIGHT_EVENTS];
-static int		bright_event_count = 0;
-static uint8	line_brightness[240];
+static S9X_MACHINE int		bright_event_count = 0;
+static S9X_MACHINE uint8	line_brightness[240];
 
 void S9xRecordMidLineBrightness (int line, int x, uint8 oldBright, uint8 newBright)
 {
@@ -481,21 +481,21 @@ static void S9xApplyMidLineBrightness (void);
 // are recorded here and the outer spans are re-rendered with the pre-raster
 // state at the line's HBlank, clipped through the normal window-segment lists.
 #define MAX_RASTER_EVENTS 64
-static struct
+static S9X_MACHINE struct
 {
 	uint8	line, x, cls, reg;   // cls 0 = $2123+reg window byte, 1 = $210d+reg scroll
 	uint16	oldV, newV;
 }	raster_events[MAX_RASTER_EVENTS];
-static int	raster_event_count = 0;
+static S9X_MACHINE int	raster_event_count = 0;
 
-static int		raster_span_count = 0;   // re-render clip restriction, consumed by S9xUpdateScreen
-static uint16	raster_span_l[2], raster_span_r[2];
+static S9X_MACHINE int		raster_span_count = 0;   // re-render clip restriction, consumed by S9xUpdateScreen
+static S9X_MACHINE uint16	raster_span_l[2], raster_span_r[2];
 
 // Window positions and the backdrop color are HDMA-driven per line (gauge
 // shapes, the radar sweep, the ambient-light gradient on CGRAM entry 0);
 // RenderLine snapshots what each line actually latched.
-static uint8	line_windows[240][4];
-static uint16	line_backdrop[240];
+static S9X_MACHINE uint8	line_windows[240][4];
+static S9X_MACHINE uint16	line_backdrop[240];
 
 static bool mid_line_event_pos (int &line, int &x)
 {
@@ -995,13 +995,13 @@ void S9xStartScreenRefresh (void)
 
 static void S9xBlendGameBoyFrames (void)
 {
-	static uint16 prev[SNES_WIDTH * SNES_HEIGHT_EXTENDED];     // raw composite of last DISTINCT frame
-	static uint16 lastout[SNES_WIDTH * SNES_HEIGHT_EXTENDED];  // last presented blended frame
-	static uint8  prevLayer[GB_BLEND_W * GB_BLEND_H];          // GB layer map of last distinct frame
-	static uint32 prevW = 0, prevH = 0;
-	static uint32 gbPrev = 0;
-	static uint32 dupRun = 0;
-	static bool   primed = false;
+	static S9X_MACHINE uint16 prev[SNES_WIDTH * SNES_HEIGHT_EXTENDED];     // raw composite of last DISTINCT frame
+	static S9X_MACHINE uint16 lastout[SNES_WIDTH * SNES_HEIGHT_EXTENDED];  // last presented blended frame
+	static S9X_MACHINE uint8  prevLayer[GB_BLEND_W * GB_BLEND_H];          // GB layer map of last distinct frame
+	static S9X_MACHINE uint32 prevW = 0, prevH = 0;
+	static S9X_MACHINE uint32 gbPrev = 0;
+	static S9X_MACHINE uint32 dupRun = 0;
+	static S9X_MACHINE bool   primed = false;
 
 	// Suppress blending during fast-forward: the GB races many frames per
 	// displayed frame, so pairing/skip-holding stutters. Present raw frames and
@@ -1327,7 +1327,8 @@ void S9xEndScreenRefresh (void)
 
 			S9xControlEOF();
 
-			if (Settings.TakeScreenshot)
+			// Settings is shared: a link seat's own SNES must leave the request to the master.
+			if (Settings.TakeScreenshot && !S9xSGBIsSeatMachine())
 				S9xDoScreenshot(IPPU.RenderedScreenWidth, IPPU.RenderedScreenHeight);
 
 #ifdef LUA_SUPPORT
@@ -3045,6 +3046,18 @@ bool8 S9xBiosNoticePending (void)
 bool8 S9xBiosMissing (void)
 {
 	return s_bios_missing;
+}
+
+// Half again the usual dwell, for a warning that has to be read rather
+// than noticed — a sentence does not fit in MessageDisplayTime.
+void S9xSetInfoStringLong (const char *string)
+{
+	if (Settings.InitialInfoStringTimeout > 0)
+	{
+		GFX.InfoString = string;
+		GFX.InfoStringTimeout = Settings.InitialInfoStringTimeout * 3 / 2;
+		S9xReRefresh();
+	}
 }
 
 #include "var8x10font.h"

@@ -10404,3 +10404,29 @@ msgstr ""
 #: gtk/src/gtk_barcodes.cpp
 msgid "{} digits; a barcode has 13, or 8 for EAN-8."
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wbarcodes.cpp
+msgid "Barcode Boy"
+msgstr ""
+
+#: win32/wbarcodes.cpp
+msgid "Barcode Boy (Connected)"
+msgstr ""
+
+#: win32/wbarcodes.cpp
+msgid "Barcode Taisen Bardigun"
+msgstr ""
+
+#: win32/wbarcodes.cpp
+msgid "Barcode Taisen Bardigun (Connected)"
+msgstr ""
+
+#: win32/wbarcodes.cpp
+msgid "The running game doesn't read the Barcode Boy."
+msgstr ""
+
+#: win32/wbarcodes.cpp
+msgid "The running game doesn't read the Barcode Taisen Bardigun."
+msgstr ""

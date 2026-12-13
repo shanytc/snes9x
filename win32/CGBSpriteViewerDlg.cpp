@@ -133,13 +133,13 @@ void UpdateSpriteInfo(HWND hDlg, GBSVState *st) {
     TCHAR buf[200];
     if (cgb) {
         _sntprintf(buf, 200,
-                   _T("Sprite %d\nX %d Y %d (screen %d,%d)\nTile %d  flags 0x%02X\npal %d bank %d  %s%s%s"),
+                   _L(_T("Sprite %d\nX %d Y %d (screen %d,%d)\nTile %d  flags 0x%02X\npal %d bank %d  %s%s%s")),
                    s, ox, oy, ox - 8, oy - 16, tile, flags, flags & 7, (flags >> 3) & 1,
                    (flags & 0x40) ? _T("Yflip ") : _T(""), (flags & 0x20) ? _T("Xflip ") : _T(""),
                    (flags & 0x80) ? _T("BGprio") : _T(""));
     } else {
         _sntprintf(buf, 200,
-                   _T("Sprite %d\nX %d Y %d (screen %d,%d)\nTile %d  flags 0x%02X\nOBP%d  %s%s%s"),
+                   _L(_T("Sprite %d\nX %d Y %d (screen %d,%d)\nTile %d  flags 0x%02X\nOBP%d  %s%s%s")),
                    s, ox, oy, ox - 8, oy - 16, tile, flags, (flags >> 4) & 1,
                    (flags & 0x40) ? _T("Yflip ") : _T(""), (flags & 0x20) ? _T("Xflip ") : _T(""),
                    (flags & 0x80) ? _T("BGprio") : _T(""));
@@ -199,7 +199,7 @@ void ExportToPng(HWND hDlg) {
     st->showViewport = savedVp;
     RedrawSprites(hDlg);
     if (!cancelled && !ok)
-        MessageBox(hDlg, _T("Failed to save PNG"), _T("Export"), MB_OK | MB_ICONERROR);
+        MessageBox(hDlg, _L(_T("Failed to save PNG")), _L(_T("Export")), MB_OK | MB_ICONERROR);
 }
 
 // The picture Export to PNG writes, for the clipboard and the marquee.

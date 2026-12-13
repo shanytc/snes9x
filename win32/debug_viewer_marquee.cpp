@@ -747,7 +747,7 @@ void ExportPicture(HWND canvas, Marquee *m) {
                         _T("PNG Image (*.png)\0*.png\0All Files (*.*)\0*.*\0\0"), _T("png")))
         return;
     if (!WritePngFile(path, w, h, w, px.data()))
-        MessageBox(dlg, _T("Failed to save PNG"), _T("Export"), MB_OK | MB_ICONERROR);
+        MessageBox(dlg, _L(_T("Failed to save PNG")), _L(_T("Export")), MB_OK | MB_ICONERROR);
 }
 
 // A deselect keeps the current tool, so the next drag selects again.

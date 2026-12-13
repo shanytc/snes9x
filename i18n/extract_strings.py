@@ -51,6 +51,13 @@ TABLES = [
     ("w", "win32/wlua.cpp", r'\b(?:scopes|labels|panels|field_labels)\[[^\]]*\]\s*=\s*\{[^}]*\}', WIDE_STR),
     ("w", "win32/wlua.cpp", r'\bcolumns\(\s*[^,]+,\s*\{.*?\}\s*\);', WIDE_STR),
     ("w", "win32/wsnes9x.cpp", r'\bkBiosChipModes\[\]\s*=\s*\{.*?\};', TEXT_STR),
+    # The Customize Hotkeys tabs and the Audio Waveform viewer's zoom modes.
+    ("w", "win32/wsnes9x.cpp", r'\bkHotkeyTabNames\[\]\s*=\s*\{.*?\};', TEXT_STR),
+    ("w", "win32/wsnes9x.cpp", r'\bkAudioWaveScaleLabels\[\]\s*=\s*\{.*?\};', TEXT_STR),
+    ("w", "win32/wsnes9x.cpp", r'\bkWaveTracks\[[^\]]*\]\s*=\s*\{.*?\};', TEXT_STR),
+    ("w", "win32/wsnes9x.cpp", r'\bkAudioWaveRefreshOpts\[\]\s*=\s*\{.*?\};', TEXT_STR),
+    # Kaillera client status lines with no arguments; the dialog passes them to _L().
+    ("w", "win32/kaillera_client.cpp", None, r'sprintf\(KClient\.statusMsg,\s*' + C_STR + r'\s*\)'),
     ("w", "win32/debug_viewer_marquee.cpp", r'\bkTips\[[^\]]*\]\s*=\s*\{.*?\};', r'_T\(\s*' + C_STR + r'\s*\)'),
     # The tools' hover help, and the viewers' Rate combo.
     ("w", "win32/control_tips.cpp", None, r'_T\(\s*' + C_STR + r'\s*\)'),
@@ -79,7 +86,11 @@ TABLES = [
 # other site is reported so a TABLES row gets added.
 DYNAMIC_OK = {
     "win32/wlua.cpp": {"scopes", "label", "labels", "panels", "column", "field_labels"},
-    "win32/wsnes9x.cpp": {"m", "kBiosChipModes", "Utf8ToWide", "item"},
+    "win32/wsnes9x.cpp": {"m", "kBiosChipModes", "Utf8ToWide", "item", "label", "_tFromChar", "host", "game", "ti", "kAudioWaveRefreshOpts",
+                          "kHotkeyTabNames", "kAudioWaveScaleLabels", "INPUTCONFIG_JPCOMBO",
+                          "INPUTCONFIG_LABEL_CONTROLLER_TURBO_PANEL_MOD", "INPUTCONFIG_PACHINKO",
+                          "MOVIE_INFO_DIRECTORY", "MOVIE_INFO_MISMATCH", "MOVIE_INFO_MOVIEROM",
+                          "MOVIE_INFO_ROMINFO", "MOVIE_INFO_ROMNOTSTORED"},
     "win32/CLayerStackList.cpp": {"text"},
     "win32/debug_viewer_marquee.cpp": {"kTips"},
     "win32/control_tips.cpp": {"t"},
@@ -127,7 +138,10 @@ def unescape_c(s):
     out, i = [], 0
     while i < len(s):
         c = s[i]
-        if c == "\\" and i + 1 < len(s):
+        if c == "\\" and s[i + 1:i + 2] == "u" and re.fullmatch(r"[0-9A-Fa-f]{4}", s[i + 2:i + 6]):
+            out.append(chr(int(s[i + 2:i + 6], 16)))
+            i += 6
+        elif c == "\\" and i + 1 < len(s):
             out.append(C_ESCAPES.get(s[i + 1], s[i + 1]))
             i += 2
         else:

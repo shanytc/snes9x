@@ -10440,3 +10440,929 @@ msgstr ""
 #: win32/rsrc/snes9x.rc
 msgid "Test Rumble"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wbarcodebattler.cpp
+msgid "%d digits; a barcode has 8, 12 or 13."
+msgstr ""
+
+#: win32/wbarcodebattler.cpp
+msgid "%ls, from %ls."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "(no log file)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "16x"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "auto-fit"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Bank #%d"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Cheat Search - %s Results"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Clear List"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Copy screenshot:"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Current:"
+msgstr ""
+
+#: win32/kaillera_client.cpp
+msgid "Disconnected"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Enable Color Correction (accurate %s Colors)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Failed to start server.\nPort may already be in use."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Found %d online servers."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Found %d servers. Pinging"
+msgstr ""
+
+#: win32/kaillera_client.cpp
+msgid "Game closed"
+msgstr ""
+
+#: win32/kaillera_client.cpp
+msgid "Game ended - waiting in room"
+msgstr ""
+
+#: win32/kaillera_client.cpp
+msgid "Game ended by another player"
+msgstr ""
+
+#: win32/kaillera_client.cpp
+msgid "Left game room"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "linear"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "log dB"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Logout %s"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Master"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Mix"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Multi"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "noise"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Ping"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "pulse A (sweep)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "pulse B"
+msgstr ""
+
+#: win32/wbarcodebattler.cpp
+msgid "Read %hs from the %s."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Refreshing server list"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Save screenshot:"
+msgstr "Сохранить снимок экрана:"
+
+#: win32/wbarcodebattler.cpp
+msgid "Scanned %hs."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Server is RUNNING at %s:%d"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Server Name"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "SFC Box"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Single"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Slot #%d"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "sqrt"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "States"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Stop Server"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Super System"
+msgstr ""
+
+#: win32/wbarcodebattler.cpp
+msgid "Turn on Enable Video Camera and pick a camera in Video > Display Configuration."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "User Agent:"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Users"
+msgstr ""
+
+#: win32/wbarcodebattler.cpp
+msgid "Valid %s barcode."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Version"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "wave"
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wlanguage.h
+msgid "Auto-Save S-RAM:"
+msgstr "Автосохранение S-RAM:"
+
+#: win32/wsnes9x.cpp
+msgid "Connected to server (%d users, %d games)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Connecting to %s:%d"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Created game '%s'"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Game room: %d/%d players"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Game started! Playing as Player %d"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Game starting! Player %d of %d (delay=%d)"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Skip at most:"
+msgstr "Пропускать не более:"
+
+#: win32/wlanguage.h
+msgid "Skip Rendering:"
+msgstr "Пропуск рендеринга:"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wsnes9x.cpp
+msgid "%.0f ms"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "%d Hz"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "10 Hz (100 ms)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "2 Hz (500 ms)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "20 Hz (50 ms)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "30 Hz (33 ms)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "5 Hz (200 ms)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "60 Hz (16 ms)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "CH1"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "CH2"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "CH3"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "CH4"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "GB %d Hz"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "GB %d Hz  |  in %.1fk out %.1fk drop %.0f/s  |  snes %.2fM  gb %.2fM  ln %.1fk"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "gbPad %ld  spcShort %ld  spcDrop %ld  |  gbFill %d  spcFill %d/%d  xS %.3f"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "MIX"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "REC %u:%02u"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "SPC %.0f Hz"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "SPC %.0f Hz (ratio %.5f)  emu %.1f fps  shown %u/%d  |  in %.1fk out %.1fk"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "V1"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "V2"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "V3"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "V4"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "V5"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "V6"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "V7"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "V8"
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wsnes9x.cpp
+msgid "32040 Hz is the SPC's own rate: SNES audio is passed through unresampled and Windows converts it instead. Game Boy audio gains nothing from it."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Add Cheats"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Add to Watch"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Always skip a fixed number of frames - no speed limit"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Apply the built-in widescreen patch to this game at the selected width. The patch is applied in memory only, and the game restarts. Available for supported games only"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "APU Trace"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Are you sure you want to logout?"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Auto Layer Transparency: pick the blend per game from a built-in list of known flicker-transparency games (off for the rest). Uncheck to set the mode/layer manually for every Game Boy game."
+msgstr ""
+
+#: win32/CDirect3D.cpp
+msgid "CG Error"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Cheat doesn't match this ROM"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Command line options"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Copied"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Copy Address"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Copy the ROM names to the clipboard"
+msgstr ""
+
+#: win32/AcidTestsDlg.cpp
+msgid "Could not write that file."
+msgstr ""
+
+#: win32/win32_display.cpp
+msgid "Couldn't load DWM functions. DWM Sync is disabled."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Couldn't read the selected icon from the application."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "CRC32"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Custom"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Debug Frame Advance"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Default"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Delete Selected Cheat"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Delete Selected Cheats"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Details"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Display an extra 15 pixels at the bottom, which few games use. Also increases AVI output size from 256x224 to 256x240"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Draw text inside the SNES image (will get into AVIs, screenshots, and filters)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Emulate fullscreen by creating a window that spans the entire screen when going fullscreen"
+msgstr ""
+
+#: win32/COpenGL.cpp
+msgid "Error creating XML Parser"
+msgstr ""
+
+#: win32/AcidTestsDlg.cpp
+msgid "Export results"
+msgstr ""
+
+#: win32/debug_viewer_export.cpp
+msgid "Failed to copy to the clipboard"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Failed to register windows class"
+msgstr ""
+
+#: win32/CGBSpriteViewerDlg.cpp
+msgid "Failed to save PNG"
+msgstr ""
+
+#: win32/CSpriteViewerDlg.cpp
+msgid "Failed to save ZIP"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Fatal Error: The File \"Valid.Ext\" could not be found or created."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Feed a connected USB webcam into the Game Boy Camera (Pocket Camera) cartridge's image sensor. With this off (or no camera connected) the in-game viewfinder is blank."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "For each 'Input rate' samples generated by the SNES, 'Playback rate' samples will produced. If you experience crackling you can try to lower this setting."
+msgstr ""
+
+#: win32/AcidTestsDlg.cpp
+msgid "Gambatte Tests - CPU CGB C / DMG-CPU-08"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Game Boy only. Real hardware draws at most 10 objects\nper scanline and drops the rest, so sprite-heavy lines shed\ntheir highest-index objects - Balloon Fight GB's title clouds\nbreak up where the balloons cross them. Checking this draws\nthem all. Not hardware-accurate, but mode-3 timing is left\nalone so per-scanline raster effects still render correctly.\nTakes effect on the next frame."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Game Boy: hide the volume jump a channel makes when a game rewrites NRx2 while it is still enabled (the 'zombie' glitch). Off = exact hardware behaviour, which clicks on every note in some games."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Gaussian (SNES Hardware)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Hermite (legacy)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Internal Error"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Invalid Value"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Kaillera"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Max"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Medium"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "No Parameters"
+msgstr ""
+
+#: win32/AcidTestsDlg.cpp
+msgid "No screenshot"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Note"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Parameters are only supported for .glslp and .slangp shaders"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Please enter a valid hex byte (00-FF)."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Port Number needs to be betweeb 1024 and 65535"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Port Number needs to be between 1024 and 65535"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Pre-amp on the GB side of the SGB mix, applied after its Volume percentage."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Pre-amp on the SPC side of the SGB mix, applied after its Volume percentage."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Remove all"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Remove Selected"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Resampler for SNES audio. Windowed-Sinc is cleaner on treble."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "ROM"
+msgstr ""
+
+#: win32/AcidTestsDlg.cpp
+msgid "Save baseline"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Select a game to join."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Select a ROM to create a game."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Session length for the Campus Challenge '92 competition\ncart (the board's DIP switches, 3-18 minutes).\nTakes effect immediately, even mid-session."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Session length for the PowerFest '94 competition\ncart (the board's DIP switches, 3-18 minutes).\nTakes effect immediately, even mid-session."
+msgstr ""
+
+#: win32/COpenGL.cpp
+msgid "Shader Loading Error"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Smooth the rotated and scaled Mode 7 backgrounds (F-Zero, Super Mario Kart, Pilotwings) by blending neighbouring pixels. A real SNES draws them blocky"
+msgstr ""
+
+#: win32/win32_display.cpp
+msgid "Snes9x - DirectDraw(1)"
+msgstr ""
+
+#: win32/CDirectDraw.cpp
+msgid "Snes9x - DirectDraw(2)"
+msgstr ""
+
+#: win32/win32_display.cpp
+msgid "Snes9x - DirectDraw(4)"
+msgstr ""
+
+#: win32/CDirectDraw.cpp
+msgid "Snes9x - DirectDraw(7)"
+msgstr ""
+
+#: win32/win32_display.cpp
+msgid "Snes9x - Display Failure"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Snes9x command line options have been written to stdout.txt in the same folder as snes9x.exe"
+msgstr ""
+
+#: win32/win32_display.cpp
+msgid "Snes9x Display Driver"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Snes9x: Unable to save file warning"
+msgstr ""
+
+#: win32/AcidTestsDlg.cpp
+msgid "Stopping"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "SuperSnes9x - Change .exe Icon"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Support the hi-res mode that a few games use, otherwise render them in low-res"
+msgstr ""
+
+#: win32/AcidTestsDlg.cpp
+msgid "Test baseline saved!"
+msgstr ""
+
+#: win32/AcidTestsDlg.cpp
+msgid "That file already exists. Overwrite it?"
+msgstr ""
+
+#: win32/CDirect3D.cpp
+msgid "The CG runtime is unavailable, CG shaders will not run.\nConsult the snes9x readme for information on how to obtain the runtime."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "The folder where Snes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, Snes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "This device reports no rumble support."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "This will apply current changes from the cheat dialog, try to import cheats from the cheat database, then reopen the dialog."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "This will remove all cheats for this game."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Title Screen"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Toggle Selected Cheat"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Toggle Selected Cheats"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Trace"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Try to achieve 50/60 fps by limiting the speed and skipping at most 'max skipped frames'"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Try to dynamically adjust the input rate to never overflow or underflow the sound buffer."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Try to scale messages with EPX instead of Simple, only works for 2x and 3x and when displaying after filters"
+msgstr ""
+
+#: win32/COpenGL.cpp
+msgid "Unable to load OpenGL shader functions"
+msgstr ""
+
+#: win32/CCheatGroupDialog.cpp
+msgid "Validation Failed"
+msgstr ""
+
+#: win32/win32_display.cpp
+msgid "Warning"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "WaveOut"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "When checked, choosing a logo also overwrites\nthe icon embedded in the SuperSnes9x .exe on disk,\nso it shows in Explorer, on shortcuts and the\ntaskbar. SuperSnes9x will restart to apply.\nWhen unchecked, only the in-app icon changes."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Windowed-Sinc"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "XAudio2"
+msgstr ""
+
+#: win32/CGLCG.cpp
+msgid "Your OpenGL graphics driver does not support framebuffer objects.\nYou will not be able to use CG shaders in OpenGL mode."
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wsnes9x.cpp
+msgid "%d minutes"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "%s (loaded)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "%s (Localhost)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "%s Time Limit:"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "%s Timer:"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "[Hardcore]"
+msgstr ""
+
+#: win32/CTilemapViewerDlg.cpp
+msgid "BG%d not valid in mode %d"
+msgstr ""
+
+#: win32/CGBTilemapViewerDlg.cpp
+msgid "Cell %d,%d  map 0x%04X\nTile %d"
+msgstr ""
+
+#: win32/CGBTilemapViewerDlg.cpp
+msgid "Cell %d,%d  map 0x%04X\nTile %d  attr 0x%02X (pal %d bank %d)"
+msgstr ""
+
+#: win32/win32_display.cpp
+msgid "Couldn't load selected driver: %s. Trying %s."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Couldn't rename \"%s\". Check that the folder is writable."
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Couldn't update the program icon on disk.\n\nstage: %s\nerror: %lu"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Couldn't update the program icon on disk.\n\nSuperSnes9x may be in a write-protected folder (such as Program Files), or another program (e.g. antivirus) is holding the file. Move it to a writable location or run it as administrator, then try again.\n\n(stage: %s, error %lu)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Curr. Value"
+msgstr ""
+
+#: win32/COpenGL.cpp
+msgid "Error loading GLSL shader file:\n%s"
+msgstr ""
+
+#: win32/COpenGL.cpp
+msgid "Error loading root element from file:\n%s"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "File: %s\r\n%s"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Game %d"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Game %d (%hs)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Hosting '%s' at %s:%d"
+msgstr ""
+
+#: win32/CTilemapViewerDlg.cpp
+msgid "Layer stack  Mode %d\nBG%d map  %dx%d px\nScroll %d,%d"
+msgstr ""
+
+#: win32/CTilemapViewerDlg.cpp
+msgid "Layer stack  Mode 7\n%dx%d px"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Localhost"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Masked Addresses - %s"
+msgstr ""
+
+#: win32/CTilemapViewerDlg.cpp
+msgid "Mode %d  BG%d  %dbpp\n%dx%d tiles  %dx%d px\nMap @ 0x%04X\nTiles @ 0x%04X"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Movie's ROM: crc32=%08X, name=%s\nCurrent ROM: crc32=%08X\n\nstill want to play the movie?"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Nintendo Super System - cartridge for slot %d"
+msgstr ""
+
+#: win32/COpenGL.cpp
+msgid "No vertex or fragment program in file:\n%s"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Prev. Value"
+msgstr ""
+
+#: win32/CVRAMViewerDlg.cpp
+msgid "Selected tile #%d\nAddress 0x%04X"
+msgstr ""
+
+#: win32/CVRAMViewerDlg.cpp
+msgid "Selected tile #%d\nAddress 0x%06X"
+msgstr ""
+
+#: win32/COpenGL.cpp
+msgid "Shader language is <%s>, expected <GLSL> in file:\n%s"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Slot %d: Eject (%hs)"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Slot %d: Mount"
+msgstr ""
+
+#: win32/CSpriteViewerDlg.cpp
+msgid "Sprite #%d\nsize %dx%d\npos (%d,%d)\ntile 0x%03X\npal %d  pri %d\nflags %s%s"
+msgstr ""
+
+#: win32/CGBSpriteViewerDlg.cpp
+msgid "Sprite %d\nX %d Y %d (screen %d,%d)\nTile %d  flags 0x%02X\nOBP%d  %s%s%s"
+msgstr ""
+
+#: win32/CGBSpriteViewerDlg.cpp
+msgid "Sprite %d\nX %d Y %d (screen %d,%d)\nTile %d  flags 0x%02X\npal %d bank %d  %s%s%s"
+msgstr ""
+
+#: win32/CSpriteViewerDlg.cpp
+msgid "Sprite Palette %d"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Switch %d"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Switch %d - %hs"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "The NetPlay server is requesting you load the following game:\n '%s'"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "This audio CD was not accepted:\n%hs"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "This Game Genie code doesn't match the loaded ROM:\nit expects byte %02X at %04X, but this ROM has %02X.\n\nThe code was made for a different revision of the game and\nwill have no effect here. It may work on another dump."
+msgstr ""
+
+#: win32/CGBTileViewerDlg.cpp
+msgid "Tile #%d  bank %d\nVRAM 0x%04X"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Unsupported mode selected"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Your host name is: %s\nYour port number is: %d"
+msgstr ""

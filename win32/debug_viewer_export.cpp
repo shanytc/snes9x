@@ -1,4 +1,5 @@
 #include "debug_viewer_export.h"
+#include "wlocale.h"
 
 #include <commdlg.h>
 #include <stdio.h>
@@ -194,7 +195,7 @@ bool CopyViewerImage(HWND owner, int w, int h, int stridePixels, const uint32 *b
         msg[sizeof(msg) - 1] = '\0';
         S9xMessage(S9X_INFO, 0, msg);
     } else {
-        MessageBox(owner, _T("Failed to copy to the clipboard"), _T("Copy"), MB_OK | MB_ICONERROR);
+        MessageBox(owner, _L(_T("Failed to copy to the clipboard")), _L(_T("Copy")), MB_OK | MB_ICONERROR);
     }
     return ok;
 }
@@ -235,7 +236,7 @@ bool SaveViewerImage(HWND owner, int w, int h, int stridePixels, const uint32 *b
     ScreenshotDir(dir, MAX_PATH);
     const int at = NumberedPath(dir, name, path, MAX_PATH);
     if (!dir[0] || !WritePngFile(path, w, h, stridePixels, bgra)) {
-        MessageBox(owner, _T("Failed to save PNG"), _T("Save screenshot"), MB_OK | MB_ICONERROR);
+        MessageBox(owner, _L(_T("Failed to save PNG")), _L(_T("Save screenshot")), MB_OK | MB_ICONERROR);
         return false;
     }
     char msg[MAX_PATH + 16];

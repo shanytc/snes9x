@@ -10,6 +10,7 @@
 #include "../gfx.h"
 #include "../display.h"
 #include "wsnes9x.h"
+#include "wlocale.h"
 #include <msxml2.h>
 
 #include "../filter/hq2x.h"
@@ -628,7 +629,7 @@ bool COpenGL::SetShadersCG(const TCHAR *file)
 {
 	if(!cgAvailable) {
 		if(file)
-			MessageBox(NULL, TEXT("The CG runtime is unavailable, CG shaders will not run.\nConsult the snes9x readme for information on how to obtain the runtime."), TEXT("CG Error"),
+			MessageBox(NULL, _L(TEXT("The CG runtime is unavailable, CG shaders will not run.\nConsult the snes9x readme for information on how to obtain the runtime.")), _L(TEXT("CG Error")),
 				MB_OK|MB_ICONEXCLAMATION);
         return false;
     }
@@ -691,7 +692,7 @@ bool COpenGL::SetShadersGLSL_OLD(const TCHAR *glslFileName)
 		return true;
 
 	if (!LoadShaderFunctions()) {
-		MessageBox(NULL, TEXT("Unable to load OpenGL shader functions"), TEXT("Shader Loading Error"),
+		MessageBox(NULL, _L(TEXT("Unable to load OpenGL shader functions")), _L(TEXT("Shader Loading Error")),
 			MB_OK | MB_ICONEXCLAMATION);
 		return false;
 	}
@@ -699,7 +700,7 @@ bool COpenGL::SetShadersGLSL_OLD(const TCHAR *glslFileName)
 	hr = CoCreateInstance(CLSID_DOMDocument, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pXMLDoc));
 
 	if (FAILED(hr)) {
-		MessageBox(NULL, TEXT("Error creating XML Parser"), TEXT("Shader Loading Error"),
+		MessageBox(NULL, _L(TEXT("Error creating XML Parser")), _L(TEXT("Shader Loading Error")),
 			MB_OK | MB_ICONEXCLAMATION);
 		return false;
 	}
@@ -718,8 +719,8 @@ bool COpenGL::SetShadersGLSL_OLD(const TCHAR *glslFileName)
 	SysFreeString(fileName.bstrVal);
 
 	if (FAILED(hr) || hr == S_FALSE) {
-		_stprintf(errorMsg, TEXT("Error loading GLSL shader file:\n%s"), glslFileName);
-		MessageBox(NULL, errorMsg, TEXT("Shader Loading Error"), MB_OK | MB_ICONEXCLAMATION);
+		_sntprintf_s(errorMsg, _countof(errorMsg), _TRUNCATE, _L(TEXT("Error loading GLSL shader file:\n%s")), glslFileName);
+		MessageBox(NULL, errorMsg, _L(TEXT("Shader Loading Error")), MB_OK | MB_ICONEXCLAMATION);
 		pXMLDoc->Release();
 		return false;
 	}
@@ -729,8 +730,8 @@ bool COpenGL::SetShadersGLSL_OLD(const TCHAR *glslFileName)
 
 	hr = pXMLDoc->get_documentElement(&pXDE);
 	if (FAILED(hr) || hr == S_FALSE) {
-		_stprintf(errorMsg, TEXT("Error loading root element from file:\n%s"), glslFileName);
-		MessageBox(NULL, errorMsg, TEXT("Shader Loading Error"), MB_OK | MB_ICONEXCLAMATION);
+		_sntprintf_s(errorMsg, _countof(errorMsg), _TRUNCATE, _L(TEXT("Error loading root element from file:\n%s")), glslFileName);
+		MessageBox(NULL, errorMsg, _L(TEXT("Shader Loading Error")), MB_OK | MB_ICONEXCLAMATION);
 		pXMLDoc->Release();
 		return false;
 	}
@@ -741,8 +742,8 @@ bool COpenGL::SetShadersGLSL_OLD(const TCHAR *glslFileName)
 	pXDE->Release();
 
 	if (attributeValue.vt != VT_BSTR || lstrcmpiW(attributeValue.bstrVal, L"glsl")) {
-		_stprintf(errorMsg, TEXT("Shader language is <%s>, expected <GLSL> in file:\n%s"), attributeValue.bstrVal, glslFileName);
-		MessageBox(NULL, errorMsg, TEXT("Shader Loading Error"), MB_OK | MB_ICONEXCLAMATION);
+		_sntprintf_s(errorMsg, _countof(errorMsg), _TRUNCATE, _L(TEXT("Shader language is <%s>, expected <GLSL> in file:\n%s")), attributeValue.bstrVal, glslFileName);
+		MessageBox(NULL, errorMsg, _L(TEXT("Shader Loading Error")), MB_OK | MB_ICONEXCLAMATION);
 		if (attributeValue.vt == VT_BSTR) SysFreeString(attributeValue.bstrVal);
 		pXMLDoc->Release();
 		return false;
@@ -784,8 +785,8 @@ bool COpenGL::SetShadersGLSL_OLD(const TCHAR *glslFileName)
 	pXMLDoc->Release();
 
 	if (!fragment && !vertex) {
-		_stprintf(errorMsg, TEXT("No vertex or fragment program in file:\n%s"), glslFileName);
-		MessageBox(NULL, errorMsg, TEXT("Shader Loading Error"), MB_OK | MB_ICONEXCLAMATION);
+		_sntprintf_s(errorMsg, _countof(errorMsg), _TRUNCATE, _L(TEXT("No vertex or fragment program in file:\n%s")), glslFileName);
+		MessageBox(NULL, errorMsg, _L(TEXT("Shader Loading Error")), MB_OK | MB_ICONEXCLAMATION);
 		return false;
 	}
 

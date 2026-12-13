@@ -20,6 +20,7 @@
 
 #include "imgui_impl_dx9.h"
 #include "snes9x_imgui.h"
+#include "wlocale.h"
 
 #ifndef max
 #define max(a, b) (((a) > (b)) ? (a) : (b))
@@ -251,7 +252,7 @@ bool CDirect3D::SetShaderCG(const TCHAR *file)
 {
 	if(!cgAvailable) {
 		if(file)
-			MessageBox(NULL, TEXT("The CG runtime is unavailable, CG shaders will not run.\nConsult the snes9x readme for information on how to obtain the runtime."), TEXT("CG Error"),
+			MessageBox(NULL, _L(TEXT("The CG runtime is unavailable, CG shaders will not run.\nConsult the snes9x readme for information on how to obtain the runtime.")), _L(TEXT("CG Error")),
 				MB_OK|MB_ICONEXCLAMATION);
         return false;
     }

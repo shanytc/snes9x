@@ -35,6 +35,7 @@
 #include "../sgb/acid.h"
 #include "../sgb/acid_report.h"
 #include "../sgb/acid_baseline.h"
+#include "wlocale.h"
 
 extern HINSTANCE g_hInst;
 
@@ -720,7 +721,7 @@ void PaintShot(AcidDlgState *st, DRAWITEMSTRUCT *dis)
 	if (src.empty() || !LoadShotFrame(st, st->shown, src[pos], frame))
 	{
 		SetTextColor(dis->hDC, RGB(140, 140, 140));
-		DrawText(dis->hDC, TEXT("No screenshot"), -1, &rc,
+		DrawText(dis->hDC, _L(TEXT("No screenshot")), -1, &rc,
 		         DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 		return;
 	}
@@ -972,8 +973,8 @@ bool AskExportPath(HWND hDlg, TCHAR *path, int len, AcidTests::Format &fmt)
 	    : AcidTests::Format::Html;
 
 	if (GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES &&
-	    MessageBox(hDlg, TEXT("That file already exists. Overwrite it?"),
-	               TEXT("Export results"), MB_YESNO | MB_ICONQUESTION) != IDYES)
+	    MessageBox(hDlg, _L(TEXT("That file already exists. Overwrite it?")),
+	               _L(TEXT("Export results")), MB_YESNO | MB_ICONQUESTION) != IDYES)
 		return false;
 	return true;
 }
@@ -994,8 +995,8 @@ void ExportResults(AcidDlgState *st)
 		SetCtrlText(st->hStat, buf);
 	}
 	else
-		MessageBox(st->hDlg, TEXT("Could not write that file."),
-		           TEXT("Export results"), MB_OK | MB_ICONERROR);
+		MessageBox(st->hDlg, _L(TEXT("Could not write that file.")),
+		           _L(TEXT("Export results")), MB_OK | MB_ICONERROR);
 }
 
 /*--------------------------------------------------------------------------
@@ -1075,7 +1076,7 @@ void SaveBaseline(AcidDlgState *st)
 			msg += ".";
 		}
 		Utf8ToWide wmsg(msg.c_str());
-		if (MessageBox(st->hDlg, wmsg, TEXT("Save baseline"),
+		if (MessageBox(st->hDlg, wmsg, _L(TEXT("Save baseline")),
 		               MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
 			return;
 	}
@@ -1086,14 +1087,14 @@ void SaveBaseline(AcidDlgState *st)
 	if (n < 0)
 	{
 		Utf8ToWide werr(err.c_str());
-		MessageBox(st->hDlg, werr, TEXT("Save baseline"), MB_OK | MB_ICONERROR);
+		MessageBox(st->hDlg, werr, _L(TEXT("Save baseline")), MB_OK | MB_ICONERROR);
 		return;
 	}
 	char buf[MAX_PATH + 64];
 	snprintf(buf, sizeof buf, "Saved %d frame%s to %s", n, n == 1 ? "" : "s",
 	         (const char *)udir);
 	SetCtrlText(st->hStat, buf);
-	MessageBox(st->hDlg, TEXT("Test baseline saved!"), TEXT("Save baseline"),
+	MessageBox(st->hDlg, _L(TEXT("Test baseline saved!")), _L(TEXT("Save baseline")),
 	           MB_OK | MB_ICONINFORMATION);
 	// Saved under acid/baseline? Then it is a column now. The scan puts this
 	// line back when it lands.
@@ -1399,7 +1400,7 @@ void RunSuite(AcidDlgState *st)
 	st->in_flight = 0;
 	st->shown     = -1;
 	st->paused.store(false);
-	SetWindowText(st->hPause, TEXT("&Pause"));
+	SetWindowText(st->hPause, _L(TEXT("&Pause")));
 	EnableWindow(GetDlgItem(st->hDlg, IDC_ACID_RUN), FALSE);
 	EnableWindow(st->hThreads, FALSE);
 	EnableWindow(st->hPause, TRUE);
@@ -1503,7 +1504,7 @@ void FinishRun(AcidDlgState *st, const AcidTests::Summary &sum)
 	SendMessage(st->hProg, PBM_SETPOS, (WPARAM)st->run_tests.size(), 0);
 	EnableWindow(st->hThreads, TRUE);
 	EnableWindow(st->hPause, FALSE);
-	SetWindowText(st->hPause, TEXT("&Pause"));
+	SetWindowText(st->hPause, _L(TEXT("&Pause")));
 	EnableFilterBar(st, TRUE);
 	UpdateShotCaption(st);
 
@@ -1598,7 +1599,7 @@ INT_PTR CALLBACK AcidDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		{
 			// Gambatte's references come from a CPU CGB C and a DMG-CPU-08,
 			// run without a boot ROM: none of that is the user's to change.
-			SetWindowText(hDlg, TEXT("Gambatte Tests - CPU CGB C / DMG-CPU-08"));
+			SetWindowText(hDlg, _L(TEXT("Gambatte Tests - CPU CGB C / DMG-CPU-08")));
 			st->cgb_rev = st->dmg_rev = 1;
 			UpdateRevisionButton(st);
 			EnableWindow(GetDlgItem(hDlg, IDC_ACID_REVISION), FALSE);
@@ -1864,7 +1865,7 @@ INT_PTR CALLBACK AcidDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			if (!st || !st->running) return TRUE;
 			const bool now = !st->paused.load();
 			st->paused.store(now);
-			SetWindowText(st->hPause, now ? TEXT("&Resume") : TEXT("&Pause"));
+			SetWindowText(st->hPause, now ? _L(TEXT("&Resume")) : _L(TEXT("&Pause")));
 			return TRUE;
 		}
 		case IDCANCEL:
@@ -1877,7 +1878,7 @@ INT_PTR CALLBACK AcidDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				st->close_when_done = true;
 				st->cancelled = true;
 				st->paused.store(false);   // let paused workers see it
-				SetWindowText(st->hStat, TEXT("Stopping..."));
+				SetWindowText(st->hStat, _L(TEXT("Stopping...")));
 				return TRUE;
 			}
 			DestroyWindow(hDlg);
@@ -1894,7 +1895,7 @@ INT_PTR CALLBACK AcidDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			st->close_when_done = true;
 			st->cancelled = true;
 			st->paused.store(false);
-			SetWindowText(st->hStat, TEXT("Stopping..."));
+			SetWindowText(st->hStat, _L(TEXT("Stopping...")));
 			return TRUE;
 		}
 		DestroyWindow(hDlg);

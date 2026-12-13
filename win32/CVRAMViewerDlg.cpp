@@ -349,10 +349,10 @@ void UpdateTileInfo(HWND hDlg, VRAMState *st) {
                    & 0xFFFF;
     }
     if (st->source == TILE_SRC_VRAM) {
-        _sntprintf(buf, 128, _T("Selected tile #%d\nAddress 0x%04X"),
+        _sntprintf(buf, 128, _L(_T("Selected tile #%d\nAddress 0x%04X")),
                    st->selectedTile, tileAddr & 0xFFFF);
     } else {
-        _sntprintf(buf, 128, _T("Selected tile #%d\nAddress 0x%06X"),
+        _sntprintf(buf, 128, _L(_T("Selected tile #%d\nAddress 0x%06X")),
                    st->selectedTile, tileAddr & 0xFFFFFF);
     }
     SetDlgItemText(hDlg, IDC_VRAMV_TILEINFO, buf);
@@ -439,28 +439,28 @@ void PopulateZoom(HWND hCombo) {
 }
 
 void PopulateSource(HWND hCombo) {
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("VRAM"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("S-CPU Bus"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Cartridge ROM"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Cartridge RAM"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("SA1 Bus"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("SFX Bus"));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("VRAM")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("S-CPU Bus")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Cartridge ROM")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Cartridge RAM")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("SA1 Bus")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("SFX Bus")));
     SendMessage(hCombo, CB_SETCURSEL, 0, 0);
 }
 
 void PopulateBitDepth(HWND hCombo) {
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("2bpp"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("4bpp"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("8bpp"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Mode 7"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Mode 7 EXTBG"));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("2bpp")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("4bpp")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("8bpp")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Mode 7")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Mode 7 EXTBG")));
     SendMessage(hCombo, CB_SETCURSEL, BD_4BPP, 0);
 }
 
 void PopulateLayout(HWND hCombo) {
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Normal"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("8x16 (same line)"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("16x16 (same line)"));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Normal")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("8x16 (same line)")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("16x16 (same line)")));
     SendMessage(hCombo, CB_SETCURSEL, TL_NORMAL, 0);
 }
 
@@ -552,8 +552,8 @@ void ExportTilesToPng(HWND hDlg) {
     RedrawTiles(hDlg);
 
     if (!cancelled && !ok) {
-        MessageBox(hDlg, _T("Failed to save PNG"),
-                   _T("Export"), MB_OK | MB_ICONERROR);
+        MessageBox(hDlg, _L(_T("Failed to save PNG")),
+                   _L(_T("Export")), MB_OK | MB_ICONERROR);
     }
 }
 

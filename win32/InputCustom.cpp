@@ -24,6 +24,7 @@
 
 #include "InputCustom.h"
 #include "wsnes9x.h"
+#include "wlocale.h"
 #include "wlanguage.h"
 #include "SDLInput.h"
 
@@ -926,7 +927,7 @@ static LRESULT CALLBACK InputCustomWndProc(HWND hwnd, UINT msg, WPARAM wParam, L
 			UpdateWindow(icp->hwnd);
 
 			HMENU hMenu = CreatePopupMenu();
-			AppendMenu(hMenu, MF_STRING, 1, _T("Reset"));
+			AppendMenu(hMenu, MF_STRING, 1, _L(_T("Reset")));
 
 			// Build "Remove" submenu listing each bound key for removal
 			HMENU hEditMenu = CreatePopupMenu();
@@ -937,7 +938,7 @@ static LRESULT CALLBACK InputCustomWndProc(HWND hwnd, UINT msg, WPARAM wParam, L
 				// Menu IDs 100+ map to key index to remove
 				AppendMenu(hEditMenu, MF_STRING, 100 + i, _tFromChar(keyName));
 			}
-			AppendMenu(hMenu, MF_POPUP, (UINT_PTR)hEditMenu, _T("Remove"));
+			AppendMenu(hMenu, MF_POPUP, (UINT_PTR)hEditMenu, _L(_T("Remove")));
 
 			POINT pt;
 			GetCursorPos(&pt);
@@ -1533,7 +1534,7 @@ static LRESULT CALLBACK HotInputCustomWndProc(HWND hwnd, UINT msg, WPARAM wParam
 			UpdateWindow(icp->hwnd);
 
 			HMENU hMenu = CreatePopupMenu();
-			AppendMenu(hMenu, MF_STRING, 1, _T("Reset"));
+			AppendMenu(hMenu, MF_STRING, 1, _L(_T("Reset")));
 
 			// Build "Remove" submenu listing each bound key for removal
 			HMENU hEditMenu = CreatePopupMenu();
@@ -1544,7 +1545,7 @@ static LRESULT CALLBACK HotInputCustomWndProc(HWND hwnd, UINT msg, WPARAM wParam
 				// Menu IDs 100+ map to key index to remove
 				AppendMenu(hEditMenu, MF_STRING, 100 + i, _tFromChar(keyName));
 			}
-			AppendMenu(hMenu, MF_POPUP, (UINT_PTR)hEditMenu, _T("Remove"));
+			AppendMenu(hMenu, MF_POPUP, (UINT_PTR)hEditMenu, _L(_T("Remove")));
 
 			POINT pt;
 			GetCursorPos(&pt);

@@ -209,15 +209,15 @@ void CodeEdited(HWND hDlg)
 	if (n == 0)
 		;
 	else if (!allDigits)
-		_tcscpy(status, TEXT("A barcode holds only digits."));
+		lstrcpyn(status, _L(TEXT("A barcode holds only digits.")), 256);
 	else if (!lengthOk)
-		_stprintf(status, TEXT("%d digits; a barcode has 8, 12 or 13."), (int)n);
+		_sntprintf(status, 255, _L(TEXT("%d digits; a barcode has 8, 12 or 13.")), (int)n);
 	else if (!S9xBarcodeChecksumValid(digits.c_str()))
-		_tcscpy(status, TEXT("The check digit doesn't add up. A printed barcode would not read like this, but it can still be sent."));
+		lstrcpyn(status, _L(TEXT("The check digit doesn't add up. A printed barcode would not read like this, but it can still be sent.")), 256);
 	else if (card)
-		swprintf(status, 256, L"%ls, from %ls.", Wide(card->name).c_str(), Wide(card->set).c_str());
+		swprintf(status, 256, _L(L"%ls, from %ls."), Wide(card->name).c_str(), Wide(card->set).c_str());
 	else
-		_stprintf(status, TEXT("Valid %s barcode."),
+		_sntprintf(status, 255, _L(TEXT("Valid %s barcode.")),
 		          n == 13 ? TEXT("EAN-13") : n == 12 ? TEXT("UPC-A") : TEXT("EAN-8"));
 
 	SetDlgItemText(hDlg, IDC_BARCODE_STATUS, status);
@@ -229,8 +229,8 @@ void CodeEdited(HWND hDlg)
 void ShowConnected(HWND hDlg)
 {
 	const bool on = S9xBarcodeBattlerConnected();
-	SetWindowText(hDlg, on ? TEXT("Barcode Battler II (Connected)") : TEXT("Barcode Battler II"));
-	SetDlgItemText(hDlg, IDC_BARCODE_CONNECT_NOTE, on ? TEXT("") : TEXT("Connect first: Input > Barcodes > Connect."));
+	SetWindowText(hDlg, on ? _L(TEXT("Barcode Battler II (Connected)")) : _L(TEXT("Barcode Battler II")));
+	SetDlgItemText(hDlg, IDC_BARCODE_CONNECT_NOTE, on ? TEXT("") : _L(TEXT("Connect first: Input > Barcodes > Connect.")));
 	CodeEdited(hDlg);
 }
 
@@ -238,7 +238,8 @@ void Found(HWND hDlg, const char *code, const TCHAR *where)
 {
 	SetDlgItemTextA(hDlg, IDC_BARCODE_EDIT, code);
 	TCHAR status[128];
-	_stprintf(status, TEXT("Read %hs from the %s."), code, where);
+	_sntprintf(status, 127, _L(TEXT("Read %hs from the %s.")), code, where);
+	status[127] = 0;
 	SetDlgItemText(hDlg, IDC_BARCODE_STATUS, status);
 }
 
@@ -248,16 +249,16 @@ void ReadImage(HWND hDlg, const TCHAR *file)
 	int w = 0, h = 0;
 	if (!LoadPixels(file, GUID_WICPixelFormat8bppGray, 1, luma, w, h))
 	{
-		MessageBox(hDlg, TEXT("This picture could not be opened."), TEXT("Barcode Battler II"), MB_OK | MB_ICONWARNING);
+		MessageBox(hDlg, _L(TEXT("This picture could not be opened.")), _L(TEXT("Barcode Battler II")), MB_OK | MB_ICONWARNING);
 		return;
 	}
 
 	char code[14];
 	if (S9xBarcodeDecode(luma.data(), w, h, w, code))
-		Found(hDlg, code, TEXT("picture"));
+		Found(hDlg, code, _L(TEXT("picture")));
 	else
-		MessageBox(hDlg, TEXT("No EAN-13, UPC-A or EAN-8 barcode was found in this picture. Crop it closer to the barcode and keep the bars upright."),
-		           TEXT("Barcode Battler II"), MB_OK | MB_ICONINFORMATION);
+		MessageBox(hDlg, _L(TEXT("No EAN-13, UPC-A or EAN-8 barcode was found in this picture. Crop it closer to the barcode and keep the bars upright.")),
+		           _L(TEXT("Barcode Battler II")), MB_OK | MB_ICONINFORMATION);
 }
 
 void FromImage(HWND hDlg)
@@ -438,7 +439,7 @@ void StopCamera(HWND hDlg)
 
 	g_cameraOn = false;
 	KillTimer(hDlg, kCameraTimer);
-	SetDlgItemText(hDlg, IDC_BARCODE_CAMERA_TOGGLE, TEXT("Start &Camera"));
+	SetDlgItemText(hDlg, IDC_BARCODE_CAMERA_TOGGLE, _L(TEXT("Start &Camera")));
 	g_frame.clear();
 	InvalidateRect(GetDlgItem(hDlg, IDC_BARCODE_PREVIEW), nullptr, TRUE);
 }
@@ -452,8 +453,8 @@ void ShowCameraChoice(HWND hDlg)
 	const bool ready = Settings.GBVideoCamera && Settings.GBVideoCameraIndex < names.size();
 	SetDlgItemTextW(hDlg, IDC_BARCODE_CAMERA,
 	                ready           ? names[Settings.GBVideoCameraIndex].c_str()
-	                : names.empty() ? L"No video camera found."
-	                                : L"Turn on Enable Video Camera and pick a camera in Video\u00A0>\u00A0Display Configuration.");
+	                : names.empty() ? _L(L"No video camera found.")
+	                                : _L(L"Turn on Enable Video Camera and pick a camera in Video\u00A0>\u00A0Display Configuration."));
 	EnableWindow(GetDlgItem(hDlg, IDC_BARCODE_CAMERA_TOGGLE), ready);
 	if (!ready)
 		StopCamera(hDlg);
@@ -470,12 +471,12 @@ void ToggleCamera(HWND hDlg)
 
 	if (!GBCameraIsRunning() && !GBCameraStart(Settings.GBVideoCameraIndex))
 	{
-		SetDlgItemText(hDlg, IDC_BARCODE_STATUS, TEXT("The camera could not be started."));
+		SetDlgItemText(hDlg, IDC_BARCODE_STATUS, _L(TEXT("The camera could not be started.")));
 		return;
 	}
 
 	g_cameraOn = true;
-	SetDlgItemText(hDlg, IDC_BARCODE_CAMERA_TOGGLE, TEXT("Stop &Camera"));
+	SetDlgItemText(hDlg, IDC_BARCODE_CAMERA_TOGGLE, _L(TEXT("Stop &Camera")));
 	SetTimer(hDlg, kCameraTimer, 100, nullptr);
 }
 
@@ -489,7 +490,7 @@ void PollCamera(HWND hDlg)
 	char code[14];
 	if (S9xBarcodeDecode(g_frame.data(), g_frameW, g_frameH, g_frameW, code) && DigitsOf(hDlg) != code)
 	{
-		Found(hDlg, code, TEXT("camera"));
+		Found(hDlg, code, _L(TEXT("camera")));
 		MessageBeep(MB_OK);
 	}
 }
@@ -536,8 +537,8 @@ void DrawPreview(const DRAWITEMSTRUCT *dis)
 		InflateRect(&text, -8, -8);
 		SetBkMode(dis->hDC, TRANSPARENT);
 		SelectObject(dis->hDC, (HFONT)SendMessage(dis->hwndItem, WM_GETFONT, 0, 0));
-		DrawText(dis->hDC, g_cameraOn ? TEXT("Waiting for the camera...")
-		                              : TEXT("Hold the barcode up to the camera, straight and in focus."),
+		DrawText(dis->hDC, g_cameraOn ? _L(TEXT("Waiting for the camera..."))
+		                              : _L(TEXT("Hold the barcode up to the camera, straight and in focus.")),
 		         -1, &text, DT_CENTER | DT_WORDBREAK);
 		return;
 	}
@@ -686,7 +687,7 @@ INT_PTR CALLBACK DlgBarcodeBattler(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
 				{
 					if (Settings.StopEmulation || !S9xBarcodeBattlerGameSupported())
 					{
-						SetDlgItemText(hDlg, IDC_BARCODE_STATUS, TEXT("The running game doesn't read the Barcode Battler."));
+						SetDlgItemText(hDlg, IDC_BARCODE_STATUS, _L(TEXT("The running game doesn't read the Barcode Battler.")));
 						return TRUE;
 					}
 					// A double-click on a card asks too, past the greyed button.
@@ -697,7 +698,8 @@ INT_PTR CALLBACK DlgBarcodeBattler(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
 					snprintf(msg, sizeof(msg), "Barcode Battler: %s scanned", S9xBarcodeBattlerLastCode());
 					S9xSetInfoString(msg);
 					TCHAR status[64];
-					_stprintf(status, TEXT("Scanned %hs."), S9xBarcodeBattlerLastCode());
+					_sntprintf(status, 63, _L(TEXT("Scanned %hs.")), S9xBarcodeBattlerLastCode());
+					status[63] = 0;
 					SetDlgItemText(hDlg, IDC_BARCODE_STATUS, status);
 					return TRUE;
 				}

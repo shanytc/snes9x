@@ -329,9 +329,9 @@ void RenderStack(HWND hDlg, TMVState *st, const uint32 pal[256], uint32 bg, bool
 
     TCHAR info[256];
     if (p.mode == 7)
-        _sntprintf(info, 256, _T("Layer stack  Mode 7\n%dx%d px"), c.width, c.height);
+        _sntprintf(info, 256, _L(_T("Layer stack  Mode 7\n%dx%d px")), c.width, c.height);
     else
-        _sntprintf(info, 256, _T("Layer stack  Mode %d\nBG%d map  %dx%d px\nScroll %d,%d"),
+        _sntprintf(info, 256, _L(_T("Layer stack  Mode %d\nBG%d map  %dx%d px\nScroll %d,%d")),
                    p.mode, base + 1, c.width, c.height,
                    S9xViewPPU().BG[base].HOffset & 0x3FF, S9xViewPPU().BG[base].VOffset & 0x3FF);
     SetDlgItemText(hDlg, IDC_TMV_INFO, info);
@@ -365,7 +365,7 @@ void Render(HWND hDlg, bool forExport = false) {
     if (r.bpp == 0) {
         st->curSrcW = 8;
         st->curSrcH = 8;
-        _sntprintf(info, 512, _T("BG%d not valid in mode %d"), r.bg + 1, r.mode);
+        _sntprintf(info, 512, _L(_T("BG%d not valid in mode %d")), r.bg + 1, r.mode);
         SetDlgItemText(hDlg, IDC_TMV_INFO, info);
         InvalidateRect(GetDlgItem(hDlg, IDC_TMV_CANVAS), NULL, FALSE);
         return;
@@ -375,7 +375,7 @@ void Render(HWND hDlg, bool forExport = false) {
         st->curSrcW = 1024;
         st->curSrcH = 1024;
         DrawMode7(&r, pal, st->bits);
-        _sntprintf(info, 512, _T("Mode 7  128x128  8bpp"));
+        _sntprintf(info, 512, _L(_T("Mode 7  128x128  8bpp")));
         SetDlgItemText(hDlg, IDC_TMV_INFO, info);
         if (st->showGrid) DrawGrid(st->bits, 1024, 1024, 8);
         InvalidateRect(GetDlgItem(hDlg, IDC_TMV_CANVAS), NULL, FALSE);
@@ -403,7 +403,7 @@ void Render(HWND hDlg, bool forExport = false) {
     }
 
     _sntprintf(info, 512,
-               _T("Mode %d  BG%d  %dbpp\n%dx%d tiles  %dx%d px\nMap @ 0x%04X\nTiles @ 0x%04X"),
+               _L(_T("Mode %d  BG%d  %dbpp\n%dx%d tiles  %dx%d px\nMap @ 0x%04X\nTiles @ 0x%04X")),
                r.mode, r.bg + 1, r.bpp,
                r.widthTiles, r.heightTiles, pxW, pxH,
                r.mapAddr, r.tileAddr);
@@ -449,10 +449,10 @@ void FillZoomCombo(HWND hCombo) {
 }
 
 void FillBitDepthCombo(HWND hCombo) {
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("2bpp"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("4bpp"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("8bpp"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Mode 7"));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("2bpp")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("4bpp")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("8bpp")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Mode 7")));
     SendMessage(hCombo, CB_SETCURSEL, 1, 0);
 }
 
@@ -471,7 +471,7 @@ void FillTileSizeCombo(HWND hCombo) {
 }
 
 void FillBgCombo(HWND hCombo) {
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Backdrop (Color 0)"));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Backdrop (Color 0)")));
     AddViewerBgColors(hCombo);
     SendMessage(hCombo, CB_SETCURSEL, 0, 0);
 }
@@ -580,8 +580,8 @@ void ExportTilemapToPng(HWND hDlg) {
     Render(hDlg);   // restore the grid overlay if it was on
 
     if (!cancelled && !ok) {
-        MessageBox(hDlg, _T("Failed to save PNG"),
-                   _T("Export"), MB_OK | MB_ICONERROR);
+        MessageBox(hDlg, _L(_T("Failed to save PNG")),
+                   _L(_T("Export")), MB_OK | MB_ICONERROR);
     }
 }
 

@@ -7,6 +7,7 @@
 #include "CGLCG.h"
 #include "wsnes9x.h"
 #include "win32_display.h"
+#include "wlocale.h"
 #include "snes9x.h"
 #include <png.h>
 
@@ -116,7 +117,7 @@ bool CGLCG::LoadShader(const TCHAR *shaderFile)
 	GLenum error;
 
 	if(!fboFunctionsLoaded) {
-		MessageBox(NULL, TEXT("Your OpenGL graphics driver does not support framebuffer objects.\nYou will not be able to use CG shaders in OpenGL mode."), TEXT("CG Error"),
+		MessageBox(NULL, _L(TEXT("Your OpenGL graphics driver does not support framebuffer objects.\nYou will not be able to use CG shaders in OpenGL mode.")), _L(TEXT("CG Error")),
 			MB_OK|MB_ICONEXCLAMATION);
         return false;
     }

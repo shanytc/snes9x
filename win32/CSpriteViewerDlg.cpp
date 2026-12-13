@@ -361,7 +361,7 @@ void DrawPreview(HWND hDlg) {
 
     TCHAR det[200];
     _sntprintf(det, 200,
-               _T("Sprite #%d\nsize %dx%d\npos (%d,%d)\ntile 0x%03X\npal %d  pri %d\nflags %s%s"),
+               _L(_T("Sprite #%d\nsize %dx%d\npos (%d,%d)\ntile 0x%03X\npal %d  pri %d\nflags %s%s")),
                idx, w, h, obj.hpos, obj.vpos, obj.name & 0x1FF,
                obj.palette, obj.priority,
                obj.hflip ? _T("H") : _T("-"),
@@ -538,16 +538,16 @@ void PopulateZoom(HWND hCombo) {
 }
 
 void PopulateBgCombo(HWND hCombo) {
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Transparent"));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Transparent")));
     for (int i = 0; i < 8; ++i) {
         TCHAR buf[24];
-        _sntprintf(buf, 24, _T("Sprite Palette %d"), i);
+        _sntprintf(buf, 24, _L(_T("Sprite Palette %d")), i);
         SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)buf);
     }
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Magenta"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Cyan"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("White"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Black"));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Magenta")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Cyan")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("White")));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Black")));
     SendMessage(hCombo, CB_SETCURSEL, 0, 0);
 }
 
@@ -567,8 +567,8 @@ void ExportSingleSpriteToPng(HWND hDlg, int idx) {
                         _T("png"))) return;
 
     if (!WritePngFile(path, w, h, w, pixels.data())) {
-        MessageBox(hDlg, _T("Failed to save PNG"),
-                   _T("Export"), MB_OK | MB_ICONERROR);
+        MessageBox(hDlg, _L(_T("Failed to save PNG")),
+                   _L(_T("Export")), MB_OK | MB_ICONERROR);
     }
 }
 
@@ -598,8 +598,8 @@ void ExportSpritesToZip(HWND hDlg, const std::vector<int> &ids) {
                         _T("zip"))) return;
 
     if (!WriteZipFile(path, entries)) {
-        MessageBox(hDlg, _T("Failed to save ZIP"),
-                   _T("Export"), MB_OK | MB_ICONERROR);
+        MessageBox(hDlg, _L(_T("Failed to save ZIP")),
+                   _L(_T("Export")), MB_OK | MB_ICONERROR);
     }
 }
 
@@ -616,8 +616,8 @@ void ExportScreenToPng(HWND hDlg) {
                         _T("png"))) return;
 
     if (!WritePngFile(path, kScreenW, kScreenH, kScreenW, pixels.data())) {
-        MessageBox(hDlg, _T("Failed to save PNG"),
-                   _T("Export"), MB_OK | MB_ICONERROR);
+        MessageBox(hDlg, _L(_T("Failed to save PNG")),
+                   _L(_T("Export")), MB_OK | MB_ICONERROR);
     }
 }
 

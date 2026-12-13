@@ -229,10 +229,10 @@ void CSaveLoadWithPreviewDlg::init_window(HWND hDlg)
 	MoveWindow(combo_hwnd, 10, dialog_height - 30, rect_bank.right - rect_bank.left, rect_bank.bottom - rect_bank.top, TRUE);
 
 	// fill bank strings
-	TCHAR temp[20];
+	TCHAR temp[64];
 	for (int i = 0; i < NUM_SAVE_BANKS; i++)
 	{
-		_stprintf(temp, _T("Bank #%d"), i);
+		_sntprintf_s(temp, _countof(temp), _TRUNCATE, _L(_T("Bank #%d")), i);
 		ComboBox_AddString(combo_hwnd, temp);
 	}
 	ComboBox_SetCurSel(combo_hwnd, GUI.CurrentSaveBank);

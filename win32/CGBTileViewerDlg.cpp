@@ -111,7 +111,7 @@ void UpdateTileInfo(HWND hDlg, GBTVState *st) {
         return;
     }
     uint32 addr = 0x8000 + (uint32)st->selectedTile * 16;
-    _sntprintf(buf, 128, _T("Tile #%d  bank %d\nVRAM 0x%04X"),
+    _sntprintf(buf, 128, _L(_T("Tile #%d  bank %d\nVRAM 0x%04X")),
                st->selectedTile, st->bank, addr & 0xFFFF);
     SetDlgItemText(hDlg, IDC_GBTV_TILEINFO, buf);
 }
@@ -189,7 +189,7 @@ void ExportTilesToPng(HWND hDlg) {
     st->showGrid = savedGrid;
     RedrawTiles(hDlg);
     if (!cancelled && !ok)
-        MessageBox(hDlg, _T("Failed to save PNG"), _T("Export"), MB_OK | MB_ICONERROR);
+        MessageBox(hDlg, _L(_T("Failed to save PNG")), _L(_T("Export")), MB_OK | MB_ICONERROR);
 }
 
 // The picture Export to PNG writes, for the clipboard and the marquee.

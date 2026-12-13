@@ -8,6 +8,9 @@
 
 static std::unordered_map<std::wstring, std::wstring> g_map;
 static std::unordered_map<std::wstring, std::wstring> g_cache;
+// English strings with no translation, so a caller that asks every repaint
+// pays one lookup instead of normalizing the key again.
+static std::unordered_set<std::wstring> g_untranslated;
 static std::wstring g_lang;
 static bool g_translated = false;
 static HMENU g_excludedMenu = NULL;
@@ -216,6 +219,10 @@ static bool LoadPo(const std::wstring &path,
 	auto flush = [&]() {
 		if (!hasCtx && !isPlural && !id.empty() && !str.empty())
 			out[id] = str;
+		// The catalog in use names every English menu string LocalizeMenu must
+		// recognize, whatever the first .po on disk (LoadKeysOnce) holds.
+		if (!hasCtx && !id.empty())
+			g_keys.insert(id);
 		id.clear();
 		str.clear();
 		field = 0;
@@ -275,6 +282,7 @@ void LocaleLoad(const std::wstring &code)
 {
 	g_map.clear();
 	g_cache.clear();
+	g_untranslated.clear();
 	g_lang = code;
 	g_translated = false;
 	if (code.empty())
@@ -304,6 +312,8 @@ const TCHAR *_L(const TCHAR *english)
 		return cached->second.c_str();
 
 	std::wstring s(english);
+	if (g_untranslated.count(s))
+		return english;
 	std::wstring tail;
 	std::wstring head = s;
 	size_t tp = s.find(L'\t');
@@ -339,7 +349,13 @@ const TCHAR *_L(const TCHAR *english)
 	std::wstring key = NormalizeKey(head);
 	auto it = g_map.find(key);
 	if (it == g_map.end() || it->second.empty())
+	{
+		// Text built at run time can end up here; keep the set from growing.
+		if (g_untranslated.size() >= 4096)
+			g_untranslated.clear();
+		g_untranslated.insert(s);
 		return english;
+	}
 
 	std::wstring disp = it->second + ell + tail;
 	auto res = g_cache.emplace(std::wstring(english), std::move(disp));

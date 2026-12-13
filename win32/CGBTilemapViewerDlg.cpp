@@ -177,10 +177,10 @@ void UpdateTileInfo(HWND hDlg, GBMVState *st) {
     uint8 tileNum = vram ? vram[mapIdx] : 0;
     if (cgb) {
         uint8 attr = vram ? vram[0x2000 + mapIdx] : 0;
-        _sntprintf(buf, 160, _T("Cell %d,%d  map 0x%04X\nTile %d  attr 0x%02X (pal %d bank %d)"),
+        _sntprintf(buf, 160, _L(_T("Cell %d,%d  map 0x%04X\nTile %d  attr 0x%02X (pal %d bank %d)")),
                    tx, ty, 0x8000 + mapIdx, tileNum, attr, attr & 7, (attr >> 3) & 1);
     } else {
-        _sntprintf(buf, 160, _T("Cell %d,%d  map 0x%04X\nTile %d"),
+        _sntprintf(buf, 160, _L(_T("Cell %d,%d  map 0x%04X\nTile %d")),
                    tx, ty, 0x8000 + mapIdx, tileNum);
     }
     SetDlgItemText(hDlg, IDC_GBMV_TILEINFO, buf);
@@ -230,19 +230,19 @@ void PopulateZoom(HWND hCombo) {
 
 void PopulateMap(HWND hCombo) {
     SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("BG"));
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Window"));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Window")));
     SendMessage(hCombo, CB_SETCURSEL, 0, 0);
 }
 
 void PopulateTileData(HWND hCombo) {
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Auto (LCDC)"));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Auto (LCDC)")));
     SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("0x8000"));
     SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("0x8800"));
     SendMessage(hCombo, CB_SETCURSEL, 0, 0);
 }
 
 void PopulateBg(HWND hCombo) {
-    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("Palette"));
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Palette")));
     AddViewerBgColors(hCombo);
     SendMessage(hCombo, CB_SETCURSEL, 0, 0);
 }
@@ -278,7 +278,7 @@ void ExportToPng(HWND hDlg) {
     st->showGrid = savedGrid; st->showViewport = savedVp;
     RedrawMap(hDlg);
     if (!cancelled && !ok)
-        MessageBox(hDlg, _T("Failed to save PNG"), _T("Export"), MB_OK | MB_ICONERROR);
+        MessageBox(hDlg, _L(_T("Failed to save PNG")), _L(_T("Export")), MB_OK | MB_ICONERROR);
 }
 
 // The picture Export to PNG writes, for the clipboard and the marquee.

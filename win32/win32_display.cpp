@@ -19,6 +19,7 @@
 #include <shellapi.h>
 #include "wsnes9x.h"
 #include "win32_display.h"
+#include "wlocale.h"
 #include "CDirect3D.h"
 #if DIRECTDRAW_SUPPORT
 #include "CDirectDraw.h"
@@ -225,8 +226,8 @@ bool WinDisplayReset(void)
 
 		auto newDriverName = driverNames[GUI.outputMethod];
 		TCHAR msg[512];
-		_stprintf(msg, TEXT("Couldn't load selected driver: %s. Trying %s."), oldDriverName, newDriverName);
-		MessageBox(GUI.hWnd, msg, TEXT("Snes9x Display Driver"), MB_OK | MB_ICONERROR);
+		_sntprintf_s(msg, _countof(msg), _TRUNCATE, _L(TEXT("Couldn't load selected driver: %s. Trying %s.")), oldDriverName, newDriverName);
+		MessageBox(GUI.hWnd, msg, _L(TEXT("Snes9x Display Driver")), MB_OK | MB_ICONERROR);
 
 		initialized = S9xDisplayOutput->Initialize(hWndRender);
 	}
@@ -246,14 +247,14 @@ bool WinDisplayReset(void)
 
             if (!DwmFlushProc || !DwmIsCompositionEnabledProc)
             {
-                MessageBox(GUI.hWnd, TEXT("Couldn't load DWM functions. DWM Sync is disabled."), TEXT("Warning"), MB_OK | MB_ICONWARNING);
+                MessageBox(GUI.hWnd, _L(TEXT("Couldn't load DWM functions. DWM Sync is disabled.")), _L(TEXT("Warning")), MB_OK | MB_ICONWARNING);
                 GUI.DWMSync = false;
             }
         }
 
 		return true;
 	} else {
-		MessageBox (GUI.hWnd, Languages[ GUI.Language].errInitDD, TEXT("Snes9x - Display Failure"), MB_OK | MB_ICONSTOP);
+		MessageBox (GUI.hWnd, Languages[ GUI.Language].errInitDD, _L(TEXT("Snes9x - Display Failure")), MB_OK | MB_ICONSTOP);
 		return false;
 	}
 }
@@ -621,7 +622,7 @@ void RestoreGUIDisplay ()
         (GUI.FullscreenMode.width < 640 || GUI.FullscreenMode.height < 400) &&
         !DirectDraw.SetDisplayMode (640, 480, 1, 0, 60, !GUI.FullScreen, false))
     {
-        MessageBox (GUI.hWnd, Languages[ GUI.Language].errModeDD, TEXT("Snes9x - DirectDraw(1)"), MB_OK | MB_ICONSTOP);
+        MessageBox (GUI.hWnd, Languages[ GUI.Language].errModeDD, _L(TEXT("Snes9x - DirectDraw(1)")), MB_OK | MB_ICONSTOP);
         S9xClearPause (PAUSE_RESTORE_GUI);
         return;
     }
@@ -638,7 +639,7 @@ void RestoreSNESDisplay ()
 
 	if (!DirectDraw.SetFullscreen(GUI.FullScreen))
     {
-        MessageBox (GUI.hWnd, Languages[ GUI.Language].errModeDD, TEXT("Snes9x - DirectDraw(4)"), MB_OK | MB_ICONSTOP);
+        MessageBox (GUI.hWnd, Languages[ GUI.Language].errModeDD, _L(TEXT("Snes9x - DirectDraw(4)")), MB_OK | MB_ICONSTOP);
         return;
     }
 

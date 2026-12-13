@@ -107,7 +107,7 @@ bool CCheatGroupDialog::ValidateCheatCodes(std::wstring tempCheatCodes)
             std::wstring prompt = ss.str();
             MessageBox(windowHandle,
                 prompt.c_str(),
-                TEXT("Validation Failed"),
+                _L(TEXT("Validation Failed")),
                 MB_OK | MB_ICONWARNING);
             return FALSE;
         }

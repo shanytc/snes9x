@@ -543,8 +543,8 @@ struct OpenMovieParams
 	wchar_t Metadata[MOVIE_MAX_METADATA];
 };
 
-TCHAR g_bankMenuItemStrings[NUM_SAVE_BANKS][20];
-TCHAR g_saveMenuItemStrings[NUM_SAVE_BANKS * SAVE_SLOTS_PER_BANK][20];
+TCHAR g_bankMenuItemStrings[NUM_SAVE_BANKS][64];
+TCHAR g_saveMenuItemStrings[NUM_SAVE_BANKS * SAVE_SLOTS_PER_BANK][64];
 
 StateManager stateMan;
 
@@ -669,6 +669,54 @@ HMENU GetSubMenuById(UINT uID)
 	if (!GetMenuItemInfo(GUI.hMenu, uID, FALSE, &mii))
 		return NULL;
 	return mii.hSubMenu;
+}
+
+// The Bank / Slot entries of Save and Load Game Position, in the language in
+// use. They are built from a format, so LocalizeMenu can't match them itself.
+static void RefreshSaveSlotMenuText()
+{
+	if (!GUI.hMenu)
+		return;
+
+	MENUITEMINFO mii = {};
+	mii.cbSize = sizeof(mii);
+	mii.fMask = MIIM_STRING;
+
+	HMENU parents[2] = { GetSubMenuById(ID_FILE_SAVE_POPUP), GetSubMenuById(ID_FILE_LOAD_POPUP) };
+	const int textLen = sizeof(g_bankMenuItemStrings[0]) / sizeof(TCHAR);
+
+	for (int i = 0; i < NUM_SAVE_BANKS; i++)
+	{
+		_sntprintf(g_bankMenuItemStrings[i], textLen, _L(TEXT("Bank #&%d")), i);
+		g_bankMenuItemStrings[i][textLen - 1] = 0;
+		mii.dwTypeData = g_bankMenuItemStrings[i];
+		for (int p = 0; p < 2; p++)
+			if (parents[p])
+				SetMenuItemInfo(parents[p], i, TRUE, &mii);
+
+		for (int j = 0; j < SAVE_SLOTS_PER_BANK; j++)
+		{
+			const int n = i * SAVE_SLOTS_PER_BANK + j;
+			_sntprintf(g_saveMenuItemStrings[n], textLen, _L(TEXT("Slot #&%d")), j);
+			g_saveMenuItemStrings[n][textLen - 1] = 0;
+			mii.dwTypeData = g_saveMenuItemStrings[n];
+			SetMenuItemInfo(GUI.hMenu, ID_FILE_SAVE0 + n, FALSE, &mii);
+			SetMenuItemInfo(GUI.hMenu, ID_FILE_LOAD0 + n, FALSE, &mii);
+		}
+	}
+}
+
+// "<label> crc32=XXXXXXXX, name=<rom>" for the Play Movie dialog.
+static void MovieRomInfoText(TCHAR *out, int len, const TCHAR *label, uint32 crc, const char *romName, bool mismatch)
+{
+	TCHAR info[200];
+	_sntprintf(info, 200, _L(MOVIE_INFO_ROMINFO), crc, (TCHAR *)_tFromChar(romName));
+	info[199] = 0;
+	if (mismatch)
+		_sntprintf(out, len, TEXT("%s %s %s"), _L(label), info, _L(MOVIE_INFO_MISMATCH));
+	else
+		_sntprintf(out, len, TEXT("%s %s"), _L(label), info);
+	out[len - 1] = 0;
 }
 
 void S9xMouseOn ()
@@ -894,7 +942,10 @@ void S9xRestoreWindowTitle ()
 
 #ifdef RETROACHIEVEMENTS_SUPPORT
     if (GUI.RAHardcoreMode)
-        _tcscat(buf, TEXT(" [Hardcore]"));
+    {
+        _tcscat(buf, TEXT(" "));
+        _tcscat(buf, _L(TEXT("[Hardcore]")));
+    }
 #endif
 
     if (PF94.active && S9xEventTimerDisplay() == 2)
@@ -923,7 +974,8 @@ void S9xRestoreWindowTitle ()
         }
         TCHAR kbuf[512];
         const char *srvName = KailleraServerGetName();
-        _stprintf(kbuf, TEXT(" | Hosting '%s' at %s:%d"), (wchar_t *)_tFromChar(srvName), (wchar_t *)_tFromChar(ipStr), KAILLERA_SERVER_PORT);
+        _sntprintf_s(kbuf, _countof(kbuf), _TRUNCATE, _L(TEXT("Hosting '%s' at %s:%d")), (wchar_t *)_tFromChar(srvName), (wchar_t *)_tFromChar(ipStr), KAILLERA_SERVER_PORT);
+        _tcscat(buf, TEXT(" | "));
         _tcscat(buf, kbuf);
     }
 #endif
@@ -2393,7 +2445,7 @@ bool WinMoviePlay(LPCTSTR filename)
 	while (info.ROMCRC32 != Memory.ROMCRC32) {
 		TCHAR temp[512];
 		CPToWide wromname(info.ROMName, 932);
-		wsprintf(temp, TEXT("Movie's ROM: crc32=%08X, name=%s\nCurrent ROM: crc32=%08X\n\nstill want to play the movie?"),
+		_sntprintf_s(temp, _countof(temp), _TRUNCATE, _L(TEXT("Movie's ROM: crc32=%08X, name=%s\nCurrent ROM: crc32=%08X\n\nstill want to play the movie?")),
 			info.ROMCRC32, (wchar_t *)wromname, Memory.ROMCRC32);
 		int sel = MessageBox(GUI.hWnd, temp, SNES9X_INFO, MB_ABORTRETRYIGNORE|MB_ICONQUESTION);
 		switch (sel) {
@@ -2882,6 +2934,7 @@ LRESULT CALLBACK WinProc(
 		{
 			std::wstring code = g_translationCodes[cmd_id - ID_TRANSLATIONS_BASE];
 			LocaleSetLanguage(code, GUI.hMenu);
+			RefreshSaveSlotMenuText();
 			lstrcpyn(GUI.UILanguage, code.c_str(), 64);
 			GUI.UILanguage[63] = TEXT('\0');
 			CheckMenuRadioItem(GUI.hMenu, ID_TRANSLATIONS_BASE,
@@ -3317,8 +3370,8 @@ LRESULT CALLBACK WinProc(
 				{
 					char localhostname [256];
 					gethostname(localhostname,256);
-					_stprintf(localhostmsg, TEXT("Your host name is: %s\nYour port number is: %d"), (TCHAR *)_tFromChar(localhostname), Settings.Port);
-					MessageBox(GUI.hWnd,localhostmsg,TEXT("Note"),MB_OK);
+					_sntprintf_s(localhostmsg, _countof(localhostmsg), _TRUNCATE, _L(TEXT("Your host name is: %s\nYour port number is: %d")), (TCHAR *)_tFromChar(localhostname), Settings.Port);
+					MessageBox(GUI.hWnd,localhostmsg,_L(TEXT("Note")),MB_OK);
 				}
 			}
             break;
@@ -3865,9 +3918,9 @@ LRESULT CALLBACK WinProc(
 			if (!fits)
 			{
 				MessageBox(GUI.hWnd,
-					slot ? TEXT("That is not a Super Famicom Box slot 2 cartridge (PSS-62, PSS-63 or PSS-64).")
-					     : TEXT("That is not a Super Famicom Box slot 1 cartridge (PSS-61)."),
-					TEXT("Super Famicom Box"), MB_OK | MB_ICONWARNING);
+					slot ? _L(TEXT("That is not a Super Famicom Box slot 2 cartridge (PSS-62, PSS-63 or PSS-64)."))
+					     : _L(TEXT("That is not a Super Famicom Box slot 1 cartridge (PSS-61).")),
+					_L(TEXT("Super Famicom Box")), MB_OK | MB_ICONWARNING);
 				break;
 			}
 			S9xSFCBoxSetSlot(slot, Memory.ROMFilename.c_str(), path.c_str());
@@ -3929,7 +3982,7 @@ LRESULT CALLBACK WinProc(
 			TCHAR			szFileName[MAX_PATH];
 			TCHAR			title[64];
 			szFileName[0] = TEXT('\0');
-			_stprintf(title, TEXT("Nintendo Super System - cartridge for slot %d"), slot + 1);
+			_sntprintf_s(title, _countof(title), _TRUNCATE, _L(TEXT("Nintendo Super System - cartridge for slot %d")), slot + 1);
 			memset((LPVOID) &ofn, 0, sizeof(OPENFILENAME));
 			ofn.lStructSize = sizeof(OPENFILENAME);
 			ofn.hwndOwner   = GUI.hWnd;
@@ -3950,7 +4003,7 @@ LRESULT CALLBACK WinProc(
 					MessageBox(GUI.hWnd,
 						TEXT("That is not a Nintendo Super System cartridge, or the same game ")
 						TEXT("is already in another slot."),
-						TEXT("Nintendo Super System"), MB_OK | MB_ICONWARNING);
+						_L(TEXT("Nintendo Super System")), MB_OK | MB_ICONWARNING);
 			}
 			RestoreSNESDisplay();
 			CheckMenuStates();
@@ -3980,8 +4033,8 @@ LRESULT CALLBACK WinProc(
 				if (S9xSuperDiscInsertDisc(_tToChar(szFileName)))
 					S9xSetInfoString("Disc inserted");
 				else
-					MessageBox(GUI.hWnd, TEXT("That file is not a readable CD image."),
-					           TEXT("Super Disc"), MB_OK | MB_ICONWARNING);
+					MessageBox(GUI.hWnd, _L(TEXT("That file is not a readable CD image.")),
+					           _L(TEXT("Super Disc")), MB_OK | MB_ICONWARNING);
 			}
 			RestoreSNESDisplay();
 			S9xRestoreWindowTitle();
@@ -4145,9 +4198,9 @@ LRESULT CALLBACK WinProc(
 					else
 					{
 						TCHAR	err[512];
-						_stprintf(err, TEXT("This audio CD was not accepted:\n%hs"),
+						_sntprintf_s(err, _countof(err), _TRUNCATE, _L(TEXT("This audio CD was not accepted:\n%hs")),
 							S9xVoiceKunLastError());
-						MessageBox(GUI.hWnd, err, TEXT("Voicer-kun"), MB_OK | MB_ICONERROR);
+						MessageBox(GUI.hWnd, err, _L(TEXT("Voicer-kun")), MB_OK | MB_ICONERROR);
 					}
 				}
 				RestoreSNESDisplay();
@@ -4246,7 +4299,7 @@ LRESULT CALLBACK WinProc(
 			RA_Init();
 			if (RA_IsLoggedIn())
 			{
-				if (MessageBox(hWnd, TEXT("Are you sure you want to logout?"), TEXT("RetroAchievements"), MB_YESNO | MB_ICONQUESTION) == IDYES)
+				if (MessageBox(hWnd, _L(TEXT("Are you sure you want to logout?")), _L(TEXT("RetroAchievements")), MB_YESNO | MB_ICONQUESTION) == IDYES)
 					RA_Logout();
 			}
 			else
@@ -5180,8 +5233,8 @@ static bool SetExeFileIcon(int logoIndex)
 	std::vector<S9xIconImage> imgs;
 	if (!ReadEmbeddedIconGroup(GUI.hInstance, LogoIndexToResource(logoIndex), lang, imgs))
 	{
-		MessageBox(GUI.hWnd, TEXT("Couldn't read the selected icon from the application."),
-		           TEXT("SuperSnes9x - Change .exe Icon"), MB_OK | MB_ICONWARNING);
+		MessageBox(GUI.hWnd, _L(TEXT("Couldn't read the selected icon from the application.")),
+		           _L(TEXT("SuperSnes9x - Change .exe Icon")), MB_OK | MB_ICONWARNING);
 		return false;
 	}
 
@@ -5189,15 +5242,14 @@ static bool SetExeFileIcon(int logoIndex)
 	const TCHAR *stage = TEXT("");
 	if (!WriteShellIconToExe(g_szExeIconPath, imgs, lang, err, stage))
 	{
-		TCHAR msg[600];
+		TCHAR msg[1200];
 		if (err == ERROR_ACCESS_DENIED || err == ERROR_SHARING_VIOLATION)
-			_stprintf_s(msg, 600,
-			          TEXT("Couldn't update the program icon on disk.\n\nSuperSnes9x may be in a write-protected folder (such as Program Files), or another program (e.g. antivirus) is holding the file. ")
-			          TEXT("Move it to a writable location or run it as administrator, then try again.\n\n(stage: %s, error %lu)"),
+			_sntprintf_s(msg, _countof(msg), _TRUNCATE,
+			          _L(TEXT("Couldn't update the program icon on disk.\n\nSuperSnes9x may be in a write-protected folder (such as Program Files), or another program (e.g. antivirus) is holding the file. Move it to a writable location or run it as administrator, then try again.\n\n(stage: %s, error %lu)")),
 			          stage, err);
 		else
-			_stprintf_s(msg, 600, TEXT("Couldn't update the program icon on disk.\n\nstage: %s\nerror: %lu"), stage, err);
-		MessageBox(GUI.hWnd, msg, TEXT("SuperSnes9x - Change .exe Icon"), MB_OK | MB_ICONWARNING);
+			_sntprintf_s(msg, _countof(msg), _TRUNCATE, _L(TEXT("Couldn't update the program icon on disk.\n\nstage: %s\nerror: %lu")), stage, err);
+		MessageBox(GUI.hWnd, msg, _L(TEXT("SuperSnes9x - Change .exe Icon")), MB_OK | MB_ICONWARNING);
 		return false;
 	}
 
@@ -5258,7 +5310,7 @@ BOOL WinInit( HINSTANCE hInstance)
 
     if (!RegisterClassEx (&wndclass))
 	{
-		MessageBox (NULL, TEXT("Failed to register windows class"), TEXT("Internal Error"), MB_OK | MB_ICONSTOP);
+		MessageBox (NULL, _L(TEXT("Failed to register windows class")), _L(TEXT("Internal Error")), MB_OK | MB_ICONSTOP);
         return FALSE;
 	}
 
@@ -5307,9 +5359,9 @@ BOOL WinInit( HINSTANCE hInstance)
 
 #ifdef DEBUGGER
 	if(GUI.hMenu) {
-		InsertMenu(GUI.hMenu,ID_OPTIONS_SETTINGS,MF_BYCOMMAND | MF_STRING | MF_ENABLED,ID_DEBUG_FRAME_ADVANCE,TEXT("&Debug Frame Advance"));
-		InsertMenu(GUI.hMenu,ID_OPTIONS_SETTINGS,MF_BYCOMMAND | MF_STRING | MF_ENABLED,ID_DEBUG_TRACE,TEXT("&Trace"));
-		InsertMenu(GUI.hMenu,ID_OPTIONS_SETTINGS,MF_BYCOMMAND | MF_STRING | MF_ENABLED,ID_DEBUG_APU_TRACE,TEXT("&APU Trace"));
+		InsertMenu(GUI.hMenu,ID_OPTIONS_SETTINGS,MF_BYCOMMAND | MF_STRING | MF_ENABLED,ID_DEBUG_FRAME_ADVANCE,_L(TEXT("&Debug Frame Advance")));
+		InsertMenu(GUI.hMenu,ID_OPTIONS_SETTINGS,MF_BYCOMMAND | MF_STRING | MF_ENABLED,ID_DEBUG_TRACE,_L(TEXT("&Trace")));
+		InsertMenu(GUI.hMenu,ID_OPTIONS_SETTINGS,MF_BYCOMMAND | MF_STRING | MF_ENABLED,ID_DEBUG_APU_TRACE,_L(TEXT("&APU Trace")));
 		InsertMenu(GUI.hMenu,ID_OPTIONS_SETTINGS,MF_BYCOMMAND | MF_SEPARATOR | MF_ENABLED,NULL,NULL);
 	}
 #endif
@@ -5319,6 +5371,7 @@ BOOL WinInit( HINSTANCE hInstance)
 	{
 		BuildLanguageMenu(GUI.hMenu);
 		LocalizeMenu(GUI.hMenu);
+		RefreshSaveSlotMenuText();
 		// Before the bar is ever shown: a missing test pack must not flash
 		// a Tests menu that only disappears once a menu loop runs.
 		UpdateTestsMenu();
@@ -5380,7 +5433,7 @@ void S9xExtraUsage ()
 	S9xMessage(S9X_INFO, S9X_USAGE, "-restore                        Reset all settings to default");
 	S9xMessage(S9X_INFO, S9X_USAGE, "-removeregistrykeys             Remove registry keys");
 	S9xMessage(S9X_INFO, S9X_USAGE, "-cartb <filename>               Specify the second cart for multicart, also triggers multicart");
-	MessageBox(NULL, _T("Snes9x command line options have been written to stdout.txt in the same folder as snes9x.exe"), _T("Command line options"), MB_OK | MB_ICONINFORMATION);
+	MessageBox(NULL, _L(_T("Snes9x command line options have been written to stdout.txt in the same folder as snes9x.exe")), _L(_T("Command line options")), MB_OK | MB_ICONINFORMATION);
 }
 
 // handles joystick hotkey presses
@@ -6649,8 +6702,8 @@ void CheckDirectoryIsWritable (const char *filename)
     FILE *fs = fopen (filename, "w+");
 
     if (fs == NULL)
-	MessageBox (GUI.hWnd, TEXT("The folder where Snes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, Snes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set.\n"),
-							 TEXT("Snes9x: Unable to save file warning"),
+	MessageBox (GUI.hWnd, _L(TEXT("The folder where Snes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, Snes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set.\n")),
+							 _L(TEXT("Snes9x: Unable to save file warning")),
 							 MB_OK | MB_ICONINFORMATION);
     else
     {
@@ -6844,9 +6897,9 @@ static void RefreshNSSDipItems ()
 	{
 		const char *label = S9xNSSDipSwitchLabel(sw);
 		if (label && *label)
-			_stprintf(text, TEXT("Switch &%d - %hs"), sw + 1, label);
+			_sntprintf_s(text, _countof(text), _TRUNCATE, _L(TEXT("Switch &%d - %hs")), sw + 1, label);
 		else
-			_stprintf(text, TEXT("Switch &%d"), sw + 1);
+			_sntprintf_s(text, _countof(text), _TRUNCATE, _L(TEXT("Switch &%d")), sw + 1);
 		SetMenuItemInfo(GUI.hMenu, ID_NSS_DIP0 + sw, FALSE, &txt);
 		CheckMenuItem(GUI.hMenu, ID_NSS_DIP0 + sw,
 		              MF_BYCOMMAND | ((Settings.NSSDipSwitches & (1 << sw)) ? MF_CHECKED : MF_UNCHECKED));
@@ -6981,9 +7034,9 @@ static void CheckMenuStates ()
 		{
 			TCHAR text[160];
 			if (SFCBox.SlotPresent[slot])
-				_sntprintf(text, 160, TEXT("Slot %d: Eject (%hs)"), slot + 1, S9xSFCBoxSlotName(slot));
+				_sntprintf(text, 160, _L(TEXT("Slot %d: Eject (%hs)")), slot + 1, S9xSFCBoxSlotName(slot));
 			else
-				_sntprintf(text, 160, TEXT("Slot %d: Mount..."), slot + 1);
+				_sntprintf(text, 160, _L(TEXT("Slot %d: Mount...")), slot + 1);
 			text[159] = 0;
 			MENUITEMINFO txt = {};
 			txt.cbSize     = sizeof(txt);
@@ -7018,8 +7071,8 @@ static void CheckMenuStates ()
 		HMENU nss = NULL;
 		if (FindMenuItemParentPos(GUI.hMenu, ID_NSS_DIPS, &nss, &pos))
 		{
-			_tcscpy(text, label0 ? TEXT("Cartridge &DIP Switches")
-			                     : TEXT("Cartridge &DIP Switches (none on this board)"));
+			lstrcpyn(text, label0 ? _L(TEXT("Cartridge &DIP Switches"))
+			                      : _L(TEXT("Cartridge &DIP Switches (none on this board)")), _countof(text));
 			SetMenuItemInfo(nss, pos, TRUE, &txt);
 			EnableMenuItem(nss, pos, MF_BYPOSITION | (label0 ? MF_ENABLED : MF_GRAYED));
 		}
@@ -7029,9 +7082,9 @@ static void CheckMenuStates ()
 		for (int slot = 0; slot < 3; slot++)
 		{
 			if (S9xNSSSlotPresent(slot))
-				_stprintf(text, TEXT("Game &%d (%hs)"), slot + 1, S9xNSSSlotName(slot));
+				_sntprintf_s(text, _countof(text), _TRUNCATE, _L(TEXT("Game &%d (%hs)")), slot + 1, S9xNSSSlotName(slot));
 			else
-				_stprintf(text, TEXT("Game &%d"), slot + 1);
+				_sntprintf_s(text, _countof(text), _TRUNCATE, _L(TEXT("Game &%d")), slot + 1);
 
 			// While a paid game is running the supervisor ignores the game
 			// buttons, so the entries say so rather than looking broken.
@@ -7041,9 +7094,9 @@ static void CheckMenuStates ()
 			SetMenuItemInfo(GUI.hMenu, ID_NSS_GAME1 + slot, FALSE, &txt);
 
 			if (S9xNSSSlotPresent(slot))
-				_stprintf(text, TEXT("Slot %d: Eject (%hs)"), slot + 1, S9xNSSSlotName(slot));
+				_sntprintf_s(text, _countof(text), _TRUNCATE, _L(TEXT("Slot %d: Eject (%hs)")), slot + 1, S9xNSSSlotName(slot));
 			else
-				_stprintf(text, TEXT("Slot %d: Mount..."), slot + 1);
+				_sntprintf_s(text, _countof(text), _TRUNCATE, _L(TEXT("Slot %d: Mount...")), slot + 1);
 			SetMenuItemInfo(GUI.hMenu, ID_NSS_EJECT0 + slot, FALSE, &txt);
 
 			// The cabinet keeps its last cartridge.
@@ -7443,11 +7496,12 @@ static void CheckMenuStates ()
     {
         // e.g. "Logout shany (12345 points)" — shows who's logged in
         Utf8ToWide raUserWide(raUserInfo);
-        _stprintf(raLoginText, TEXT("&Logout %s"), (const TCHAR *)raUserWide);
+        _sntprintf(raLoginText, 224, _L(TEXT("&Logout %s")), (const TCHAR *)raUserWide);
+        raLoginText[223] = 0;
         mii.dwTypeData = raLoginText;
     }
     else
-        mii.dwTypeData = (LPTSTR)TEXT("&Login...");
+        mii.dwTypeData = (LPTSTR)_L(TEXT("&Login..."));
     SetMenuItemInfo(GUI.hMenu, ID_RA_LOGIN, FALSE, &mii);
     mii.fMask = MIIM_STATE;
 
@@ -7465,7 +7519,10 @@ static void CheckMenuStates ()
         strcpy(GUI.RAEmulatorName, "SuperSnes9x");
     mii.fMask = MIIM_STATE | MIIM_STRING;
     mii.fState = MFS_CHECKED;
-    mii.dwTypeData = (LPTSTR)TEXT("User Agent: SuperSnes9x/") TEXT(VERSION) TEXT(".") TEXT(RA_MINOR_VERSION);
+    TCHAR raUserAgentText[160];
+    _sntprintf(raUserAgentText, 160, TEXT("%s SuperSnes9x/") TEXT(VERSION) TEXT(".") TEXT(RA_MINOR_VERSION), _L(TEXT("User Agent:")));
+    raUserAgentText[159] = 0;
+    mii.dwTypeData = raUserAgentText;
     SetMenuItemInfo(GUI.hMenu, ID_RA_UA_SUPERSNES9X, FALSE, &mii);
     mii.fMask = MIIM_STATE;
 #endif
@@ -7500,7 +7557,7 @@ static void CheckMenuStates ()
             ins.fMask = MIIM_ID | MIIM_STRING | MIIM_FTYPE;
             ins.fType = MFT_STRING;
             ins.wID = ID_SOUND_32040HZ;
-            ins.dwTypeData = (LPTSTR)TEXT("32040Hz (SNES native)");
+            ins.dwTypeData = (LPTSTR)_L(TEXT("32040Hz (SNES native)"));
             InsertMenuItem (GUI.hMenu, ID_SOUND_35000HZ, FALSE, &ins);
             EnableMenuItem (GUI.hMenu, ID_SOUND_32040HZ, MF_BYCOMMAND |
                             (RateSupportedByDriver (32040, GUI.SoundDriver)
@@ -7705,7 +7762,7 @@ static void CheckMenuStates ()
 	mii.cbSize = sizeof(mii);
 	mii.fMask = MIIM_STRING;
 
-	mii.dwTypeData = (TCHAR *)(!GUI.AVIOut ? TEXT("Start AVI Recording...") : TEXT("Stop AVI Recording"));
+	mii.dwTypeData = (TCHAR *)(!GUI.AVIOut ? _L(TEXT("Start AVI Recording...")) : _L(TEXT("Stop AVI Recording")));
 	SetMenuItemInfo (GUI.hMenu, ID_FILE_AVI_RECORDING, FALSE, &mii);
 
 #ifdef KAILLERA_SUPPORT
@@ -7798,19 +7855,19 @@ static bool PromptRenameMSU1Pack (const TCHAR *filename, TCHAR *renamed)
 	if (GetFileAttributes (renamed) != INVALID_FILE_ATTRIBUTES)
 	{
 		_stprintf (message, TEXT("\"%s\" holds MSU-1 audio data, but \"%s\" already exists, so it can't be renamed.\n\nLoad that file instead, or unpack the archive and load the ROM from the folder."), filename, renamed);
-		MessageBox (GUI.hWnd, message, TEXT("MSU-1 Pack Detected"), MB_OK | MB_ICONEXCLAMATION);
+		MessageBox (GUI.hWnd, message, _L(TEXT("MSU-1 Pack Detected")), MB_OK | MB_ICONEXCLAMATION);
 		return false;
 	}
 
 	_stprintf (message, TEXT("\"%s\" holds MSU-1 audio data. SuperSnes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n\nRename it to \"%s\" and load it?"), filename, renamed);
 
-	if (MessageBox (GUI.hWnd, message, TEXT("MSU-1 Pack Detected"), MB_YESNO | MB_ICONQUESTION) != IDYES)
+	if (MessageBox (GUI.hWnd, message, _L(TEXT("MSU-1 Pack Detected")), MB_YESNO | MB_ICONQUESTION) != IDYES)
 		return false;
 
 	if (!MoveFile (filename, renamed))
 	{
-		_stprintf (message, TEXT("Couldn't rename \"%s\". Check that the folder is writable."), filename);
-		MessageBox (GUI.hWnd, message, TEXT("MSU-1 Pack Detected"), MB_OK | MB_ICONEXCLAMATION);
+		_sntprintf_s(message, _countof(message), _TRUNCATE, _L(TEXT("Couldn't rename \"%s\". Check that the folder is writable.")), filename);
+		MessageBox (GUI.hWnd, message, _L(TEXT("MSU-1 Pack Detected")), MB_OK | MB_ICONEXCLAMATION);
 		return false;
 	}
 
@@ -7961,9 +8018,10 @@ static bool ReloadLoadedGame ()
 bool8 S9xLoadROMImage (const TCHAR *string)
 {
     RestoreGUIDisplay ();
-    TCHAR *buf = new TCHAR [200 + lstrlen (string)];
-    _stprintf (buf, TEXT("The NetPlay server is requesting you load the following game:\n '%s'"),
-		string);
+    const TCHAR *loadFmt = _L(TEXT("The NetPlay server is requesting you load the following game:\n '%s'"));
+    const int bufLen = lstrlen (loadFmt) + lstrlen (string) + 16;
+    TCHAR *buf = new TCHAR [bufLen];
+    _sntprintf_s (buf, bufLen, _TRUNCATE, loadFmt, string);
 
     MessageBox (GUI.hWnd, buf,
 		SNES9X_INFO,
@@ -8287,8 +8345,8 @@ void S9xSetRecentGames ()
 				mii_sep.fType = MFT_SEPARATOR;
 				InsertMenuItem(recent, 0xFF00 + i + 1, FALSE, &mii_sep);
 
-				mii.dwTypeData = TEXT("Clear List");
-				mii.cch = lstrlen(name) + 1;
+				mii.dwTypeData = (LPTSTR)_L(TEXT("Clear List"));
+				mii.cch = lstrlen(mii.dwTypeData) + 1;
 				mii.wID = 0xFF00 + MAX_RECENT_GAMES_LIST_SIZE;
 				InsertMenuItem(recent, mii.wID, FALSE, &mii);
 			}
@@ -8475,7 +8533,7 @@ void WinDeleteRecentGamesList ()
 		GUI.RecentGames[i][0]=TEXT('\0');
 }
 
-BOOL CreateToolTip(int toolID, HWND hDlg, TCHAR* pText)
+BOOL CreateToolTip(int toolID, HWND hDlg, const TCHAR* pText)
 {
     // toolID:  the resource ID of the control.
     // hDlg:    the handle of the dialog box.
@@ -8508,7 +8566,7 @@ BOOL CreateToolTip(int toolID, HWND hDlg, TCHAR* pText)
     toolInfo.hwnd = hDlg;
     toolInfo.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
     toolInfo.uId = (UINT_PTR)hwndTool;
-    toolInfo.lpszText = pText;
+    toolInfo.lpszText = (LPTSTR)pText;
     SendMessage(hwndTip, TTM_ADDTOOL, 0, (LPARAM)&toolInfo);
 
     // Cap the width so long text wraps instead of stretching across the screen.
@@ -8533,7 +8591,7 @@ void UpdateAudioDeviceDropdown(HWND hCtl)
 
     if (!num_devices)
     {
-        ComboBox_AddString(hCtl, _T("Default"));
+        ComboBox_AddString(hCtl, _L(_T("Default")));
     }
     else
     {
@@ -8685,7 +8743,7 @@ static void SoundConfUpdateModeState(HWND hDlg, bool force)
 
     // Name the Regular pair after what it actually rides on: the SNES APU
     // alone, or the post-mix master in any SGB/GB mode.
-    const TCHAR *regularLabel = gb_active ? TEXT("Mix") : TEXT("Master");
+    const TCHAR *regularLabel = gb_active ? _L(TEXT("Mix")) : _L(TEXT("Master"));
     SetDlgItemText(hDlg, IDC_STATIC_REGULAR_LABEL,      regularLabel);
     SetDlgItemText(hDlg, IDC_STATIC_GAIN_REGULAR_LABEL, regularLabel);
 }
@@ -8751,24 +8809,24 @@ INT_PTR CALLBACK DlgSoundConf(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
             // FIXME: these strings should come from wlanguage.h
 
-            CreateToolTip(IDC_INRATEEDIT, hDlg, TEXT("For each 'Input rate' samples generated by the SNES, 'Playback rate' samples will produced. If you experience crackling you can try to lower this setting."));
-            CreateToolTip(IDC_INRATE, hDlg, TEXT("For each 'Input rate' samples generated by the SNES, 'Playback rate' samples will produced. If you experience crackling you can try to lower this setting."));
-            CreateToolTip(IDC_DYNRATECONTROL, hDlg, TEXT("Try to dynamically adjust the input rate to never overflow or underflow the sound buffer."));
-            CreateToolTip(IDC_RATE, hDlg, TEXT("32040 Hz is the SPC's own rate: SNES audio is passed through unresampled and Windows converts it instead. Game Boy audio gains nothing from it."));
-            CreateToolTip(IDC_AUDIO_FIDELITY, hDlg, TEXT("Resampler for SNES audio. Windowed-Sinc is cleaner on treble."));
+            CreateToolTip(IDC_INRATEEDIT, hDlg, _L(TEXT("For each 'Input rate' samples generated by the SNES, 'Playback rate' samples will produced. If you experience crackling you can try to lower this setting.")));
+            CreateToolTip(IDC_INRATE, hDlg, _L(TEXT("For each 'Input rate' samples generated by the SNES, 'Playback rate' samples will produced. If you experience crackling you can try to lower this setting.")));
+            CreateToolTip(IDC_DYNRATECONTROL, hDlg, _L(TEXT("Try to dynamically adjust the input rate to never overflow or underflow the sound buffer.")));
+            CreateToolTip(IDC_RATE, hDlg, _L(TEXT("32040 Hz is the SPC's own rate: SNES audio is passed through unresampled and Windows converts it instead. Game Boy audio gains nothing from it.")));
+            CreateToolTip(IDC_AUDIO_FIDELITY, hDlg, _L(TEXT("Resampler for SNES audio. Windowed-Sinc is cleaner on treble.")));
             CreateToolTip(IDC_SLIDER_GAIN_REGULAR, hDlg, TEXT("Master pre-amp applied after the Volume percentages. 0 dB is unchanged; boosting can clip loud material."));
-            CreateToolTip(IDC_SLIDER_GAIN_SPC, hDlg, TEXT("Pre-amp on the SPC side of the SGB mix, applied after its Volume percentage."));
-            CreateToolTip(IDC_SLIDER_GAIN_GB, hDlg, TEXT("Pre-amp on the GB side of the SGB mix, applied after its Volume percentage."));
-            CreateToolTip(IDC_SUPPRESS_NRX_GLITCHES, hDlg, TEXT("Game Boy: hide the volume jump a channel makes when a game rewrites NRx2 while it is still enabled (the 'zombie' glitch). Off = exact hardware behaviour, which clicks on every note in some games."));
+            CreateToolTip(IDC_SLIDER_GAIN_SPC, hDlg, _L(TEXT("Pre-amp on the SPC side of the SGB mix, applied after its Volume percentage.")));
+            CreateToolTip(IDC_SLIDER_GAIN_GB, hDlg, _L(TEXT("Pre-amp on the GB side of the SGB mix, applied after its Volume percentage.")));
+            CreateToolTip(IDC_SUPPRESS_NRX_GLITCHES, hDlg, _L(TEXT("Game Boy: hide the volume jump a channel makes when a game rewrites NRx2 while it is still enabled (the 'zombie' glitch). Off = exact hardware behaviour, which clicks on every note in some games.")));
 
             HWND output_dropdown = GetDlgItem(hDlg, IDC_OUTPUT_DEVICE);
             UpdateAudioDeviceDropdown(output_dropdown);
             ComboBox_SetCurSel(output_dropdown, FindAudioDeviceIndex(GUI.AudioDevice));
 
             int pos;
-            pos = SendDlgItemMessage(hDlg, IDC_DRIVER, CB_INSERTSTRING, -1, (LPARAM)TEXT("WaveOut"));
+            pos = SendDlgItemMessage(hDlg, IDC_DRIVER, CB_INSERTSTRING, -1, (LPARAM)_L(TEXT("WaveOut")));
             SendDlgItemMessage(hDlg, IDC_DRIVER, CB_SETITEMDATA, pos, WIN_WAVEOUT_DRIVER);
-            pos = SendDlgItemMessage(hDlg, IDC_DRIVER, CB_INSERTSTRING, -1, (LPARAM)TEXT("XAudio2"));
+            pos = SendDlgItemMessage(hDlg, IDC_DRIVER, CB_INSERTSTRING, -1, (LPARAM)_L(TEXT("XAudio2")));
             SendDlgItemMessage(hDlg, IDC_DRIVER, CB_SETITEMDATA, pos, WIN_XAUDIO2_SOUND_DRIVER);
             SendDlgItemMessage(hDlg, IDC_DRIVER, CB_SETCURSEL, 0, 0);
             for (pos = 0; pos < SendDlgItemMessage(hDlg, IDC_DRIVER, CB_GETCOUNT, 0, 0); pos++) {
@@ -8848,8 +8906,8 @@ INT_PTR CALLBACK DlgSoundConf(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             // Audio Fidelity: which kernel resamples the SPC's 32040 Hz to the
             // playback rate. Hermite is the historical 4-point spline; it leaves
             // the first image barely attenuated above ~8 kHz.
-            SendDlgItemMessage(hDlg, IDC_AUDIO_FIDELITY, CB_INSERTSTRING, 0, (LPARAM)TEXT("Hermite (legacy)"));
-            SendDlgItemMessage(hDlg, IDC_AUDIO_FIDELITY, CB_INSERTSTRING, 1, (LPARAM)TEXT("Windowed-Sinc"));
+            SendDlgItemMessage(hDlg, IDC_AUDIO_FIDELITY, CB_INSERTSTRING, 0, (LPARAM)_L(TEXT("Hermite (legacy)")));
+            SendDlgItemMessage(hDlg, IDC_AUDIO_FIDELITY, CB_INSERTSTRING, 1, (LPARAM)_L(TEXT("Windowed-Sinc")));
             // 0 = Hermite, 1 = Windowed-Sinc (see Settings.AudioFidelity)
             SendDlgItemMessage(hDlg, IDC_AUDIO_FIDELITY, CB_SETCURSEL,
                                Settings.AudioFidelity == 0 ? 0 : 1, 0);
@@ -9620,7 +9678,7 @@ INT_PTR CALLBACK DlgInfoProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
 				Utf8ToWide romname(Memory.ROMFilename.c_str());
 				TCHAR rominfo[4096];
-				_stprintf(rominfo, TEXT("File: %s\r\n%s"), (TCHAR *)romname, (TCHAR *)_tFromMS932(romtext));
+				_sntprintf_s(rominfo, _countof(rominfo), _TRUNCATE, _L(TEXT("File: %s\r\n%s")), (TCHAR *)romname, (TCHAR *)_tFromMS932(romtext));
 
                 SendDlgItemMessage(hDlg, IDC_ROM_DATA, WM_SETTEXT, 0, (LPARAM)((TCHAR *)rominfo));
 				break;
@@ -9705,17 +9763,17 @@ INT_PTR CALLBACK DlgEmulatorHacksProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM
 
         SendDlgItemMessage(hDlg, IDC_HACKS_WARNING_ICON, STM_SETICON, (WPARAM)LoadIcon(NULL, IDI_WARNING), 0);
 
-        SendDlgItemMessage(hDlg, IDC_CPU_OVERCLOCK, CB_ADDSTRING, 0, (LPARAM)TEXT("None"));
-        SendDlgItemMessage(hDlg, IDC_CPU_OVERCLOCK, CB_ADDSTRING, 0, (LPARAM)TEXT("Low"));
-        SendDlgItemMessage(hDlg, IDC_CPU_OVERCLOCK, CB_ADDSTRING, 0, (LPARAM)TEXT("Medium"));
-        SendDlgItemMessage(hDlg, IDC_CPU_OVERCLOCK, CB_ADDSTRING, 0, (LPARAM)TEXT("Max"));
+        SendDlgItemMessage(hDlg, IDC_CPU_OVERCLOCK, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("None")));
+        SendDlgItemMessage(hDlg, IDC_CPU_OVERCLOCK, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Low")));
+        SendDlgItemMessage(hDlg, IDC_CPU_OVERCLOCK, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Medium")));
+        SendDlgItemMessage(hDlg, IDC_CPU_OVERCLOCK, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Max")));
         SendDlgItemMessage(hDlg, IDC_CPU_OVERCLOCK, CB_SETCURSEL, Settings.OverclockMode, 0);
 
-        SendDlgItemMessage(hDlg, IDC_SOUND_INTERPOLATION, CB_ADDSTRING, 0, (LPARAM)TEXT("None"));
-        SendDlgItemMessage(hDlg, IDC_SOUND_INTERPOLATION, CB_ADDSTRING, 0, (LPARAM)TEXT("Linear"));
-        SendDlgItemMessage(hDlg, IDC_SOUND_INTERPOLATION, CB_ADDSTRING, 0, (LPARAM)TEXT("Gaussian (SNES Hardware)"));
-        SendDlgItemMessage(hDlg, IDC_SOUND_INTERPOLATION, CB_ADDSTRING, 0, (LPARAM)TEXT("Cubic"));
-        SendDlgItemMessage(hDlg, IDC_SOUND_INTERPOLATION, CB_ADDSTRING, 0, (LPARAM)TEXT("Sinc"));
+        SendDlgItemMessage(hDlg, IDC_SOUND_INTERPOLATION, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("None")));
+        SendDlgItemMessage(hDlg, IDC_SOUND_INTERPOLATION, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Linear")));
+        SendDlgItemMessage(hDlg, IDC_SOUND_INTERPOLATION, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Gaussian (SNES Hardware)")));
+        SendDlgItemMessage(hDlg, IDC_SOUND_INTERPOLATION, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Cubic")));
+        SendDlgItemMessage(hDlg, IDC_SOUND_INTERPOLATION, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Sinc")));
         SendDlgItemMessage(hDlg, IDC_SOUND_INTERPOLATION, CB_SETCURSEL, Settings.InterpolationMethod, 0);
 
         // A game on the allow-invalid-VRAM list overrides the preference for
@@ -9738,34 +9796,34 @@ INT_PTR CALLBACK DlgEmulatorHacksProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM
             // bind them to that board's own saved timer settings.
             const TCHAR *evName = (PF94.board == EVENT_BOARD_CC92) ? TEXT("Campus Challenge '92") : TEXT("PowerFest '94");
             TCHAR lbl[64];
-            _sntprintf(lbl, 64, TEXT("%s Time Limit:"), evName);
+            _sntprintf(lbl, 64, _L(TEXT("%s Time Limit:")), evName);
             SetDlgItemText(hDlg, IDC_PF94_TIME_LABEL, lbl);
-            _sntprintf(lbl, 64, TEXT("%s Timer:"), evName);
+            _sntprintf(lbl, 64, _L(TEXT("%s Timer:")), evName);
             SetDlgItemText(hDlg, IDC_PF94_TIMER_SHOW_LABEL, lbl);
 
             TCHAR pf94buf[16];
             for (int m = 3; m <= 18; m++)
             {
-                _sntprintf(pf94buf, 16, TEXT("%d minutes"), m);
+                _sntprintf(pf94buf, 16, _L(TEXT("%d minutes")), m);
                 SendDlgItemMessage(hDlg, IDC_PF94_TIME, CB_ADDSTRING, 0, (LPARAM)pf94buf);
             }
             SendDlgItemMessage(hDlg, IDC_PF94_TIME, CB_SETCURSEL, S9xEventTimerMinutes() - 3, 0);
 
             CreateToolTip(IDC_PF94_TIME, hDlg, (PF94.board == EVENT_BOARD_CC92)
-                ? TEXT("Session length for the Campus Challenge '92 competition\ncart (the board's DIP switches, 3-18 minutes).\nTakes effect immediately, even mid-session.")
-                : TEXT("Session length for the PowerFest '94 competition\ncart (the board's DIP switches, 3-18 minutes).\nTakes effect immediately, even mid-session."));
+                ? _L(TEXT("Session length for the Campus Challenge '92 competition\ncart (the board's DIP switches, 3-18 minutes).\nTakes effect immediately, even mid-session."))
+                : _L(TEXT("Session length for the PowerFest '94 competition\ncart (the board's DIP switches, 3-18 minutes).\nTakes effect immediately, even mid-session.")));
         }
         ShowWindow(GetDlgItem(hDlg, IDC_PF94_TIME), PF94.active ? SW_SHOW : SW_HIDE);
         ShowWindow(GetDlgItem(hDlg, IDC_PF94_TIME_LABEL), PF94.active ? SW_SHOW : SW_HIDE);
-        SendDlgItemMessage(hDlg, IDC_PF94_TIMER_SHOW, CB_ADDSTRING, 0, (LPARAM)TEXT("None"));
-        SendDlgItemMessage(hDlg, IDC_PF94_TIMER_SHOW, CB_ADDSTRING, 0, (LPARAM)TEXT("On Screen"));
-        SendDlgItemMessage(hDlg, IDC_PF94_TIMER_SHOW, CB_ADDSTRING, 0, (LPARAM)TEXT("Title Screen"));
+        SendDlgItemMessage(hDlg, IDC_PF94_TIMER_SHOW, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("None")));
+        SendDlgItemMessage(hDlg, IDC_PF94_TIMER_SHOW, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("On Screen")));
+        SendDlgItemMessage(hDlg, IDC_PF94_TIMER_SHOW, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Title Screen")));
         SendDlgItemMessage(hDlg, IDC_PF94_TIMER_SHOW, CB_SETCURSEL, S9xEventTimerDisplay(), 0);
         ShowWindow(GetDlgItem(hDlg, IDC_PF94_TIMER_SHOW), PF94.active ? SW_SHOW : SW_HIDE);
         ShowWindow(GetDlgItem(hDlg, IDC_PF94_TIMER_SHOW_LABEL), PF94.active ? SW_SHOW : SW_HIDE);
 
-        CreateToolTip(IDC_NO_SPRITE_LIMIT_GB, hDlg, TEXT("Game Boy only. Real hardware draws at most 10 objects\nper scanline and drops the rest, so sprite-heavy lines shed\ntheir highest-index objects - Balloon Fight GB's title clouds\nbreak up where the balloons cross them. Checking this draws\nthem all. Not hardware-accurate, but mode-3 timing is left\nalone so per-scanline raster effects still render correctly.\nTakes effect on the next frame."));
-        CreateToolTip(IDC_ALLOW_EXE_ICON, hDlg, TEXT("When checked, choosing a logo also overwrites\nthe icon embedded in the SuperSnes9x .exe on disk,\nso it shows in Explorer, on shortcuts and the\ntaskbar. SuperSnes9x will restart to apply.\nWhen unchecked, only the in-app icon changes."));
+        CreateToolTip(IDC_NO_SPRITE_LIMIT_GB, hDlg, _L(TEXT("Game Boy only. Real hardware draws at most 10 objects\nper scanline and drops the rest, so sprite-heavy lines shed\ntheir highest-index objects - Balloon Fight GB's title clouds\nbreak up where the balloons cross them. Checking this draws\nthem all. Not hardware-accurate, but mode-3 timing is left\nalone so per-scanline raster effects still render correctly.\nTakes effect on the next frame.")));
+        CreateToolTip(IDC_ALLOW_EXE_ICON, hDlg, _L(TEXT("When checked, choosing a logo also overwrites\nthe icon embedded in the SuperSnes9x .exe on disk,\nso it shows in Explorer, on shortcuts and the\ntaskbar. SuperSnes9x will restart to apply.\nWhen unchecked, only the in-app icon changes.")));
 
         // Two cart-specific groups only show when their hardware is loaded:
         // the Game Boy sprite-limit row (12 units) for a GB/GBC cart on the
@@ -10087,11 +10145,14 @@ INT_PTR CALLBACK DlgColorCorrectionProc(HWND hDlg, UINT msg, WPARAM wParam, LPAR
 			                  : (system == COLOR_SYSTEM_GBC)  ? TEXT("GBC") : NULL;
 			TCHAR label[128];
 			if (system == COLOR_SYSTEM_GBC)   // models the GBC's LCD panel, not "true" colors
-				lstrcpy(label, _L(TEXT("Enable Color Correction (GBC LCD Colors)")));
+				lstrcpyn(label, _L(TEXT("Enable Color Correction (GBC LCD Colors)")), 128);
 			else if (name)
-				_stprintf(label, TEXT("Enable Color Correction (accurate %s Colors)"), name);
+			{
+				_sntprintf(label, 128, _L(TEXT("Enable Color Correction (accurate %s Colors)")), name);
+				label[127] = 0;
+			}
 			else
-				lstrcpy(label, TEXT("Enable Color Correction"));
+				lstrcpyn(label, _L(TEXT("Enable Color Correction")), 128);
 			SetDlgItemText(hDlg, IDC_COLOR_CORRECTION_ENABLE, label);
 			EnableWindow(GetDlgItem(hDlg, IDC_COLOR_CORRECTION_ENABLE), name != NULL);
 
@@ -10428,9 +10489,9 @@ static INT_PTR CALLBACK DlgGBRtcProc (HWND hDlg, UINT msg, WPARAM wParam, LPARAM
 		GBRtcEnablePickers (hDlg);
 
 		HWND huc3 = GetDlgItem (hDlg, IDC_GBRTC_HUC3);
-		ComboBox_AddString (huc3, TEXT("17 bytes (BGB, SameBoy compatible)"));
-		ComboBox_AddString (huc3, TEXT("24 bytes (VBA-M compatible)"));
-		ComboBox_AddString (huc3, TEXT("136 bytes (mGBA compatible)"));
+		ComboBox_AddString (huc3, _L(TEXT("17 bytes (BGB, SameBoy compatible)")));
+		ComboBox_AddString (huc3, _L(TEXT("24 bytes (VBA-M compatible)")));
+		ComboBox_AddString (huc3, _L(TEXT("136 bytes (mGBA compatible)")));
 		ComboBox_SetCurSel (huc3, 1);
 		for (int i = 0; i < 3; i++)
 			if (kGBRtcHuc3Formats[i] == Settings.GBRTCHuC3Format)
@@ -12839,7 +12900,7 @@ static void BiosInfoSetCopyFace(HWND hDlg, bool copied)
 	if (GetProp(hDlg, TEXT("S9xGlyphFont")))
 		SetWindowText(btn, copied ? L"\xE73E" : L"\xE8C8");
 	else
-		SetWindowText(btn, copied ? TEXT("Copied") : TEXT("Copy"));
+		SetWindowText(btn, copied ? _L(TEXT("Copied")) : _L(TEXT("Copy")));
 }
 
 static bool BiosInfoToClipboard(HWND hDlg, const std::wstring &text)
@@ -12955,7 +13016,7 @@ static INT_PTR CALLBACK DlgBiosInfoProc(HWND hDlg, UINT msg, WPARAM wParam, LPAR
 			ti.hwnd     = hDlg;
 			ti.uFlags   = TTF_IDISHWND | TTF_SUBCLASS;
 			ti.uId      = (UINT_PTR) GetDlgItem(hDlg, IDC_BIOSINFO_COPY);
-			ti.lpszText = (LPTSTR) TEXT("Copy the ROM names to the clipboard");
+			ti.lpszText = (LPTSTR) _L(TEXT("Copy the ROM names to the clipboard"));
 			SendMessage(tip, TTM_ADDTOOL, 0, (LPARAM) &ti);
 		}
 
@@ -12997,18 +13058,18 @@ static INT_PTR CALLBACK DlgBiosInfoProc(HWND hDlg, UINT msg, WPARAM wParam, LPAR
 			LVCOLUMN col = { 0 };
 			col.mask    = LVCF_TEXT | LVCF_WIDTH;
 			col.cx      = 100;
-			col.pszText = (LPTSTR) TEXT("ROM");
+			col.pszText = (LPTSTR) _L(TEXT("ROM"));
 			ListView_InsertColumn(hList, ncols, &col);
 			field_of[ncols++] = 0;
 			if (any_note)
 			{
-				col.pszText = (LPTSTR) (versions ? TEXT("Version") : sizes ? TEXT("Size") : TEXT("Details"));
+				col.pszText = (LPTSTR) (versions ? _L(TEXT("Version")) : sizes ? _L(TEXT("Size")) : _L(TEXT("Details")));
 				ListView_InsertColumn(hList, ncols, &col);
 				field_of[ncols++] = 1;
 			}
 			if (any_crc)
 			{
-				col.pszText = (LPTSTR) TEXT("CRC32");
+				col.pszText = (LPTSTR) _L(TEXT("CRC32"));
 				ListView_InsertColumn(hList, ncols, &col);
 				field_of[ncols++] = 2;
 			}
@@ -13110,7 +13171,7 @@ static INT_PTR CALLBACK DlgBiosInfoProc(HWND hDlg, UINT msg, WPARAM wParam, LPAR
 
 		wchar_t name[MAX_PATH];
 		HMENU   menu = CreatePopupMenu();
-		AppendMenu(menu, MF_STRING | (BiosInfoRowName(hList, item, name) ? 0 : MF_GRAYED), 1, TEXT("&Copy"));
+		AppendMenu(menu, MF_STRING | (BiosInfoRowName(hList, item, name) ? 0 : MF_GRAYED), 1, _L(TEXT("&Copy")));
 		const int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hDlg, NULL);
 		DestroyMenu(menu);
 		if (cmd == 1)
@@ -14796,7 +14857,7 @@ INT_PTR CALLBACK DlgNetConnect(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
 
 				if(_ttoi(portTemp)>65535||_ttoi(portTemp)<1024)
 				{
-					MessageBox(hDlg,TEXT("Port Number needs to be between 1024 and 65535"),TEXT("Error"),MB_OK);
+					MessageBox(hDlg,_L(TEXT("Port Number needs to be between 1024 and 65535")),_L(TEXT("Error")),MB_OK);
 					break;
 				}
 				else
@@ -14810,7 +14871,7 @@ INT_PTR CALLBACK DlgNetConnect(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
 				SendDlgItemMessage(hDlg,IDC_HOSTNAME,WM_GETTEXT,100,(LPARAM)temp);
 				if(!lstrcmp(temp, NPCON_ENTERHOST))
 				{
-					MessageBox(hDlg,NPCON_PLEASE_ENTERHOST,TEXT("Error"),MB_OK);
+					MessageBox(hDlg,NPCON_PLEASE_ENTERHOST,_L(TEXT("Error")),MB_OK);
 					break;
 				}
 				lstrcpy(hostname,temp);
@@ -15341,7 +15402,7 @@ void LoadExts(void)
 	#endif
 		if(!in.is_open())
 		{
-			MessageBox(GUI.hWnd, TEXT("Fatal Error: The File \"Valid.Ext\" could not be found or created."), TEXT("Error"), MB_ICONERROR|MB_OK);
+			MessageBox(GUI.hWnd, _L(TEXT("Fatal Error: The File \"Valid.Ext\" could not be found or created.")), _L(TEXT("Error")), MB_ICONERROR|MB_OK);
 			PostQuitMessage(-1);
 		}
 	}
@@ -15476,7 +15537,7 @@ INT_PTR CALLBACK DlgNPOptions(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				SendDlgItemMessage(hDlg,IDC_PORTNUMBERA,EM_GETLINE,0,(LPARAM)defPort);
 				if(_ttoi(defPort)<1024||_ttoi(defPort)>65535)
 				{
-					MessageBox(hDlg,TEXT("Port Number needs to be betweeb 1024 and 65535"),TEXT("Error"),MB_OK);
+					MessageBox(hDlg,_L(TEXT("Port Number needs to be betweeb 1024 and 65535")),_L(TEXT("Error")),MB_OK);
 					break;
 				}
 				else
@@ -15508,7 +15569,7 @@ static void KailleraServerDlgUpdateStatus(HWND hDlg)
 {
 	bool running = KailleraServerIsRunning();
 	SetDlgItemText(hDlg, IDC_KAILLERA_START_STOP,
-		running ? TEXT("Stop Server") : TEXT("Start Server"));
+		running ? _L(TEXT("Stop Server")) : _L(TEXT("Start Server")));
 
 	if (running)
 	{
@@ -15528,12 +15589,13 @@ static void KailleraServerDlgUpdateStatus(HWND hDlg)
 		if (!ok) port = KAILLERA_SERVER_PORT;
 
 		TCHAR statusBuf[256];
-		_stprintf(statusBuf, TEXT("Server is RUNNING at %s:%d"), (wchar_t *)_tFromChar(ipStr), port);
+		_sntprintf(statusBuf, 256, _L(TEXT("Server is RUNNING at %s:%d")), (wchar_t *)_tFromChar(ipStr), port);
+		statusBuf[255] = 0;
 		SetDlgItemText(hDlg, IDC_KAILLERA_STATUS, statusBuf);
 	}
 	else
 	{
-		SetDlgItemText(hDlg, IDC_KAILLERA_STATUS, TEXT("Server is stopped."));
+		SetDlgItemText(hDlg, IDC_KAILLERA_STATUS, _L(TEXT("Server is stopped.")));
 	}
 
 	// Disable settings while running
@@ -15550,7 +15612,7 @@ static void KailleraServerDlgRefreshLog(HWND hDlg)
 	FILE *f = fopen("kaillera_server.log", "r");
 	if (!f)
 	{
-		SetDlgItemText(hDlg, IDC_KAILLERA_LOG, TEXT("(no log file)"));
+		SetDlgItemText(hDlg, IDC_KAILLERA_LOG, _L(TEXT("(no log file)")));
 		return;
 	}
 
@@ -15646,8 +15708,8 @@ INT_PTR CALLBACK DlgKailleraServer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
 
 				if (!KailleraServerStart(port, nameBuf))
 				{
-					MessageBox(hDlg, TEXT("Failed to start server.\nPort may already be in use."),
-						TEXT("Kaillera Server"), MB_OK | MB_ICONERROR);
+					MessageBox(hDlg, _L(TEXT("Failed to start server.\nPort may already be in use.")),
+						_L(TEXT("Kaillera Server")), MB_OK | MB_ICONERROR);
 				}
 				else
 				{
@@ -15682,6 +15744,37 @@ INT_PTR CALLBACK DlgKailleraServer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
 		break;
 	}
 	return FALSE;
+}
+
+// The client writes its status line in English, off the UI thread. Here it is
+// matched back to the format it came from and rebuilt in the language in use;
+// a line that matches none is looked up whole.
+static void KCStatusText(const char *msg, TCHAR *out, int len)
+{
+    int a = 0, b = 0, c = 0, end = 0;
+    char host[128] = {};
+    const size_t n = strlen(msg);
+    static const char createdHead[] = "Created game '";
+    const size_t headLen = sizeof(createdHead) - 1;
+
+    if (sscanf(msg, "Connected to server (%d users, %d games)%n", &a, &b, &end) == 2 && (size_t)end == n)
+        _sntprintf(out, len, _L(TEXT("Connected to server (%d users, %d games)")), a, b);
+    else if (sscanf(msg, "Game room: %d/%d players%n", &a, &b, &end) == 2 && (size_t)end == n)
+        _sntprintf(out, len, _L(TEXT("Game room: %d/%d players")), a, b);
+    else if (sscanf(msg, "Game starting! Player %d of %d (delay=%d)%n", &a, &b, &c, &end) == 3 && (size_t)end == n)
+        _sntprintf(out, len, _L(TEXT("Game starting! Player %d of %d (delay=%d)")), a, b, c);
+    else if (sscanf(msg, "Game started! Playing as Player %d%n", &a, &end) == 1 && (size_t)end == n)
+        _sntprintf(out, len, _L(TEXT("Game started! Playing as Player %d")), a);
+    else if (sscanf(msg, "Connecting to %127[^:]:%d...%n", host, &a, &end) == 2 && (size_t)end == n)
+        _sntprintf(out, len, _L(TEXT("Connecting to %s:%d...")), (TCHAR *)_tFromChar(host), a);
+    else if (n > headLen + 1 && strncmp(msg, createdHead, headLen) == 0 && msg[n - 1] == '\'')
+    {
+        std::string game(msg + headLen, n - headLen - 1);
+        _sntprintf(out, len, _L(TEXT("Created game '%s'")), (TCHAR *)_tFromChar(game.c_str()));
+    }
+    else
+        lstrcpyn(out, _L(_tFromChar(msg)), len);
+    out[len - 1] = 0;
 }
 
 static void KCUpdateUI(HWND hDlg)
@@ -15753,7 +15846,9 @@ static void KCUpdateUI(HWND hDlg)
         }
 
         // Update status
-        SetDlgItemText(hDlg, IDC_KC_STATUS, _tFromChar(KClient.statusMsg));
+        TCHAR statusText[512];
+        KCStatusText(KClient.statusMsg, statusText, 512);
+        SetDlgItemText(hDlg, IDC_KC_STATUS, statusText);
         KClient.statusUpdated = false;
     }
 
@@ -15781,7 +15876,7 @@ static void KCUpdateUI(HWND hDlg)
         strncpy(errCopy, KClient.errorMsg, sizeof(errCopy) - 1);
         errCopy[sizeof(errCopy) - 1] = '\0';
         KClient.errorMsg[0] = '\0'; // clear BEFORE showing MessageBox
-        MessageBox(hDlg, _tFromChar(errCopy), TEXT("Kaillera"), MB_OK | MB_ICONERROR);
+        MessageBox(hDlg, _tFromChar(errCopy), _L(TEXT("Kaillera")), MB_OK | MB_ICONERROR);
     }
 }
 
@@ -15805,7 +15900,7 @@ static void KCPopulateRomList(HWND hDlg)
     int selIdx = -1;
     if (!Settings.StopEmulation && Memory.ROMName[0]) {
         TCHAR name[256];
-        _stprintf(name, TEXT("%s (loaded)"), (wchar_t *)_tFromChar(Memory.ROMName));
+        _sntprintf_s(name, _countof(name), _TRUNCATE, _L(TEXT("%s (loaded)")), (wchar_t *)_tFromChar(Memory.ROMName));
         int idx = (int)SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)name);
         SendMessage(hCombo, CB_SETITEMDATA, idx, (LPARAM)0); // tag: 0 = loaded ROM
         selIdx = idx;
@@ -15867,14 +15962,14 @@ static void KCPopulateServerListView(HWND hDlg)
         TCHAR usersStr[16];
         if (KailleraServerIsRunning()) {
             const char *srvName = KailleraServerGetName();
-            _stprintf(displayName, TEXT("%s (Localhost)"), (wchar_t *)_tFromChar(srvName));
+            _sntprintf_s(displayName, _countof(displayName), _TRUNCATE, _L(TEXT("%s (Localhost)")), (wchar_t *)_tFromChar(srvName));
             int users, maxUsers, games;
             KailleraServerGetStats(&users, &maxUsers, &games);
             _stprintf(usersStr, TEXT("%d/%d"), users, maxUsers);
             kLocalhostEntry.users = users;
             kLocalhostEntry.maxUsers = maxUsers;
         } else {
-            _tcscpy(displayName, TEXT("Localhost"));
+            lstrcpyn(displayName, _L(TEXT("Localhost")), _countof(displayName));
             _tcscpy(usersStr, TEXT("-"));
         }
         LVITEM lvi = {};
@@ -15994,7 +16089,7 @@ static void KCRefreshServerList(HWND hDlg)
 {
     if (kServerListFetching) return;
 
-    SetDlgItemText(hDlg, IDC_KC_STATUS, TEXT("Refreshing server list..."));
+    SetDlgItemText(hDlg, IDC_KC_STATUS, _L(TEXT("Refreshing server list...")));
     EnableWindow(GetDlgItem(hDlg, IDC_KC_REFRESH), FALSE);
 
     kServerDlgHwnd = hDlg;
@@ -16037,15 +16132,15 @@ static void KCInitServerListView(HWND hDlg)
     LVCOLUMN col = {};
     col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
 
-    col.cx = 160; col.pszText = (TCHAR *)TEXT("Server Name"); col.iSubItem = 0;
+    col.cx = 160; col.pszText = (TCHAR *)_L(TEXT("Server Name")); col.iSubItem = 0;
     ListView_InsertColumn(hLV, 0, &col);
-    col.cx = 100; col.pszText = (TCHAR *)TEXT("Location"); col.iSubItem = 1;
+    col.cx = 100; col.pszText = (TCHAR *)_L(TEXT("Location")); col.iSubItem = 1;
     ListView_InsertColumn(hLV, 1, &col);
-    col.cx = 50;  col.pszText = (TCHAR *)TEXT("Ping"); col.iSubItem = 2;
+    col.cx = 50;  col.pszText = (TCHAR *)_L(TEXT("Ping")); col.iSubItem = 2;
     ListView_InsertColumn(hLV, 2, &col);
-    col.cx = 60;  col.pszText = (TCHAR *)TEXT("Version"); col.iSubItem = 3;
+    col.cx = 60;  col.pszText = (TCHAR *)_L(TEXT("Version")); col.iSubItem = 3;
     ListView_InsertColumn(hLV, 3, &col);
-    col.cx = 50;  col.pszText = (TCHAR *)TEXT("Users"); col.iSubItem = 4;
+    col.cx = 50;  col.pszText = (TCHAR *)_L(TEXT("Users")); col.iSubItem = 4;
     ListView_InsertColumn(hLV, 4, &col);
 }
 
@@ -16056,7 +16151,8 @@ static void KCUpdateDialogTitle(HWND hDlg)
     TCHAR nameW[128];
     GetDlgItemText(hDlg, IDC_KC_USERNAME, nameW, 128);
     TCHAR title[256];
-    _stprintf(title, TEXT("Kaillera Netplay - %s"), nameW);
+    _sntprintf(title, 256, TEXT("%s - %s"), _L(TEXT("Kaillera Netplay")), nameW);
+    title[255] = 0;
     SetWindowText(hDlg, title);
 }
 
@@ -16099,12 +16195,14 @@ INT_PTR CALLBACK DlgKailleraClient(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         KCPopulateServerListView(hDlg);
         if (wParam == 0) {
             TCHAR status[64];
-            _stprintf(status, TEXT("Found %d servers. Pinging..."), kServerListCount);
+            _sntprintf(status, 64, _L(TEXT("Found %d servers. Pinging...")), kServerListCount);
+            status[63] = 0;
             SetDlgItemText(hDlg, IDC_KC_STATUS, status);
         } else {
             EnableWindow(GetDlgItem(hDlg, IDC_KC_REFRESH), TRUE);
             TCHAR status[64];
-            _stprintf(status, TEXT("Found %d online servers."), kServerListCount);
+            _sntprintf(status, 64, _L(TEXT("Found %d online servers.")), kServerListCount);
+            status[63] = 0;
             SetDlgItemText(hDlg, IDC_KC_STATUS, status);
         }
         return TRUE;
@@ -16236,7 +16334,7 @@ INT_PTR CALLBACK DlgKailleraClient(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
             HWND hCombo = GetDlgItem(hDlg, IDC_KC_ROMLIST);
             int sel = (int)SendMessage(hCombo, CB_GETCURSEL, 0, 0);
             if (sel < 0) {
-                MessageBox(hDlg, TEXT("Select a ROM to create a game."), TEXT("Kaillera"), MB_OK | MB_ICONWARNING);
+                MessageBox(hDlg, _L(TEXT("Select a ROM to create a game.")), _L(TEXT("Kaillera")), MB_OK | MB_ICONWARNING);
                 return TRUE;
             }
             TCHAR romNameW[256];
@@ -16253,7 +16351,7 @@ INT_PTR CALLBACK DlgKailleraClient(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
             HWND hList = GetDlgItem(hDlg, IDC_KC_GAMELIST);
             int sel = (int)SendMessage(hList, LB_GETCURSEL, 0, 0);
             if (sel < 0 || sel >= KClient.numGames) {
-                MessageBox(hDlg, TEXT("Select a game to join."), TEXT("Kaillera"), MB_OK);
+                MessageBox(hDlg, _L(TEXT("Select a game to join.")), _L(TEXT("Kaillera")), MB_OK);
                 return TRUE;
             }
             KailleraClientJoinGame(KClient.games[sel].gameId);
@@ -16406,7 +16504,7 @@ void UpdateModeComboBox(HWND hComboBox)
 	}
 	if(!foundCurMode) {
 		dm.push_back(GUI.FullscreenMode);
-		_stprintf( modeTxt, TEXT("Unsupported mode selected"));
+		_sntprintf_s(modeTxt, _countof(modeTxt), _TRUNCATE, _L(TEXT("Unsupported mode selected")));
 		ComboBox_AddString(hComboBox,modeTxt);
 		ComboBox_SetCurSel(hComboBox,ComboBox_GetCount(hComboBox)-1);
 	}
@@ -16844,7 +16942,7 @@ static void DrawWaveTrackRow(HDC hdc, const RECT &r, int src, bool isGroup,
 
     SetTextColor(hdc, !audible ? RGB(130, 130, 135) : RGB(225, 225, 228));
     TextOut(hdc, hd.left + (isGroup ? 26 : 30), cy - 8,
-            ti.name, lstrlen(ti.name));
+            _L(ti.name), lstrlen(_L(ti.name)));
 
     // [R]ecord-arm button, Logic-style: solid red while recording.
     {
@@ -17064,13 +17162,17 @@ static void DrawWaveTrackRow(HDC hdc, const RECT &r, int src, bool isGroup,
     if (userMuted)
     {
         SetTextColor(hdc, WaveTint(ti.color, 40));
-        TextOut(hdc, lane.right - 52, lane.top + 2, TEXT("muted"), 5);
+        const TCHAR *mutedTxt = _L(TEXT("muted"));
+        SIZE mutedSz = { 44, 0 };
+        GetTextExtentPoint32(hdc, mutedTxt, lstrlen(mutedTxt), &mutedSz);
+        TextOut(hdc, lane.right - 8 - (mutedSz.cx > 44 ? mutedSz.cx : 44), lane.top + 2, mutedTxt, lstrlen(mutedTxt));
     }
     if (g_wave_rec_src == src)
     {
         const DWORD s = (GetTickCount() - g_wave_rec_tick0) / 1000;
         TCHAR rec[32];
-        _stprintf(rec, TEXT("REC %u:%02u"), s / 60, s % 60);
+        _sntprintf(rec, 32, _L(TEXT("REC %u:%02u")), s / 60, s % 60);
+        rec[31] = 0;
         SetTextColor(hdc, RGB(235, 80, 80));
         TextOut(hdc, lane.right - 140, lane.top + 2, rec, lstrlen(rec));
     }
@@ -17087,7 +17189,8 @@ static void DrawWaveTrackRow(HDC hdc, const RECT &r, int src, bool isGroup,
         for (int i = 1; i < 7; ++i)
         {
             int x = lane.left + (W * i) / 7;
-            _stprintf(txt, TEXT("%.0f ms"), secPerSpan * 1000.0 * i / 7.0);
+            _sntprintf(txt, sizeof(txt) / sizeof(txt[0]) - 1, _L(TEXT("%.0f ms")), secPerSpan * 1000.0 * i / 7.0);
+            txt[sizeof(txt) / sizeof(txt[0]) - 1] = 0;
             TextOut(hdc, x - 22, bot + 1, txt, lstrlen(txt));
         }
         TextOut(hdc, lane.left + 2, bot + 1, TEXT("0"), 1);
@@ -17146,6 +17249,13 @@ static bool g_audiowave_nerd_stats = false;
 // the zoom selectbox, both vertically centered in it.
 static const int kWaveFooterH = 28;
 
+// Left edges of the footer's controls; AudioWaveLayoutFooter moves them for
+// translated labels. The defaults are the English layout.
+static struct
+{
+    int zoomLabelX, zoomBoxL, zoomBoxR, rateLabelX, rateBoxL, nerdBoxL;
+} g_wave_footer = { 204, 240, 324, 336, 368, 452 };
+
 static RECT AudioWaveResetBoxRect(const RECT &client)
 {
     RECT r = { 8, client.bottom - kWaveFooterH + 7,
@@ -17158,23 +17268,48 @@ static RECT AudioWaveResetBoxRect(const RECT &client)
 // on the window's bottom edge).
 static RECT AudioWaveScaleBoxRect(const RECT &client)
 {
-    RECT r = { 240, client.bottom - kWaveFooterH + 6,
-               324, client.bottom - 6 };
+    RECT r = { g_wave_footer.zoomBoxL, client.bottom - kWaveFooterH + 6,
+               g_wave_footer.zoomBoxR, client.bottom - 6 };
     return r;
 }
 
 static RECT AudioWaveRateBoxRect(const RECT &client)
 {
-    RECT r = { 368, client.bottom - kWaveFooterH + 6,
-               436, client.bottom - 6 };
+    RECT r = { g_wave_footer.rateBoxL, client.bottom - kWaveFooterH + 6,
+               g_wave_footer.rateBoxL + 68, client.bottom - 6 };
     return r;
 }
 
 static RECT AudioWaveNerdBoxRect(const RECT &client)
 {
-    RECT r = { 452, client.bottom - kWaveFooterH + 7,
-               465, client.bottom - 8 };
+    RECT r = { g_wave_footer.nerdBoxL, client.bottom - kWaveFooterH + 7,
+               g_wave_footer.nerdBoxL + 13, client.bottom - 8 };
     return r;
+}
+
+// Lays the footer out for the labels of the language in use, with the font the
+// paint has selected. No label is ever given less room than the English one,
+// so the English layout stays as it was; a longer translation pushes the
+// controls after it to the right. Hit tests read the layout of the last paint.
+static void AudioWaveLayoutFooter(HDC hdc)
+{
+    auto width = [hdc](const TCHAR *text) -> int {
+        SIZE sz = { 0, 0 };
+        GetTextExtentPoint32(hdc, text, lstrlen(text), &sz);
+        return (int)sz.cx;
+    };
+    auto atLeast = [](int a, int b) { return a > b ? a : b; };
+
+    int scaleW = 0;
+    for (int i = 0; i < kAudioWaveScaleCount; ++i)
+        scaleW = atLeast(scaleW, width(_L(kAudioWaveScaleLabels[i])));
+
+    g_wave_footer.zoomLabelX = atLeast(204, 27 + width(_L(TEXT("reset channels on close"))) + 12);
+    g_wave_footer.zoomBoxL   = g_wave_footer.zoomLabelX + atLeast(36, width(_L(TEXT("zoom"))) + 6);
+    g_wave_footer.zoomBoxR   = g_wave_footer.zoomBoxL + atLeast(84, scaleW + 6 + 22);
+    g_wave_footer.rateLabelX = g_wave_footer.zoomBoxR + 12;
+    g_wave_footer.rateBoxL   = g_wave_footer.rateLabelX + atLeast(32, width(_L(TEXT("rate"))) + 6);
+    g_wave_footer.nerdBoxL   = g_wave_footer.rateBoxL + 68 + 16;
 }
 
 // Build the top-to-bottom panel list for the current core/expansion state.
@@ -17250,7 +17385,7 @@ LRESULT CALLBACK AudioWaveProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     for (int i = 0; i < kAudioWaveRefreshCount; ++i)
                         AppendMenu(menu,
                                    MF_STRING | (kAudioWaveRefreshOpts[i].ms == g_audiowave_refresh_ms ? MF_CHECKED : 0),
-                                   kAudioWaveRefreshIdBase + i, kAudioWaveRefreshOpts[i].label);
+                                   kAudioWaveRefreshIdBase + i, _L(kAudioWaveRefreshOpts[i].label));
                     POINT sp = { rb.left, rb.top };
                     ClientToScreen(hwnd, &sp);
                     UINT sel = TrackPopupMenu(menu,
@@ -17284,7 +17419,7 @@ LRESULT CALLBACK AudioWaveProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     for (int i = 0; i < kAudioWaveScaleCount; ++i)
                         AppendMenu(menu,
                                    MF_STRING | (i == g_audiowave_scale ? MF_CHECKED : 0),
-                                   kAudioWaveScaleIdBase + i, kAudioWaveScaleLabels[i]);
+                                   kAudioWaveScaleIdBase + i, _L(kAudioWaveScaleLabels[i]));
                     POINT sp = { zb.left, zb.top };
                     ClientToScreen(hwnd, &sp);
                     UINT sel = TrackPopupMenu(menu,
@@ -17434,19 +17569,19 @@ LRESULT CALLBACK AudioWaveProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 fps_last_tick = now_tick;
             }
 
-            TCHAR rateTxt[15][96];
+            TCHAR rateTxt[15][96] = {};
             // Nerd stats: I/O rates in frames/s (nominal SPC 32k, GB 48k),
             // snes 21.48M / gb 4.30M / ln 15.75k, splice counters, fills, trim.
             if (g_audiowave_nerd_stats)
             {
-                _stprintf(rateTxt[0], TEXT("SPC %.0f Hz (ratio %.5f)  emu %.1f fps  shown %u/%d  |  in %.1fk out %.1fk"),
+                _sntprintf(rateTxt[0], 95, _L(TEXT("SPC %.0f Hz (ratio %.5f)  emu %.1f fps  shown %u/%d  |  in %.1fk out %.1fk")),
                           spc_eff_hz, spc_ratio, fps_measured,
                           IPPU.DisplayedRenderedFrameCount, Memory.ROMFramesPerSecond,
                           r_spcin / 1000.0, r_spcout / 1000.0);
-                _stprintf(rateTxt[1], TEXT("GB %d Hz  |  in %.1fk out %.1fk drop %.0f/s  |  snes %.2fM  gb %.2fM  ln %.1fk"),
+                _sntprintf(rateTxt[1], 95, _L(TEXT("GB %d Hz  |  in %.1fk out %.1fk drop %.0f/s  |  snes %.2fM  gb %.2fM  ln %.1fk")),
                           gb_rate, r_gbin / 1000.0, r_gbout / 1000.0, r_gbdrop,
                           r_snesM, r_gbM, r_lines);
-                _stprintf(rateTxt[2], TEXT("gbPad %ld  spcShort %ld  spcDrop %ld  |  gbFill %d  spcFill %d/%d  xS %.3f"),
+                _sntprintf(rateTxt[2], 95, _L(TEXT("gbPad %ld  spcShort %ld  spcDrop %ld  |  gbFill %d  spcFill %d/%d  xS %.3f")),
                           S9xSGBMixGBPadSamples, S9xSGBMixSPCShortSamples,
                           S9xSpcDroppedSamples(),
                           S9xGetSampleCount(), S9xSpcSpaceFilled(), S9xSpcResamplerCapacity(),
@@ -17454,14 +17589,14 @@ LRESULT CALLBACK AudioWaveProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             }
             else
             {
-                _stprintf(rateTxt[0], TEXT("SPC %.0f Hz"), spc_eff_hz);
-                _stprintf(rateTxt[1], TEXT("GB %d Hz"), gb_rate);
+                _sntprintf(rateTxt[0], 95, _L(TEXT("SPC %.0f Hz")), spc_eff_hz);
+                _sntprintf(rateTxt[1], 95, _L(TEXT("GB %d Hz")), gb_rate);
                 rateTxt[2][0] = 0;
             }
-            _stprintf(rateTxt[3], TEXT("pulse A (sweep)"));
-            _stprintf(rateTxt[4], TEXT("pulse B"));
-            _stprintf(rateTxt[5], TEXT("wave"));
-            _stprintf(rateTxt[6], TEXT("noise"));
+            lstrcpyn(rateTxt[3], _L(TEXT("pulse A (sweep)")), 96);
+            lstrcpyn(rateTxt[4], _L(TEXT("pulse B")), 96);
+            lstrcpyn(rateTxt[5], _L(TEXT("wave")), 96);
+            lstrcpyn(rateTxt[6], _L(TEXT("noise")), 96);
             for (int i = 7; i < 15; ++i)
                 rateTxt[i][0] = 0;
             for (int d = 0; d < nPanels; ++d)
@@ -17509,6 +17644,7 @@ LRESULT CALLBACK AudioWaveProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 FillRect(hdc, &ft, fbr);
                 DeleteObject(fbr);
 
+                AudioWaveLayoutFooter(hdc);
                 RECT cb = AudioWaveResetBoxRect(cr);
                 fbr = CreateSolidBrush(g_audiowave_reset_on_close ? RGB(96, 150, 250) : RGB(52, 52, 56));
                 FillRect(hdc, &cb, fbr);
@@ -17528,11 +17664,16 @@ LRESULT CALLBACK AudioWaveProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 }
                 SetBkMode(hdc, TRANSPARENT);
                 SetTextColor(hdc, RGB(150, 150, 156));
-                TextOut(hdc, cb.right + 6, chPanels + 6,
-                        TEXT("reset channels on close"), 23);
+                {
+                    const TCHAR *t = _L(TEXT("reset channels on close"));
+                    TextOut(hdc, cb.right + 6, chPanels + 6, t, lstrlen(t));
+                }
 
                 // zoom selectbox: current scale mode + dropdown arrow
-                TextOut(hdc, 204, chPanels + 6, TEXT("zoom"), 4);
+                {
+                    const TCHAR *t = _L(TEXT("zoom"));
+                    TextOut(hdc, g_wave_footer.zoomLabelX, chPanels + 6, t, lstrlen(t));
+                }
                 RECT zb = AudioWaveScaleBoxRect(cr);
                 fbr = CreateSolidBrush(RGB(52, 52, 56));
                 FillRect(hdc, &zb, fbr);
@@ -17541,9 +17682,10 @@ LRESULT CALLBACK AudioWaveProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 FrameRect(hdc, &zb, fbr);
                 DeleteObject(fbr);
                 SetTextColor(hdc, RGB(200, 200, 205));
-                TextOut(hdc, zb.left + 6, chPanels + 6,
-                        kAudioWaveScaleLabels[g_audiowave_scale],
-                        lstrlen(kAudioWaveScaleLabels[g_audiowave_scale]));
+                {
+                    const TCHAR *t = _L(kAudioWaveScaleLabels[g_audiowave_scale]);
+                    TextOut(hdc, zb.left + 6, chPanels + 6, t, lstrlen(t));
+                }
                 const int acy = (zb.top + zb.bottom) / 2;
                 POINT arr[3] = { { zb.right - 15, acy - 2 },
                                  { zb.right - 7,  acy - 2 },
@@ -17556,7 +17698,10 @@ LRESULT CALLBACK AudioWaveProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
                 // rate selectbox: current refresh Hz + dropdown arrow
                 SetTextColor(hdc, RGB(150, 150, 156));
-                TextOut(hdc, 336, chPanels + 6, TEXT("rate"), 4);
+                {
+                    const TCHAR *t = _L(TEXT("rate"));
+                    TextOut(hdc, g_wave_footer.rateLabelX, chPanels + 6, t, lstrlen(t));
+                }
                 RECT rb = AudioWaveRateBoxRect(cr);
                 fbr = CreateSolidBrush(RGB(52, 52, 56));
                 FillRect(hdc, &rb, fbr);
@@ -17569,7 +17714,8 @@ LRESULT CALLBACK AudioWaveProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     if (kAudioWaveRefreshOpts[i].ms == g_audiowave_refresh_ms)
                         curHz = kAudioWaveRefreshOpts[i].hz;
                 TCHAR hzTxt[16];
-                _stprintf(hzTxt, TEXT("%d Hz"), curHz);
+                _sntprintf(hzTxt, 15, _L(TEXT("%d Hz")), curHz);
+                hzTxt[15] = 0;
                 SetTextColor(hdc, RGB(200, 200, 205));
                 TextOut(hdc, rb.left + 6, chPanels + 6, hzTxt, lstrlen(hzTxt));
                 const int rcy = (rb.top + rb.bottom) / 2;
@@ -17601,8 +17747,10 @@ LRESULT CALLBACK AudioWaveProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     DeleteObject(tick);
                 }
                 SetTextColor(hdc, RGB(150, 150, 156));
-                TextOut(hdc, nb.right + 6, chPanels + 6,
-                        TEXT("stats for nerds"), 15);
+                {
+                    const TCHAR *t = _L(TEXT("stats for nerds"));
+                    TextOut(hdc, nb.right + 6, chPanels + 6, t, lstrlen(t));
+                }
             }
             BitBlt(hdcWnd, 0, 0, cw, ch, hdc, 0, 0, SRCCOPY);
             EndPaint(hwnd, &ps);
@@ -17688,7 +17836,7 @@ static void ToggleAudioWaveform(HINSTANCE hInst, HWND parent)
     S9xSGBMixSPCShortSamples = 0;
     g_audiowave_hwnd = CreateWindowEx(
         0, kAudioWaveClass,
-        TEXT("Audio Waveform  (click SPC/GB to expand channels)"),
+        _L(TEXT("Audio Waveform  (click SPC/GB to expand channels)")),
         WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT, CW_USEDEFAULT, 800, 560,
         parent, NULL, hInst, NULL);
@@ -17731,7 +17879,7 @@ static bool WinFillWidescreenChoice (HWND hDlg)
 	const int n = S9xWidescreenVariants(rows, 8);
 
 	SendDlgItemMessage(hDlg, IDC_WIDESCREEN, CB_RESETCONTENT, 0, 0);
-	SendDlgItemMessage(hDlg, IDC_WIDESCREEN, CB_ADDSTRING, 0, (LPARAM)TEXT("None"));
+	SendDlgItemMessage(hDlg, IDC_WIDESCREEN, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("None")));
 	int current = 0;
 	for (int i = 0; i < n; i++)
 	{
@@ -17781,17 +17929,17 @@ INT_PTR CALLBACK DlgFunky(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
     {
         WinRefreshDisplay();
 
-        CreateToolTip(IDC_EMUFULLSCREEN, hDlg, TEXT("Emulate fullscreen by creating a window that spans the entire screen when going fullscreen"));
-        CreateToolTip(IDC_AUTOFRAME, hDlg, TEXT("Try to achieve 50/60 fps by limiting the speed and skipping at most 'max skipped frames'"));
-        CreateToolTip(IDC_MAXSKIP, hDlg, TEXT("Try to achieve 50/60 fps by limiting the speed and skipping at most 'max skipped frames'"));
-        CreateToolTip(IDC_FIXEDSKIP, hDlg, TEXT("Always skip a fixed number of frames - no speed limit"));
-        CreateToolTip(IDC_SKIPCOUNT, hDlg, TEXT("Always skip a fixed number of frames - no speed limit"));
-        CreateToolTip(IDC_HIRES, hDlg, TEXT("Support the hi-res mode that a few games use, otherwise render them in low-res"));
-        CreateToolTip(IDC_HEIGHT_EXTEND, hDlg, TEXT("Display an extra 15 pixels at the bottom, which few games use. Also increases AVI output size from 256x224 to 256x240"));
-        CreateToolTip(IDC_MESSAGES_IN_IMAGE, hDlg, TEXT("Draw text inside the SNES image (will get into AVIs, screenshots, and filters)"));
-        CreateToolTip(IDC_BILINEAR_MODE7, hDlg, TEXT("Smooth the rotated and scaled Mode 7 backgrounds (F-Zero, Super Mario Kart, Pilotwings) by blending neighbouring pixels. A real SNES draws them blocky"));
-        CreateToolTip(IDC_WIDESCREEN, hDlg, TEXT("Apply the built-in widescreen patch to this game at the selected width. The patch is applied in memory only, and the game restarts. Available for supported games only"));
-		CreateToolTip(IDC_MESSAGES_SCALE, hDlg, TEXT("Try to scale messages with EPX instead of Simple, only works for 2x and 3x and when displaying after filters"));
+        CreateToolTip(IDC_EMUFULLSCREEN, hDlg, _L(TEXT("Emulate fullscreen by creating a window that spans the entire screen when going fullscreen")));
+        CreateToolTip(IDC_AUTOFRAME, hDlg, _L(TEXT("Try to achieve 50/60 fps by limiting the speed and skipping at most 'max skipped frames'")));
+        CreateToolTip(IDC_MAXSKIP, hDlg, _L(TEXT("Try to achieve 50/60 fps by limiting the speed and skipping at most 'max skipped frames'")));
+        CreateToolTip(IDC_FIXEDSKIP, hDlg, _L(TEXT("Always skip a fixed number of frames - no speed limit")));
+        CreateToolTip(IDC_SKIPCOUNT, hDlg, _L(TEXT("Always skip a fixed number of frames - no speed limit")));
+        CreateToolTip(IDC_HIRES, hDlg, _L(TEXT("Support the hi-res mode that a few games use, otherwise render them in low-res")));
+        CreateToolTip(IDC_HEIGHT_EXTEND, hDlg, _L(TEXT("Display an extra 15 pixels at the bottom, which few games use. Also increases AVI output size from 256x224 to 256x240")));
+        CreateToolTip(IDC_MESSAGES_IN_IMAGE, hDlg, _L(TEXT("Draw text inside the SNES image (will get into AVIs, screenshots, and filters)")));
+        CreateToolTip(IDC_BILINEAR_MODE7, hDlg, _L(TEXT("Smooth the rotated and scaled Mode 7 backgrounds (F-Zero, Super Mario Kart, Pilotwings) by blending neighbouring pixels. A real SNES draws them blocky")));
+        CreateToolTip(IDC_WIDESCREEN, hDlg, _L(TEXT("Apply the built-in widescreen patch to this game at the selected width. The patch is applied in memory only, and the game restarts. Available for supported games only")));
+		CreateToolTip(IDC_MESSAGES_SCALE, hDlg, _L(TEXT("Try to scale messages with EPX instead of Simple, only works for 2x and 3x and when displaying after filters")));
 
         prevOutputMethod = GUI.outputMethod;
         prevScale = GUI.Scale;
@@ -17816,7 +17964,7 @@ INT_PTR CALLBACK DlgFunky(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         lstrcpy(prevD3DShaderFile, GUI.D3DshaderFileName);
         lstrcpy(prevOGLShaderFile, GUI.OGLshaderFileName);
 
-        _stprintf(s, TEXT("Current: %dx%d %dbit %dHz"), GUI.FullscreenMode.width, GUI.FullscreenMode.height, GUI.FullscreenMode.depth, GUI.FullscreenMode.rate);
+        _stprintf(s, TEXT("%s %dx%d %dbit %dHz"), _L(TEXT("Current:")), GUI.FullscreenMode.width, GUI.FullscreenMode.height, GUI.FullscreenMode.depth, GUI.FullscreenMode.rate);
         SendDlgItemMessage(hDlg, IDC_CURRMODE, WM_SETTEXT, 0, (LPARAM)s);
 
         if (GUI.DoubleBuffered)
@@ -17845,22 +17993,22 @@ INT_PTR CALLBACK DlgFunky(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             ShowWindow(GetDlgItem(hDlg, IDC_WIDESCREEN), wide ? SW_SHOW : SW_HIDE);
         }
         SendDlgItemMessage(hDlg, IDC_BLEND_GB_FRAMES, CB_RESETCONTENT, 0, 0);
-        SendDlgItemMessage(hDlg, IDC_BLEND_GB_FRAMES, CB_ADDSTRING, 0, (LPARAM)TEXT("Off"));
-        SendDlgItemMessage(hDlg, IDC_BLEND_GB_FRAMES, CB_ADDSTRING, 0, (LPARAM)TEXT("Simple Blend"));
-        SendDlgItemMessage(hDlg, IDC_BLEND_GB_FRAMES, CB_ADDSTRING, 0, (LPARAM)TEXT("LCD Blend"));
+        SendDlgItemMessage(hDlg, IDC_BLEND_GB_FRAMES, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Off")));
+        SendDlgItemMessage(hDlg, IDC_BLEND_GB_FRAMES, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Simple Blend")));
+        SendDlgItemMessage(hDlg, IDC_BLEND_GB_FRAMES, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("LCD Blend")));
         SendDlgItemMessage(hDlg, IDC_BLEND_GB_FRAMES, CB_SETCURSEL, (WPARAM)(Settings.GBFrameBlend <= GB_BLEND_LCD ? Settings.GBFrameBlend : GB_BLEND_OFF), 0);
 
         SendDlgItemMessage(hDlg, IDC_BLEND_GB_LAYER, CB_RESETCONTENT, 0, 0);
-        SendDlgItemMessage(hDlg, IDC_BLEND_GB_LAYER, CB_ADDSTRING, 0, (LPARAM)TEXT("All"));
-        SendDlgItemMessage(hDlg, IDC_BLEND_GB_LAYER, CB_ADDSTRING, 0, (LPARAM)TEXT("Background"));
-        SendDlgItemMessage(hDlg, IDC_BLEND_GB_LAYER, CB_ADDSTRING, 0, (LPARAM)TEXT("Window"));
-        SendDlgItemMessage(hDlg, IDC_BLEND_GB_LAYER, CB_ADDSTRING, 0, (LPARAM)TEXT("Sprites"));
+        SendDlgItemMessage(hDlg, IDC_BLEND_GB_LAYER, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("All")));
+        SendDlgItemMessage(hDlg, IDC_BLEND_GB_LAYER, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Background")));
+        SendDlgItemMessage(hDlg, IDC_BLEND_GB_LAYER, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Window")));
+        SendDlgItemMessage(hDlg, IDC_BLEND_GB_LAYER, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Sprites")));
         SendDlgItemMessage(hDlg, IDC_BLEND_GB_LAYER, CB_SETCURSEL, (WPARAM)(Settings.GBFrameBlendLayer <= GB_BLEND_LAYER_SPRITES ? Settings.GBFrameBlendLayer : GB_BLEND_LAYER_ALL), 0);
         if (Settings.GBFrameBlendAuto)
             SendDlgItemMessage(hDlg, IDC_GB_BLEND_AUTO, BM_SETCHECK, (WPARAM)BST_CHECKED, 0);
         CreateToolTip(IDC_BLEND_GB_FRAMES, hDlg, TEXT("Game Boy frame-blend mode: Simple Blend = 50/50 of the last two frames (cancels flicker-transparency); LCD Blend = slow-decay LCD-style ghosting"));
         CreateToolTip(IDC_BLEND_GB_LAYER, hDlg, TEXT("Which Game Boy layer to blend: Background (BG) keeps moving sprites crisp; Window = the window/HUD layer; Sprites = objects only; All blends everything"));
-        CreateToolTip(IDC_GB_BLEND_AUTO, hDlg, TEXT("Auto Layer Transparency: pick the blend per game from a built-in list of known flicker-transparency games (off for the rest). Uncheck to set the mode/layer manually for every Game Boy game."));
+        CreateToolTip(IDC_GB_BLEND_AUTO, hDlg, _L(TEXT("Auto Layer Transparency: pick the blend per game from a built-in list of known flicker-transparency games (off for the rest). Uncheck to set the mode/layer manually for every Game Boy game.")));
 
         SendDlgItemMessage(hDlg, IDC_GB_CAMERA_LIST, CB_RESETCONTENT, 0, 0);
         {
@@ -17877,7 +18025,7 @@ INT_PTR CALLBACK DlgFunky(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 SendDlgItemMessage(hDlg, IDC_GB_ENABLE_CAMERA, BM_SETCHECK, (WPARAM)BST_CHECKED, 0);
             EnableWindow(GetDlgItem(hDlg, IDC_GB_CAMERA_LIST), Settings.GBVideoCamera && !camNames.empty());
         }
-        CreateToolTip(IDC_GB_ENABLE_CAMERA, hDlg, TEXT("Feed a connected USB webcam into the Game Boy Camera (Pocket Camera) cartridge's image sensor. With this off (or no camera connected) the in-game viewfinder is blank."));
+        CreateToolTip(IDC_GB_ENABLE_CAMERA, hDlg, _L(TEXT("Feed a connected USB webcam into the Game Boy Camera (Pocket Camera) cartridge's image sensor. With this off (or no camera connected) the in-game viewfinder is blank.")));
 
         // The Game Boy Image options only apply to a Game Boy / GBC / SGB game —
         // grey them out for SNES titles (or when nothing is loaded). With Auto on,
@@ -17920,7 +18068,7 @@ INT_PTR CALLBACK DlgFunky(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             SendDlgItemMessage(hDlg, IDC_ASPECTDROP, CB_SETCURSEL, (WPARAM)1, 0);
             break;
         default:
-            SendDlgItemMessage(hDlg, IDC_ASPECTDROP, CB_ADDSTRING, 0, (LPARAM)TEXT("Custom"));
+            SendDlgItemMessage(hDlg, IDC_ASPECTDROP, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("Custom")));
             SendDlgItemMessage(hDlg, IDC_ASPECTDROP, CB_SETCURSEL, (WPARAM)2, 0);
             break;
         }
@@ -18251,7 +18399,7 @@ INT_PTR CALLBACK DlgFunky(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			int len = lstrlen(GUI.OGLshaderFileName);
             if((len < 6 || _tcsncicmp(&GUI.OGLshaderFileName[len - 6], TEXT(".glslp"), 6)) &&
 			   (len < 7 || _tcsncicmp(&GUI.OGLshaderFileName[len - 7], TEXT(".slangp"), 7))) {
-                MessageBox(GUI.hWnd, TEXT("Parameters are only supported for .glslp and .slangp shaders"), TEXT("No Parameters"), MB_OK | MB_ICONINFORMATION);
+                MessageBox(GUI.hWnd, _L(TEXT("Parameters are only supported for .glslp and .slangp shaders")), _L(TEXT("No Parameters")), MB_OK | MB_ICONINFORMATION);
                 break;
             }
 			ShowWindow(hDlg, SW_HIDE);
@@ -18537,7 +18685,7 @@ static void UpdateRumbleTestButton(HWND hDlg, int slot)
 	s_rumbleUiSlot = slot;
 	s_rumbleUiHas = has;
 	SetDlgItemText(hDlg, IDC_TESTRUMBLE_STATUS,
-		(slot >= 0 && !has) ? TEXT("This device reports no rumble support.") : TEXT(""));
+		(slot >= 0 && !has) ? _L(TEXT("This device reports no rumble support.")) : TEXT(""));
 }
 
 // Helper: update device combo contents/selection and auto-assign button state
@@ -18555,7 +18703,7 @@ static void UpdateDeviceInfo(HWND hDlg, int index)
 		    (int)SendMessage(combo, CB_GETITEMDATA, 0, 0) != -1)
 		{
 			SendMessage(combo, CB_RESETCONTENT, 0, 0);
-			int item = (int)SendMessage(combo, CB_ADDSTRING, 0, (LPARAM)TEXT("No device detected"));
+			int item = (int)SendMessage(combo, CB_ADDSTRING, 0, (LPARAM)_L(TEXT("No device detected")));
 			SendMessage(combo, CB_SETITEMDATA, item, (LPARAM)-1);
 		}
 		SendMessage(combo, CB_SETCURSEL, 0, 0);
@@ -19031,17 +19179,22 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 
 		for(i=1;i<6;i++)
 		{
-			_stprintf(temp,INPUTCONFIG_JPCOMBO,i);
+			_sntprintf(temp,256,_L(INPUTCONFIG_JPCOMBO),i);
 			SendDlgItemMessage(hDlg,IDC_JPCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)temp);
 		}
 
 		for(i=6;i<11;i++)
 		{
-			_stprintf(temp,INPUTCONFIG_JPCOMBO INPUTCONFIG_LABEL_CONTROLLER_TURBO_PANEL_MOD,i-5);
+			{
+				TCHAR pad[128];
+				_sntprintf(pad,128,_L(INPUTCONFIG_JPCOMBO),i-5);
+				pad[127]=0;
+				_sntprintf(temp,256,TEXT("%s %s"),pad,_L(INPUTCONFIG_LABEL_CONTROLLER_TURBO_PANEL_MOD));
+			}
 			SendDlgItemMessage(hDlg,IDC_JPCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)temp);
 		}
 
-		SendDlgItemMessage(hDlg,IDC_JPCOMBO,CB_ADDSTRING,0,(LPARAM)INPUTCONFIG_PACHINKO);
+		SendDlgItemMessage(hDlg,IDC_JPCOMBO,CB_ADDSTRING,0,(LPARAM)_L(INPUTCONFIG_PACHINKO));
 
 		SendDlgItemMessage(hDlg,IDC_JPCOMBO,CB_SETCURSEL,(WPARAM)0,0);
 		index = 0;
@@ -19051,8 +19204,8 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 		SendDlgItemMessage(hDlg,IDC_USEDIRECTINPUT,BM_SETCHECK, GUI.UseDirectInput ? (WPARAM)BST_CHECKED : (WPARAM)BST_UNCHECKED, 0);
 
 		// Initialize binding mode combobox
-		SendDlgItemMessage(hDlg,IDC_BINDINGCOMBO,CB_ADDSTRING,0,(LPARAM)TEXT("Single"));
-		SendDlgItemMessage(hDlg,IDC_BINDINGCOMBO,CB_ADDSTRING,0,(LPARAM)TEXT("Multi"));
+		SendDlgItemMessage(hDlg,IDC_BINDINGCOMBO,CB_ADDSTRING,0,(LPARAM)_L(TEXT("Single")));
+		SendDlgItemMessage(hDlg,IDC_BINDINGCOMBO,CB_ADDSTRING,0,(LPARAM)_L(TEXT("Multi")));
 		SendDlgItemMessage(hDlg,IDC_BINDINGCOMBO,CB_SETCURSEL, GUI.MultiBindingMode ? 1 : 0, 0);
 		SendDlgItemMessage(hDlg,IDC_ALLOWMULTIBIND,BM_SETCHECK, GUI.AllowMultipleBindings ? (WPARAM)BST_CHECKED : (WPARAM)BST_UNCHECKED, 0);
 		ShowWindow(GetDlgItem(hDlg, IDC_ALLOWMULTIBIND), GUI.MultiBindingMode ? SW_SHOW : SW_HIDE);
@@ -19098,9 +19251,9 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 			// 1 USA, 2 Europe, 3 Japan; Europe and Japan share the coloured buttons
 			const int style = !GUI.JapaneseController ? 1 : GUI.EuropeanController ? 2 : 3;
 			HMENU menu = CreatePopupMenu();
-			AppendMenu(menu, MF_STRING | (style == 1 ? MF_CHECKED : MF_UNCHECKED), 1, TEXT("USA Controller"));
-			AppendMenu(menu, MF_STRING | (style == 2 ? MF_CHECKED : MF_UNCHECKED), 2, TEXT("European Controller"));
-			AppendMenu(menu, MF_STRING | (style == 3 ? MF_CHECKED : MF_UNCHECKED), 3, TEXT("Japanese Controller"));
+			AppendMenu(menu, MF_STRING | (style == 1 ? MF_CHECKED : MF_UNCHECKED), 1, _L(TEXT("USA Controller")));
+			AppendMenu(menu, MF_STRING | (style == 2 ? MF_CHECKED : MF_UNCHECKED), 2, _L(TEXT("European Controller")));
+			AppendMenu(menu, MF_STRING | (style == 3 ? MF_CHECKED : MF_UNCHECKED), 3, _L(TEXT("Japanese Controller")));
 			int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hDlg, NULL);
 			DestroyMenu(menu);
 			if (cmd >= 1 && cmd <= 3)
@@ -19819,7 +19972,7 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			HWND hTabs = GetDlgItem(hDlg, IDC_HOTKEY_TABS);
 			TCITEM tie = {};
 			tie.mask = TCIF_TEXT;
-			static TCHAR tabTexts[][24] = {
+			static const TCHAR *const kHotkeyTabNames[] = {
 				TEXT("Emulation"), TEXT("States"), TEXT("Turbo"), TEXT("Display"),
 				TEXT("SFC Box"), TEXT("Game Boy"), TEXT("Super System"), TEXT("Super Disc"), TEXT("Barcodes"),
 				TEXT("Tools")
@@ -19827,7 +19980,7 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			FillToolsHotkeyTab();
 			for (i = 0; i < MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES; i++)
 			{
-				tie.pszText = tabTexts[i];
+				tie.pszText = (LPTSTR)_L(kHotkeyTabNames[i]);
 				TabCtrl_InsertItem(hTabs, i, &tie);
 			}
 			TabCtrl_SetCurSel(hTabs, 0);
@@ -19848,8 +20001,8 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 		}
 
 		// Initialize binding mode combobox
-		SendDlgItemMessage(hDlg,IDC_BINDINGCOMBO_HK,CB_ADDSTRING,0,(LPARAM)TEXT("Single"));
-		SendDlgItemMessage(hDlg,IDC_BINDINGCOMBO_HK,CB_ADDSTRING,0,(LPARAM)TEXT("Multi"));
+		SendDlgItemMessage(hDlg,IDC_BINDINGCOMBO_HK,CB_ADDSTRING,0,(LPARAM)_L(TEXT("Single")));
+		SendDlgItemMessage(hDlg,IDC_BINDINGCOMBO_HK,CB_ADDSTRING,0,(LPARAM)_L(TEXT("Multi")));
 		SendDlgItemMessage(hDlg,IDC_BINDINGCOMBO_HK,CB_SETCURSEL, GUI.HotkeyMultiBindingMode ? 1 : 0, 0);
 		SendDlgItemMessage(hDlg,IDC_ALLOWMULTIBIND_HK,BM_SETCHECK, GUI.AllowMultipleHotkeyBindings ? (WPARAM)BST_CHECKED : (WPARAM)BST_UNCHECKED, 0);
 		ShowWindow(GetDlgItem(hDlg, IDC_ALLOWMULTIBIND_HK), GUI.HotkeyMultiBindingMode ? SW_SHOW : SW_HIDE);
@@ -20091,7 +20244,7 @@ int WinSearchCheatDatabase()
 				"Snes9x, but you may also place a custom copy in your configuration or cheats directory.") :
 			TEXT("No matching game was found in the databases. If you are using a non-official "
 				"translation or modified copy, you may be able to find and manually enter the codes."),
-		reason == -1 ? TEXT("Couldn't Find Cheats Database") : TEXT("No Matching Game Found"),
+		reason == -1 ? _L(TEXT("Couldn't Find Cheats Database")) : _L(TEXT("No Matching Game Found")),
 		MB_OK | MB_ICONEXCLAMATION);
 
 	return reason;
@@ -20127,7 +20280,7 @@ static INT_PTR CALLBACK DlgSetValue(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
 			unsigned long val = strtoul(buf, &end, 16);
 			if (end == buf || *end != '\0' || val > 0xFF)
 			{
-				MessageBox(hDlg, TEXT("Please enter a valid hex byte (00-FF)."), TEXT("Invalid Value"), MB_OK | MB_ICONWARNING);
+				MessageBox(hDlg, _L(TEXT("Please enter a valid hex byte (00-FF).")), _L(TEXT("Invalid Value")), MB_OK | MB_ICONWARNING);
 				return TRUE;
 			}
 			sprintf(result_buf, "%02X", (unsigned)val);
@@ -20180,7 +20333,7 @@ static LRESULT CALLBACK CheatEditSubclassProc(HWND hWnd, UINT msg, WPARAM wParam
 		HWND hDlg = GetParent(hWnd);
 		bool canUpdate = IsWindowEnabled(GetDlgItem(hDlg, IDC_UPDATE_CHEAT));
 		HMENU hPopup = CreatePopupMenu();
-		AppendMenu(hPopup, MF_STRING | (canUpdate ? 0 : MF_GRAYED), IDC_UPDATE_CHEAT, TEXT("&Update"));
+		AppendMenu(hPopup, MF_STRING | (canUpdate ? 0 : MF_GRAYED), IDC_UPDATE_CHEAT, _L(TEXT("&Update")));
 		AppendMenu(hPopup, MF_SEPARATOR, 0, NULL);
 
 		DWORD selStart, selEnd;
@@ -20189,10 +20342,10 @@ static LRESULT CALLBACK CheatEditSubclassProc(HWND hWnd, UINT msg, WPARAM wParam
 		int textLen = GetWindowTextLength(hWnd);
 
 		AppendMenu(hPopup, MF_STRING | (hasSelection ? 0 : MF_GRAYED), WM_CUT, TEXT("Cu&t"));
-		AppendMenu(hPopup, MF_STRING | (hasSelection ? 0 : MF_GRAYED), WM_COPY, TEXT("&Copy"));
-		AppendMenu(hPopup, MF_STRING | (IsClipboardFormatAvailable(CF_UNICODETEXT) ? 0 : MF_GRAYED), WM_PASTE, TEXT("&Paste"));
+		AppendMenu(hPopup, MF_STRING | (hasSelection ? 0 : MF_GRAYED), WM_COPY, _L(TEXT("&Copy")));
+		AppendMenu(hPopup, MF_STRING | (IsClipboardFormatAvailable(CF_UNICODETEXT) ? 0 : MF_GRAYED), WM_PASTE, _L(TEXT("&Paste")));
 		AppendMenu(hPopup, MF_SEPARATOR, 0, NULL);
-		AppendMenu(hPopup, MF_STRING | (textLen > 0 ? 0 : MF_GRAYED), EM_SETSEL, TEXT("Select &All"));
+		AppendMenu(hPopup, MF_STRING | (textLen > 0 ? 0 : MF_GRAYED), EM_SETSEL, _L(TEXT("Select &All")));
 
 		POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
 		if (pt.x == -1 && pt.y == -1)
@@ -20226,13 +20379,11 @@ static void CheatWarnROMMismatch(HWND hDlg, const std::string &code)
 	if (!S9xGBGameGenieMismatch(code, addr, expected, found))
 		return;
 
-	TCHAR warn[320];
-	_stprintf(warn, TEXT("This Game Genie code doesn't match the loaded ROM:\n")
-	                TEXT("it expects byte %02X at %04X, but this ROM has %02X.\n\n")
-	                TEXT("The code was made for a different revision of the game and\n")
-	                TEXT("will have no effect here. It may work on another dump."),
+	TCHAR warn[640];
+	_sntprintf_s(warn, _countof(warn), _TRUNCATE,
+	          _L(TEXT("This Game Genie code doesn't match the loaded ROM:\nit expects byte %02X at %04X, but this ROM has %02X.\n\nThe code was made for a different revision of the game and\nwill have no effect here. It may work on another dump.")),
 	          expected, addr, found);
-	MessageBox(hDlg, warn, TEXT("Cheat doesn't match this ROM"), MB_OK | MB_ICONWARNING);
+	MessageBox(hDlg, warn, _L(TEXT("Cheat doesn't match this ROM")), MB_OK | MB_ICONWARNING);
 }
 
 INT_PTR CALLBACK DlgCheater(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -20522,11 +20673,11 @@ INT_PTR CALLBACK DlgCheater(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			int selCount = ListView_GetSelectedCount(lView);
 			HMENU hPopup = CreatePopupMenu();
 			AppendMenu(hPopup, MF_STRING | (selCount > 0 ? 0 : MF_GRAYED), IDC_C_TOGGLE_CHEAT,
-				selCount > 1 ? TEXT("&Toggle Selected Cheats") : TEXT("&Toggle Selected Cheat"));
+				selCount > 1 ? _L(TEXT("&Toggle Selected Cheats")) : _L(TEXT("&Toggle Selected Cheat")));
 			AppendMenu(hPopup, MF_STRING | (selCount > 0 ? 0 : MF_GRAYED), IDC_C_DELETE_CHEAT,
-				selCount > 1 ? TEXT("&Delete Selected Cheats") : TEXT("&Delete Selected Cheat"));
+				selCount > 1 ? _L(TEXT("&Delete Selected Cheats")) : _L(TEXT("&Delete Selected Cheat")));
 			AppendMenu(hPopup, MF_SEPARATOR, 0, NULL);
-			AppendMenu(hPopup, MF_STRING | (selCount > 0 ? 0 : MF_GRAYED), IDC_C_SET_VALUE, TEXT("Set &Value..."));
+			AppendMenu(hPopup, MF_STRING | (selCount > 0 ? 0 : MF_GRAYED), IDC_C_SET_VALUE, _L(TEXT("Set &Value...")));
 			POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
 			if (pt.x == -1 && pt.y == -1)
 			{
@@ -20860,8 +21011,8 @@ INT_PTR CALLBACK DlgCheater(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				break;
 			case IDC_DELETE_ALL:
 				if (MessageBox(hDlg,
-					TEXT("This will remove all cheats for this game."),
-					TEXT("Remove all"),
+					_L(TEXT("This will remove all cheats for this game.")),
+					_L(TEXT("Remove all")),
 					MB_OKCANCEL | MB_ICONWARNING) != IDOK)
 				{
 					break;
@@ -20879,8 +21030,8 @@ INT_PTR CALLBACK DlgCheater(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				break;
 			case IDC_SEARCH_DB:
 				if (MessageBox(hDlg,
-					TEXT("This will apply current changes from the cheat dialog, try to import cheats from the cheat database, then reopen the dialog."),
-					TEXT("Search Database"),
+					_L(TEXT("This will apply current changes from the cheat dialog, try to import cheats from the cheat database, then reopen the dialog.")),
+					_L(TEXT("Search Database")),
 					MB_OKCANCEL | MB_ICONINFORMATION) == IDOK)
 				{
 					PostMessage(hDlg, WM_COMMAND, MAKEWPARAM(IDOK, NC_SEARCHDB), (LPARAM)GetDlgItem(hDlg, IDOK));
@@ -21162,7 +21313,7 @@ static void MaskDlgUpdateTitle(HWND hDlg)
 	TCHAR title[64];
 	TCHAR numBuf[32];
 	FormatNumber((int)cheatMaskedIndex.size(), numBuf, 32);
-	_stprintf(title, TEXT("Masked Addresses - %s"), numBuf);
+	_sntprintf_s(title, _countof(title), _TRUNCATE, _L(TEXT("Masked Addresses - %s")), numBuf);
 	SetWindowText(hDlg, title);
 }
 
@@ -21267,8 +21418,8 @@ INT_PTR CALLBACK DlgCheatMask(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		{
 			int selCount = ListView_GetSelectedCount(GetDlgItem(hDlg, IDC_MASK_LIST));
 			HMENU hPopup = CreatePopupMenu();
-			AppendMenu(hPopup, MF_STRING | (selCount > 0 ? 0 : MF_GRAYED), IDC_MASK_REMOVE, TEXT("&Remove Selected"));
-			AppendMenu(hPopup, MF_STRING, IDC_MASK_CLEAR, TEXT("&Clear All"));
+			AppendMenu(hPopup, MF_STRING | (selCount > 0 ? 0 : MF_GRAYED), IDC_MASK_REMOVE, _L(TEXT("&Remove Selected")));
+			AppendMenu(hPopup, MF_STRING, IDC_MASK_CLEAR, _L(TEXT("&Clear All")));
 			POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
 			if (pt.x == -1 && pt.y == -1)
 			{
@@ -21381,7 +21532,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 
 			LVCOLUMN col;
 			TCHAR temp[32];
-			lstrcpy(temp,TEXT("Address"));
+			lstrcpyn(temp, _L(TEXT("Address")), _countof(temp));
 			memset(&col, 0, sizeof(LVCOLUMN));
 			col.mask=LVCF_FMT|LVCF_ORDER|LVCF_TEXT|LVCF_WIDTH;
 			col.fmt=LVCFMT_LEFT;
@@ -21392,7 +21543,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 
 			ListView_InsertColumn(GetDlgItem(hDlg,IDC_ADDYS),   0,   &col);
 
-			lstrcpy(temp,TEXT("Curr. Value"));
+			lstrcpyn(temp, _L(TEXT("Curr. Value")), _countof(temp));
 			memset(&col, 0, sizeof(LVCOLUMN));
 			col.mask=LVCF_FMT|LVCF_ORDER|LVCF_TEXT|LVCF_WIDTH|LVCF_SUBITEM;
 			col.fmt=LVCFMT_LEFT;
@@ -21404,7 +21555,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 
 			ListView_InsertColumn(GetDlgItem(hDlg,IDC_ADDYS),    1,   &col);
 
-			lstrcpy(temp,TEXT("Prev. Value"));
+			lstrcpyn(temp, _L(TEXT("Prev. Value")), _countof(temp));
 			memset(&col, 0, sizeof(LVCOLUMN));
 			col.mask=LVCF_FMT|LVCF_ORDER|LVCF_TEXT|LVCF_WIDTH|LVCF_SUBITEM;
 			col.fmt=LVCFMT_LEFT;
@@ -21427,7 +21578,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					TCHAR title[64];
 					TCHAR numBuf[32];
 				FormatNumber(l, numBuf, 32);
-				_stprintf(title, TEXT("Cheat Search - %s Results"), numBuf);
+				_sntprintf(title, 64, _L(TEXT("Cheat Search - %s Results")), numBuf); title[63] = 0;
 					SetWindowText(hDlg, title);
 			}
 
@@ -21475,7 +21626,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 						ListView_SetItemState(GetDlgItem(hDlg, IDC_ADDYS), -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
 						EnableWindow(GetDlgItem(hDlg, IDC_C_ADD), FALSE);
 						EnableWindow(GetDlgItem(hDlg, IDC_C_WATCH), FALSE);
-						SetDlgItemText(hDlg, IDC_C_ADD, TEXT("&Add Cheat"));
+						SetDlgItemText(hDlg, IDC_C_ADD, _L(TEXT("&Add Cheat")));
 						return TRUE;
 					}
 				}
@@ -21651,7 +21802,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					bool enable = selCount > 0;
 					EnableWindow(GetDlgItem(hDlg, IDC_C_ADD), enable);
 					EnableWindow(GetDlgItem(hDlg, IDC_C_WATCH), enable);
-					SetDlgItemText(hDlg, IDC_C_ADD, selCount > 1 ? TEXT("&Add Cheats") : TEXT("&Add Cheat"));
+					SetDlgItemText(hDlg, IDC_C_ADD, selCount > 1 ? _L(TEXT("&Add Cheats")) : _L(TEXT("&Add Cheat")));
 				}
 				// allow typing in an address to jump to it
 				else if(nmh->hwndFrom == GetDlgItem(hDlg, IDC_ADDYS) && nmh->code == (UINT)LVN_ODFINDITEM)
@@ -21750,18 +21901,18 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 		{
 			HMENU hPopup = CreatePopupMenu();
 			int selCount = ListView_GetSelectedCount(GetDlgItem(hDlg, IDC_ADDYS));
-			AppendMenu(hPopup, MF_STRING, IDC_C_SEARCH, TEXT("&Search"));
-			AppendMenu(hPopup, MF_STRING, IDC_C_RESET, TEXT("&Reset"));
+			AppendMenu(hPopup, MF_STRING, IDC_C_SEARCH, _L(TEXT("&Search")));
+			AppendMenu(hPopup, MF_STRING, IDC_C_RESET, _L(TEXT("&Reset")));
 			AppendMenu(hPopup, MF_SEPARATOR, 0, NULL);
 			AppendMenu(hPopup, MF_STRING | (selCount > 0 ? 0 : MF_GRAYED), IDC_C_ADD,
-				selCount > 1 ? TEXT("Add C&heats") : TEXT("Add C&heat"));
+				selCount > 1 ? _L(TEXT("Add C&heats")) : _L(TEXT("Add C&heat")));
 			AppendMenu(hPopup, MF_STRING | (selCount > 0 ? 0 : MF_GRAYED), IDC_C_WATCH,
-				TEXT("Add to &Watch"));
+				_L(TEXT("Add to &Watch")));
 			AppendMenu(hPopup, MF_SEPARATOR, 0, NULL);
 			AppendMenu(hPopup, MF_STRING | (selCount == 1 ? 0 : MF_GRAYED), IDC_C_COPY_ADDRESS,
-				TEXT("&Copy Address"));
+				_L(TEXT("&Copy Address")));
 			AppendMenu(hPopup, MF_STRING | (selCount > 0 ? 0 : MF_GRAYED), IDC_C_MASK_SELECTED,
-				TEXT("Re&move Selected"));
+				_L(TEXT("Re&move Selected")));
 			POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
 			if (pt.x == -1 && pt.y == -1)
 			{
@@ -21776,7 +21927,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 			ListView_SetItemState(GetDlgItem(hDlg, IDC_ADDYS), -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
 			EnableWindow(GetDlgItem(hDlg, IDC_C_ADD), FALSE);
 			EnableWindow(GetDlgItem(hDlg, IDC_C_WATCH), FALSE);
-			SetDlgItemText(hDlg, IDC_C_ADD, TEXT("&Add Cheat"));
+			SetDlgItemText(hDlg, IDC_C_ADD, _L(TEXT("&Add Cheat")));
 			return TRUE;
 		}
 		break;
@@ -21903,7 +22054,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					TCHAR title[64];
 					TCHAR numBuf[32];
 				FormatNumber(l, numBuf, 32);
-				_stprintf(title, TEXT("Cheat Search - %s Results"), numBuf);
+				_sntprintf(title, 64, _L(TEXT("Cheat Search - %s Results")), numBuf); title[63] = 0;
 					SetWindowText(hDlg, title);
 				}
 				// Clear sort arrows
@@ -22031,7 +22182,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					TCHAR title[64];
 					TCHAR numBuf[32];
 					FormatNumber(l, numBuf, 32);
-					_stprintf(title, TEXT("Cheat Search - %s Results"), numBuf);
+					_sntprintf(title, 64, _L(TEXT("Cheat Search - %s Results")), numBuf); title[63] = 0;
 					SetWindowText(hDlg, title);
 				}
 				break;
@@ -22050,7 +22201,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					TCHAR title[64];
 					TCHAR numBuf[32];
 					FormatNumber(l, numBuf, 32);
-					_stprintf(title, TEXT("Cheat Search - %s Results"), numBuf);
+					_sntprintf(title, 64, _L(TEXT("Cheat Search - %s Results")), numBuf); title[63] = 0;
 					SetWindowText(hDlg, title);
 				}
 				break;
@@ -22278,7 +22429,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 				TCHAR title[64];
 				TCHAR numBuf[32];
 				FormatNumber(l, numBuf, 32);
-				_stprintf(title, TEXT("Cheat Search - %s Results"), numBuf);
+				_sntprintf(title, 64, _L(TEXT("Cheat Search - %s Results")), numBuf); title[63] = 0;
 				SetWindowText(hDlg, title);
 				}
 
@@ -22658,17 +22809,18 @@ static void set_movieinfo(const TCHAR* path, HWND hDlg)
 
 			if(m.SyncFlags & MOVIE_SYNC_HASROMINFO)
 			{
-				_stprintf(str, MOVIE_INFO_MOVIEROM MOVIE_INFO_ROMINFO, m.ROMCRC32, (TCHAR *)_tFromChar(m.ROMName));
+				MovieRomInfoText(str, 256, MOVIE_INFO_MOVIEROM, m.ROMCRC32, m.ROMName, false);
 				SetWindowText(GetDlgItem(hDlg, IDC_MOVIEROMINFO), str);
 			}
 			else
 			{
-				_stprintf(str, MOVIE_INFO_MOVIEROM MOVIE_INFO_ROMNOTSTORED);
+				_sntprintf(str, 256, TEXT("%s %s"), _L(MOVIE_INFO_MOVIEROM), _L(MOVIE_INFO_ROMNOTSTORED));
+				str[255] = 0;
 				SetWindowText(GetDlgItem(hDlg, IDC_MOVIEROMINFO), str);
 			}
 
 			bool mismatch = (m.SyncFlags & MOVIE_SYNC_HASROMINFO) && m.ROMCRC32 != Memory.ROMCRC32;
-			_stprintf(str, MOVIE_INFO_CURRENTROM MOVIE_INFO_ROMINFO TEXT("%s"), Memory.ROMCRC32, (TCHAR *)_tFromChar(Memory.ROMName), mismatch?MOVIE_INFO_MISMATCH:TEXT(""));
+			MovieRomInfoText(str, 256, MOVIE_INFO_CURRENTROM, Memory.ROMCRC32, Memory.ROMName, mismatch);
 			SetWindowText(GetDlgItem(hDlg, IDC_CURRENTROMINFO), str);
 
 			_stprintf(str, TEXT("%s"), mismatch?MOVIE_WARNING_MISMATCH:MOVIE_WARNING_OK);
@@ -22694,7 +22846,9 @@ static void set_movieinfo(const TCHAR* path, HWND hDlg)
 			lstrcpy(documeStr, documeStr+14);
 			lstrcpyn(documeStr, TEXT("docume~1"), 8);
 		}
-		_stprintf(dirStr, MOVIE_INFO_DIRECTORY, tempDirStr);
+		dirStr[0] = TEXT(' ');
+		_sntprintf(dirStr + 1, (sizeof(dirStr) / sizeof(dirStr[0])) - 2, _L(MOVIE_INFO_DIRECTORY), tempDirStr);
+		dirStr[(sizeof(dirStr) / sizeof(dirStr[0])) - 1] = 0;
 
 		switch(getInfoResult)
 		{
@@ -22734,7 +22888,7 @@ static void set_movieinfo(const TCHAR* path, HWND hDlg)
 			// no movie loaded
 			SetWindowText(GetDlgItem(hDlg, IDC_MOVIEROMINFO), dirStr);
 
-			_stprintf(str, MOVIE_INFO_CURRENTROM MOVIE_INFO_ROMINFO, Memory.ROMCRC32, (TCHAR *)_tFromChar(Memory.ROMName));
+			MovieRomInfoText(str, 256, MOVIE_INFO_CURRENTROM, Memory.ROMCRC32, Memory.ROMName, false);
 			SetWindowText(GetDlgItem(hDlg, IDC_CURRENTROMINFO), str);
 		}
 

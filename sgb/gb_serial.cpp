@@ -2014,12 +2014,18 @@ void SerialReset(Serial &s, bool cgb)
 	g_active         = &s;
 	g_direct.stalled = false;
 
-	// A Game Boy unplugged from the in-process adapter cannot restart it.
-	bool plugged = !g_hub.local;
-	for (int i = 0; !plugged && i < g_splitlink.count; ++i)
-		plugged = g_splitlink.s[i] == &s;
+	// Only player 1's reset restarts the in-process adapter; a seat powering on joins its
+	// running pings (an SGB2 seat's BIOS releases reset mid-ping and slipped Faceball's replies).
+	int slot = g_hub.local ? -1 : 0;
+	for (int i = 0; slot < 0 && i < g_splitlink.count; ++i)
+		if (g_splitlink.s[i] == &s) slot = i;
 
-	if (g_hub.hosting && plugged)
+	if (g_hub.hosting && slot > 0)
+	{
+		g_splitlink.prev_seat[slot - 1]       = 0xFF;
+		g_splitlink.prev_seat_armed[slot - 1] = false;
+	}
+	else if (g_hub.hosting && slot == 0)
 	{
 		// The console reset does not power the adapter down, but this
 		// session of it starts over from the ping phase. In-flight clocks

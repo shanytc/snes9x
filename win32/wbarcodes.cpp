@@ -16,6 +16,7 @@
 #include <shellapi.h>
 #include <wincodec.h>
 #include <tchar.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <algorithm>
@@ -63,6 +64,31 @@ std::wstring Lower(std::wstring s)
 	if (!s.empty())
 		CharLowerBuffW(&s[0], (DWORD)s.size());
 	return s;
+}
+
+std::wstring Printf(const wchar_t *format, ...)
+{
+	wchar_t text[512];
+	va_list args;
+	va_start(args, format);
+	_vsnwprintf(text, 511, format, args);
+	va_end(args);
+	text[511] = 0;
+	return text;
+}
+
+// The title bar's reader name; literal per reader so each one is translated.
+const wchar_t *ReaderTitle(bool connected)
+{
+	switch (g_reader)
+	{
+		case S9X_BARCODE_BARCODEBOY:
+			return connected ? _L(L"Barcode Boy (Connected)") : _L(L"Barcode Boy");
+		case S9X_BARCODE_BARDIGUN:
+			return connected ? _L(L"Barcode Taisen Bardigun (Connected)") : _L(L"Barcode Taisen Bardigun");
+		default:
+			return connected ? _L(L"Barcode Battler II (Connected)") : _L(L"Barcode Battler II");
+	}
 }
 
 std::string DigitsOf(HWND hDlg)
@@ -215,19 +241,20 @@ void CodeEdited(HWND hDlg)
 	if (n == 0)
 		;
 	else if (!allDigits)
-		status = L"A barcode holds only digits.";
+		status = _L(L"A barcode holds only digits.");
 	else if (!lengthOk)
-		status = std::to_wstring(n) + (g_reader == S9X_BARCODE_BATTLER    ? L" digits; a barcode has 8, 12 or 13."
-		                             : g_reader == S9X_BARCODE_BARCODEBOY ? L" digits; a Barcode Boy card has 13."
-		                                                                  : L" digits; a barcode has 13, or 8 for EAN-8.");
+		status = Printf(g_reader == S9X_BARCODE_BATTLER    ? _L(L"%d digits; a barcode has 8, 12 or 13.")
+		              : g_reader == S9X_BARCODE_BARCODEBOY ? _L(L"%d digits; a Barcode Boy card has 13.")
+		                                                   : _L(L"%d digits; a barcode has 13, or 8 for EAN-8."), n);
 	else if (!S9xBarcodeChecksumValid(digits.c_str()))
-		status = L"The check digit doesn't add up. A printed barcode would not read like this, but it can still be sent.";
+		status = _L(L"The check digit doesn't add up. A printed barcode would not read like this, but it can still be sent.");
 	else if (card)
-		status = Wide(card->name) + (*card->kana ? L"  " + Wide(card->kana) : L"") + L", from " + Wide(card->branch) + L".";
+		status = Printf(_L(L"%ls, from %ls."), (Wide(card->name) + (*card->kana ? L"  " + Wide(card->kana) : L"")).c_str(),
+		                Wide(card->branch).c_str());
 	else if (n == 8 && g_reader == S9X_BARCODE_BARDIGUN)
-		status = L"Valid EAN-8 barcode. It reads, but it is too weak to hatch an egg.";
+		status = _L(L"Valid EAN-8 barcode. It reads, but it is too weak to hatch an egg.");
 	else
-		status = std::wstring(L"Valid ") + (n == 13 ? L"EAN-13" : n == 12 ? L"UPC-A" : L"EAN-8") + L" barcode.";
+		status = Printf(_L(L"Valid %s barcode."), n == 13 ? L"EAN-13" : n == 12 ? L"UPC-A" : L"EAN-8");
 
 	SetDlgItemTextW(hDlg, IDC_BARCODE_STATUS, status.c_str());
 	EnableWindow(GetDlgItem(hDlg, IDOK), lengthOk && S9xBarcodeReaderConnected());
@@ -245,8 +272,8 @@ void CodeEdited(HWND hDlg)
 void ShowConnected(HWND hDlg)
 {
 	const bool on = S9xBarcodeReaderConnected();
-	SetWindowTextW(hDlg, (Wide(S9xBarcodeReaderName(g_reader)) + (on ? L" (Connected)" : L"")).c_str());
-	SetDlgItemTextW(hDlg, IDC_BARCODE_CONNECT_NOTE, on ? L"" : L"Connect first: Input > Barcodes > Connect.");
+	SetWindowTextW(hDlg, ReaderTitle(on));
+	SetDlgItemTextW(hDlg, IDC_BARCODE_CONNECT_NOTE, on ? L"" : _L(L"Connect first: Input > Barcodes > Connect."));
 	CodeEdited(hDlg);
 }
 
@@ -254,27 +281,27 @@ void Found(HWND hDlg, const char *code, const TCHAR *where)
 {
 	SetDlgItemTextA(hDlg, IDC_BARCODE_EDIT, code);
 	TCHAR status[128];
-	_stprintf(status, TEXT("Read %hs from the %s."), code, where);
+	_sntprintf(status, 127, _L(TEXT("Read %hs from the %s.")), code, where);
+	status[127] = 0;
 	SetDlgItemText(hDlg, IDC_BARCODE_STATUS, status);
 }
 
 void ReadImage(HWND hDlg, const TCHAR *file)
 {
-	const std::wstring title = Wide(S9xBarcodeReaderName(g_reader));
 	std::vector<unsigned char> luma;
 	int w = 0, h = 0;
 	if (!LoadPixels(file, GUID_WICPixelFormat8bppGray, 1, luma, w, h))
 	{
-		MessageBoxW(hDlg, L"This picture could not be opened.", title.c_str(), MB_OK | MB_ICONWARNING);
+		MessageBoxW(hDlg, _L(L"This picture could not be opened."), ReaderTitle(false), MB_OK | MB_ICONWARNING);
 		return;
 	}
 
 	char code[14];
 	if (S9xBarcodeDecode(luma.data(), w, h, w, code))
-		Found(hDlg, code, TEXT("picture"));
+		Found(hDlg, code, _L(TEXT("picture")));
 	else
-		MessageBoxW(hDlg, L"No EAN-13, UPC-A or EAN-8 barcode was found in this picture. Crop it closer to the barcode and keep the bars upright.",
-		            title.c_str(), MB_OK | MB_ICONINFORMATION);
+		MessageBoxW(hDlg, _L(L"No EAN-13, UPC-A or EAN-8 barcode was found in this picture. Crop it closer to the barcode and keep the bars upright."),
+		            ReaderTitle(false), MB_OK | MB_ICONINFORMATION);
 }
 
 void FromImage(HWND hDlg)
@@ -492,7 +519,7 @@ void StopCamera(HWND hDlg)
 
 	g_cameraOn = false;
 	KillTimer(hDlg, kCameraTimer);
-	SetDlgItemText(hDlg, IDC_BARCODE_CAMERA_TOGGLE, TEXT("Start &Camera"));
+	SetDlgItemText(hDlg, IDC_BARCODE_CAMERA_TOGGLE, _L(TEXT("Start &Camera")));
 	g_frame.clear();
 	InvalidateRect(GetDlgItem(hDlg, IDC_BARCODE_PREVIEW), nullptr, TRUE);
 }
@@ -506,8 +533,8 @@ void ShowCameraChoice(HWND hDlg)
 	const bool ready = Settings.GBVideoCamera && Settings.GBVideoCameraIndex < names.size();
 	SetDlgItemTextW(hDlg, IDC_BARCODE_CAMERA,
 	                ready           ? names[Settings.GBVideoCameraIndex].c_str()
-	                : names.empty() ? L"No video camera found."
-	                                : L"Turn on Enable Video Camera and pick a camera in Video\u00A0>\u00A0Display Configuration.");
+	                : names.empty() ? _L(L"No video camera found.")
+	                                : _L(L"Turn on Enable Video Camera and pick a camera in Video\u00A0>\u00A0Display Configuration."));
 	EnableWindow(GetDlgItem(hDlg, IDC_BARCODE_CAMERA_TOGGLE), ready);
 	if (!ready)
 		StopCamera(hDlg);
@@ -524,12 +551,12 @@ void ToggleCamera(HWND hDlg)
 
 	if (!GBCameraIsRunning() && !GBCameraStart(Settings.GBVideoCameraIndex))
 	{
-		SetDlgItemText(hDlg, IDC_BARCODE_STATUS, TEXT("The camera could not be started."));
+		SetDlgItemText(hDlg, IDC_BARCODE_STATUS, _L(TEXT("The camera could not be started.")));
 		return;
 	}
 
 	g_cameraOn = true;
-	SetDlgItemText(hDlg, IDC_BARCODE_CAMERA_TOGGLE, TEXT("Stop &Camera"));
+	SetDlgItemText(hDlg, IDC_BARCODE_CAMERA_TOGGLE, _L(TEXT("Stop &Camera")));
 	SetTimer(hDlg, kCameraTimer, 100, nullptr);
 }
 
@@ -543,7 +570,7 @@ void PollCamera(HWND hDlg)
 	char code[14];
 	if (S9xBarcodeDecode(g_frame.data(), g_frameW, g_frameH, g_frameW, code) && DigitsOf(hDlg) != code)
 	{
-		Found(hDlg, code, TEXT("camera"));
+		Found(hDlg, code, _L(TEXT("camera")));
 		MessageBeep(MB_OK);
 	}
 }
@@ -651,8 +678,8 @@ void PaintPreview(const DRAWITEMSTRUCT *dis)
 		InflateRect(&text, -8, -8);
 		SetBkMode(dis->hDC, TRANSPARENT);
 		SelectObject(dis->hDC, (HFONT)SendMessage(dis->hwndItem, WM_GETFONT, 0, 0));
-		DrawText(dis->hDC, g_cameraOn ? TEXT("Waiting for the camera...")
-		                              : TEXT("Hold the barcode up to the camera, straight and in focus."),
+		DrawText(dis->hDC, g_cameraOn ? _L(TEXT("Waiting for the camera..."))
+		                              : _L(TEXT("Hold the barcode up to the camera, straight and in focus.")),
 		         -1, &text, DT_CENTER | DT_WORDBREAK);
 		return;
 	}
@@ -742,13 +769,13 @@ INT_PTR CALLBACK DlgBarcodes(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			LocalizeDialog(hDlg);
 			const bool battler = g_reader == S9X_BARCODE_BATTLER;
 			SetDlgItemTextW(hDlg, IDC_BARCODE_INTRO,
-			                battler ? L"Enter a card's 13-digit (EAN-13), 12-digit (UPC-A) or 8-digit (EAN-8) barcode, pick a known card, or read it with a camera or from a picture."
+			                battler ? _L(L"Enter a card's 13-digit (EAN-13), 12-digit (UPC-A) or 8-digit (EAN-8) barcode, pick a known card, or read it with a camera or from a picture.")
 			                : g_reader == S9X_BARCODE_BARCODEBOY
-			                        ? L"Enter a card's 13-digit (JAN/EAN-13) barcode, pick a known card, or read it with a camera or from a picture."
-			                        : L"Enter a card's 13-digit (JAN/EAN-13) or 8-digit (EAN-8) barcode, pick a known card, or read it with a camera or from a picture. Shop barcodes work too.");
+			                        ? _L(L"Enter a card's 13-digit (JAN/EAN-13) barcode, pick a known card, or read it with a camera or from a picture.")
+			                        : _L(L"Enter a card's 13-digit (JAN/EAN-13) or 8-digit (EAN-8) barcode, pick a known card, or read it with a camera or from a picture. Shop barcodes work too."));
 			SetDlgItemTextW(hDlg, IDC_BARCODE_NOTE,
-			                battler ? L"Some games look for the Barcode Battler only when they start; reset the game if it doesn't respond."
-			                        : L"The game reads the card the next time it asks for one.");
+			                battler ? _L(L"Some games look for the Barcode Battler only when they start; reset the game if it doesn't respond.")
+			                        : _L(L"The game reads the card the next time it asks for one."));
 
 			g_photoDir = PhotoDir();
 			g_photoCard = nullptr;
@@ -851,9 +878,11 @@ INT_PTR CALLBACK DlgBarcodes(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				{
 					std::wstring refused;
 					if (S9xBarcodeReaderFor(!Settings.StopEmulation) != g_reader || !S9xBarcodeReaderGameReads(g_reader))
-						refused = L"The running game doesn't read the " + Wide(S9xBarcodeReaderName(g_reader)) + L".";
+						refused = g_reader == S9X_BARCODE_BATTLER    ? _L(L"The running game doesn't read the Barcode Battler.")
+						        : g_reader == S9X_BARCODE_BARCODEBOY ? _L(L"The running game doesn't read the Barcode Boy.")
+						                                             : _L(L"The running game doesn't read the Barcode Taisen Bardigun.");
 					else if (const char *busy = S9xBarcodeReaderPortBusy(g_reader))
-						refused = Wide(S9xBarcodeReaderName(g_reader)) + L": " + Wide(busy) + L".";
+						refused = std::wstring(ReaderTitle(false)) + L": " + Wide(busy) + L".";
 					if (!refused.empty())
 					{
 						SetDlgItemTextW(hDlg, IDC_BARCODE_STATUS, refused.c_str());
@@ -865,7 +894,8 @@ INT_PTR CALLBACK DlgBarcodes(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
 					WinBarcodeScanned(g_reader);
 					TCHAR status[64];
-					_stprintf(status, TEXT("Scanned %hs."), S9xBarcodeReaderLastCode(g_reader));
+					_sntprintf(status, 63, _L(TEXT("Scanned %hs.")), S9xBarcodeReaderLastCode(g_reader));
+					status[63] = 0;
 					SetDlgItemText(hDlg, IDC_BARCODE_STATUS, status);
 					return TRUE;
 				}

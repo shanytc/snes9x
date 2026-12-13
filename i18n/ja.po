@@ -11167,7 +11167,7 @@ msgstr "拡大率：画像の各ピクセルを指定した倍率で拡大して
 
 #: win32/rsrc/snes9x.rc
 msgid "Rumble (Shake)"
-msgstr ""
+msgstr "振動"
 
 #: win32/wlanguage.h
 msgid "Single Window"
@@ -11175,7 +11175,7 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Swap R/L Motors"
-msgstr ""
+msgstr "左右のモーターを入れ替える"
 
 #: qt/src/ToolWindows.cpp
 msgid "Tabbed Window #%1"

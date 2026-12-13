@@ -10450,7 +10450,7 @@ msgstr "复制截图:"
 
 #: win32/wsnes9x.cpp
 msgid "Current:"
-msgstr ""
+msgstr "当前:"
 
 #: win32/kaillera_client.cpp
 msgid "Disconnected"

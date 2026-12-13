@@ -10482,7 +10482,7 @@ msgstr ""
 
 #: win32/wsnes9x.cpp
 msgid "Current:"
-msgstr ""
+msgstr "বর্তমান:"
 
 #: win32/kaillera_client.cpp
 msgid "Disconnected"

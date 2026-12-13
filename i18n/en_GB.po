@@ -10467,7 +10467,7 @@ msgstr ""
 
 #: win32/wsnes9x.cpp
 msgid "Current:"
-msgstr ""
+msgstr "Current:"
 
 #: win32/kaillera_client.cpp
 msgid "Disconnected"

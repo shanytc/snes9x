@@ -28,6 +28,7 @@ struct Rect
 	int Right() const { return x + w; }
 	int Bottom() const { return y + h; }
 	bool Empty() const { return w <= 0 || h <= 0; }
+	bool Contains(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
 	bool Intersects(const Rect &o) const;
 	Rect Union(const Rect &o) const;
 	Rect Intersect(const Rect &o) const;
@@ -50,6 +51,7 @@ struct Snapshot
 	Geometry geo;
 	std::vector<uint16> px;   // crop.w * crop.h, RGB565
 	Rect dirty;               // what changed since the last scan (frame coords)
+	std::vector<Rect> blinks; // spots that blink (frame coords): never text
 	bool forced = false;      // "translate now"
 	uint32 serial = 0;
 
@@ -87,6 +89,7 @@ struct Replacement
 	std::vector<Rect> probes;    // its lines, checked one by one (a cursor or a
 	std::vector<uint64> probe_hashes;   // blinking arrow between them is no change)
 	std::vector<BgRun> keep_bg;  // painted-over background that must stay so
+	std::vector<Rect> markers;   // the game's cursors and arrows, left alone
 	std::vector<Page> pages;
 	int page_frames = 180;
 	std::string source, translation;
@@ -130,6 +133,7 @@ struct TextBox
 	std::vector<Rect> markers;  // cursors and arrows beside the text: left alone
 	bool list = false;          // separate items (a menu): translated line by line
 	bool vertical = false;      // lines are columns, right to left
+	bool inpaint = false;       // no plain fill (over a picture): erased from beside each glyph
 };
 
 // Every text box on screen, found from the pixels alone.
@@ -196,6 +200,7 @@ private:
 	void ResetGrid(const Geometry &g);
 	void UpdateGrid(const uint16 *screen, int pitch);
 	bool TrySubmit(const uint16 *screen, int pitch, bool forced);
+	bool OnlyMarkersChanged(const uint16 *screen, int pitch) const;
 	void TakePending(const uint16 *screen, int pitch);
 	void Validate(const uint16 *screen, int pitch);
 	void Paint(uint16 *screen, int pitch);
@@ -214,6 +219,13 @@ private:
 	int cols = 0, rows = 0, cw = 16, ch = 16;
 	std::vector<uint64> cell_now, cell_prev, cell_scanned;
 	std::vector<uint32> cell_history;   // bit n: changed n frames ago
+	std::vector<uint16> scanned_px;     // the picture last sent for reading
+	// Spots going back and forth between two pictures (a blinking hand).
+	std::vector<uint16> grid_px;        // the last frame
+	std::vector<uint64> cell_before;    // a cell's picture before its last change
+	std::vector<Rect> cell_flip;        // the pixels its changes touched
+	std::vector<uint8> cell_blink;      // times it went back to that picture
+	std::vector<Rect> Blinks() const;
 
 	std::vector<Active> active;
 	std::mutex pending_lock;

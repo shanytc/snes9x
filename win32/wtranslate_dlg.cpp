@@ -57,6 +57,17 @@ HANDLE g_ocr_install = NULL;
 uint32 g_seen_report = 0;
 bool g_waiting_test = false;
 
+// Changes apply by themselves a moment after the last one (typing a number
+// waits until it's done); there is no Apply button.
+ULONGLONG g_apply_at = 0;
+bool g_ready = false;   // past WM_INITDIALOG: control changes are the user's
+
+void ApplySoon(DWORD ms)
+{
+	if (g_ready)
+		g_apply_at = GetTickCount64() + ms;
+}
+
 void ShowAutomaticFont(HWND dlg);
 
 std::wstring Fmt(const TCHAR *fmt, ...)
@@ -175,6 +186,17 @@ void FillModels(HWND dlg)
 	}
 }
 
+void ShowInList(HWND dlg, const char *id)
+{
+	HWND lv = GetDlgItem(dlg, IDC_TR_MODELS);
+	for (size_t i = 0; i < Models().size(); i++)
+		if (!strcmp(Models()[i].id, id))
+		{
+			ListView_SetItemState(lv, (int)i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+			ListView_EnsureVisible(lv, (int)i, FALSE);
+		}
+}
+
 bool Downloading()
 {
 	return g_dl != NULL;
@@ -234,6 +256,27 @@ void UpdateStatus(HWND dlg)
 	EnableWindow(GetDlgItem(dlg, IDC_TR_MODEL_DL), hw.os64 && m && !m_have && !Downloading());
 	EnableWindow(GetDlgItem(dlg, IDC_TR_MODEL_DEL), m_have && !Downloading());
 
+	// A model picked but not downloaded yet: say what is used until it is.
+	if (!Downloading())
+	{
+		static bool noted = false;
+		const int mi = ComboSel(dlg, IDC_TR_READ_MODEL), ti = ComboSel(dlg, IDC_TR_TRANSLATOR);
+		const ModelInfo *want_read = mi >= 0 && mi < (int)Models().size() ? &Models()[mi] : NULL;
+		const ModelInfo *want_tr = ti > 0 && ti <= (int)ARRAYSIZE(kTranslators) ? FindModel(kTranslators[ti - 1]) : NULL;
+		const ModelInfo *used_read = FindModel(TranslateCfg.Model);
+		const ModelInfo *used_tr = TranslateCfg.Translator[0] ? FindModel(TranslateCfg.Translator) : used_read;
+		std::wstring note;
+		if (want_read && !ModelFileInstalled(*want_read))
+			note = used_read ? Fmt(_L(TEXT("%s isn't downloaded yet; %s reads until it is.")), want_read->name, used_read->name)
+			                 : Fmt(_L(TEXT("%s isn't downloaded yet.")), want_read->name);
+		else if (want_tr && !ModelFileInstalled(*want_tr))
+			note = used_tr ? Fmt(_L(TEXT("%s isn't downloaded yet; %s translates until it is.")), want_tr->name, used_tr->name)
+			               : Fmt(_L(TEXT("%s isn't downloaded yet.")), want_tr->name);
+		if (!note.empty() || noted)
+			SetDlgItemText(dlg, IDC_TR_PROGRESS_TEXT, note.c_str());
+		noted = !note.empty();
+	}
+
 	const bool dl = Downloading();
 	ShowWindow(GetDlgItem(dlg, IDC_TR_PROGRESS), dl ? SW_SHOW : SW_HIDE);
 	ShowWindow(GetDlgItem(dlg, IDC_TR_CANCEL_DL), dl ? SW_SHOW : SW_HIDE);
@@ -289,6 +332,11 @@ void LoadControls(HWND dlg)
 		if (!strcmp(kTranslators[i], g_edit.Translator))
 			ti = (int)i + 1;
 	SendDlgItemMessage(dlg, IDC_TR_TRANSLATOR, CB_SETCURSEL, ti, 0);
+	int mi = -1;
+	for (size_t i = 0; i < Models().size(); i++)
+		if (!strcmp(Models()[i].id, g_edit.Model))
+			mi = (int)i;
+	SendDlgItemMessage(dlg, IDC_TR_READ_MODEL, CB_SETCURSEL, mi, 0);
 
 	CheckDlgButton(dlg, IDC_TR_PAUSE, g_edit.PauseWhileTranslating ? BST_CHECKED : BST_UNCHECKED);
 	SetDlgItemInt(dlg, IDC_TR_THREADS, std::max(0, g_edit.Threads), FALSE);
@@ -355,9 +403,10 @@ void SaveControls(HWND dlg)
 		strncpy(g_edit.Runtime, rt->id, sizeof(g_edit.Runtime) - 1);
 		g_edit.Runtime[sizeof(g_edit.Runtime) - 1] = 0;
 	}
-	if (const ModelInfo *m = SelectedModel(dlg))
+	const int mi = ComboSel(dlg, IDC_TR_READ_MODEL);
+	if (mi >= 0 && mi < (int)Models().size())
 	{
-		strncpy(g_edit.Model, m->id, sizeof(g_edit.Model) - 1);
+		strncpy(g_edit.Model, Models()[mi].id, sizeof(g_edit.Model) - 1);
 		g_edit.Model[sizeof(g_edit.Model) - 1] = 0;
 	}
 	const int gl = ComboSel(dlg, IDC_TR_GPU_LAYERS);
@@ -376,18 +425,45 @@ void SaveControls(HWND dlg)
 		SendDlgItemMessage(dlg, IDC_TR_FONT, CB_GETLBTEXT, fi, (LPARAM)g_edit.Font);
 }
 
+bool SameConfig(const WinTranslateConfig &a, const WinTranslateConfig &b)
+{
+	return a.Enabled == b.Enabled && !strcmp(a.Source, b.Source) && a.Reader == b.Reader && a.Trigger == b.Trigger &&
+	       !strcmp(a.Runtime, b.Runtime) && !strcmp(a.Model, b.Model) && a.PauseWhileTranslating == b.PauseWhileTranslating &&
+	       a.Threads == b.Threads && a.GpuLayers == b.GpuLayers && a.VisionDetail == b.VisionDetail &&
+	       a.ScanIntervalMs == b.ScanIntervalMs && a.MinTextPx == b.MinTextPx && !_tcscmp(a.Font, b.Font) && a.Preset == b.Preset &&
+	       a.DownloadSource == b.DownloadSource && !strcmp(a.Translator, b.Translator);
+}
+
 void Apply(HWND dlg)
 {
 	SaveControls(dlg);
 	const bool want_on = IsDlgButtonChecked(dlg, IDC_TR_ENABLE) == BST_CHECKED;
 	const bool was_on = TranslateCfg.Enabled;
-	g_edit.Enabled = was_on;
-	TranslateCfg = g_edit;
-	WinTranslateSettingsChanged();
+	WinTranslateConfig cfg = g_edit;
+	cfg.Enabled = was_on;
+	// A model or runtime still to be downloaded is switched to once it is:
+	// picking one to download doesn't turn Translate off.
+	const ModelInfo *m = FindModel(cfg.Model);
+	if (!m || !ModelFileInstalled(*m))
+		strcpy(cfg.Model, TranslateCfg.Model);
+	const ModelInfo *t = cfg.Translator[0] ? FindModel(cfg.Translator) : NULL;
+	if (cfg.Translator[0] && (!t || !ModelFileInstalled(*t)))
+		strcpy(cfg.Translator, TranslateCfg.Translator);
+	const RuntimeInfo *rt = FindRuntime(cfg.Runtime);
+	if (!rt || !RuntimeInstalled(*rt))
+		strcpy(cfg.Runtime, TranslateCfg.Runtime);
+	// Applying clears what is shown: only when something changed.
+	const bool changed = !SameConfig(cfg, TranslateCfg);
+	if (changed)
+	{
+		TranslateCfg = cfg;
+		WinTranslateSettingsChanged();
+	}
 	if (want_on != was_on)
 		WinTranslateSetEnabled(want_on);
 	CheckDlgButton(dlg, IDC_TR_ENABLE, TranslateCfg.Enabled ? BST_CHECKED : BST_UNCHECKED);
-	WinSaveConfigFile();
+	if (changed || want_on != was_on)
+		WinSaveConfigFile();
 }
 
 void DeleteTree(const std::wstring &dir)
@@ -582,6 +658,8 @@ void FinishDownload(HWND dlg, bool ok)
 		SetDlgItemText(dlg, IDC_TR_PROGRESS_TEXT, (std::wstring(_L(TEXT("Download failed:"))) + L" " + err).c_str());
 	FillModels(dlg);
 	UpdateStatus(dlg);
+	if (ok)
+		ApplySoon(0);   // now it can be used
 }
 
 void ShowProgress(HWND dlg)
@@ -735,7 +813,9 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		ComboAdd(dlg, IDC_TR_DETAIL, _L(TEXT("Normal")));
 		ComboAdd(dlg, IDC_TR_DETAIL, _L(TEXT("High (slow)")));
 
-		ComboAdd(dlg, IDC_TR_TRANSLATOR, _L(TEXT("The reading model")));
+		for (const ModelInfo &m : Models())
+			ComboAdd(dlg, IDC_TR_READ_MODEL, m.name);
+		ComboAdd(dlg, IDC_TR_TRANSLATOR, _L(TEXT("The vision model")));
 		for (const char *id : kTranslators)
 			if (const ModelInfo *m = FindModel(id))
 				ComboAdd(dlg, IDC_TR_TRANSLATOR, m->name);
@@ -769,12 +849,20 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		UpdateStatus(dlg);
 		g_seen_report = ReportSerial();
 		SetTimer(dlg, kTimer, 150, NULL);
+		g_apply_at = 0;
+		g_ready = true;
 		return TRUE;
 	}
 
 	case WM_TIMER:
 		if (wParam == kTimer)
 		{
+			if (g_apply_at && GetTickCount64() >= g_apply_at)
+			{
+				g_apply_at = 0;
+				Apply(dlg);
+				UpdateStatus(dlg);
+			}
 			ShowProgress(dlg);
 			if (g_ocr_install && WaitForSingleObject(g_ocr_install, 0) == WAIT_OBJECT_0)
 			{
@@ -803,6 +891,7 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 	case WM_NOTIFY:
 	{
 		const NMHDR *nh = (const NMHDR *)lParam;
+		// The list is for downloading; "Vision model" picks the one used.
 		if (nh->idFrom == IDC_TR_MODELS && nh->code == LVN_ITEMCHANGED)
 			UpdateStatus(dlg);
 		break;
@@ -814,8 +903,38 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		case IDC_TR_SOURCE:
 		case IDC_TR_RUNTIME:
 		case IDC_TR_READER:
+		case IDC_TR_TRIGGER:
+		case IDC_TR_GPU_LAYERS:
+		case IDC_TR_DETAIL:
+		case IDC_TR_MIRROR:
+		case IDC_TR_FONT:
 			if (HIWORD(wParam) == CBN_SELCHANGE)
+			{
 				UpdateStatus(dlg);
+				ApplySoon(150);
+			}
+			return TRUE;
+		case IDC_TR_READ_MODEL:
+		case IDC_TR_TRANSLATOR:
+			if (HIWORD(wParam) == CBN_SELCHANGE)
+			{
+				// Shown in the list too, ready to download if it isn't yet.
+				SaveControls(dlg);
+				ShowInList(dlg, LOWORD(wParam) == IDC_TR_TRANSLATOR && g_edit.Translator[0] ? g_edit.Translator : g_edit.Model);
+				UpdateStatus(dlg);
+				ApplySoon(150);
+			}
+			return TRUE;
+		case IDC_TR_ENABLE:
+		case IDC_TR_PAUSE:
+			if (HIWORD(wParam) == BN_CLICKED)
+				ApplySoon(0);
+			return TRUE;
+		case IDC_TR_THREADS:
+		case IDC_TR_SCAN_MS:
+		case IDC_TR_MIN_TEXT:
+			if (HIWORD(wParam) == EN_CHANGE)
+				ApplySoon(800);
 			return TRUE;
 		case IDC_TR_APPLY_PRESET:
 		{
@@ -824,6 +943,7 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			ApplyPreset(p, g_edit, DetectHardware(), OcrReadyFor(g_edit.Source));
 			LoadControls(dlg);
 			UpdateStatus(dlg);
+			ApplySoon(0);
 			return TRUE;
 		}
 		case IDC_TR_OCR_INSTALL:
@@ -872,19 +992,12 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				TestNow();
 			}
 			return TRUE;
-		case IDC_TR_APPLY:
-			Apply(dlg);
-			UpdateStatus(dlg);
-			return TRUE;
-		case IDOK:
+		case IDOK:       // Close
+		case IDCANCEL:   // Esc, the title bar's X
 			if (!ConfirmClose(dlg))
 				return TRUE;
-			Apply(dlg);
-			Close(dlg);
-			return TRUE;
-		case IDCANCEL:
-			if (!ConfirmClose(dlg))
-				return TRUE;
+			if (g_apply_at)
+				Apply(dlg);   // a number still being typed
 			Close(dlg);
 			return TRUE;
 		}
@@ -896,6 +1009,8 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
 	case WM_DESTROY:
 		g_dlg = NULL;
+		g_ready = false;
+		g_apply_at = 0;
 		return TRUE;
 	}
 	return FALSE;

@@ -173,6 +173,9 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 	if (W <= 0 || H <= 0 || (int)snap.px.size() < W * H)
 		return out;
 	const uint16 *px = snap.px.data();
+	std::vector<Rect> blinks;
+	for (const Rect &b : snap.blinks)
+		blinks.push_back({ b.x - c.x, b.y - c.y, b.w, b.h });
 
 	// Areas of one colour (4-connected): a box's fill is one, the glyphs on
 	// it only make holes.
@@ -180,6 +183,9 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 	{
 		uint16 color;
 		int n, x0, y0, x1, y1;
+		bool joined;
+		bool ink;          // no plain fill: everything but the ink colour counts as it
+		uint16 ink_color;
 	};
 	std::vector<int> label((size_t)W * H, -1);
 	std::vector<Comp> comps;
@@ -189,7 +195,7 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		if (label[i] >= 0)
 			continue;
 		const int id = (int)comps.size();
-		Comp cp = { px[i], 0, W, H, -1, -1 };
+		Comp cp = { px[i], 0, W, H, -1, -1, false, false, 0 };
 		label[i] = id;
 		stack.push_back(i);
 		while (!stack.empty())
@@ -213,6 +219,259 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		comps.push_back(cp);
 	}
 
+	// Glyphs as wide as a narrow box (a scroll title) cut its fill into
+	// pieces at strokes running wall to wall. Past the fill, rows of only the
+	// fill and the ink colour still belong to the box, and up to two rows of
+	// ink alone between them; its frame (another colour) ends it.
+	for (size_t id = 0; id < comps.size(); id++)
+	{
+		Comp &k = comps[id];
+		const int kw = k.x1 - k.x0 + 1;
+		if (k.x1 < 0 || kw < 4 * dx || kw > 24 * dx || k.y1 - k.y0 + 1 < 8 * dy)
+			continue;
+		std::unordered_map<uint16, int> inside;
+		for (int y = k.y0; y <= k.y1; y++)
+			for (int x = k.x0; x <= k.x1; x++)
+				if (px[y * W + x] != k.color)
+					inside[px[y * W + x]]++;
+		int ink = -1, ink_n = 0;
+		for (auto &kv : inside)
+			if (kv.second > ink_n)
+			{
+				ink = kv.first;
+				ink_n = kv.second;
+			}
+		if (ink < 0 || ink_n >= k.n || k.x0 == 0 || k.x1 == W - 1)
+			continue;   // no ink, more ink than fill (the strokes themselves), or at the screen's edge
+		// Walled in by a frame, as a scroll is: not by ink (inside a glyph)
+		// and not by the screen's edge.
+		int walled = 0;
+		for (int y = k.y0; y <= k.y1; y++)
+		{
+			const uint16 l = px[y * W + k.x0 - 1], r = px[y * W + k.x1 + 1];
+			walled += l != k.color && l != (uint16)ink && r != k.color && r != (uint16)ink;
+		}
+		if (walled * 5 < (k.y1 - k.y0 + 1) * 4)
+			continue;
+		auto row_kind = [&](int y) {   // 2: fill (and ink), 1: ink alone, 0: anything else
+			bool fill = false;
+			for (int x = k.x0; x <= k.x1; x++)
+			{
+				const uint16 v = px[y * W + x];
+				if (v == k.color)
+				{
+					const Comp &o = comps[label[y * W + x]];
+					if (o.x0 < k.x0 || o.x1 > k.x1)
+						return 0;   // the open screen past its frame, not a piece of it
+					fill = true;
+				}
+				else if (v != (uint16)ink)
+					return 0;
+			}
+			return fill ? 2 : 1;
+		};
+		auto grow = [&](int from, int step) {
+			int last = from - step, ink_rows = 0;
+			for (int y = from; y >= 0 && y < H; y += step)
+			{
+				const int kind = row_kind(y);
+				if (kind == 0 || (kind == 1 && ++ink_rows > 2 * dy))
+					break;
+				if (kind == 2)
+				{
+					last = y;
+					ink_rows = 0;
+				}
+			}
+			return last;
+		};
+		const int ny1 = grow(k.y1 + 1, 1), ny0 = grow(k.y0 - 1, -1);
+		if (ny1 <= k.y1 && ny0 >= k.y0)
+			continue;
+		const int y0 = std::min(k.y0, ny0), y1 = std::max(k.y1, ny1);
+		// Pieces of fill in the new rows join it.
+		std::vector<int> eaten;
+		for (int y = y0; y <= y1; y++)
+		{
+			if (y >= k.y0 && y <= k.y1)
+				continue;
+			for (int x = k.x0; x <= k.x1; x++)
+			{
+				const int l = label[y * W + x];
+				if (l == (int)id || px[y * W + x] != k.color || std::find(eaten.begin(), eaten.end(), l) != eaten.end())
+					continue;
+				const Comp &o = comps[l];
+				if (o.x0 >= k.x0 && o.x1 <= k.x1 && o.y0 >= y0 && o.y1 <= y1)
+					eaten.push_back(l);
+			}
+		}
+		for (int l : eaten)
+		{
+			Comp &o = comps[l];
+			for (int y = o.y0; y <= o.y1; y++)
+				for (int x = o.x0; x <= o.x1; x++)
+					if (label[y * W + x] == l)
+						label[y * W + x] = (int)id;
+			k.n += o.n;
+			o.x1 = -1;   // now part of this box
+		}
+		k.y0 = y0;
+		k.y1 = y1;
+		k.joined = true;
+	}
+
+	auto luma = [](uint16 v) {
+		return (((v >> 11) * 255 / 31) * 299 + (((v >> 5) & 63) * 255 / 63) * 587 + ((v & 31) * 255 / 31) * 114) / 1000;
+	};
+
+	// Text with no plain fill behind it (a see-through window over a picture,
+	// a gradient): glyph-sized pieces of one colour that stand out from all
+	// around them, close together, make a box of their own whose "fill" is
+	// every other colour.
+	{
+		struct Ink
+		{
+			uint16 color;
+			int n, x0, y0, x1, y1;
+			int ring, darker, brighter;   // neighbours, and how many contrast
+		};
+		std::vector<int> ilab((size_t)W * H, -1);
+		std::vector<Ink> inks;
+		for (int i = 0; i < W * H; i++)
+		{
+			if (ilab[i] >= 0)
+				continue;
+			const int id = (int)inks.size();
+			Ink k = { px[i], 0, W, H, -1, -1, 0, 0, 0 };
+			ilab[i] = id;
+			stack.push_back(i);
+			while (!stack.empty())
+			{
+				const int q = stack.back();
+				stack.pop_back();
+				const int x = q % W, y = q / W;
+				k.n++;
+				k.x0 = std::min(k.x0, x);
+				k.x1 = std::max(k.x1, x);
+				k.y0 = std::min(k.y0, y);
+				k.y1 = std::max(k.y1, y);
+				for (int oy = -1; oy <= 1; oy++)
+					for (int ox = -1; ox <= 1; ox++)
+					{
+						const int nx = x + ox, ny = y + oy;
+						if (nx < 0 || nx >= W || ny < 0 || ny >= H)
+							continue;
+						const int r = ny * W + nx;
+						if (ilab[r] < 0 && px[r] == k.color)
+						{
+							ilab[r] = id;
+							stack.push_back(r);
+						}
+					}
+			}
+			inks.push_back(k);
+		}
+		std::vector<uint8> lum((size_t)W * H);
+		for (int i = 0; i < W * H; i++)
+			lum[i] = (uint8)luma(px[i]);
+		for (int y = 0; y < H; y++)
+			for (int x = 0; x < W; x++)
+			{
+				const int i = y * W + x;
+				Ink &k = inks[ilab[i]];
+				const int nb[4] = { x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1 };
+				for (int r : nb)
+					if (r >= 0 && ilab[r] != ilab[i])
+					{
+						k.ring++;
+						k.darker += lum[r] + 48 <= lum[i];
+						k.brighter += lum[r] >= lum[i] + 48;
+					}
+			}
+		auto stands_out = [&](const Ink &k) { return k.ring && (k.darker * 100 >= k.ring * 85 || k.brighter * 100 >= k.ring * 85); };
+		// Whole glyphs or big strokes start a cluster (a picture's lights are dots).
+		std::vector<int> cand;
+		for (size_t l = 0; l < inks.size(); l++)
+		{
+			const Ink &k = inks[l];
+			const int kw = k.x1 - k.x0 + 1, kh = k.y1 - k.y0 + 1;
+			if (k.n >= 3 * dx * dy && std::max(kw, kh) >= 5 * std::max(dx, dy) && kw <= 24 * dx && kh <= 24 * dy && stands_out(k))
+				cand.push_back((int)l);
+		}
+		std::vector<int> parent(cand.size());
+		for (size_t a = 0; a < cand.size(); a++)
+			parent[a] = (int)a;
+		auto root = [&](int a) {
+			while (parent[a] != a)
+				a = parent[a] = parent[parent[a]];
+			return a;
+		};
+		for (size_t a = 0; a < cand.size(); a++)
+			for (size_t b = a + 1; b < cand.size(); b++)
+			{
+				const Ink &p = inks[cand[a]], &q = inks[cand[b]];
+				if (p.color != q.color)
+					continue;
+				const int gx = std::max(p.x0, q.x0) - std::min(p.x1, q.x1) - 1;
+				const int gy = std::max(p.y0, q.y0) - std::min(p.y1, q.y1) - 1;
+				const int size = std::max(std::max(p.x1 - p.x0, p.y1 - p.y0), std::max(q.x1 - q.x0, q.y1 - q.y0)) + 1;
+				if (std::max(gx, gy) <= size + size / 4)   // the next glyph, or the next line
+					parent[root((int)a)] = root((int)b);
+			}
+		std::unordered_map<int, Comp> clusters;
+		std::unordered_map<int, int> members;
+		for (size_t a = 0; a < cand.size(); a++)
+		{
+			const Ink &k = inks[cand[a]];
+			const int r = root((int)a);
+			auto it = clusters.find(r);
+			if (it == clusters.end())
+				clusters[r] = { 0, 0, k.x0, k.y0, k.x1, k.y1, false, true, k.color };
+			else
+			{
+				Comp &v = it->second;
+				v.x0 = std::min(v.x0, k.x0);
+				v.y0 = std::min(v.y0, k.y0);
+				v.x1 = std::max(v.x1, k.x1);
+				v.y1 = std::max(v.y1, k.y1);
+			}
+			members[r]++;
+		}
+		std::vector<Comp> found;
+		for (auto &kv : clusters)
+		{
+			if (members[kv.first] < 3)
+				continue;
+			Comp v = kv.second;
+			v.x0 = std::max(0, v.x0 - 4 * dx);
+			v.y0 = std::max(0, v.y0 - 4 * dy);
+			v.x1 = std::min(W - 1, v.x1 + 4 * dx);
+			v.y1 = std::min(H - 1, v.y1 + 4 * dy);
+			// Its "fill" colour, for the layout: the commonest one at its edge.
+			std::unordered_map<uint16, int> edge;
+			for (int y = v.y0; y <= v.y1; y++)
+				for (int x = v.x0; x <= v.x1; x++)
+				{
+					const uint16 p = px[y * W + x];
+					if (p == v.ink_color)
+						continue;
+					v.n++;
+					if (y == v.y0 || y == v.y1 || x == v.x0 || x == v.x1)
+						edge[p]++;
+				}
+			int best = -1;
+			for (auto &e : edge)
+				if (e.second > best || (e.second == best && e.first < v.color))
+				{
+					v.color = e.first;
+					best = e.second;
+				}
+			found.push_back(v);
+		}
+		std::sort(found.begin(), found.end(), [](const Comp &a, const Comp &b) { return a.y0 != b.y0 ? a.y0 < b.y0 : a.x0 < b.x0; });
+		comps.insert(comps.end(), found.begin(), found.end());
+	}
+
 	struct Blob
 	{
 		int n = 0, x0, y0, x1, y1;
@@ -230,8 +489,19 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		const Comp &cp = comps[id];
 		const int bw = cp.x1 - cp.x0 + 1, bh = cp.y1 - cp.y0 + 1;
 		// Wide enough for a line of text, or tall enough for a column of it.
-		if ((bw < 32 * dx || bh < 10 * dy) && (bh < 32 * dy || bw < 10 * dx))
+		if (cp.x1 < 0 || (!cp.ink && (bw < 32 * dx || bh < 10 * dy) && (bh < 32 * dy || bw < 10 * dx)))
 			continue;
+		if (cp.ink)
+		{
+			// Text in a plain box was found as that.
+			const Rect r = { c.x + cp.x0, c.y + cp.y0, bw, bh };
+			bool dup = false;
+			for (const TextBox &t : out)
+				dup |= t.text.Intersects(r);
+			if (dup)
+				continue;
+		}
+		auto is_fill = [&](int i) { return cp.ink ? px[i] != cp.ink_color : label[i] == (int)id; };
 
 		// Everything else inside it, in 8-connected blobs.
 		std::vector<Blob> blobs;
@@ -240,7 +510,7 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 			for (int x = cp.x0; x <= cp.x1; x++)
 			{
 				const int i = y * W + x;
-				if (label[i] == (int)id || seen[i])
+				if (is_fill(i) || seen[i])
 					continue;
 				Blob b;
 				b.x0 = b.x1 = x;
@@ -267,7 +537,7 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 							if (nx < cp.x0 || nx > cp.x1 || ny < cp.y0 || ny > cp.y1)
 								continue;
 							const int k = ny * W + nx;
-							if (label[k] != (int)id && !seen[k])
+							if (!is_fill(k) && !seen[k])
 							{
 								seen[k] = 1;
 								touched.push_back(k);
@@ -309,7 +579,14 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		int glyph_px = 0, speck_px = 0;
 		for (const Blob &b : blobs)
 		{
-			const bool border = b.edge && (b.sides > 1 || shape_count[b.shape] >= 3 || b.n < speck);
+			// Something that blinks (a "more" hand) is the game's mark, not text.
+			bool blinking = false;
+			for (const Rect &r : blinks)
+				blinking |= b.x0 >= r.x - 1 && b.x1 <= r.Right() && b.y0 >= r.y - 1 && b.y1 <= r.Bottom();
+			if (blinking)
+				continue;
+			// A scroll title's glyphs fill it wall to wall and end to end.
+			const bool border = !cp.joined && b.edge && (b.sides > 1 || shape_count[b.shape] >= 3 || b.n < speck);
 			if (border || !glyph_sized(b))
 				art.push_back(&b);
 			else if (b.n < speck)
@@ -337,9 +614,16 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 			int a0, a1;   // across the reading direction
 			std::vector<const Blob *> blobs;
 		};
+		std::vector<int> cells;
+		for (const Blob *b : glyphs)
+			cells.push_back(std::max(b->W(), b->H()));
+		std::sort(cells.begin(), cells.end());
+		const int cell = cells.empty() ? 8 : cells[cells.size() * 3 / 4];   // whole glyphs, not their strokes
 		auto group = [&](bool vert) {
 			auto c0 = [vert](const Blob *b) { return vert ? b->x0 : b->y0; };
 			auto c1 = [vert](const Blob *b) { return vert ? b->x1 : b->y1; };
+			auto s0 = [vert](const Blob *b) { return vert ? b->y0 : b->x0; };
+			auto s1 = [vert](const Blob *b) { return vert ? b->y1 : b->x1; };
 			std::vector<const Blob *> order = glyphs;
 			std::sort(order.begin(), order.end(), [&](const Blob *a, const Blob *b) { return c0(a) + c1(a) < c0(b) + c1(b); });
 			std::vector<Line> ls;
@@ -384,6 +668,45 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 						}
 					}
 			}
+			// Glyphs made of side-by-side strokes (は and い in a column) can
+			// split into two thin lines: join neighbours no thicker together
+			// than a glyph that run alongside each other.
+			const int d = vert ? dx : dy;
+			for (bool merged = true; merged;)
+			{
+				merged = false;
+				for (size_t i = 0; i < ls.size() && !merged; i++)
+					for (size_t j = 0; j < ls.size() && !merged; j++)
+					{
+						Line &a = ls[i], &b = ls[j];
+						if (i == j || b.a0 < a.a0 || b.a0 - a.a1 - 1 > 2 * d)
+							continue;
+						int widest = cell * 5 / 4;   // a glyph, or the widest other line
+						for (size_t k = 0; k < ls.size(); k++)
+							if (k != i && k != j)
+								widest = std::max(widest, ls[k].a1 - ls[k].a0 + 1 + d);
+						if (std::max(a.a1, b.a1) - a.a0 + 1 > widest)
+							continue;
+						int a_s0 = INT32_MAX, a_s1 = INT32_MIN, b_s0 = INT32_MAX, b_s1 = INT32_MIN;
+						for (const Blob *g : a.blobs)
+						{
+							a_s0 = std::min(a_s0, s0(g));
+							a_s1 = std::max(a_s1, s1(g));
+						}
+						for (const Blob *g : b.blobs)
+						{
+							b_s0 = std::min(b_s0, s0(g));
+							b_s1 = std::max(b_s1, s1(g));
+						}
+						const int along = std::min(a_s1, b_s1) - std::max(a_s0, b_s0) + 1;
+						if (along * 2 < std::min(a_s1 - a_s0 + 1, b_s1 - b_s0 + 1))
+							continue;
+						a.a1 = std::max(a.a1, b.a1);
+						a.blobs.insert(a.blobs.end(), b.blobs.begin(), b.blobs.end());
+						ls.erase(ls.begin() + j);
+						merged = true;
+					}
+			}
 			return ls;
 		};
 		// Read the right way, a line is one run of glyphs or two; read across
@@ -412,7 +735,20 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 			return n;
 		};
 		const std::vector<Line> rows = group(false), cols = group(true);
-		const bool vertical = count_runs(cols, true) < count_runs(rows, false);
+		// Lines of the other kind run together make lines several glyphs
+		// thick (columns whose glyphs sit at uneven heights, read as rows).
+		auto run_together = [&](const std::vector<Line> &ls) {
+			int thick = 0, n = 0;
+			for (const Line &l : ls)
+				if (l.blobs.size() >= 2)
+				{
+					n++;
+					thick += l.a1 - l.a0 + 1 > cell * 3 / 2;
+				}
+			return thick * 2 > n;
+		};
+		const bool rt_rows = run_together(rows), rt_cols = run_together(cols);
+		const bool vertical = rt_rows != rt_cols ? rt_rows : count_runs(cols, true) < count_runs(rows, false);
 		std::vector<Line> lines = vertical ? cols : rows;
 
 		int in_lines = 0;
@@ -442,11 +778,25 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 			}
 		if (fg_n * 100 < glyph_px * 60)
 			continue;
+		// Text stands out from its box: a dark patch of a photo, with lights a
+		// shade brighter than it, is no box.
+		if (!cp.ink && abs(luma(fg) - luma(cp.color)) < 32)
+			continue;
 		int most_shape = 0;
 		for (auto &kv : shapes)
 			most_shape = std::max(most_shape, kv.second);
 		if (glyphs.size() >= 6 && (shapes.size() * 100 < glyphs.size() * 35 || most_shape * 100 > (int)glyphs.size() * 50))
 			continue;
+		if (cp.ink)
+		{
+			// With no box to vouch for it, art passes for text too easily: a
+			// row of window panes repeats one solid shape, strokes are thin.
+			int solid = 0;
+			for (const Blob *b : glyphs)
+				solid += b->n * 10 >= b->W() * b->H() * 7;
+			if (most_shape * 3 > (int)glyphs.size() || solid * 2 > (int)glyphs.size())
+				continue;
+		}
 
 		// From here on "along" is the reading direction within a line and
 		// "across" goes from line to line.
@@ -502,10 +852,24 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		// Cursors and arrows: a lone glyph at a line's start that, left out,
 		// lets the line start where another one does (a menu pointer); a lone
 		// glyph far past a line's end, or alone on a row at the right.
+		// One glyph alone: far from every other line (a status mark), or
+		// last, where no line starts (a blinking "more" hand or arrow).
+		auto one_glyph = [&](size_t i) { return runs[i].size() == 1 && LS(runs[i][0].r) * 2 <= AS(runs[i][0].r) * 3; };
+		std::vector<char> lone(lines.size(), 0);
+		for (size_t i = 0; i < lines.size() && lines.size() > 1; i++)
+		{
+			if (!one_glyph(i))
+				continue;
+			int gap = INT32_MAX;
+			for (size_t j = 0; j < lines.size(); j++)
+				if (j != i)
+					gap = std::min(gap, std::max(lines[j].a0 - lines[i].a1, lines[i].a0 - lines[j].a1) - 1);
+			lone[i] = gap > 2 * std::max(gw, lines[i].a1 - lines[i].a0 + 1);
+		}
 		auto starts_like_another = [&](size_t i, int pos) {
 			for (size_t j = 0; j < lines.size(); j++)
 			{
-				if (j == i || runs[j].empty())
+				if (j == i || runs[j].empty() || lone[j])
 					continue;
 				if (abs(L0(runs[j][0].r) - pos) <= tol)
 					return true;
@@ -514,10 +878,32 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 			}
 			return false;
 		};
+		size_t last_line = lines.size(), text_lines = 0;
+		for (size_t i = 0; i < lines.size(); i++)
+			if (!lone[i])
+			{
+				last_line = i;
+				text_lines++;
+			}
+		if (text_lines >= 2 && one_glyph(last_line))
+		{
+			// More than a glyph's room from the text: a mark (the screen's ○).
+			int gap = INT32_MAX;
+			for (size_t j = 0; j < lines.size(); j++)
+				if (j != last_line && !lone[j])
+					gap = std::min(gap, std::max(lines[j].a0 - lines[last_line].a1, lines[last_line].a0 - lines[j].a1) - 1);
+			if (gap > gw || !starts_like_another(last_line, L0(runs[last_line][0].r)))
+				lone[last_line] = 1;
+		}
 		std::vector<Rect> markers, line_rects;
 		bool cursor = false;
 		for (size_t i = 0; i < lines.size(); i++)
 		{
+			if (lone[i])
+			{
+				markers.push_back(runs[i][0].r);
+				continue;
+			}
 			// A pointer close to its item joins the item's run: the line's
 			// first piece, set apart by a clear gap (a hanging 「 isn't), whose
 			// removal lines the rest up with another line.
@@ -559,6 +945,73 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		}
 		if (line_rects.empty())
 			continue;
+		if (cp.ink)
+		{
+			// Text with no box is lines of it: nearly all its pieces on them,
+			// several glyphs running together on one at least.
+			int best_run = 0, on_lines = 0;
+			for (const std::vector<Run> &rs : runs)
+				for (const Run &r : rs)
+					best_run = std::max(best_run, r.n);
+			for (const Blob *b : glyphs)
+				for (const Rect &lr : line_rects)
+				{
+					const Rect in = lr.Intersect(rect_of(b));
+					if (in.w == b->W() && in.h == b->H())
+					{
+						on_lines += b->n;
+						break;
+					}
+				}
+			if (best_run < 3 || on_lines * 10 < glyph_px * 7)
+				continue;
+			// Lines of one text are about as thick as each other.
+			std::vector<int> th;
+			for (const Rect &lr : line_rects)
+				th.push_back(AS(lr));
+			std::sort(th.begin(), th.end());
+			const int mid = th[th.size() / 2];
+			if (th.front() * 2 < mid || th.back() > mid * 2)
+				continue;
+		}
+
+		// Glyphs touching across neighbouring lines make one piece too big
+		// for a glyph (や考 joined to 合 beside it): the lines it crosses
+		// still run through it.
+		{
+			Rect inside;
+			int widest = 0;
+			for (const Rect &lr : line_rects)
+			{
+				inside = inside.Union(lr);
+				widest = std::max(widest, AS(lr));
+			}
+			for (const Blob *b : art)
+			{
+				const Rect r = rect_of(b);
+				const auto ink = b->colors.find(fg);
+				if (b->edge || ink == b->colors.end() || ink->second * 10 < b->n * 8 || AS(r) <= widest || AS(r) > 3 * widest ||
+				    r.Intersect(inside).w != r.w || r.Intersect(inside).h != r.h)
+					continue;
+				for (Rect &lr : line_rects)
+				{
+					const int over = std::min(A1(r), A1(lr)) - std::max(A0(r), A0(lr));
+					if (over * 2 < AS(lr))
+						continue;
+					const int s0 = std::min(L0(r), L0(lr)), s1 = std::max(L1(r), L1(lr));
+					if (vertical)
+					{
+						lr.y = s0;
+						lr.h = s1 - s0;
+					}
+					else
+					{
+						lr.x = s0;
+						lr.w = s1 - s0;
+					}
+				}
+			}
+		}
 
 		// Dots and marks (dakuten, i-dots, full stops) go with their line.
 		for (const Blob *b : specks)
@@ -577,20 +1030,28 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		Rect text;
 		for (const Rect &lr : line_rects)
 			text = text.Union(lr);
+		// Text touching both sides across the lines is no text in a box: the
+		// gap between strokes of glyphs as wide as their box (a scroll title).
+		if (!cp.joined && (vertical ? text.x <= cp.x0 && text.Right() > cp.x1 : text.y <= cp.y0 && text.Bottom() > cp.y1))
+			continue;
 
 		TextBox tb;
 		tb.box = { c.x + cp.x0, c.y + cp.y0, bw, bh };
 		tb.bg = cp.color;
 		tb.fg = fg;
 		tb.vertical = vertical;
+		tb.inpaint = cp.ink;
 		std::vector<int> thick, starts;
 		for (const Rect &lr : line_rects)
 		{
 			thick.push_back(AS(lr));
-			starts.push_back(A0(lr));
+			// Columns: centre to centre (glyphs are centred in a column).
+			starts.push_back(vertical ? A0(lr) + AS(lr) / 2 : A0(lr));
 		}
 		std::sort(thick.begin(), thick.end());
 		tb.line_h = thick[thick.size() / 2];
+		if (cp.ink && tb.line_h < 5 * (vertical ? dx : dy))
+			continue;   // a dashed border, not a line of text
 		std::sort(starts.begin(), starts.end());
 		std::vector<int> gaps;
 		for (size_t i = 1; i < starts.size(); i++)
@@ -645,17 +1106,25 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 
 		// A list (menu): items start level with each other, with a cursor
 		// beside one, or all stop well short of the box's far side.
+		// With a cursor, a question first (やめますか？) needn't line up.
 		if (line_rects.size() >= 2)
 		{
-			bool aligned = true, short_lines = true;
-			for (const Rect &lr : line_rects)
+			bool aligned = true, items_aligned = true, short_lines = true;
+			for (size_t i = 0; i < line_rects.size(); i++)
 			{
+				const Rect &lr = line_rects[i];
 				aligned &= abs(L0(lr) - L0(line_rects[0])) <= tol;
+				if (i >= 1)
+					items_aligned &= abs(L0(lr) - L0(line_rects[1])) <= tol;
 				short_lines &= L1(lr) <= L1(room) - LS(room) / 4;
 			}
-			tb.list = aligned && (cursor || short_lines);
+			const bool heading = line_rects.size() >= 3 && items_aligned && cursor;
+			tb.list = (aligned && (cursor || short_lines)) || heading;
 		}
 
+		for (const Rect &r : blinks)
+			if (r.x >= cp.x0 && r.Right() <= cp.x1 + 1 && r.y >= cp.y0 && r.Bottom() <= cp.y1 + 1)
+				markers.push_back(r);
 		tb.text = { c.x + text.x, c.y + text.y, text.w, text.h };
 		tb.room = { c.x + room.x, c.y + room.y, room.w, room.h };
 		for (const Rect &lr : line_rects)
@@ -665,6 +1134,33 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		out.push_back(tb);
 	}
 	return out;
+}
+
+// Wrapping breaks between words: each word fits a line whole. Text in a
+// script written without spaces (CJK) breaks anywhere.
+static bool WordsFit(const std::string &utf8, int px, int len, int dx, int dy, bool rtl, const Rasterizer &raster)
+{
+	for (size_t i = 0; i < utf8.size(); i++)
+	{
+		const unsigned char c = (unsigned char)utf8[i];
+		if (c >= 0xE2 && c < 0xF8 && !(c == 0xE2 && i + 1 < utf8.size() && (unsigned char)utf8[i + 1] < 0xBA))
+			return true;   // U+2E80 and up
+	}
+	size_t from = 0;
+	while (from < utf8.size())
+	{
+		size_t sp = utf8.find(' ', from);
+		if (sp == std::string::npos)
+			sp = utf8.size();
+		if (sp > from)
+		{
+			TextMask w;
+			if (!raster(utf8.substr(from, sp - from), px, 4096, dx, dy, rtl, 0, w) || w.lines != 1 || w.w > len)
+				return false;
+		}
+		from = sp + 1;
+	}
+	return true;
 }
 
 // A quarter turn clockwise: text then reads top to bottom, tops to the right.
@@ -909,18 +1405,24 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 		area.h++;
 	}
 
-	// The same gap on the right as the text had on its left (a box border
-	// never gets touched, and right-to-left text lines up like the original).
-	int margin = box ? std::min(text.x - area.x, 16 * dx) : 0;
-	for (int x = text.x - 1; !box && x >= crop.x && margin < 16 * dx; x--, margin++)
+	// The same gap at the end as the text had before it: on the right for
+	// rows, at the bottom for columns (a box border never gets touched, and
+	// right-to-left text lines up like the original).
+	if (box && box->vertical)
+		area.h = std::max(text.Bottom() - area.y, area.h - std::min(text.y - area.y, 16 * dy));
+	else
 	{
-		bool ok = true;
-		for (int i = 0; i < text.h && ok; i++)
-			ok = snap.At(x, text.y + i) == bg[i];
-		if (!ok)
-			break;
+		int margin = box ? std::min(text.x - area.x, 16 * dx) : 0;
+		for (int x = text.x - 1; !box && x >= crop.x && margin < 16 * dx; x--, margin++)
+		{
+			bool ok = true;
+			for (int i = 0; i < text.h && ok; i++)
+				ok = snap.At(x, text.y + i) == bg[i];
+			if (!ok)
+				break;
+		}
+		area.w = std::max(text.Right() - area.x, area.w - margin);
 	}
-	area.w = std::max(text.w, area.w - margin);
 
 	// Largest glyphs that fit, from the original's height down, spaced like
 	// the original lines and shrinking together with them.
@@ -1011,67 +1513,143 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 
 	// Columns (text set top to bottom, right to left): each line of the
 	// translation is turned to run down a column, so the layout and any
-	// cursor stay where the game has them. A menu gets an item per column.
-	if (box && box->vertical && !box->lines.empty())
+	// cursor stay where the game has them. A menu gets an item per column; one
+	// too long for its column wraps into thinner columns in its place. Never
+	// laid out as rows: at worst the smallest size, clipped to the room.
+	const bool columns = box && box->vertical && !box->lines.empty();
+	struct ColumnPage
+	{
+		TextMask m;
+		int ox, oy;
+	};
+	std::vector<ColumnPage> col_pages;   // a passage too long for the box, a box-full each
+	if (columns)
 	{
 		const std::vector<Rect> &cols = box->lines;
 		const int pitch = box->line_pitch > 0 ? box->line_pitch : cols[0].w + 2 * dx;
-		for (int px = start; px >= opt.min_px && !listed; px--)
-		{
-			std::vector<TextMask> lm;
-			std::vector<int> lx, ly;
-			bool ok = true;
-			auto place = [&](const TextMask &turned, int center_x, int top) {
-				int ix0, iy0, ix1, iy1;
-				if (!InkBounds(turned, ix0, iy0, ix1, iy1))
-					return;
-				if (cols.size() > 1 && ix1 - ix0 + 1 > pitch)
-					ok = false;   // too thick for the spacing between columns
-				lm.push_back(turned);
-				lx.push_back(center_x - (ix0 + ix1 + 1) / 2);
-				ly.push_back(top - iy0);
-			};
-			if (!items.empty())
+		auto turned_lines = [](const TextMask &t) {
+			std::vector<TextMask> v;
+			for (int k = 0; k < t.lines; k++)
 			{
-				for (size_t i = 0; i < items.size() && ok; i++)
-				{
-					TextMask t;
-					if (!raster(items[i], px, area.Bottom() - cols[i].y, dy, dx, opt.rtl, 0, t) || t.lines != 1)
-						ok = false;
-					else
-						place(RotateCW(t), cols[i].x + cols[i].w / 2, cols[i].y);
-				}
+				TextMask one;
+				one.w = t.w;
+				one.h = std::min(t.line_h, t.h - k * t.line_h);
+				one.lines = 1;
+				one.line_h = one.h;
+				if (one.h <= 0)
+					break;
+				one.ink.assign(t.ink.begin() + (size_t)k * t.line_h * t.w, t.ink.begin() + (size_t)(k * t.line_h + one.h) * t.w);
+				v.push_back(RotateCW(one));
 			}
-			else
+			return v;
+		};
+		// Pass 0: one column per item; 1: long items wrap; 2: forced.
+		for (int pass = 0; pass < 3 && !listed; pass++)
+		{
+			if (pass == 1 && items.empty())
+				continue;
+			const bool wrap = pass >= 1, force = pass == 2;
+			for (int px = force ? opt.min_px : start; px >= opt.min_px && !listed; px--)
 			{
-				TextMask t;
-				if (!raster(translation, px, area.Bottom() - text.y, dy, dx, opt.rtl, 0, t))
-					return false;
-				for (int k = 0; k < t.lines && ok; k++)
+				std::vector<TextMask> lm;
+				std::vector<int> lx, ly;
+				bool ok = true;
+				// Turned lines side by side, right to left, centred on center_x.
+				auto place = [&](const std::vector<TextMask> &turned, int center_x, int top, int step) {
+					const int n = (int)turned.size();
+					int x0 = INT32_MAX, x1 = INT32_MIN;
+					for (int k = 0; k < n; k++)
+					{
+						int ix0, iy0, ix1, iy1;
+						if (!InkBounds(turned[k], ix0, iy0, ix1, iy1))
+							continue;
+						const int cx = center_x + (n - 1) * step / 2 - k * step;
+						lm.push_back(turned[k]);
+						lx.push_back(cx - (ix0 + ix1 + 1) / 2);
+						ly.push_back(top - iy0);
+						x0 = std::min(x0, lx.back() + ix0);
+						x1 = std::max(x1, lx.back() + ix1);
+					}
+					if (!force && cols.size() > 1 && x1 >= x0 && x1 - x0 + 1 > pitch)
+						ok = false;   // too thick for the spacing between columns
+				};
+				if (!items.empty())
 				{
-					TextMask one;
-					one.w = t.w;
-					one.h = std::min(t.line_h, t.h - k * t.line_h);
-					one.lines = 1;
-					one.line_h = one.h;
-					if (one.h <= 0)
-						break;
-					one.ink.assign(t.ink.begin() + (size_t)k * t.line_h * t.w, t.ink.begin() + (size_t)(k * t.line_h + one.h) * t.w);
+					for (size_t i = 0; i < items.size() && ok; i++)
+					{
+						TextMask t;
+						const int len = area.Bottom() - cols[i].y;
+						if (!raster(items[i], px, len, dy, dx, opt.rtl, 0, t) || (t.lines != 1 && !wrap) ||
+						    (t.lines != 1 && !force && !WordsFit(items[i], px, len, dy, dx, opt.rtl, raster)))
+							ok = false;
+						else
+							place(turned_lines(t), cols[i].x + cols[i].w / 2, cols[i].y, t.line_h);
+					}
+				}
+				else
+				{
+					// As long as the shortest column: any line fits any slot.
+					int lowest = text.y;
+					for (const Rect &cl : cols)
+						lowest = std::max(lowest, cl.y);
+					TextMask t;
+					if (!raster(translation, px, area.Bottom() - lowest, dy, dx, opt.rtl, 0, t))
+						return false;
+					const std::vector<TextMask> tl = turned_lines(t);
 					const size_t n = cols.size();
-					const int cx = k < (int)n ? cols[k].x + cols[k].w / 2 : cols[n - 1].x + cols[n - 1].w / 2 - pitch * (k - (int)n + 1);
-					const int top = k < (int)n ? cols[k].y : cols[n - 1].y;
-					if (cx - pitch / 2 < area.x)
+					// The game's columns, then more at its spacing to the left.
+					auto slot_x = [&](size_t k) {
+						return k < n ? cols[k].x + cols[k].w / 2 : cols[n - 1].x + cols[n - 1].w / 2 - pitch * (int)(k - n + 1);
+					};
+					auto slot_top = [&](size_t k) { return k < n ? cols[k].y : cols[n - 1].y; };
+					// Never over the game's cursor or "more" hand.
+					auto slot_free = [&](size_t k) {
+						const Rect r = { slot_x(k) - pitch / 2, slot_top(k), pitch, area.Bottom() - slot_top(k) };
+						if (r.x < area.x)
+							return false;
+						for (const Rect &mk : box->markers)
+							if (r.Intersects(mk))
+								return false;
+						return true;
+					};
+					size_t slots = n;
+					while (slot_free(slots))
+						slots++;
+					if (tl.size() <= slots)
+						for (size_t k = 0; k < tl.size(); k++)
+							place({ tl[k] }, slot_x(k), slot_top(k), 0);
+					else if (!force)
 						ok = false;   // more lines than columns fit: smaller
 					else
-						place(RotateCW(one), cx, top);
+					{
+						// Too long even at the smallest size: it pages.
+						for (size_t first = 0; first < tl.size(); first += slots)
+						{
+							lm.clear();
+							lx.clear();
+							ly.clear();
+							for (size_t k = first; k < std::min(tl.size(), first + slots); k++)
+								place({ tl[k] }, slot_x(k - first), slot_top(k - first), 0);
+							if (compose(lm, lx, ly))
+								col_pages.push_back({ m, ox, oy });
+						}
+						if (!col_pages.empty())
+						{
+							m = col_pages[0].m;
+							ox = col_pages[0].ox;
+							oy = col_pages[0].oy;
+							listed = fit = true;
+						}
+						ok = false;
+					}
 				}
+				if (ok && compose(lm, lx, ly))
+					listed = fit = true;
 			}
-			if (ok && compose(lm, lx, ly))
-				listed = fit = true;
 		}
 	}
 
-	for (int px = start; !items.empty() && !(box && box->vertical) && px >= opt.min_px && !listed; px--)
+	for (int px = start; !items.empty() && !columns && px >= opt.min_px && !listed; px--)
 	{
 		std::vector<TextMask> lm(items.size());
 		std::vector<int> lx(items.size()), ly(items.size());
@@ -1095,7 +1673,7 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 			listed = fit = true;
 	}
 
-	for (int px = start; !listed && px >= opt.min_px; px--)
+	for (int px = start; !listed && !columns && px >= opt.min_px; px--)
 	{
 		if (!raster(translation, px, max_w, dx, dy, opt.rtl, pitch_for(px), m))
 			return false;
@@ -1106,7 +1684,7 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 			break;
 		}
 	}
-	if (!fit)
+	if (!fit && !columns)
 	{
 		if (!raster(translation, opt.min_px, max_w, dx, dy, opt.rtl, pitch_for(opt.min_px), m))
 			return false;
@@ -1124,13 +1702,81 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 
 	const int max_h = area.Bottom() - oy;
 	const int per_page = fit ? m.lines : std::max(1, max_h / m.line_h);
-	const int pages = (m.lines + per_page - 1) / per_page;
+	const bool paged_columns = col_pages.size() > 1;
+	const int pages = paged_columns ? (int)col_pages.size() : (m.lines + per_page - 1) / per_page;
 	const int page_h = std::min(m.h, per_page * m.line_h);
 	Rect paint = text.Union({ ox, oy, std::min(m.w, area.Right() - ox), std::min(page_h, max_h) });
+	for (const ColumnPage &cpg : col_pages)
+		paint = paint.Union({ cpg.ox, cpg.oy, cpg.m.w, cpg.m.h });
 	paint = paint.Intersect(area);
+
+	// Over a picture there is no plain colour to erase with: each original
+	// glyph pixel (and its shadow) is filled in from the nearest picture on
+	// either side, and the rest stays the game's.
+	const bool inpaint = box && box->inpaint;
+	std::vector<uint16> clean;
+	if (inpaint)
+	{
+		std::vector<uint8> is_text((size_t)area.w * area.h, 0);
+		auto fg_near = [&](int x, int y) {
+			for (int oy = -dy; oy <= dy; oy += dy)
+				for (int ox = -dx; ox <= dx; ox += dx)
+					if (crop.Contains(x + ox, y + oy) && snap.At(x + ox, y + oy) == fg)
+						return true;
+			return false;
+		};
+		for (const Rect &L : box->lines)
+		{
+			const Rect l = Rect{ L.x - dx, L.y - dy, L.w + 2 * dx, L.h + 2 * dy }.Intersect(area);
+			for (int y = l.y; y < l.Bottom(); y++)
+				for (int x = l.x; x < l.Right(); x++)
+				{
+					const uint16 v = snap.At(x, y);
+					if (v == fg || (shadow != SH_NONE && v == second && fg_near(x, y)))
+						is_text[(size_t)(y - area.y) * area.w + (x - area.x)] = 1;
+				}
+		}
+		auto text_at = [&](int x, int y) { return is_text[(size_t)(y - area.y) * area.w + (x - area.x)] != 0; };
+		auto mix = [](uint16 a, uint16 b) {
+			return (uint16)(((((a >> 11) + (b >> 11)) / 2) << 11) | (((((a >> 5) & 63) + ((b >> 5) & 63)) / 2) << 5) | (((a & 31) + (b & 31)) / 2));
+		};
+		clean.resize((size_t)area.w * area.h);
+		for (int y = area.y; y < area.Bottom(); y++)
+			for (int x = area.x; x < area.Right(); x++)
+			{
+				uint16 &o = clean[(size_t)(y - area.y) * area.w + (x - area.x)];
+				if (!text_at(x, y))
+				{
+					o = snap.At(x, y);
+					continue;
+				}
+				int l = x - 1, r = x + 1, u = y - 1, d = y + 1;
+				while (l >= area.x && text_at(l, y))
+					l--;
+				while (r < area.Right() && text_at(r, y))
+					r++;
+				while (u >= area.y && text_at(x, u))
+					u--;
+				while (d < area.Bottom() && text_at(x, d))
+					d++;
+				const bool hl = l >= area.x, hr = r < area.Right(), hu = u >= area.y, hd = d < area.Bottom();
+				if (hl && hr && (!hu || !hd || r - l <= d - u))
+					o = mix(snap.At(l, y), snap.At(r, y));
+				else if (hu && hd)
+					o = mix(snap.At(x, u), snap.At(x, d));
+				else if (hl || hr)
+					o = snap.At(hl ? l : r, y);
+				else if (hu || hd)
+					o = snap.At(x, hu ? u : d);
+				else
+					o = box->bg;
+			}
+	}
 
 	out = Replacement();
 	out.geo = snap.geo;
+	if (box)
+		out.markers = box->markers;
 	out.probe = text;
 	out.probe_hash = HashPixels(snap.Ptr(text.x, text.y), crop.w, text.w, text.h);
 	if (box)
@@ -1158,7 +1804,7 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 				out.keep_bg.push_back({ y, run, x, c });
 		}
 	};
-	for (int y = paint.y; y < paint.Bottom(); y++)
+	for (int y = paint.y; y < paint.Bottom() && !inpaint; y++)
 	{
 		const uint16 c = area_bg[y - area.y];
 		if (y < text.y || y >= text.Bottom())
@@ -1169,13 +1815,15 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 
 	for (int p = 0; p < pages; p++)
 	{
-		const int row0 = p * per_page * m.line_h;
-		const int row1 = std::min(m.h, row0 + per_page * m.line_h);
+		const TextMask &pm = paged_columns ? col_pages[p].m : m;
+		const int pox = paged_columns ? col_pages[p].ox : ox, poy = paged_columns ? col_pages[p].oy : oy;
+		const int row0 = paged_columns ? 0 : p * per_page * m.line_h;
+		const int row1 = paged_columns ? pm.h : std::min(m.h, row0 + per_page * m.line_h);
 		auto ink = [&](int mx, int my) -> bool {
 			my += row0;
-			if (mx < 0 || mx >= m.w || my < row0 || my >= row1)
+			if (mx < 0 || mx >= pm.w || my < row0 || my >= row1)
 				return false;
-			return m.ink[(size_t)my * m.w + mx] != 0;
+			return pm.ink[(size_t)my * pm.w + mx] != 0;
 		};
 
 		Page pg;
@@ -1190,8 +1838,8 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 				if (in_marker(x, y))
 					continue;   // a cursor or arrow stays the game's
 				const size_t i = (size_t)(y - paint.y) * paint.w + (x - paint.x);
-				const int mx = x - ox, my = y - oy;
-				uint16 c = b;
+				const int mx = x - pox, my = y - poy;
+				uint16 c = inpaint ? clean[(size_t)(y - area.y) * area.w + (x - area.x)] : b;
 				if (ink(mx, my))
 					c = fg;
 				else if (shadow == SH_OFFSET && ink(mx - sx, my - sy))
@@ -1248,6 +1896,7 @@ void Overlay::Clear()
 		pending.clear();
 	}
 	ResetGrid(Geometry());
+	scanned_px.clear();
 	scan_requested = false;
 }
 
@@ -1270,12 +1919,17 @@ void Overlay::ResetGrid(const Geometry &g)
 	cell_prev.assign(n, 0);
 	cell_scanned.assign(n, 0);
 	cell_history.assign(n, 0);
+	cell_before.assign(n, 0);
+	cell_flip.assign(n, Rect());
+	cell_blink.assign(n, 0);
+	grid_px.clear();
 }
 
 void Overlay::UpdateGrid(const uint16 *screen, int pitch)
 {
 	std::swap(cell_prev, cell_now);
 	const Rect &c = geo.crop;
+	const bool have_px = grid_px.size() == (size_t)c.w * c.h;
 	for (int r = 0; r < rows; r++)
 	{
 		const int y0 = c.y + r * ch;
@@ -1287,8 +1941,59 @@ void Overlay::UpdateGrid(const uint16 *screen, int pitch)
 			const size_t i = (size_t)r * cols + k;
 			cell_now[i] = HashPixels(screen + (size_t)y0 * pitch + x0, pitch, ww, hh);
 			cell_history[i] = (cell_history[i] << 1) | (cell_now[i] != cell_prev[i] ? 1u : 0u);
+			if (cell_now[i] == cell_prev[i] || !have_px)
+				continue;
+			// What changed, and is the cell back to the picture before it?
+			Rect d;
+			for (int y = y0; y < y0 + hh; y++)
+				for (int x = x0; x < x0 + ww; x++)
+				{
+					uint16 &o = grid_px[(size_t)(y - c.y) * c.w + (x - c.x)];
+					const uint16 v = screen[(size_t)y * pitch + x];
+					if (o != v)
+					{
+						d = d.Union({ x, y, 1, 1 });
+						o = v;
+					}
+				}
+			const bool back = cell_now[i] == cell_before[i];
+			cell_blink[i] = back ? (uint8)std::min(255, cell_blink[i] + 1) : 0;
+			cell_flip[i] = back ? cell_flip[i].Union(d) : d;
+			cell_before[i] = cell_prev[i];
 		}
 	}
+	if (!have_px)
+	{
+		grid_px.resize((size_t)c.w * c.h);
+		for (int y = 0; y < c.h; y++)
+			memcpy(&grid_px[(size_t)y * c.w], screen + (size_t)(c.y + y) * pitch + c.x, c.w * sizeof(uint16));
+	}
+}
+
+std::vector<Rect> Overlay::Blinks() const
+{
+	std::vector<Rect> out;
+	for (size_t i = 0; i < cell_blink.size(); i++)
+		if (cell_blink[i] && !cell_flip[i].Empty())
+			out.push_back(cell_flip[i]);
+	// One spot across cells is one rect.
+	for (bool merged = true; merged;)
+	{
+		merged = false;
+		for (size_t i = 0; i < out.size() && !merged; i++)
+			for (size_t j = i + 1; j < out.size() && !merged; j++)
+				if (Rect{ out[i].x - 1, out[i].y - 1, out[i].w + 2, out[i].h + 2 }.Intersects(out[j]))
+				{
+					out[i] = out[i].Union(out[j]);
+					out.erase(out.begin() + j);
+					merged = true;
+				}
+	}
+	// Glyph-sized only: a whole box of text changing back is a page, not a mark.
+	out.erase(std::remove_if(out.begin(), out.end(), [&](const Rect &r) {
+		return r.w > 32 * geo.dx || r.h > 32 * geo.dy;
+	}), out.end());
+	return out;
 }
 
 bool Overlay::TrySubmit(const uint16 *screen, int pitch, bool forced)
@@ -1319,6 +2024,12 @@ bool Overlay::TrySubmit(const uint16 *screen, int pitch, bool forced)
 		if (!any)
 			return false;
 		dirty = dirty.Intersect(geo.crop);
+		// A cursor or "more" arrow blinking by translated text is no new text.
+		if (OnlyMarkersChanged(screen, pitch))
+		{
+			cell_scanned = cell_now;
+			return false;
+		}
 	}
 
 	if (ready && !ready())
@@ -1327,17 +2038,48 @@ bool Overlay::TrySubmit(const uint16 *screen, int pitch, bool forced)
 	Snapshot s;
 	s.geo = geo;
 	s.dirty = dirty;
+	s.blinks = Blinks();
 	s.forced = forced;
 	s.serial = ++serial;
 	s.px.resize((size_t)geo.crop.w * geo.crop.h);
 	for (int y = 0; y < geo.crop.h; y++)
 		memcpy(&s.px[(size_t)y * geo.crop.w], screen + (size_t)(geo.crop.y + y) * pitch + geo.crop.x,
 		       geo.crop.w * sizeof(uint16));
+	std::vector<uint16> px = s.px;
 	if (!submit(s))
 		return false;
 
+	scanned_px.swap(px);
 	cell_scanned = cell_now;
 	last_submit = frame_no;
+	return true;
+}
+
+bool Overlay::OnlyMarkersChanged(const uint16 *screen, int pitch) const
+{
+	const Rect &c = geo.crop;
+	if (active.empty() || scanned_px.size() != (size_t)c.w * c.h)
+		return false;
+	for (int r = 0; r < rows; r++)
+		for (int k = 0; k < cols; k++)
+		{
+			const size_t i = (size_t)r * cols + k;
+			if (cell_now[i] == cell_scanned[i] || PopCount(cell_history[i]) >= kAnimatedChanges)
+				continue;
+			const Rect cell = Rect{ c.x + k * cw, c.y + r * ch, cw, ch }.Intersect(c);
+			for (int y = cell.y; y < cell.Bottom(); y++)
+				for (int x = cell.x; x < cell.Right(); x++)
+				{
+					if (screen[(size_t)y * pitch + x] == scanned_px[(size_t)(y - c.y) * c.w + (x - c.x)])
+						continue;
+					bool in = false;
+					for (const Active &a : active)
+						for (const Rect &m : a.r.markers)
+							in |= x >= m.x && x < m.Right() && y >= m.y && y < m.Bottom();
+					if (!in)
+						return false;
+				}
+		}
 	return true;
 }
 
@@ -1372,10 +2114,27 @@ void Overlay::TakePending(const uint16 *screen, int pitch)
 		std::lock_guard<std::mutex> lock(pending_lock);
 		in.swap(pending);
 	}
+	const std::vector<Rect> blinks = in.empty() ? std::vector<Rect>() : Blinks();
 	for (auto &r : in)
 	{
 		if (r.geo != geo || r.pages.empty() || !StillThere(r, screen, pitch))
 			continue;
+		// Read before a mark was seen blinking, it took the mark for text and
+		// would drop at its next blink: read it again instead.
+		bool stale = false;
+		for (const Rect &b : blinks)
+		{
+			bool known = false;
+			for (const Rect &m : r.markers)
+				known |= m.Intersects(b);
+			for (const Rect &p : r.probes)
+				stale |= !known && p.Intersects(b);
+		}
+		if (stale)
+		{
+			std::fill(cell_scanned.begin(), cell_scanned.end(), 0);
+			continue;
+		}
 		const Rect area = r.pages[0].area;
 		active.erase(std::remove_if(active.begin(), active.end(), [&](const Active &a) {
 			return a.r.probe.Intersects(r.probe) || a.r.pages[0].area.Intersects(area);

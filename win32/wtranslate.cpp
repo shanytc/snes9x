@@ -1,0 +1,1960 @@
+// Video > Translate on win32: the worker that reads a snapshot (Windows OCR or
+// a vision model through llama-server), translates what it found, keeps the
+// per-game cache, and hands translate.cpp finished blocks to paint.
+
+#include "wtranslate_internal.h"
+#include "wtranslate.h"
+#include "wsnes9x.h"
+#include "wlocale.h"
+#include "win32_display.h"
+#include "../snes9x.h"
+#include "../display.h"
+#include "../memmap.h"
+#include "../gfx.h"
+#include "../sgb/sgb.h"
+#include "../sgb/gb_crc32.h"
+
+#include <condition_variable>
+#include <deque>
+#include <math.h>
+#include <mutex>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wctype.h>
+#include <thread>
+#include <unordered_map>
+#include <unordered_set>
+
+WinTranslateConfig TranslateCfg;
+
+namespace WinTr
+{
+// Controller entry points the settings dialog uses.
+void TestNow();
+uint32 ReportSerial();
+std::wstring Report();
+void ClearGameCache();
+bool ServerBusyWith(const char *runtime, const char *model);
+}
+
+namespace
+{
+using namespace WinTr;
+
+enum
+{
+	TRN_RESULTS = 1,
+	TRN_PAUSE,
+	TRN_STATUS,
+	TRN_DISABLE
+};
+
+enum
+{
+	ST_STARTING,
+	ST_READY,
+	ST_NEED_DOWNLOAD,
+	ST_NEED_64BIT,
+	ST_NO_OCR,
+	ST_ERROR,
+	ST_TRANSLATING,
+	ST_VERTICAL_NEEDS_VISION
+};
+
+// ---- A little JSON: enough for llama-server's replies. ----
+
+struct JValue
+{
+	enum Type { Null, Bool, Num, Str, Arr, Obj } t = Null;
+	bool b = false;
+	double n = 0;
+	std::string s;
+	std::vector<JValue> a;
+	std::vector<std::pair<std::string, JValue>> o;
+
+	const JValue *Get(const char *k) const
+	{
+		if (t != Obj)
+			return NULL;
+		for (auto &kv : o)
+			if (kv.first == k)
+				return &kv.second;
+		return NULL;
+	}
+	std::string Str_() const { return t == Str ? s : std::string(); }
+};
+
+class JParser
+{
+public:
+	JParser(const char *b, const char *e) : p(b), end(e) {}
+	bool Value(JValue &v, int depth = 0)
+	{
+		if (depth > 64)
+			return false;
+		Ws();
+		if (p >= end)
+			return false;
+		const char c = *p;
+		if (c == '{')
+		{
+			p++;
+			v.t = JValue::Obj;
+			Ws();
+			if (p < end && *p == '}')
+			{
+				p++;
+				return true;
+			}
+			for (;;)
+			{
+				Ws();
+				std::string k;
+				if (!String(k))
+					return false;
+				Ws();
+				if (p >= end || *p != ':')
+					return false;
+				p++;
+				JValue x;
+				if (!Value(x, depth + 1))
+					return false;
+				v.o.emplace_back(std::move(k), std::move(x));
+				Ws();
+				if (p < end && *p == ',')
+				{
+					p++;
+					continue;
+				}
+				if (p < end && *p == '}')
+				{
+					p++;
+					return true;
+				}
+				return false;
+			}
+		}
+		if (c == '[')
+		{
+			p++;
+			v.t = JValue::Arr;
+			Ws();
+			if (p < end && *p == ']')
+			{
+				p++;
+				return true;
+			}
+			for (;;)
+			{
+				JValue x;
+				if (!Value(x, depth + 1))
+					return false;
+				v.a.push_back(std::move(x));
+				Ws();
+				if (p < end && *p == ',')
+				{
+					p++;
+					continue;
+				}
+				if (p < end && *p == ']')
+				{
+					p++;
+					return true;
+				}
+				return false;
+			}
+		}
+		if (c == '"')
+		{
+			v.t = JValue::Str;
+			return String(v.s);
+		}
+		if (end - p >= 4 && !strncmp(p, "true", 4))
+		{
+			p += 4;
+			v.t = JValue::Bool;
+			v.b = true;
+			return true;
+		}
+		if (end - p >= 5 && !strncmp(p, "false", 5))
+		{
+			p += 5;
+			v.t = JValue::Bool;
+			return true;
+		}
+		if (end - p >= 4 && !strncmp(p, "null", 4))
+		{
+			p += 4;
+			return true;
+		}
+		char *num_end = NULL;
+		std::string tmp(p, std::min<size_t>(end - p, 64));
+		v.n = strtod(tmp.c_str(), &num_end);
+		if (num_end == tmp.c_str())
+			return false;
+		p += num_end - tmp.c_str();
+		v.t = JValue::Num;
+		return true;
+	}
+
+private:
+	void Ws()
+	{
+		while (p < end && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r'))
+			p++;
+	}
+	unsigned Hex4()
+	{
+		unsigned v = 0;
+		for (int i = 0; i < 4 && p < end; i++, p++)
+		{
+			const char c = *p;
+			v = v * 16 + ((c >= '0' && c <= '9') ? c - '0' : (c >= 'a' && c <= 'f') ? c - 'a' + 10 : (c >= 'A' && c <= 'F') ? c - 'A' + 10 : 0);
+		}
+		return v;
+	}
+	static void Utf8(std::string &out, unsigned cp)
+	{
+		if (cp < 0x80)
+			out += (char)cp;
+		else if (cp < 0x800)
+		{
+			out += (char)(0xC0 | (cp >> 6));
+			out += (char)(0x80 | (cp & 63));
+		}
+		else if (cp < 0x10000)
+		{
+			out += (char)(0xE0 | (cp >> 12));
+			out += (char)(0x80 | ((cp >> 6) & 63));
+			out += (char)(0x80 | (cp & 63));
+		}
+		else
+		{
+			out += (char)(0xF0 | (cp >> 18));
+			out += (char)(0x80 | ((cp >> 12) & 63));
+			out += (char)(0x80 | ((cp >> 6) & 63));
+			out += (char)(0x80 | (cp & 63));
+		}
+	}
+	bool String(std::string &out)
+	{
+		if (p >= end || *p != '"')
+			return false;
+		p++;
+		while (p < end && *p != '"')
+		{
+			if (*p != '\\')
+			{
+				out += *p++;
+				continue;
+			}
+			p++;
+			if (p >= end)
+				return false;
+			const char c = *p++;
+			switch (c)
+			{
+			case 'n': out += '\n'; break;
+			case 't': out += '\t'; break;
+			case 'r': out += '\r'; break;
+			case 'b': out += '\b'; break;
+			case 'f': out += '\f'; break;
+			case 'u':
+			{
+				unsigned cp = Hex4();
+				if (cp >= 0xD800 && cp <= 0xDBFF && end - p >= 6 && p[0] == '\\' && p[1] == 'u')
+				{
+					p += 2;
+					const unsigned lo = Hex4();
+					cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+				}
+				Utf8(out, cp);
+				break;
+			}
+			default: out += c; break;
+			}
+		}
+		if (p >= end)
+			return false;
+		p++;
+		return true;
+	}
+
+	const char *p, *end;
+};
+
+bool JParse(const std::string &text, JValue &out)
+{
+	// Models sometimes wrap the JSON in prose or a code fence.
+	const size_t start = text.find_first_of("{[");
+	if (start == std::string::npos)
+		return false;
+	JParser parser(text.data() + start, text.data() + text.size());
+	return parser.Value(out);
+}
+
+std::string JQuote(const std::string &s)
+{
+	std::string out = "\"";
+	for (unsigned char c : s)
+	{
+		switch (c)
+		{
+		case '"': out += "\\\""; break;
+		case '\\': out += "\\\\"; break;
+		case '\n': out += "\\n"; break;
+		case '\r': out += "\\r"; break;
+		case '\t': out += "\\t"; break;
+		default:
+			if (c < 0x20)
+			{
+				char buf[8];
+				snprintf(buf, sizeof(buf), "\\u%04x", c);
+				out += buf;
+			}
+			else
+				out += (char)c;
+		}
+	}
+	return out + "\"";
+}
+
+// ---- The per-game cache: translate/cache/<crc>_<language>.tsv ----
+
+struct PixelEntry
+{
+	int fw, fh;
+	S9xTr::Rect r;
+	uint64 hash;
+	int line_h;
+	std::string translation, source;
+};
+
+std::string Escape(const std::string &s)
+{
+	std::string out;
+	for (char c : s)
+	{
+		if (c == '\\')
+			out += "\\\\";
+		else if (c == '\t')
+			out += "\\t";
+		else if (c == '\n')
+			out += "\\n";
+		else if (c != '\r')
+			out += c;
+	}
+	return out;
+}
+
+std::string Unescape(const std::string &s)
+{
+	std::string out;
+	for (size_t i = 0; i < s.size(); i++)
+	{
+		if (s[i] == '\\' && i + 1 < s.size())
+		{
+			const char c = s[++i];
+			out += c == 't' ? '\t' : c == 'n' ? '\n' : c;
+		}
+		else
+			out += s[i];
+	}
+	return out;
+}
+
+std::vector<std::string> SplitTabs(const std::string &line)
+{
+	std::vector<std::string> f;
+	size_t start = 0;
+	for (;;)
+	{
+		size_t t = line.find('\t', start);
+		f.push_back(line.substr(start, t == std::string::npos ? std::string::npos : t - start));
+		if (t == std::string::npos)
+			break;
+		start = t + 1;
+	}
+	return f;
+}
+
+class Cache
+{
+public:
+	void Load(const std::string &game, const std::string &lang)
+	{
+		if (game == game_ && lang == lang_)
+			return;
+		game_ = game;
+		lang_ = lang;
+		text.clear();
+		pixels.clear();
+		path_.clear();
+		if (game.empty())
+			return;
+		const std::wstring dir = TranslateDir() + L"\\cache";
+		CreateDirectoryW(TranslateDir().c_str(), NULL);
+		CreateDirectoryW(dir.c_str(), NULL);
+		path_ = dir + L"\\" + FromUtf8(game + "_" + lang) + L".tsv";
+
+		FILE *f = _wfopen(path_.c_str(), L"rb");
+		if (!f)
+			return;
+		std::string line;
+		char buf[4096];
+		while (fgets(buf, sizeof(buf), f))
+		{
+			line += buf;
+			if (line.empty() || line.back() != '\n')
+				continue;
+			line.pop_back();
+			std::vector<std::string> fl = SplitTabs(line);
+			if (fl.size() == 3 && fl[0] == "T")
+				text[Unescape(fl[1])] = Unescape(fl[2]);
+			else if (fl.size() == 11 && fl[0] == "P")
+			{
+				PixelEntry e;
+				e.fw = atoi(fl[1].c_str());
+				e.fh = atoi(fl[2].c_str());
+				e.r = { atoi(fl[3].c_str()), atoi(fl[4].c_str()), atoi(fl[5].c_str()), atoi(fl[6].c_str()) };
+				e.hash = _strtoui64(fl[7].c_str(), NULL, 16);
+				e.line_h = atoi(fl[8].c_str());
+				e.translation = Unescape(fl[9]);
+				e.source = Unescape(fl[10]);
+				pixels.push_back(e);
+			}
+			line.clear();
+		}
+		fclose(f);
+	}
+
+	void AddText(const std::string &src, const std::string &tr)
+	{
+		auto it = text.find(src);
+		if (it != text.end() && it->second == tr)
+			return;
+		text[src] = tr;
+		Append("T\t" + Escape(src) + "\t" + Escape(tr) + "\n");
+	}
+
+	void AddPixel(const PixelEntry &e)
+	{
+		for (const PixelEntry &p : pixels)
+			if (p.fw == e.fw && p.fh == e.fh && p.hash == e.hash && p.r.x == e.r.x && p.r.y == e.r.y && p.r.w == e.r.w && p.r.h == e.r.h)
+				return;
+		pixels.push_back(e);
+		char head[160];
+		snprintf(head, sizeof(head), "P\t%d\t%d\t%d\t%d\t%d\t%d\t%016llx\t%d\t", e.fw, e.fh, e.r.x, e.r.y, e.r.w, e.r.h,
+		         (unsigned long long)e.hash, e.line_h);
+		Append(head + Escape(e.translation) + "\t" + Escape(e.source) + "\n");
+	}
+
+	void Wipe()
+	{
+		text.clear();
+		pixels.clear();
+		if (!path_.empty())
+			DeleteFileW(path_.c_str());
+	}
+
+	void Forget()
+	{
+		game_.clear();
+		lang_.clear();
+	}
+
+	std::unordered_map<std::string, std::string> text;
+	std::vector<PixelEntry> pixels;
+
+private:
+	void Append(const std::string &line)
+	{
+		if (path_.empty())
+			return;
+		FILE *f = _wfopen(path_.c_str(), L"ab");
+		if (!f)
+			return;
+		fwrite(line.data(), 1, line.size(), f);
+		fclose(f);
+	}
+
+	std::string game_, lang_;
+	std::wstring path_;
+};
+
+// ---- What the worker needs to know, copied under the lock. ----
+
+struct WorkerConfig
+{
+	WinTranslateConfig cfg;
+	LangInfo target;
+	std::string source_code;
+	std::string game_key, title;
+};
+
+struct Status
+{
+	int id;
+	std::wstring detail;
+};
+
+// The last scan, for the settings dialog's Test (worded on the UI thread).
+struct ReportLine
+{
+	std::string source, translation;
+	bool unchanged;
+};
+
+struct ReportData
+{
+	double read_ms = 0, model_ms = 0, total_ms = 0;
+	std::vector<ReportLine> lines;
+};
+
+std::mutex g_lock;
+std::condition_variable g_cv;
+std::thread *g_thread = NULL;   // left to the OS if never joined
+std::atomic<bool> g_quit{ false };
+std::atomic<bool> g_want_server{ false };
+std::atomic<bool> g_busy{ false };
+std::atomic<uint32> g_generation{ 1 };
+bool g_wake_server = false;     // the server's settings may have changed
+bool g_have_job = false;
+bool g_wipe_cache = false;
+S9xTr::Snapshot g_job;
+uint32 g_job_gen = 0;           // the generation the snapshot was taken in
+WorkerConfig g_wcfg;
+std::deque<Status> g_status;
+ReportData g_report;
+uint32 g_report_serial = 0;
+std::atomic<uint32> g_config_version{ 0 };
+std::wstring g_failed_args, g_failed_args2;   // don't restart a server that just failed
+
+Server g_server;    // the reading model (and the translator when it's the same)
+Server g_server2;   // a separate translating model
+
+// Which models run: OCR reads with one text model translating; a vision model
+// reads, and translates too unless another model is set to.
+struct Plan
+{
+	const ModelInfo *reader = NULL, *translator = NULL;
+	bool vision = false, split = false;
+};
+
+Plan MakePlan(const WinTranslateConfig &cfg)
+{
+	Plan p;
+	p.vision = cfg.Reader != TR_READER_OCR;
+	const ModelInfo *m = FindModel(cfg.Model);
+	const ModelInfo *t = cfg.Translator[0] ? FindModel(cfg.Translator) : NULL;
+	if (!p.vision)
+		p.reader = t ? t : m;
+	else
+	{
+		p.reader = m;
+		p.split = t && t != m;
+		p.translator = p.split ? t : NULL;
+	}
+	return p;
+}
+
+void PostNotify(WPARAM what, LPARAM arg = 0)
+{
+	if (GUI.hWnd)
+		PostMessage(GUI.hWnd, WM_TRANSLATE_NOTIFY, what, arg);
+}
+
+void PostStatus(int id, const std::wstring &detail = std::wstring())
+{
+	{
+		std::lock_guard<std::mutex> lock(g_lock);
+		g_status.push_back({ id, detail });
+		while (g_status.size() > 8)
+			g_status.pop_front();
+	}
+	PostNotify(TRN_STATUS);
+}
+
+void SetReport(ReportData &&r)
+{
+	std::lock_guard<std::mutex> lock(g_lock);
+	g_report = std::move(r);
+	g_report_serial++;
+}
+
+std::string CurrentGameKey(std::string &title)
+{
+	title.clear();
+	if (Settings.StopEmulation)
+		return std::string();
+	char key[16];
+	const unsigned char *rom = NULL;
+	size_t size = 0;
+	if ((Settings.SuperGameBoy || Settings.SGB_BIOSModeActive) && S9xSGBGetROMBytes(&rom, &size) && rom && size > 0x150)
+	{
+		snprintf(key, sizeof(key), "%08X", SGB::Crc32(rom, size));
+		for (int i = 0x134; i < 0x144 && rom[i]; i++)
+			if (rom[i] >= 0x20 && rom[i] < 0x7F)
+				title += (char)rom[i];
+		return key;
+	}
+	snprintf(key, sizeof(key), "%08X", Memory.ROMCRC32);
+	title = Memory.ROMName;
+	while (!title.empty() && title.back() == ' ')
+		title.pop_back();
+	return key;
+}
+
+WorkerConfig MakeWorkerConfig()
+{
+	WorkerConfig wc;
+	wc.cfg = TranslateCfg;
+	wc.target = TargetLanguage();
+	wc.source_code = TranslateCfg.Source;
+	wc.game_key = CurrentGameKey(wc.title);
+	return wc;
+}
+
+void PushConfig(bool server_too)
+{
+	WorkerConfig wc = MakeWorkerConfig();
+	std::lock_guard<std::mutex> lock(g_lock);
+	g_wcfg = wc;
+	if (server_too)
+	{
+		g_wake_server = true;
+		g_failed_args.clear();
+		g_failed_args2.clear();
+		g_config_version++;
+	}
+	g_cv.notify_all();
+}
+
+std::wstring BuildArgs(const WorkerConfig &wc, const RuntimeInfo &rt, const ModelInfo &m, bool vision, bool two_servers)
+{
+	const Hardware &hw = DetectHardware();
+	int threads = wc.cfg.Threads;
+	if (threads <= 0)
+		threads = rt.gpu ? std::min(4, std::max(1, hw.cores - 1)) : std::max(1, hw.cores - 1);   // a core stays the emulator's
+	if (two_servers && !rt.gpu)
+		threads = std::max(1, threads / 2);   // two models share the CPU
+
+	std::wstring a = L"-m \"" + ModelPath(m, false) + L"\"";
+	if (vision)
+		a += L" --mmproj \"" + ModelPath(m, true) + L"\"";
+	a += L" -c " + std::to_wstring(vision ? 8192 : 4096);
+	a += L" -np 1 -t " + std::to_wstring(threads);
+	a += L" --jinja --no-webui --reasoning-budget 0";
+	if (rt.gpu && wc.cfg.GpuLayers != TR_GPU_LAYERS_AUTO)
+		a += L" -ngl " + std::to_wstring(std::max(0, wc.cfg.GpuLayers));
+	return a;
+}
+
+bool EnsureServer(const WorkerConfig &wc)
+{
+	if (!DetectHardware().os64)
+	{
+		PostStatus(ST_NEED_64BIT);
+		PostNotify(TRN_DISABLE);
+		return false;
+	}
+	const RuntimeInfo *rt = FindRuntime(wc.cfg.Runtime);
+	const Plan plan = MakePlan(wc.cfg);
+	auto have = [](const ModelInfo *m, bool vision) { return m && (vision ? ModelInstalled(*m) : ModelFileInstalled(*m)); };
+	if (!rt || !RuntimeInstalled(*rt) || !have(plan.reader, plan.vision) || (plan.split && !have(plan.translator, false)))
+	{
+		PostStatus(ST_NEED_DOWNLOAD);
+		PostNotify(TRN_DISABLE);
+		return false;
+	}
+
+	bool started = false;
+	auto start_one = [&](Server &srv, const std::wstring &args, const wchar_t *log, std::wstring &failed) {
+		if (srv.Alive() && srv.Args() == args)
+			return true;
+		{
+			std::lock_guard<std::mutex> lock(g_lock);
+			if (failed == args)
+				return false;
+		}
+		PostStatus(ST_STARTING);
+		started = true;
+		std::wstring err;
+		const uint32 version = g_config_version.load();
+		const bool ok = srv.Start(ServerExe(*rt), args, TranslateDir() + L"\\" + log,
+		                          [version] { return g_quit.load() || !g_want_server.load() || g_config_version.load() != version; },
+		                          err);
+		if (!ok && !err.empty())   // empty: cancelled, not failed
+		{
+			{
+				std::lock_guard<std::mutex> lock(g_lock);
+				failed = args;
+			}
+			PostStatus(ST_ERROR, err);
+			PostNotify(TRN_DISABLE);
+		}
+		return ok;
+	};
+	if (!start_one(g_server, BuildArgs(wc, *rt, *plan.reader, plan.vision, plan.split), L"llama-server.log", g_failed_args))
+		return false;
+	if (plan.split)
+	{
+		if (!start_one(g_server2, BuildArgs(wc, *rt, *plan.translator, false, true), L"llama-server-translate.log", g_failed_args2))
+			return false;
+	}
+	else
+		g_server2.Stop();
+	if (started)
+		PostStatus(ST_READY);
+	return true;
+}
+
+// ---- Reading ----
+
+struct Block
+{
+	S9xTr::Rect rect;          // frame coords
+	int line_h = 0;
+	std::string source;
+	std::string ocr_text;      // what Windows OCR made of it (cache key)
+	std::string translation;
+	bool done = false;
+	int box = -1;              // the text box it is in (FindTextBoxes)
+	bool list = false;         // a menu: source/translation are its items, a line each
+	bool vertical = false;     // written top to bottom
+	std::vector<S9xTr::Rect> line_rects;   // what OCR saw, line by line
+	std::vector<std::string> line_texts;
+};
+
+struct LineInfo
+{
+	S9xTr::Rect r;
+	std::string text;
+};
+
+int Median(std::vector<int> v)
+{
+	if (v.empty())
+		return 0;
+	std::sort(v.begin(), v.end());
+	return v[v.size() / 2];
+}
+
+// Nearest-neighbour enlargement of part of the snapshot, logical-pixel square.
+void Enlarge(const S9xTr::Snapshot &s, const S9xTr::Rect &r, int scale, bool bgra, std::vector<uint8> &out, int &w, int &h)
+{
+	const int dx = s.geo.dx, dy = s.geo.dy;
+	w = r.w * scale / dx;
+	h = r.h * scale / dy;
+	const int bpp = bgra ? 4 : 3;
+	out.resize((size_t)w * h * bpp);
+	for (int oy = 0; oy < h; oy++)
+	{
+		const int fy = r.y + oy * dy / scale;
+		uint8 *row = &out[(size_t)oy * w * bpp];
+		for (int ox = 0; ox < w; ox++)
+		{
+			const uint16 c = s.At(r.x + ox * dx / scale, fy);
+			const uint8 r5 = c >> 11, g6 = (c >> 5) & 63, b5 = c & 31;
+			const uint8 R = (r5 << 3) | (r5 >> 2), G = (g6 << 2) | (g6 >> 4), B = (b5 << 3) | (b5 >> 2);
+			uint8 *p = row + ox * bpp;
+			if (bgra)
+			{
+				p[0] = B;
+				p[1] = G;
+				p[2] = R;
+				p[3] = 255;
+			}
+			else
+			{
+				p[0] = R;
+				p[1] = G;
+				p[2] = B;
+			}
+		}
+	}
+}
+
+bool IsSymbolWord(const std::string &w)
+{
+	const std::wstring s = FromUtf8(w);
+	for (wchar_t c : s)
+		if (iswalnum(c) || (c >= 0x3040 && c <= 0x30FF) || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xAC00 && c <= 0xD7AF))
+			return false;
+	return true;
+}
+
+std::vector<Block> GroupLines(std::vector<LineInfo> lines)
+{
+	std::sort(lines.begin(), lines.end(), [](const LineInfo &a, const LineInfo &b) {
+		return a.r.y != b.r.y ? a.r.y < b.r.y : a.r.x < b.r.x;
+	});
+	struct Group
+	{
+		S9xTr::Rect rect;
+		std::vector<int> heights;
+		std::vector<std::string> texts;
+		std::vector<S9xTr::Rect> rects;
+	};
+	std::vector<Group> groups;
+	for (const LineInfo &l : lines)
+	{
+		Group *into = NULL;
+		for (Group &g : groups)
+		{
+			const int lh = std::max(Median(g.heights), l.r.h);
+			const int gap = l.r.y - g.rect.Bottom();
+			const bool below = gap >= -lh / 2 && gap <= lh;
+			const bool aligned = abs(l.r.x - g.rect.x) <= 2 * lh || (l.r.x >= g.rect.x && l.r.x < g.rect.Right());
+			if (below && aligned)
+			{
+				into = &g;
+				break;
+			}
+		}
+		if (!into)
+		{
+			groups.push_back(Group());
+			into = &groups.back();
+		}
+		into->rect = into->rect.Union(l.r);
+		into->heights.push_back(l.r.h);
+		into->texts.push_back(l.text);
+		into->rects.push_back(l.r);
+	}
+	std::vector<Block> blocks;
+	for (const Group &g : groups)
+	{
+		Block b;
+		b.rect = g.rect;
+		b.line_h = Median(g.heights);
+		for (size_t i = 0; i < g.texts.size(); i++)
+			b.source += (i ? "\n" : "") + g.texts[i];
+		b.ocr_text = b.source;
+		b.line_rects = g.rects;
+		b.line_texts = g.texts;
+		blocks.push_back(b);
+	}
+	return blocks;
+}
+
+// One string per item, a line each.
+std::string JoinLines(const std::vector<std::string> &v)
+{
+	std::string out;
+	for (size_t i = 0; i < v.size(); i++)
+		out += (i ? "\n" : "") + v[i];
+	return out;
+}
+
+std::vector<std::string> SplitLines(const std::string &s)
+{
+	std::vector<std::string> out;
+	size_t from = 0;
+	for (;;)
+	{
+		const size_t nl = s.find('\n', from);
+		out.push_back(s.substr(from, nl == std::string::npos ? std::string::npos : nl - from));
+		if (nl == std::string::npos)
+			break;
+		from = nl + 1;
+	}
+	return out;
+}
+
+// Windows OCR over the whole picture; lines split at wide gaps (menu columns).
+bool ReadWithOcr(const S9xTr::Snapshot &s, const WorkerConfig &wc, std::vector<Block> &blocks, double &ms)
+{
+	const wchar_t *tag = OcrTagFor(wc.source_code.c_str());
+	if (!tag || !OcrHasLanguage(tag))
+	{
+		PostStatus(ST_NO_OCR);
+		return false;
+	}
+	const S9xTr::Rect &crop = s.geo.crop;
+	const int scale = (crop.w / s.geo.dx) <= 160 ? 4 : 3;
+	std::vector<uint8> img;
+	int iw, ih;
+	Enlarge(s, crop, scale, true, img, iw, ih);
+
+	const ULONGLONG t0 = GetTickCount64();
+	std::vector<OcrLine> lines;
+	std::wstring err;
+	if (!OcrRecognize(img.data(), iw, ih, tag, lines, err))
+	{
+		PostStatus(ST_ERROR, err);
+		return false;
+	}
+	ms = (double)(GetTickCount64() - t0);
+
+	const bool cjk = FindLanguage(wc.source_code.c_str()) ? FindLanguage(wc.source_code.c_str())->cjk
+	                                                      : (wcscmp(tag, L"en") != 0 && wcscmp(tag, L"ko") != 0);
+	auto to_frame = [&](const S9xTr::Rect &r) {
+		S9xTr::Rect f;
+		f.x = crop.x + r.x * s.geo.dx / scale;
+		f.y = crop.y + r.y * s.geo.dy / scale;
+		const int x1 = crop.x + (r.Right() * s.geo.dx + scale - 1) / scale;
+		const int y1 = crop.y + (r.Bottom() * s.geo.dy + scale - 1) / scale;
+		f.w = x1 - f.x;
+		f.h = y1 - f.y;
+		return f.Intersect(crop);
+	};
+
+	std::vector<LineInfo> found;
+	for (const OcrLine &ol : lines)
+	{
+		LineInfo cur;
+		int last_right = -1;
+		auto flush = [&]() {
+			cur.text = TidyOcrText(cur.text, cjk);
+			if (!cur.r.Empty() && HasLetters(cur.text))
+				found.push_back(cur);
+			cur = LineInfo();
+		};
+		for (size_t i = 0; i < ol.words.size(); i++)
+		{
+			// The ▼ waiting for a button is not part of the text.
+			if (IsSymbolWord(ol.word_text[i]))
+				continue;
+			const S9xTr::Rect wr = to_frame(ol.words[i]);
+			if (last_right >= 0 && wr.x - last_right > std::max(wr.h, 4) * 2)
+				flush();
+			cur.r = cur.r.Union(wr);
+			cur.text += (cur.text.empty() ? "" : " ") + ol.word_text[i];
+			last_right = wr.Right();
+		}
+		flush();
+	}
+	blocks = GroupLines(found);
+	return true;
+}
+
+std::string LanguageClause(const WorkerConfig &wc)
+{
+	const LangInfo *src = FindLanguage(wc.source_code.c_str());
+	return (!wc.source_code.empty() && src) ? std::string(src->english) : std::string();
+}
+
+std::string ChatBody(const std::string &system, const std::string &user_content_json, const std::string &schema, int max_tokens)
+{
+	std::string body = "{\"messages\":[";
+	if (!system.empty())
+		body += "{\"role\":\"system\",\"content\":" + JQuote(system) + "},";
+	body += "{\"role\":\"user\",\"content\":" + user_content_json + "}],";
+	body += "\"temperature\":0.2,\"stream\":false,\"cache_prompt\":true,";
+	body += "\"max_tokens\":" + std::to_string(max_tokens) + ",";
+	body += "\"chat_template_kwargs\":{\"enable_thinking\":false},";
+	body += "\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"reply\",\"schema\":" + schema + "}}}";
+	return body;
+}
+
+bool Chat(Server &srv, const std::string &body, int timeout_ms, JValue &reply, std::wstring &err)
+{
+	std::string resp;
+	const int code = srv.Request("POST", "/v1/chat/completions", body, resp, timeout_ms);
+	if (code != 200)
+	{
+		if (g_quit || !g_want_server)
+			return false;
+		err = code ? L"llama-server answered HTTP " + std::to_wstring(code) : L"llama-server did not answer";
+		JValue j;
+		if (code && JParse(resp, j))
+			if (const JValue *e = j.Get("error"))
+				if (const JValue *m = e->Get("message"))
+					err += L": " + FromUtf8(m->s);
+		return false;
+	}
+	JValue j;
+	if (!JParse(resp, j))
+	{
+		err = L"llama-server sent something unreadable";
+		return false;
+	}
+	const JValue *choices = j.Get("choices");
+	if (!choices || choices->t != JValue::Arr || choices->a.empty())
+	{
+		err = L"llama-server sent no answer";
+		return false;
+	}
+	const JValue *msg = choices->a[0].Get("message");
+	const JValue *content = msg ? msg->Get("content") : NULL;
+	if (!content || !JParse(content->s, reply))
+	{
+		err = L"the model did not answer in the expected form";
+		return false;
+	}
+	return true;
+}
+
+std::deque<std::pair<std::string, std::string>> g_context;   // worker only
+
+bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &items, std::wstring &err)
+{
+	if (items.empty())
+		return true;
+	const std::string target = wc.target.english;
+	const std::string src = LanguageClause(wc);
+	std::string sys = "You translate text from a video game into " + target + ".";
+	if (!src.empty())
+		sys += " The game is in " + src + ".";
+	if (!wc.title.empty())
+		sys += " The game is \"" + wc.title + "\".";
+	sys += " The text was read off the screen and may have small recognition mistakes; fix obvious ones from context."
+	       " Keep names, places and items consistent with the earlier lines."
+	       " Lines inside one item are one passage: translate it as a whole."
+	       " Write natural " + target + " short enough for a game's text box."
+	       " If an item is already in " + target + ", return it unchanged.";
+
+	std::string user;
+	if (!g_context.empty())
+	{
+		user += "Earlier lines and their translations:\n";
+		for (auto &c : g_context)
+			user += "- " + c.first + " => " + c.second + "\n";
+		user += "\n";
+	}
+	// A menu's choices go one by one; their answers come back in order.
+	struct Item
+	{
+		Block *b;
+		size_t line;
+		std::string text;
+	};
+	std::vector<Item> flat;
+	for (Block *b : items)
+	{
+		if (b->list)
+		{
+			const std::vector<std::string> lines = SplitLines(b->source);
+			for (size_t k = 0; k < lines.size(); k++)
+				flat.push_back({ b, k, lines[k] });
+		}
+		else
+			flat.push_back({ b, 0, b->source });
+	}
+	user += "Translate each item. Items marked \"choice\" are menu choices: keep them short.\n{\"items\":[";
+	size_t chars = 0;
+	for (size_t i = 0; i < flat.size(); i++)
+	{
+		user += (i ? "," : "") + std::string("{\"id\":") + std::to_string(i) + ",\"text\":" + JQuote(flat[i].text) +
+		        (flat[i].b->list ? ",\"choice\":true}" : "}");
+		chars += flat[i].text.size();
+	}
+	user += "]}";
+
+	const std::string schema =
+		"{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\","
+		"\"properties\":{\"id\":{\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"id\",\"text\"]}}},"
+		"\"required\":[\"items\"]}";
+	const int max_tokens = (int)std::min<size_t>(2048, 96 + chars * 3);
+	JValue reply;
+	if (!Chat(srv, ChatBody(sys, JQuote(user), schema, max_tokens), 180000, reply, err))
+		return false;
+	const JValue *arr = reply.Get("items");
+	if (!arr || arr->t != JValue::Arr)
+	{
+		err = L"the model did not answer in the expected form";
+		return false;
+	}
+	std::vector<std::string> got(flat.size());
+	std::vector<bool> have(flat.size(), false);
+	for (const JValue &it : arr->a)
+	{
+		const JValue *id = it.Get("id"), *text = it.Get("text");
+		if (!id || !text || id->t != JValue::Num || text->t != JValue::Str)
+			continue;
+		const size_t k = (size_t)id->n;
+		if (k < flat.size())
+		{
+			got[k] = text->s;
+			have[k] = true;
+		}
+	}
+	for (Block *b : items)
+	{
+		std::vector<std::string> parts;
+		bool all = true;
+		for (size_t k = 0; k < flat.size(); k++)
+			if (flat[k].b == b)
+			{
+				all &= have[k];
+				parts.push_back(got[k]);
+			}
+		if (all)
+		{
+			// A passage is laid out again to fit the box: no line breaks of its own.
+			b->translation = JoinLines(parts);
+			if (!b->list)
+				std::replace(b->translation.begin(), b->translation.end(), '\n', ' ');
+			b->done = true;
+		}
+	}
+	return true;
+}
+
+std::string ImagePart(const std::vector<uint8> &rgb, int w, int h)
+{
+	return "{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64," + PngBase64(rgb, w, h) + "\"}}";
+}
+
+bool ReadBlockWithVision(const S9xTr::Snapshot &s, const WorkerConfig &wc, Block &b, bool read_only, std::wstring &err)
+{
+	const int dx = s.geo.dx, dy = s.geo.dy;
+	S9xTr::Rect r = { b.rect.x - 2 * dx, b.rect.y - 2 * dy, b.rect.w + 4 * dx, b.rect.h + 4 * dy };
+	r = r.Intersect(s.geo.crop);
+	std::vector<uint8> rgb;
+	int w, h;
+	Enlarge(s, r, std::max(2, std::min(4, wc.cfg.VisionDetail)), false, rgb, w, h);
+
+	const std::string target = wc.target.english;
+	const std::string src = LanguageClause(wc);
+	if (b.list && b.box >= 0)
+	{
+		// A menu: its choices one by one, top to bottom.
+		std::string prompt = "This picture is a menu cut from a video game screen";
+		if (!wc.title.empty())
+			prompt += " (\"" + wc.title + "\")";
+		prompt += ". Its choices are one per line, top to bottom. Read each line's " + (src.empty() ? std::string("") : src + " ") +
+		          (read_only ? std::string("text exactly as written. Leave out any cursor or arrow.")
+		                     : "text exactly as written and translate it into " + target + ", short like a menu choice. Leave out any cursor or arrow.");
+		const std::string content = "[" + ImagePart(rgb, w, h) + ",{\"type\":\"text\",\"text\":" + JQuote(prompt) + "}]";
+		const std::string schema =
+			"{\"type\":\"object\",\"properties\":{\"lines\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{"
+			"\"text\":{\"type\":\"string\"},\"translation\":{\"type\":\"string\"}},\"required\":[\"text\",\"translation\"]}}},"
+			"\"required\":[\"lines\"]}";
+		JValue reply;
+		if (!Chat(g_server, ChatBody(std::string(), content, schema, 512), 300000, reply, err))
+			return false;
+		std::vector<std::string> texts, trs;
+		if (const JValue *arr = reply.Get("lines"))
+			for (const JValue &it : arr->a)
+			{
+				const JValue *t = it.Get("text"), *tr = it.Get("translation");
+				if (t && t->t == JValue::Str && !t->s.empty() && (read_only || (tr && tr->t == JValue::Str && !tr->s.empty())))
+				{
+					texts.push_back(t->s);
+					trs.push_back(tr && tr->t == JValue::Str ? tr->s : std::string());
+				}
+			}
+		b.source = JoinLines(texts);
+		b.translation = read_only ? std::string() : JoinLines(trs);
+		b.done = !read_only;
+		return true;
+	}
+	std::string prompt = "This picture is cut from a video game screen";
+	if (!wc.title.empty())
+		prompt += " (\"" + wc.title + "\")";
+	if (b.vertical)
+		prompt += ". The text is written vertically, top to bottom";
+	if (read_only)
+		prompt += ". Write out the " + (src.empty() ? std::string("") : src + " ") +
+		          "text in it exactly as written, every line. If it holds no readable text, give an empty string.";
+	else
+		prompt += ". Read the " + (src.empty() ? std::string("") : src + " ") + "text in it exactly as written, then translate it into " +
+		          target + ". If it holds no readable text, give empty strings.";
+	const std::string content = "[" + ImagePart(rgb, w, h) + ",{\"type\":\"text\",\"text\":" + JQuote(prompt) + "}]";
+	const std::string schema = read_only
+		? "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}"
+		: "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"},\"translation\":{\"type\":\"string\"}},"
+		  "\"required\":[\"text\",\"translation\"]}";
+	JValue reply;
+	if (!Chat(g_server, ChatBody(std::string(), content, schema, 512), 300000, reply, err))
+		return false;
+	const JValue *text = reply.Get("text"), *tr = reply.Get("translation");
+	if (text && text->t == JValue::Str)
+		b.source = text->s;
+	if (!read_only && tr && tr->t == JValue::Str)
+		b.translation = tr->s;
+	b.done = !read_only;
+	return true;
+}
+
+// Rows with ink inside a rect: their typical height is the line height.
+int LineHeightIn(const S9xTr::Snapshot &s, const S9xTr::Rect &r)
+{
+	std::vector<int> runs;
+	int run = 0;
+	for (int y = r.y; y < r.Bottom(); y++)
+	{
+		const uint16 bg = s.At(r.x, y);
+		bool ink = false;
+		for (int x = r.x; x < r.Right() && !ink; x++)
+			ink = s.At(x, y) != bg;
+		if (ink)
+			run++;
+		else if (run)
+		{
+			runs.push_back(run);
+			run = 0;
+		}
+	}
+	if (run)
+		runs.push_back(run);
+	const int m = Median(runs);
+	return m ? m : r.h;
+}
+
+// Worker only: pictures the model read as empty. One empty answer can be the
+// model stumbling; only twice in a row is taken as no text.
+std::unordered_map<uint64, int> g_nothing_here;
+
+bool NothingHere(uint64 h)
+{
+	auto it = g_nothing_here.find(h);
+	return it != g_nothing_here.end() && it->second >= 2;
+}
+
+bool ReadScreenWithVision(const S9xTr::Snapshot &s, const WorkerConfig &wc, std::vector<Block> &blocks, std::wstring &err)
+{
+	const S9xTr::Rect &crop = s.geo.crop;
+	S9xTr::Rect region = crop;
+	if (!s.forced && !s.dirty.Empty())
+	{
+		// Only the band that changed: fewer picture tokens, much faster on a CPU.
+		region = { crop.x, s.dirty.y - 8 * s.geo.dy, crop.w, s.dirty.h + 16 * s.geo.dy };
+		region = region.Intersect(crop);
+	}
+	const uint64 key = S9xTr::HashPixels(s.Ptr(region.x, region.y), crop.w, region.w, region.h);
+	if (!s.forced && NothingHere(key))
+		return true;
+
+	std::vector<uint8> rgb;
+	int w, h;
+	Enlarge(s, region, std::max(2, std::min(4, wc.cfg.VisionDetail)), false, rgb, w, h);
+	const std::string target = wc.target.english;
+	const std::string src = LanguageClause(wc);
+	std::string prompt = "This picture is part of a video game screen";
+	if (!wc.title.empty())
+		prompt += " (\"" + wc.title + "\")";
+	prompt += ". Find every piece of " + (src.empty() ? std::string("") : src + " ") +
+	          "text in it: dialogue, menus, names, signs. Lines that belong together are one block. For each block give "
+	          "box = [x0, y0, x1, y1] as coordinates from 0 to 1000 relative to the picture's width and height, "
+	          "text = the text exactly as written, and translation = the text in " + target +
+	          ". Leave out text already in " + target + " and anything that is not text.";
+	const std::string content = "[" + ImagePart(rgb, w, h) + ",{\"type\":\"text\",\"text\":" + JQuote(prompt) + "}]";
+	const std::string schema =
+		"{\"type\":\"object\",\"properties\":{\"blocks\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{"
+		"\"box\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}},\"text\":{\"type\":\"string\"},"
+		"\"translation\":{\"type\":\"string\"}},\"required\":[\"box\",\"text\",\"translation\"]}}},\"required\":[\"blocks\"]}";
+	JValue reply;
+	if (!Chat(g_server, ChatBody(std::string(), content, schema, 1536), 300000, reply, err))
+		return false;
+	const JValue *arr = reply.Get("blocks");
+	if (!arr || arr->t != JValue::Arr)
+	{
+		err = L"the model did not answer in the expected form";
+		return false;
+	}
+	for (const JValue &it : arr->a)
+	{
+		const JValue *box = it.Get("box"), *text = it.Get("text"), *tr = it.Get("translation");
+		if (!box || box->t != JValue::Arr || box->a.size() != 4 || !tr || tr->t != JValue::Str || tr->s.empty())
+			continue;
+		double v[4];
+		for (int i = 0; i < 4; i++)
+			v[i] = box->a[i].t == JValue::Num ? box->a[i].n : 0;
+		// Some models answer in pixels whatever they're told.
+		const bool pixels = v[0] > 1000 || v[1] > 1000 || v[2] > 1000 || v[3] > 1000;
+		const double sx = pixels ? (double)region.w / w : region.w / 1000.0;
+		const double sy = pixels ? (double)region.h / h : region.h / 1000.0;
+		S9xTr::Rect rough;
+		rough.x = region.x + (int)(std::min(v[0], v[2]) * sx);
+		rough.y = region.y + (int)(std::min(v[1], v[3]) * sy);
+		rough.w = (int)(fabs(v[2] - v[0]) * sx) + 1;
+		rough.h = (int)(fabs(v[3] - v[1]) * sy) + 1;
+		const S9xTr::Rect snapped = S9xTr::SnapToText(s, rough);
+		if (snapped.Empty())
+			continue;
+		Block b;
+		b.rect = snapped;
+		b.line_h = LineHeightIn(s, snapped);
+		b.source = text && text->t == JValue::Str ? text->s : std::string();
+		b.translation = tr->s;
+		b.done = true;
+		blocks.push_back(b);
+	}
+	if (blocks.empty())
+		g_nothing_here[key]++;
+	else
+		g_nothing_here.erase(key);
+	return true;
+}
+
+bool SameText(const std::string &a, const std::string &b)
+{
+	auto norm = [](const std::string &s) {
+		std::wstring w = FromUtf8(s), out;
+		for (wchar_t c : w)
+			if (!iswspace(c) && !iswpunct(c))
+				out += (wchar_t)towlower(c);
+		return out;
+	};
+	return norm(a) == norm(b);
+}
+
+Cache g_cache;   // worker only
+
+void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen)
+{
+	const ULONGLONG t_start = GetTickCount64();
+	S9xTr::LayoutOptions opt;
+	opt.min_px = wc.cfg.MinTextPx > 0 ? wc.cfg.MinTextPx : wc.target.min_px;
+	opt.rtl = wc.target.rtl;
+	const std::wstring font = wc.cfg.Font[0] ? std::wstring(wc.cfg.Font) : std::wstring(wc.target.font);
+	const S9xTr::Rasterizer raster = [&font](const std::string &t, int px, int max_w, int dx, int dy, bool rtl, int pitch,
+	                                         S9xTr::TextMask &m) {
+		return Rasterize(t, px, max_w, dx, dy, rtl, pitch, font, m);
+	};
+
+	std::vector<S9xTr::Replacement> results;
+	std::vector<S9xTr::Rect> covered;
+	ReportData report;
+
+	// Where the game writes text, from the pixels: a block in one of these
+	// is the box's whole text, put back inside the box.
+	const std::vector<S9xTr::TextBox> boxes = S9xTr::FindTextBoxes(s);
+	auto box_of = [&](const S9xTr::Rect &r) -> int {
+		for (size_t i = 0; i < boxes.size(); i++)
+		{
+			const S9xTr::Rect in = boxes[i].box.Intersect(r);
+			if (in.w * in.h * 2 >= r.w * r.h || boxes[i].text.Intersects(r))
+				return (int)i;
+		}
+		return -1;
+	};
+	auto box_ptr = [&](int i) { return i >= 0 ? &boxes[i] : (const S9xTr::TextBox *)NULL; };
+
+	// Blocks seen before, recognised by their pixels: no reading, no model.
+	{
+		std::unordered_map<std::string, uint64> hashes;
+		for (const PixelEntry &e : g_cache.pixels)
+		{
+			if (e.fw != s.geo.frame_w || e.fh != s.geo.frame_h || e.translation.empty())
+				continue;
+			const S9xTr::Rect r = e.r.Intersect(s.geo.crop);
+			if (r.w != e.r.w || r.h != e.r.h)
+				continue;
+			const std::string rk = std::to_string(r.x) + "," + std::to_string(r.y) + "," + std::to_string(r.w) + "," + std::to_string(r.h);
+			auto it = hashes.find(rk);
+			const uint64 h = it != hashes.end() ? it->second : (hashes[rk] = S9xTr::HashPixels(s.Ptr(r.x, r.y), s.geo.crop.w, r.w, r.h));
+			if (h != e.hash)
+				continue;
+			bool overlaps = false;
+			for (const S9xTr::Rect &c : covered)
+				overlaps |= c.Intersects(r);
+			S9xTr::Replacement rep;
+			if (!overlaps && S9xTr::BuildReplacement(s, r, e.line_h, e.translation, opt, raster, rep, box_ptr(box_of(r))))
+			{
+				rep.source = e.source;
+				covered.push_back(rep.probe);
+				results.push_back(std::move(rep));
+			}
+		}
+	}
+
+	std::vector<Block> blocks;
+	std::wstring err;
+	double read_ms = 0, model_ms = 0;
+	bool ok = true;
+	const bool needs_ocr = wc.cfg.Reader != TR_READER_VISION_SCREEN;
+	if (needs_ocr)
+	{
+		ok = ReadWithOcr(s, wc, blocks, read_ms);
+		// All the lines in one box are one passage, translated and put back whole.
+		std::vector<Block> merged;
+		for (Block &b : blocks)
+		{
+			b.box = box_of(b.rect);
+			Block *into = NULL;
+			for (Block &m : merged)
+				if (b.box >= 0 && m.box == b.box)
+					into = &m;
+			if (!into)
+			{
+				merged.push_back(b);
+				continue;
+			}
+			const bool below = b.rect.y >= into->rect.y;
+			into->source = below ? into->source + "\n" + b.source : b.source + "\n" + into->source;
+			into->ocr_text = below ? into->ocr_text + "\n" + b.ocr_text : b.ocr_text + "\n" + into->ocr_text;
+			into->rect = into->rect.Union(b.rect);
+		}
+		for (Block &m : merged)
+			if (m.box >= 0)
+			{
+				m.rect = boxes[m.box].text;
+				m.line_h = boxes[m.box].line_h;
+			}
+		// A menu: each OCR line goes to the item it sits on.
+		const LangInfo *src_lang = FindLanguage(wc.source_code.c_str());
+		const bool cjk = src_lang ? src_lang->cjk : true;
+		for (Block &m : merged)
+		{
+			if (m.box < 0 || !boxes[m.box].list)
+				continue;
+			const std::vector<S9xTr::Rect> &rows = boxes[m.box].lines;
+			std::vector<std::string> items(rows.size());
+			for (const Block &b : blocks)
+			{
+				if (b.box != m.box)
+					continue;
+				for (size_t k = 0; k < b.line_rects.size(); k++)
+				{
+					int best = -1, best_overlap = 0;
+					for (size_t i = 0; i < rows.size(); i++)
+					{
+						const int o = std::min(b.line_rects[k].Bottom(), rows[i].Bottom()) - std::max(b.line_rects[k].y, rows[i].y);
+						if (o > best_overlap)
+						{
+							best_overlap = o;
+							best = (int)i;
+						}
+					}
+					if (best >= 0)
+						items[best] = TidyOcrText(items[best] + " " + b.line_texts[k], cjk);
+				}
+			}
+			if (std::any_of(items.begin(), items.end(), [](const std::string &t) { return t.empty(); }))
+				continue;   // OCR missed an item: as one passage
+			m.list = true;
+			m.source = m.ocr_text = JoinLines(items);
+		}
+		blocks.swap(merged);
+		if (wc.cfg.Reader == TR_READER_OCR)
+		{
+			// Windows OCR reads rows only: columns need a vision model.
+			const size_t before = blocks.size();
+			blocks.erase(std::remove_if(blocks.begin(), blocks.end(), [&](const Block &b) {
+				return b.box >= 0 && boxes[b.box].vertical;
+			}), blocks.end());
+			static std::string warned_game;
+			if (blocks.size() != before && warned_game != wc.game_key)
+			{
+				warned_game = wc.game_key;
+				PostStatus(ST_VERTICAL_NEEDS_VISION);
+			}
+		}
+	}
+	else
+	{
+		// The vision model reads each box's text; it only has to say where
+		// text is when the pixels show no box.
+		for (size_t i = 0; i < boxes.size(); i++)
+		{
+			Block b;
+			b.rect = boxes[i].text;
+			b.line_h = boxes[i].line_h;
+			b.box = (int)i;
+			b.list = boxes[i].list;
+			blocks.push_back(b);
+		}
+	}
+
+	auto wanted = [&](const Block &b) {
+		for (const S9xTr::Rect &c : covered)
+			if (c.Intersects(b.rect))
+				return false;
+		return s.forced || s.dirty.Empty() || s.dirty.Intersects(b.rect);
+	};
+	blocks.erase(std::remove_if(blocks.begin(), blocks.end(), [&](const Block &b) { return !wanted(b); }), blocks.end());
+
+	// Text seen before, wherever it is now.
+	for (Block &b : blocks)
+	{
+		if (b.ocr_text.empty())
+		{
+			// A box the model found no text in, the same pixels again.
+			const uint64 h = S9xTr::HashPixels(s.Ptr(b.rect.x, b.rect.y), s.geo.crop.w, b.rect.w, b.rect.h);
+			if (NothingHere(h))
+				b.done = true;
+			continue;
+		}
+		const std::string key = wc.cfg.Reader == TR_READER_VISION_BOXES ? "v|" + b.ocr_text : b.ocr_text;
+		auto it = g_cache.text.find(key);
+		if (it != g_cache.text.end())
+		{
+			b.translation = it->second;
+			b.done = true;
+		}
+	}
+
+	const Plan plan = MakePlan(wc.cfg);
+	Server &text_server = plan.split ? g_server2 : g_server;
+	const bool screen_search = wc.cfg.Reader == TR_READER_VISION_SCREEN && boxes.empty();
+	const bool need_model = screen_search ? (covered.empty() || s.forced)
+	                                      : std::any_of(blocks.begin(), blocks.end(), [](const Block &b) { return !b.done; });
+	if (ok && need_model)
+	{
+		if (wc.cfg.PauseWhileTranslating)
+			PostNotify(TRN_PAUSE, gen);
+		PostStatus(ST_TRANSLATING);
+		const ULONGLONG t0 = GetTickCount64();
+		if (wc.cfg.Reader == TR_READER_OCR)
+		{
+			std::vector<Block *> todo;
+			for (Block &b : blocks)
+				if (!b.done)
+					todo.push_back(&b);
+			ok = TranslateTexts(g_server, wc, todo, err);
+		}
+		else if (!screen_search)
+		{
+			// The vision model copies the text out line by line (it can't
+			// skip a line it is never shown whole); translating is text work.
+			for (Block &b : blocks)
+			{
+				if (b.done)
+					continue;
+				if (b.box >= 0 && !boxes[b.box].lines.empty())
+				{
+					std::vector<std::string> texts;
+					for (const S9xTr::Rect &row : boxes[b.box].lines)
+					{
+						Block one;
+						one.rect = row;
+						one.vertical = boxes[b.box].vertical;
+						if (!(ok = ReadBlockWithVision(s, wc, one, true, err)))
+							break;
+						std::string t = one.source;
+						std::replace(t.begin(), t.end(), '\n', ' ');
+						texts.push_back(t);
+					}
+					if (!ok)
+						break;
+					const bool any = std::any_of(texts.begin(), texts.end(), [](const std::string &t) { return !t.empty(); });
+					const bool every = std::all_of(texts.begin(), texts.end(), [](const std::string &t) { return !t.empty(); });
+					if (b.list && !every)
+						b.list = false;   // a choice came back empty: one passage
+					std::vector<std::string> kept;
+					for (const std::string &t : texts)
+						if (!t.empty())
+							kept.push_back(t);
+					b.source = any ? JoinLines(kept) : std::string();
+					b.translation.clear();
+					b.done = false;
+				}
+				else if (!(ok = ReadBlockWithVision(s, wc, b, true, err)))
+					break;
+				if (b.ocr_text.empty() && b.source.empty())
+					g_nothing_here[S9xTr::HashPixels(s.Ptr(b.rect.x, b.rect.y), s.geo.crop.w, b.rect.w, b.rect.h)]++;
+			}
+		}
+		else
+		{
+			ok = ReadScreenWithVision(s, wc, blocks, err);
+			if (plan.split)
+				for (Block &b : blocks)
+				{
+					b.translation.clear();
+					b.done = false;
+				}
+		}
+
+		// What the vision model read is translated as text: by the
+		// translating model, or the reading model itself when it is the one,
+		// unless this text was translated before.
+		if (ok && wc.cfg.Reader != TR_READER_OCR)
+		{
+			std::vector<Block *> todo;
+			for (Block &b : blocks)
+			{
+				if (b.done || b.source.empty())
+					continue;
+				auto it = g_cache.text.find("r|" + b.source);
+				if (it != g_cache.text.end())
+				{
+					b.translation = it->second;
+					b.done = true;
+				}
+				else
+					todo.push_back(&b);
+			}
+			ok = TranslateTexts(text_server, wc, todo, err);
+		}
+		model_ms = (double)(GetTickCount64() - t0);
+		if (!ok && !err.empty())
+			PostStatus(ST_ERROR, err);
+	}
+
+	for (Block &b : blocks)
+	{
+		if (!b.done)
+			continue;
+		const bool unchanged = b.translation.empty() || SameText(b.translation, b.source);
+		if (!b.ocr_text.empty())
+			g_cache.AddText(wc.cfg.Reader == TR_READER_VISION_BOXES ? "v|" + b.ocr_text : b.ocr_text,
+			                unchanged ? std::string() : b.translation);
+		if (wc.cfg.Reader != TR_READER_OCR && !b.source.empty())
+			g_cache.AddText("r|" + b.source, unchanged ? std::string() : b.translation);
+		report.lines.push_back({ b.source, b.translation, unchanged });
+		if (unchanged)
+			continue;
+		S9xTr::Replacement rep;
+		if (!S9xTr::BuildReplacement(s, b.rect, b.line_h, b.translation, opt, raster, rep, box_ptr(b.box)))
+			continue;
+		rep.source = b.source;
+		PixelEntry e;
+		e.fw = s.geo.frame_w;
+		e.fh = s.geo.frame_h;
+		e.r = rep.probe;
+		e.hash = rep.probe_hash;
+		e.line_h = b.line_h;
+		e.translation = b.translation;
+		e.source = b.source;
+		g_cache.AddPixel(e);
+		g_context.push_back({ b.source, b.translation });
+		while (g_context.size() > 8)
+			g_context.pop_front();
+		results.push_back(std::move(rep));
+	}
+
+	if (gen == g_generation.load())
+		S9xTr::TheOverlay().AddResults(std::move(results));
+
+	report.read_ms = read_ms;
+	report.model_ms = model_ms;
+	report.total_ms = (double)(GetTickCount64() - t_start);
+	SetReport(std::move(report));
+	PostNotify(TRN_RESULTS, gen);
+}
+
+void WorkerMain()
+{
+	while (!g_quit)
+	{
+		WorkerConfig wc;
+		S9xTr::Snapshot job;
+		bool have_job = false, wipe = false;
+		uint32 gen;
+		{
+			std::unique_lock<std::mutex> lock(g_lock);
+			g_cv.wait(lock, [] { return g_quit.load() || g_have_job || g_wake_server || g_wipe_cache; });
+			if (g_quit)
+				break;
+			wc = g_wcfg;
+			gen = g_generation.load();
+			g_wake_server = false;
+			wipe = g_wipe_cache;
+			g_wipe_cache = false;
+			if (g_have_job)
+			{
+				job = std::move(g_job);
+				g_have_job = false;
+				// A picture from before a game or language change is the old one's.
+				have_job = g_job_gen == gen;
+				gen = g_job_gen;
+			}
+		}
+
+		static std::string last_game;
+		if (wc.game_key != last_game)
+		{
+			last_game = wc.game_key;
+			g_context.clear();
+			g_nothing_here.clear();
+		}
+		g_cache.Load(wc.game_key, wc.target.code);
+		if (wipe)
+		{
+			g_cache.Wipe();
+			g_nothing_here.clear();
+		}
+
+		if (!g_want_server)
+		{
+			g_server.Stop();
+			g_server2.Stop();
+		}
+		else if (EnsureServer(wc) && have_job)
+			Process(job, wc, gen);
+		g_busy = false;
+	}
+	g_server.Stop();
+	g_server2.Stop();
+}
+
+void StartWorker()
+{
+	if (g_thread)
+		return;
+	g_quit = false;
+	g_thread = new std::thread(WorkerMain);
+}
+
+bool PausedNow()
+{
+	return Settings.Paused || Settings.ForcedPause || Settings.StopEmulation;
+}
+
+void ApplyOverlaySettings()
+{
+	S9xTr::Overlay &o = S9xTr::TheOverlay();
+	o.SetAuto(TranslateCfg.Trigger == TR_TRIGGER_AUTO);
+	o.SetMinInterval(std::max(1, TranslateCfg.ScanIntervalMs * 60 / 1000));
+}
+
+void ClearOverlay()
+{
+	g_generation++;
+	g_server.Abort();
+	g_server2.Abort();
+	S9xTr::TheOverlay().Clear();
+	if (PausedNow())
+		WinRefreshDisplay();
+}
+
+void UpdateMenu()
+{
+	if (GUI.hMenu)
+		CheckMenuItem(GUI.hMenu, ID_VIDEO_TRANSLATE_ENABLE, MF_BYCOMMAND | (TranslateCfg.Enabled ? MF_CHECKED : MF_UNCHECKED));
+}
+
+void ShowStatus(const Status &st)
+{
+	std::wstring text;
+	switch (st.id)
+	{
+	case ST_STARTING: text = _L(TEXT("Translate: starting llama.cpp...")); break;
+	case ST_READY: text = _L(TEXT("Translate: ready")); break;
+	case ST_TRANSLATING: text = _L(TEXT("Translate: translating...")); break;
+	case ST_NEED_DOWNLOAD: text = _L(TEXT("Translate: download llama.cpp and a model in Video > Translate > Settings")); break;
+	case ST_NEED_64BIT: text = _L(TEXT("Translate: llama.cpp needs 64-bit Windows")); break;
+	case ST_NO_OCR: text = _L(TEXT("Translate: Windows OCR for the game's language is not installed (see Settings)")); break;
+	case ST_VERTICAL_NEEDS_VISION: text = _L(TEXT("Translate: vertical text needs a vision model (Settings > Read with)")); break;
+	default: text = std::wstring(_L(TEXT("Translate:"))) + L" " + st.detail; break;
+	}
+	S9xSetInfoString(ToUtf8(text).c_str());
+}
+
+bool ReadyToRun()
+{
+	const RuntimeInfo *rt = FindRuntime(TranslateCfg.Runtime);
+	const Plan plan = MakePlan(TranslateCfg);
+	if (!DetectHardware().os64 || !rt || !RuntimeInstalled(*rt) || !plan.reader)
+		return false;
+	if (!(plan.vision ? ModelInstalled(*plan.reader) : ModelFileInstalled(*plan.reader)))
+		return false;
+	return !plan.split || ModelFileInstalled(*plan.translator);
+}
+}
+
+void WinTranslateInit()
+{
+	S9xTr::Overlay &o = S9xTr::TheOverlay();
+	o.ready = [] { return !g_busy.load(); };
+	o.submit = [](S9xTr::Snapshot &s) {
+		std::lock_guard<std::mutex> lock(g_lock);
+		if (g_busy || g_have_job)
+			return false;
+		g_job = std::move(s);
+		g_job_gen = g_generation.load();
+		g_have_job = true;
+		g_busy = true;
+		g_cv.notify_all();
+		return true;
+	};
+	ApplyOverlaySettings();
+	if (TranslateCfg.Enabled)
+	{
+		// Quietly off at start-up when its files are gone.
+		TranslateCfg.Enabled = false;
+		if (ReadyToRun())
+			WinTranslateSetEnabled(true);
+	}
+	UpdateMenu();
+}
+
+void WinTranslateShutdown()
+{
+	S9xTr::Install(false);
+	g_want_server = false;
+	g_quit = true;
+	g_server.Abort();
+	g_server2.Abort();
+	{
+		std::lock_guard<std::mutex> lock(g_lock);
+		g_cv.notify_all();
+	}
+	if (g_thread)
+	{
+		g_thread->join();
+		delete g_thread;
+		g_thread = NULL;
+	}
+}
+
+void WinTranslateSetEnabled(bool on)
+{
+	if (on)
+	{
+		if (!ReadyToRun())
+		{
+			S9xSetInfoString(ToUtf8(_L(TEXT("Translate: download llama.cpp and a model first"))).c_str());
+			WinShowTranslateDialog(GUI.hWnd);
+			TranslateCfg.Enabled = false;
+			UpdateMenu();
+			return;
+		}
+		TranslateCfg.Enabled = true;
+		ApplyOverlaySettings();
+		S9xTr::Install(true);
+		StartWorker();
+		g_want_server = true;
+		PushConfig(true);
+	}
+	else
+	{
+		TranslateCfg.Enabled = false;
+		S9xTr::Install(false);
+		g_want_server = false;
+		ClearOverlay();
+		S9xClearPause(PAUSE_TRANSLATE);
+		PushConfig(true);
+	}
+	UpdateMenu();
+}
+
+bool WinTranslateEnabled()
+{
+	return TranslateCfg.Enabled;
+}
+
+void WinTranslateNow()
+{
+	if (!TranslateCfg.Enabled)
+		return;
+	S9xTr::Overlay &o = S9xTr::TheOverlay();
+	if (PausedNow() && !Settings.StopEmulation)
+	{
+		o.ScanPaused();
+		WinRefreshDisplay();
+	}
+	else
+		o.RequestScan();
+}
+
+void WinTranslatePeek(bool on)
+{
+	S9xTr::Overlay &o = S9xTr::TheOverlay();
+	if (o.Peeking() == on)
+		return;
+	o.SetPeek(on);
+	if (TranslateCfg.Enabled && PausedNow())
+	{
+		o.Recomposite();
+		WinRefreshDisplay();
+	}
+}
+
+void WinTranslateContentChanged()
+{
+	ClearOverlay();
+	PushConfig(false);
+}
+
+void WinTranslateLanguageChanged()
+{
+	ClearOverlay();
+	PushConfig(false);
+}
+
+void WinTranslateSettingsChanged()
+{
+	ApplyOverlaySettings();
+	ClearOverlay();
+	PushConfig(true);
+}
+
+void WinTranslateOnNotify(WPARAM what, LPARAM arg)
+{
+	switch (what)
+	{
+	case TRN_RESULTS:
+		if (TranslateCfg.Enabled && PausedNow())
+		{
+			S9xTr::TheOverlay().Recomposite();
+			WinRefreshDisplay();
+		}
+		S9xClearPause(PAUSE_TRANSLATE);
+		break;
+	case TRN_PAUSE:
+		// Never stop a fast-forward or rewind for a scan that began before it.
+		if (TranslateCfg.Enabled && TranslateCfg.PauseWhileTranslating && (uint32)arg == g_generation.load() &&
+		    !Settings.TurboMode && !Settings.Rewinding)
+			S9xSetPause(PAUSE_TRANSLATE);
+		break;
+	case TRN_STATUS:
+	{
+		std::deque<Status> list;
+		{
+			std::lock_guard<std::mutex> lock(g_lock);
+			list.swap(g_status);
+		}
+		if (!list.empty())
+			ShowStatus(list.back());
+		break;
+	}
+	case TRN_DISABLE:
+		if (TranslateCfg.Enabled)
+			WinTranslateSetEnabled(false);
+		break;
+	}
+}
+
+namespace WinTr
+{
+void TestNow()
+{
+	if (!TranslateCfg.Enabled)
+		WinTranslateSetEnabled(true);
+	if (!TranslateCfg.Enabled)
+		return;
+	WinTranslateNow();
+}
+
+uint32 ReportSerial()
+{
+	std::lock_guard<std::mutex> lock(g_lock);
+	return g_report_serial;
+}
+
+std::wstring Report()
+{
+	ReportData r;
+	{
+		std::lock_guard<std::mutex> lock(g_lock);
+		if (!g_report_serial)
+			return std::wstring();
+		r = g_report;
+	}
+	wchar_t head[200];
+	swprintf(head, ARRAYSIZE(head), L"%s %.0f ms   %s %.0f ms   %s %.0f ms\r\n", _L(TEXT("Reading:")), r.read_ms,
+	         _L(TEXT("Model:")), r.model_ms, _L(TEXT("Total:")), r.total_ms);
+	std::wstring out = head;
+	if (r.lines.empty())
+		out += _L(TEXT("No new text found."));
+	for (const ReportLine &l : r.lines)
+		out += L"\x2022 " + FromUtf8(l.source) + L"\r\n    \x2192 " +
+		       (l.unchanged ? std::wstring(_L(TEXT("(left as it is)"))) : FromUtf8(l.translation)) + L"\r\n";
+	return out;
+}
+
+void ClearGameCache()
+{
+	StartWorker();
+	ClearOverlay();
+	PushConfig(false);
+	std::lock_guard<std::mutex> lock(g_lock);
+	g_wipe_cache = true;
+	g_cv.notify_all();
+}
+
+bool ServerBusyWith(const char *runtime, const char *model)
+{
+	if (!TranslateCfg.Enabled)
+		return false;
+	return (runtime && !strcmp(runtime, TranslateCfg.Runtime)) ||
+	       (model && (!strcmp(model, TranslateCfg.Model) || !strcmp(model, TranslateCfg.Translator)));
+}
+}

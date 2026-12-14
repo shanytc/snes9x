@@ -558,6 +558,9 @@ struct SCustomKeys {
 	SCustomKey View3D;               // Video > 3D Display: Enable, Toggle Backgrounds OSD, Reset View
 	SCustomKey View3DOSD;
 	SCustomKey View3DReset;
+	SCustomKey TranslateToggle;      // Video > Translate > Enable
+	SCustomKey TranslateNow;         // scan the screen now
+	SCustomKey TranslateOriginal;    // held: the game's own text
 };
 
 struct SCustomKeyExtra {
@@ -643,6 +646,9 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra View3D;
 	SCustomKeyExtra View3DOSD;
 	SCustomKeyExtra View3DReset;
+	SCustomKeyExtra TranslateToggle;
+	SCustomKeyExtra TranslateNow;
+	SCustomKeyExtra TranslateOriginal;
 };
 
 struct SJoypad {

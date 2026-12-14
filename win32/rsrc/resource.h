@@ -1211,15 +1211,53 @@
 #define ID_TOOLS_OPEN_LAST              44559
 #define ID_TOOLS_TAB_FIRST              44560
 #define ID_TOOLS_TAB_LAST               44579
+// Video > Translate and its settings dialog (wtranslate*.cpp).
+#define ID_VIDEO_TRANSLATE_ENABLE       44613
+#define ID_VIDEO_TRANSLATE_SETTINGS     44614
+#define IDD_TRANSLATE                   207
+#define IDC_TR_TARGET                   3823
+#define IDC_TR_SOURCE                   3824
+#define IDC_TR_HWINFO                   3825
+#define IDC_TR_PRESET                   3826
+#define IDC_TR_APPLY_PRESET             3827
+#define IDC_TR_READER                   3828
+#define IDC_TR_OCR_STATUS               3829
+#define IDC_TR_OCR_INSTALL              3830
+#define IDC_TR_RUNTIME                  3831
+#define IDC_TR_RUNTIME_STATUS           3832
+#define IDC_TR_RUNTIME_DL               3833
+#define IDC_TR_RUNTIME_DEL              3834
+#define IDC_TR_MODELS                   3835
+#define IDC_TR_MODEL_DL                 3836
+#define IDC_TR_MODEL_DEL                3837
+#define IDC_TR_PROGRESS                 3838
+#define IDC_TR_PROGRESS_TEXT            3839
+#define IDC_TR_CANCEL_DL                3840
+#define IDC_TR_TRIGGER                  3841
+#define IDC_TR_PAUSE                    3842
+#define IDC_TR_THREADS                  3843
+#define IDC_TR_GPU_LAYERS               3844
+#define IDC_TR_DETAIL                   3845
+#define IDC_TR_MIN_TEXT                 3846
+#define IDC_TR_FONT                     3847
+#define IDC_TR_CLEAR_CACHE              3848
+#define IDC_TR_TEST                     3849
+#define IDC_TR_TEST_OUT                 3850
+#define IDC_TR_APPLY                    3851
+#define IDC_TR_FOLDER                   3852
+#define IDC_TR_ENABLE                   3853
+#define IDC_TR_SCAN_MS                  3854
+#define IDC_TR_MIRROR                   3855
+#define IDC_TR_TRANSLATOR               3856
 #define IDC_STATIC                      -1
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        207
-#define _APS_NEXT_COMMAND_VALUE         44613
-#define _APS_NEXT_CONTROL_VALUE         3823
+#define _APS_NEXT_RESOURCE_VALUE        208
+#define _APS_NEXT_COMMAND_VALUE         44615
+#define _APS_NEXT_CONTROL_VALUE         3857
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

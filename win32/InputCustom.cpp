@@ -397,6 +397,9 @@ int GetNumHotKeysAssignedTo (WORD Key, int modifiers)
 		if(MATCHES_KEY(View3D))            count++;
 		if(MATCHES_KEY(View3DOSD))         count++;
 		if(MATCHES_KEY(View3DReset))       count++;
+		if(MATCHES_KEY(TranslateToggle))   count++;
+		if(MATCHES_KEY(TranslateNow))      count++;
+		if(MATCHES_KEY(TranslateOriginal)) count++;
 		for(int i = 0 ; i < TOOL_HOTKEY_SLOTS ; i++)
 			if(MATCHES_KEY(Tools[i]))       count++;
 

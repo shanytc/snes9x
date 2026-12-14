@@ -165,6 +165,23 @@ Geometry CurrentGeometry(int frame_w, int frame_h)
 	return g;
 }
 
+// A colour's hue in twelve steps, or 12 for greys (black and white too).
+static int Hue(uint16 v)
+{
+	const int r = (v >> 11) * 255 / 31, g = ((v >> 5) & 63) * 255 / 63, b = (v & 31) * 255 / 31;
+	const int mx = std::max(r, std::max(g, b)), mn = std::min(r, std::min(g, b)), c = mx - mn;
+	if (c < 32)
+		return 12;
+	int h;   // degrees
+	if (mx == r)
+		h = 60 * (g - b) / c;
+	else if (mx == g)
+		h = 120 + 60 * (b - r) / c;
+	else
+		h = 240 + 60 * (r - g) / c;
+	return ((h + 360) % 360) / 30;
+}
+
 std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 {
 	std::vector<TextBox> out;
@@ -219,105 +236,130 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		comps.push_back(cp);
 	}
 
-	// Glyphs as wide as a narrow box (a scroll title) cut its fill into
-	// pieces at strokes running wall to wall. Past the fill, rows of only the
-	// fill and the ink colour still belong to the box, and up to two rows of
-	// ink alone between them; its frame (another colour) ends it.
+	// Glyphs that fill a narrow box from wall to wall (a scroll title, a
+	// button) cut its fill into pieces at strokes running across it. Along
+	// the box, strips holding some of that fill still belong to it, and a few
+	// strips of glyph alone between them, whatever colours the glyphs use;
+	// its frame, or the open screen past it, ends it.
 	for (size_t id = 0; id < comps.size(); id++)
 	{
 		Comp &k = comps[id];
-		const int kw = k.x1 - k.x0 + 1;
-		if (k.x1 < 0 || kw < 4 * dx || kw > 24 * dx || k.y1 - k.y0 + 1 < 8 * dy)
+		if (k.x1 < 0)
 			continue;
-		std::unordered_map<uint16, int> inside;
-		for (int y = k.y0; y <= k.y1; y++)
-			for (int x = k.x0; x <= k.x1; x++)
-				if (px[y * W + x] != k.color)
-					inside[px[y * W + x]]++;
-		int ink = -1, ink_n = 0;
-		for (auto &kv : inside)
-			if (kv.second > ink_n)
-			{
-				ink = kv.first;
-				ink_n = kv.second;
-			}
-		if (ink < 0 || ink_n >= k.n || k.x0 == 0 || k.x1 == W - 1)
-			continue;   // no ink, more ink than fill (the strokes themselves), or at the screen's edge
-		// Walled in by a frame, as a scroll is: not by ink (inside a glyph)
-		// and not by the screen's edge.
-		int walled = 0;
-		for (int y = k.y0; y <= k.y1; y++)
+		const int kw = k.x1 - k.x0 + 1, kh = k.y1 - k.y0 + 1;
+		for (int vert = 1; vert >= 0; vert--)
 		{
-			const uint16 l = px[y * W + k.x0 - 1], r = px[y * W + k.x1 + 1];
-			walled += l != k.color && l != (uint16)ink && r != k.color && r != (uint16)ink;
-		}
-		if (walled * 5 < (k.y1 - k.y0 + 1) * 4)
-			continue;
-		auto row_kind = [&](int y) {   // 2: fill (and ink), 1: ink alone, 0: anything else
-			bool fill = false;
-			for (int x = k.x0; x <= k.x1; x++)
+			// Across the box (its thickness) and along it.
+			const int da = vert ? dx : dy, dl = vert ? dy : dx;
+			const int a0 = vert ? k.x0 : k.y0, a1 = vert ? k.x1 : k.y1;
+			const int l0 = vert ? k.y0 : k.x0, l1 = vert ? k.y1 : k.x1;
+			const int amax = vert ? W - 1 : H - 1, lmax = vert ? H - 1 : W - 1;
+			const int thick = vert ? kw : kh, length = vert ? kh : kw;
+			if (thick < 4 * da || thick > 24 * da || length < 8 * dl || a0 == 0 || a1 == amax)
+				continue;
+			auto at = [&](int l, int a) { return vert ? l * W + a : a * W + l; };
+			// Walled in on both long sides by a frame: a straight line of one
+			// colour each (not more of its fill, nor the edges of art).
+			std::unordered_map<uint16, int> side0, side1;
+			for (int l = l0; l <= l1; l++)
 			{
-				const uint16 v = px[y * W + x];
-				if (v == k.color)
+				side0[px[at(l, a0 - 1)]]++;
+				side1[px[at(l, a1 + 1)]]++;
+			}
+			auto mode = [](const std::unordered_map<uint16, int> &m) {
+				uint16 c = 0;
+				int n = -1;
+				for (auto &kv : m)
+					if (kv.second > n || (kv.second == n && kv.first < c))
+					{
+						c = kv.first;
+						n = kv.second;
+					}
+				return c;
+			};
+			const uint16 wall0 = mode(side0), wall1 = mode(side1);
+			int walled = 0;
+			for (int l = l0; l <= l1; l++)
+				walled += px[at(l, a0 - 1)] == wall0 && px[at(l, a1 + 1)] == wall1;
+			if (wall0 == k.color || wall1 == k.color || walled * 5 < length * 4)
+				continue;
+			auto strip_kind = [&](int l) {   // 2: holds fill, 1: glyph alone, 0: past its frame
+				if (px[at(l, a0 - 1)] != wall0 || px[at(l, a1 + 1)] != wall1)
+					return 0;
+				bool fill = false;
+				for (int a = a0; a <= a1; a++)
 				{
-					const Comp &o = comps[label[y * W + x]];
-					if (o.x0 < k.x0 || o.x1 > k.x1)
-						return 0;   // the open screen past its frame, not a piece of it
+					const int i = at(l, a);
+					if (px[i] != k.color)
+						continue;
+					const Comp &o = comps[label[i]];
+					if ((vert ? o.x0 : o.y0) < a0 || (vert ? o.x1 : o.y1) > a1)
+						return 0;
 					fill = true;
 				}
-				else if (v != (uint16)ink)
-					return 0;
-			}
-			return fill ? 2 : 1;
-		};
-		auto grow = [&](int from, int step) {
-			int last = from - step, ink_rows = 0;
-			for (int y = from; y >= 0 && y < H; y += step)
-			{
-				const int kind = row_kind(y);
-				if (kind == 0 || (kind == 1 && ++ink_rows > 2 * dy))
-					break;
-				if (kind == 2)
+				return fill ? 2 : 1;
+			};
+			auto grow = [&](int from, int step) {
+				int last = from - step, bare = 0;
+				for (int l = from; l >= 0 && l <= lmax; l += step)
 				{
-					last = y;
-					ink_rows = 0;
+					const int kind = strip_kind(l);
+					if (kind == 0 || (kind == 1 && ++bare > 3 * dl))
+						break;
+					if (kind == 2)
+					{
+						last = l;
+						bare = 0;
+					}
+				}
+				return last;
+			};
+			const int n1 = grow(l1 + 1, 1), n0 = grow(l0 - 1, -1);
+			if (n1 <= l1 && n0 >= l0)
+				continue;
+			const int g0 = std::min(l0, n0), g1 = std::max(l1, n1);
+			// Pieces of its fill in the new strips join it.
+			std::vector<int> eaten;
+			for (int l = g0; l <= g1; l++)
+			{
+				if (l >= l0 && l <= l1)
+					continue;
+				for (int a = a0; a <= a1; a++)
+				{
+					const int i = at(l, a);
+					const int lb = label[i];
+					if (lb == (int)id || px[i] != k.color || std::find(eaten.begin(), eaten.end(), lb) != eaten.end())
+						continue;
+					const Comp &o = comps[lb];
+					const int oa0 = vert ? o.x0 : o.y0, oa1 = vert ? o.x1 : o.y1;
+					const int ol0 = vert ? o.y0 : o.x0, ol1 = vert ? o.y1 : o.x1;
+					if (oa0 >= a0 && oa1 <= a1 && ol0 >= g0 && ol1 <= g1)
+						eaten.push_back(lb);
 				}
 			}
-			return last;
-		};
-		const int ny1 = grow(k.y1 + 1, 1), ny0 = grow(k.y0 - 1, -1);
-		if (ny1 <= k.y1 && ny0 >= k.y0)
-			continue;
-		const int y0 = std::min(k.y0, ny0), y1 = std::max(k.y1, ny1);
-		// Pieces of fill in the new rows join it.
-		std::vector<int> eaten;
-		for (int y = y0; y <= y1; y++)
-		{
-			if (y >= k.y0 && y <= k.y1)
-				continue;
-			for (int x = k.x0; x <= k.x1; x++)
+			for (int lb : eaten)
 			{
-				const int l = label[y * W + x];
-				if (l == (int)id || px[y * W + x] != k.color || std::find(eaten.begin(), eaten.end(), l) != eaten.end())
-					continue;
-				const Comp &o = comps[l];
-				if (o.x0 >= k.x0 && o.x1 <= k.x1 && o.y0 >= y0 && o.y1 <= y1)
-					eaten.push_back(l);
+				Comp &o = comps[lb];
+				for (int y = o.y0; y <= o.y1; y++)
+					for (int x = o.x0; x <= o.x1; x++)
+						if (label[y * W + x] == lb)
+							label[y * W + x] = (int)id;
+				k.n += o.n;
+				o.x1 = -1;   // now part of this box
 			}
+			if (vert)
+			{
+				k.y0 = g0;
+				k.y1 = g1;
+			}
+			else
+			{
+				k.x0 = g0;
+				k.x1 = g1;
+			}
+			k.joined = true;
+			break;
 		}
-		for (int l : eaten)
-		{
-			Comp &o = comps[l];
-			for (int y = o.y0; y <= o.y1; y++)
-				for (int x = o.x0; x <= o.x1; x++)
-					if (label[y * W + x] == l)
-						label[y * W + x] = (int)id;
-			k.n += o.n;
-			o.x1 = -1;   // now part of this box
-		}
-		k.y0 = y0;
-		k.y1 = y1;
-		k.joined = true;
 	}
 
 	auto luma = [](uint16 v) {
@@ -437,12 +479,47 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 			}
 			members[r]++;
 		}
-		std::vector<Comp> found;
+		// One line can fall apart at a wide gap (glyphs drawn as thin outline
+		// strokes): clusters of one colour side by side in a band, no further
+		// apart than the band is thick, are one.
+		std::vector<std::pair<Comp, int>> cl;
 		for (auto &kv : clusters)
+			cl.push_back({ kv.second, members[kv.first] });
+		std::sort(cl.begin(), cl.end(), [](const std::pair<Comp, int> &a, const std::pair<Comp, int> &b) {
+			return a.first.y0 != b.first.y0 ? a.first.y0 < b.first.y0 : a.first.x0 < b.first.x0;
+		});
+		for (bool merged = true; merged;)
 		{
-			if (members[kv.first] < 3)
+			merged = false;
+			for (size_t i = 0; i < cl.size() && !merged; i++)
+				for (size_t j = i + 1; j < cl.size() && !merged; j++)
+				{
+					Comp &a = cl[i].first;
+					const Comp &b = cl[j].first;
+					if (a.ink_color != b.ink_color)
+						continue;
+					const int ah = a.y1 - a.y0 + 1, bh = b.y1 - b.y0 + 1, aw = a.x1 - a.x0 + 1, bw = b.x1 - b.x0 + 1;
+					const int oy = std::min(a.y1, b.y1) - std::max(a.y0, b.y0) + 1, ox = std::min(a.x1, b.x1) - std::max(a.x0, b.x0) + 1;
+					const int gx = std::max(a.x0, b.x0) - std::min(a.x1, b.x1) - 1, gy = std::max(a.y0, b.y0) - std::min(a.y1, b.y1) - 1;
+					const bool row = oy * 10 >= std::min(ah, bh) * 7 && gx <= std::max(ah, bh);
+					const bool col = ox * 10 >= std::min(aw, bw) * 7 && gy <= std::max(aw, bw);
+					if (!row && !col)
+						continue;
+					a.x0 = std::min(a.x0, b.x0);
+					a.y0 = std::min(a.y0, b.y0);
+					a.x1 = std::max(a.x1, b.x1);
+					a.y1 = std::max(a.y1, b.y1);
+					cl[i].second += cl[j].second;
+					cl.erase(cl.begin() + j);
+					merged = true;
+				}
+		}
+		std::vector<Comp> found;
+		for (auto &ck : cl)
+		{
+			if (ck.second < 3)
 				continue;
-			Comp v = kv.second;
+			Comp v = ck.first;
 			v.x0 = std::max(0, v.x0 - 4 * dx);
 			v.y0 = std::max(0, v.y0 - 4 * dy);
 			v.x1 = std::min(W - 1, v.x1 + 4 * dx);
@@ -468,7 +545,12 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 				}
 			found.push_back(v);
 		}
-		std::sort(found.begin(), found.end(), [](const Comp &a, const Comp &b) { return a.y0 != b.y0 ? a.y0 < b.y0 : a.x0 < b.x0; });
+		// Where clusters overlap (an embossed glyph's highlight and its
+		// shadow), the one covering more of the text comes first.
+		std::sort(found.begin(), found.end(), [](const Comp &a, const Comp &b) {
+			const int sa = (a.x1 - a.x0 + 1) * (a.y1 - a.y0 + 1), sb = (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1);
+			return sa != sb ? sa > sb : a.y0 != b.y0 ? a.y0 < b.y0 : a.x0 < b.x0;
+		});
 		comps.insert(comps.end(), found.begin(), found.end());
 	}
 
@@ -491,13 +573,16 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		// Wide enough for a line of text, or tall enough for a column of it.
 		if (cp.x1 < 0 || (!cp.ink && (bw < 32 * dx || bh < 10 * dy) && (bh < 32 * dy || bw < 10 * dx)))
 			continue;
-		if (cp.ink)
 		{
-			// Text in a plain box was found as that.
+			// Text in a plain box was found as that; and a "box" lying in text
+			// already found is part of that text (a glyph's highlight colour).
 			const Rect r = { c.x + cp.x0, c.y + cp.y0, bw, bh };
 			bool dup = false;
 			for (const TextBox &t : out)
-				dup |= t.text.Intersects(r);
+			{
+				const Rect in = t.text.Intersect(r);
+				dup |= cp.ink ? !in.Empty() : (int64)in.w * in.h * 2 >= (int64)bw * bh;
+			}
 			if (dup)
 				continue;
 		}
@@ -605,6 +690,26 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		// The box: its colour plus the text on it fill most of the rectangle.
 		if ((int64)(cp.n + glyph_px + speck_px) * 100 < (int64)bw * bh * 65)
 			continue;
+		// A box is a rectangle: its outline is mostly its own fill, unlike a
+		// pocket of background closed in by art.
+		if (!cp.ink && !cp.joined)
+		{
+			int edge = 0, edge_fill = 0;
+			for (int x = cp.x0; x <= cp.x1; x++)
+				for (int y : { cp.y0, cp.y1 })
+				{
+					edge++;
+					edge_fill += label[y * W + x] == (int)id;
+				}
+			for (int y = cp.y0 + 1; y < cp.y1; y++)
+				for (int x : { cp.x0, cp.x1 })
+				{
+					edge++;
+					edge_fill += label[y * W + x] == (int)id;
+				}
+			if (edge_fill * 10 < edge * 6)
+				continue;
+		}
 
 		// Glyphs side by side in lines: rows, or columns (Japanese is often
 		// set top to bottom, right to left). Both groupings are made; text
@@ -776,7 +881,14 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 				fg = kv.first;
 				fg_n = kv.second;
 			}
-		if (fg_n * 100 < glyph_px * 60)
+		// Or shades of one hue (embossed or shaded glyphs; greys count as one).
+		std::unordered_map<int, int> hues;
+		for (auto &kv : colors)
+			hues[Hue(kv.first)] += kv.second;
+		int hue_n = 0;
+		for (auto &kv : hues)
+			hue_n = std::max(hue_n, kv.second);
+		if (fg_n * 100 < glyph_px * 60 && hue_n * 100 < glyph_px * 85)
 			continue;
 		// Text stands out from its box: a dark patch of a photo, with lights a
 		// shade brighter than it, is no box.
@@ -948,7 +1060,8 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		if (cp.ink)
 		{
 			// Text with no box is lines of it: nearly all its pieces on them,
-			// several glyphs running together on one at least.
+			// five or more running together on one at least (three blue
+			// feathers in a row are art).
 			int best_run = 0, on_lines = 0;
 			for (const std::vector<Run> &rs : runs)
 				for (const Run &r : rs)
@@ -963,7 +1076,7 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 						break;
 					}
 				}
-			if (best_run < 3 || on_lines * 10 < glyph_px * 7)
+			if (best_run < 5 || on_lines * 10 < glyph_px * 7)
 				continue;
 			// Lines of one text are about as thick as each other.
 			std::vector<int> th;
@@ -1858,6 +1971,175 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 		out.pages.push_back(std::move(pg));
 	}
 	return true;
+}
+
+namespace
+{
+// A text line's pixels along its reading direction ("along": x in rows, y
+// in columns). Ink is what isn't the box's fill, or the ink colour of text
+// with no plain fill; the box's cursors and arrows are none.
+struct LineScan
+{
+	const Snapshot &s;
+	const TextBox &b;
+	bool vert;
+	int L0, L1, A0, A1;   // along and across, half-open
+
+	LineScan(const Snapshot &snap, const TextBox &box, const Rect &line) : s(snap), b(box), vert(box.vertical)
+	{
+		const Rect r = line.Intersect(snap.geo.crop);
+		L0 = vert ? r.y : r.x;
+		L1 = vert ? r.Bottom() : r.Right();
+		A0 = vert ? r.x : r.y;
+		A1 = vert ? r.Right() : r.Bottom();
+	}
+	bool InkXY(int x, int y) const
+	{
+		for (const Rect &m : b.markers)
+			if (m.Contains(x, y))
+				return false;
+		const uint16 v = s.At(x, y);
+		return b.inpaint ? v == b.fg : v != b.bg;
+	}
+	bool Ink(int l, int a) const { return vert ? InkXY(a, l) : InkXY(l, a); }
+	bool Any(int l) const
+	{
+		for (int a = A0; a < A1; a++)
+			if (Ink(l, a))
+				return true;
+		return false;
+	}
+	// [l0, l1) along, trimmed across to its ink; keyed by its pixels.
+	GlyphCell Cell(int l0, int l1) const
+	{
+		GlyphCell c;
+		int a0 = A1, a1 = A0 - 1;
+		for (int l = l0; l < l1; l++)
+			for (int a = A0; a < A1; a++)
+				if (Ink(l, a))
+				{
+					a0 = std::min(a0, a);
+					a1 = std::max(a1, a);
+				}
+		if (a1 < a0)
+			return c;
+		c.r = vert ? Rect{ a0, l0, a1 - a0 + 1, l1 - l0 } : Rect{ l0, a0, l1 - l0, a1 - a0 + 1 };
+		uint64 h = 1469598103934665603ull ^ ((uint64)c.r.w << 32) ^ (uint64)c.r.h;
+		for (int y = c.r.y; y < c.r.Bottom(); y++)
+			for (int x = c.r.x; x < c.r.Right(); x++)
+				h = (h ^ (InkXY(x, y) ? 0x9Eu : 0x3Bu)) * 1099511628211ull;
+		c.key = h ? h : 1;
+		return c;
+	}
+};
+}
+
+std::vector<GlyphCell> SplitLine(const Snapshot &snap, const TextBox &box, const Rect &line, int chars, bool even)
+{
+	std::vector<GlyphCell> out;
+	const LineScan ls(snap, box, line);
+	if (chars <= 0 || ls.L1 <= ls.L0 || ls.A1 <= ls.A0)
+		return out;
+	std::vector<std::pair<int, int>> runs;   // stretches with ink, along
+	for (int l = ls.L0; l < ls.L1;)
+	{
+		while (l < ls.L1 && !ls.Any(l))
+			l++;
+		if (l >= ls.L1)
+			break;
+		const int r0 = l;
+		while (l < ls.L1 && ls.Any(l))
+			l++;
+		runs.push_back({ r0, l });
+	}
+	if (runs.empty() || ((int)runs.size() < chars && !even))
+		return out;   // glyphs touching, in a font of varied widths
+	std::vector<std::pair<int, int>> cells;
+	if ((int)runs.size() < chars)
+	{
+		// Touching glyphs (め against ま, embossed shadows joined) of a
+		// monospaced script: equal cells, each trimmed to its ink.
+		const int first = runs.front().first, len = runs.back().second - first;
+		for (int k = 0; k < chars; k++)
+		{
+			const int c0 = first + (int)((int64)k * len / chars), c1 = first + (int)((int64)(k + 1) * len / chars);
+			int t0 = c0, t1 = c1;
+			while (t0 < c1 && !ls.Any(t0))
+				t0++;
+			while (t1 > t0 && !ls.Any(t1 - 1))
+				t1--;
+			if (t1 <= t0)
+				return out;   // an empty cell: not that many glyphs
+			cells.push_back({ t0, t1 });
+		}
+	}
+	else if ((int)runs.size() == chars)
+		cells = runs;
+	else
+	{
+		// More pieces than characters (い, ハ: strokes side by side): equal
+		// cells, a monospaced font's, every piece inside one.
+		const int first = runs.front().first, len = runs.back().second - first;
+		const int tol = 2 * (ls.vert ? snap.geo.dy : snap.geo.dx);
+		cells.assign(chars, { INT32_MAX, INT32_MIN });
+		for (const auto &r : runs)
+		{
+			const int mid = (r.first + r.second) / 2;
+			const int k = std::min(chars - 1, (int)((int64)(mid - first) * chars / len));
+			const int c0 = first + (int)((int64)k * len / chars), c1 = first + (int)((int64)(k + 1) * len / chars);
+			if (r.first < c0 - tol || r.second > c1 + tol)
+				return out;
+			cells[k].first = std::min(cells[k].first, r.first);
+			cells[k].second = std::max(cells[k].second, r.second);
+		}
+		for (size_t k = 0; k < cells.size(); k++)
+			if (cells[k].first == INT32_MAX || (k && cells[k].first < cells[k - 1].second))
+				return out;
+	}
+	int prev = INT32_MIN;
+	for (const auto &c : cells)
+	{
+		GlyphCell g = ls.Cell(c.first, c.second);
+		if (!g.key)
+			return std::vector<GlyphCell>();
+		g.gap = prev == INT32_MIN ? 0 : c.first - prev;
+		prev = c.second;
+		out.push_back(g);
+	}
+	return out;
+}
+
+std::vector<GlyphCell> TileLine(const Snapshot &snap, const TextBox &box, const Rect &line,
+                                const std::function<bool(uint64)> &known, const std::vector<int> &lengths)
+{
+	std::vector<GlyphCell> out;
+	const LineScan ls(snap, box, line);
+	int l = ls.L0, prev = INT32_MIN;
+	for (;;)
+	{
+		while (l < ls.L1 && !ls.Any(l))
+			l++;
+		if (l >= ls.L1)
+			break;
+		bool found = false;
+		for (int len : lengths)
+		{
+			if (len <= 0 || l + len > ls.L1 || !ls.Any(l + len - 1))
+				continue;
+			GlyphCell g = ls.Cell(l, l + len);
+			if (!g.key || !known(g.key))
+				continue;
+			g.gap = prev == INT32_MIN ? 0 : l - prev;
+			prev = l + len;
+			out.push_back(g);
+			l += len;
+			found = true;
+			break;
+		}
+		if (!found)
+			return std::vector<GlyphCell>();
+	}
+	return out;
 }
 
 Rect SnapToText(const Snapshot &snap, const Rect &rough)

@@ -18,6 +18,7 @@
 #include <deque>
 #include <math.h>
 #include <mutex>
+#include <set>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -552,6 +553,7 @@ struct ReportData
 	double read_ms = 0, model_ms = 0, total_ms = 0;
 	std::vector<ReportLine> lines;
 	std::wstring error;
+	int font_lines = 0;   // read from the game's learned font
 };
 
 std::mutex g_lock;
@@ -562,10 +564,19 @@ std::atomic<bool> g_want_server{ false };
 std::atomic<bool> g_busy{ false };
 std::atomic<uint32> g_generation{ 1 };
 bool g_wake_server = false;     // the server's settings may have changed
-bool g_have_job = false;
+// Every new text is kept for reading, newest first: what is on screen now
+// never waits behind older work, and text gone before its turn still gets
+// read (into the game's cache) once the newer is done.
+struct Job
+{
+	S9xTr::Snapshot snap;
+	uint32 gen;   // the generation it was taken in
+	uint64 seq;   // in the order taken
+};
+std::deque<Job> g_jobs;
+uint64 g_job_seq = 0;
+const size_t kMaxJobs = 16;
 bool g_wipe_cache = false;
-S9xTr::Snapshot g_job;
-uint32 g_job_gen = 0;           // the generation the snapshot was taken in
 WorkerConfig g_wcfg;
 std::deque<Status> g_status;
 ReportData g_report;
@@ -776,6 +787,7 @@ struct Block
 	int box = -1;              // the text box it is in (FindTextBoxes)
 	bool list = false;         // a menu: source/translation are its items, a line each
 	bool vertical = false;     // written top to bottom
+	bool from_glyphs = false;  // read from the game's learned font
 	std::vector<S9xTr::Rect> line_rects;   // what OCR saw, line by line
 	std::vector<std::string> line_texts;
 };
@@ -1042,6 +1054,32 @@ bool Chat(Server &srv, const std::string &body, int timeout_ms, JValue &reply, s
 
 std::deque<std::pair<std::string, std::string>> g_context;   // worker only
 
+bool SameText(const std::string &a, const std::string &b);
+
+// Text in kana, kanji or hangul can't already be in a language written
+// otherwise: handed back as it was, it went untranslated (and is no answer
+// to keep).
+bool HasCjk(const std::string &s)
+{
+	for (size_t i = 0; i + 2 < s.size(); i++)
+	{
+		const unsigned char c = (unsigned char)s[i];
+		if (c < 0xE0 || c > 0xEF)
+			continue;
+		const unsigned cp = ((c & 0x0Fu) << 12) | (((unsigned char)s[i + 1] & 0x3Fu) << 6) | ((unsigned char)s[i + 2] & 0x3Fu);
+		if (cp >= 0x2E80)   // CJK radicals on: kana, hangul, ideographs, full-width forms
+			return true;
+		i += 2;
+	}
+	return false;
+}
+
+bool MustChange(const WorkerConfig &wc, const std::string &source)
+{
+	const std::string code = wc.target.code ? wc.target.code : "";
+	return HasCjk(source) && code.compare(0, 2, "ja") != 0 && code.compare(0, 2, "zh") != 0;
+}
+
 bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &items, std::wstring &err)
 {
 	if (items.empty())
@@ -1094,8 +1132,11 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 	std::vector<std::string> got(flat.size());
 	std::vector<bool> have(flat.size(), false);
 	enum { ASK_FAILED, ASK_BAD_FORM, ASK_OK };
-	auto ask = [&](const std::vector<size_t> &ids, std::wstring &e) {
-		std::string user = context + "Translate each item. Items marked \"choice\" are menu choices: keep them short.\n{\"items\":[";
+	auto ask = [&](const std::vector<size_t> &ids, bool again, std::wstring &e) {
+		std::string user = context;
+		if (again)
+			user += "These items are not in " + target + " yet: translate every one of them into " + target + ".\n";
+		user += "Translate each item. Items marked \"choice\" are menu choices: keep them short.\n{\"items\":[";
 		size_t chars = 0;
 		for (size_t n = 0; n < ids.size(); n++)
 		{
@@ -1127,8 +1168,8 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 			if (k < 0 || std::find(ids.begin(), ids.end(), (size_t)k) == ids.end())
 				continue;
 			any_id = true;
-			if (text->s.empty() && !flat[(size_t)k].text.empty())
-				continue;   // an empty answer is no answer
+			if ((text->s.empty() && !flat[(size_t)k].text.empty()) || (MustChange(wc, flat[(size_t)k].text) && SameText(text->s, flat[(size_t)k].text)))
+				continue;   // an empty answer, or the text handed back, is no answer
 			got[(size_t)k] = text->s;
 			have[(size_t)k] = true;
 		}
@@ -1137,7 +1178,8 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 			for (size_t n = 0; n < ids.size(); n++)
 			{
 				const JValue *text = arr->a[n].Get("text");
-				if (text && text->t == JValue::Str && (!text->s.empty() || flat[ids[n]].text.empty()))
+				if (text && text->t == JValue::Str && (!text->s.empty() || flat[ids[n]].text.empty()) &&
+				    !(MustChange(wc, flat[ids[n]].text) && SameText(text->s, flat[ids[n]].text)))
 				{
 					got[ids[n]] = text->s;
 					have[ids[n]] = true;
@@ -1151,7 +1193,7 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 	std::vector<size_t> ids;
 	for (size_t k = 0; k < flat.size(); k++)
 		ids.push_back(k);
-	int res = ask(ids, err);
+	int res = ask(ids, false, err);
 	if (res == ASK_FAILED)
 		return false;
 	ids.clear();
@@ -1160,7 +1202,7 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 			ids.push_back(k);
 	if (!ids.empty())
 	{
-		res = ask(ids, err);
+		res = ask(ids, true, err);
 		if (res == ASK_FAILED)
 			return false;
 	}
@@ -1211,9 +1253,8 @@ bool ReadBlockWithVision(const S9xTr::Snapshot &s, const WorkerConfig &wc, Block
 	if (b.list && b.box >= 0)
 	{
 		// A menu: its choices one by one, top to bottom.
+		// No game title here: a small model "reads" it off a crop it can't make out.
 		std::string prompt = "This picture is a menu cut from a video game screen";
-		if (!wc.title.empty())
-			prompt += " (\"" + wc.title + "\")";
 		prompt += ". Its choices are one per line, top to bottom. Read each line's " + (src.empty() ? std::string("") : src + " ") +
 		          (read_only ? std::string("text exactly as written. Leave out any cursor or arrow.")
 		                     : "text exactly as written and translate it into " + target + ", short like a menu choice. Leave out any cursor or arrow.");
@@ -1242,8 +1283,6 @@ bool ReadBlockWithVision(const S9xTr::Snapshot &s, const WorkerConfig &wc, Block
 		return true;
 	}
 	std::string prompt = "This picture is cut from a video game screen";
-	if (!wc.title.empty())
-		prompt += " (\"" + wc.title + "\")";
 	if (b.vertical)
 		prompt += ". The text is written vertically, top to bottom";
 	if (read_only)
@@ -1324,8 +1363,6 @@ bool ReadScreenWithVision(const S9xTr::Snapshot &s, const WorkerConfig &wc, std:
 	const std::string target = wc.target.english;
 	const std::string src = LanguageClause(wc);
 	std::string prompt = "This picture is part of a video game screen";
-	if (!wc.title.empty())
-		prompt += " (\"" + wc.title + "\")";
 	prompt += ". Find every piece of " + (src.empty() ? std::string("") : src + " ") +
 	          "text in it: dialogue, menus, names, signs. Lines that belong together are one block. For each block give "
 	          "box = [x0, y0, x1, y1] as coordinates from 0 to 1000 relative to the picture's width and height, "
@@ -1394,7 +1431,207 @@ bool SameText(const std::string &a, const std::string &b)
 
 Cache g_cache;   // worker only
 
-void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen)
+// ---- The game's font, learned: translate/cache/<crc>.glyphs ----
+// Each glyph a model has read is kept by its exact pixels; a line made only
+// of glyphs seen before then reads itself, no model needed. A glyph read as
+// two different characters is never trusted again.
+class GlyphBook
+{
+public:
+	void Load(const std::string &game)
+	{
+		if (game == game_)
+			return;
+		game_ = game;
+		Clear();
+		path_.clear();
+		if (game.empty())
+			return;
+		const std::wstring dir = TranslateDir() + L"\\cache";
+		CreateDirectoryW(TranslateDir().c_str(), NULL);
+		CreateDirectoryW(dir.c_str(), NULL);
+		path_ = dir + L"\\" + FromUtf8(game) + L".glyphs";
+		FILE *f = _wfopen(path_.c_str(), L"rb");
+		if (!f)
+			return;
+		std::string line;
+		char buf[1024];
+		while (fgets(buf, sizeof(buf), f))
+		{
+			line += buf;
+			if (line.empty() || line.back() != '\n')
+				continue;
+			line.pop_back();
+			const std::vector<std::string> fl = SplitTabs(line);
+			const uint64 key = fl.size() >= 2 ? _strtoui64(fl[1].c_str(), NULL, 16) : 0;
+			if (fl.size() == 4 && fl[0] == "G" && !bad_.count(key))
+			{
+				glyphs_[key] = Unescape(fl[3]);
+				lengths_.insert(atoi(fl[2].c_str()));
+			}
+			else if (fl.size() == 2 && fl[0] == "X")
+			{
+				bad_.insert(key);
+				glyphs_.erase(key);
+			}
+			else if (fl.size() == 3 && fl[0] == "S")
+			{
+				plain_gap_ = atoi(fl[1].c_str());
+				space_gap_ = atoi(fl[2].c_str());
+			}
+			line.clear();
+		}
+		fclose(f);
+	}
+
+	// The line's text from glyphs seen before, or false.
+	bool Read(const S9xTr::Snapshot &s, const S9xTr::TextBox &b, const S9xTr::Rect &line, std::string &out) const
+	{
+		if (glyphs_.empty())
+			return false;
+		const std::vector<int> lengths(lengths_.rbegin(), lengths_.rend());
+		const std::vector<S9xTr::GlyphCell> cells =
+			S9xTr::TileLine(s, b, line, [&](uint64 k) { return glyphs_.count(k) != 0; }, lengths);
+		if (cells.empty())
+			return false;
+		const int d = b.vertical ? s.geo.dy : s.geo.dx;
+		const int space_at = space_gap_ == INT32_MAX ? INT32_MAX
+		                     : plain_gap_ < 0          ? space_gap_
+		                                               : std::max(plain_gap_ + 1, (plain_gap_ + space_gap_ + 1) / 2);
+		out.clear();
+		for (size_t k = 0; k < cells.size(); k++)
+		{
+			const int gap = cells[k].gap;
+			if (k && gap >= space_at)
+				out += ' ';
+			else if (k && space_at == INT32_MAX && gap >= 4 * d && (plain_gap_ < 0 || gap > 2 * plain_gap_))
+				return false;   // a word break, maybe, never seen with its space
+			out += glyphs_.at(cells[k].key);
+		}
+		return true;
+	}
+
+	// What a model read the line as: each glyph's character, kept.
+	void Learn(const S9xTr::Snapshot &s, const S9xTr::TextBox &b, const S9xTr::Rect &line, const std::string &text)
+	{
+		if (path_.empty())
+			return;
+		std::vector<std::string> chars;
+		std::vector<bool> spaced;
+		bool space = false, even = true;   // all in a monospaced script (kana, kanji, full-width)
+		for (size_t i = 0; i < text.size();)
+		{
+			const unsigned char c = (unsigned char)text[i];
+			const size_t n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+			const std::string ch = text.substr(i, n);
+			i += n;
+			if (ch == " " || ch == "\xE3\x80\x80")   // and the ideographic space
+			{
+				space = !chars.empty();
+				continue;
+			}
+			even &= n == 3 && (((c & 0x0Fu) << 12) | (((unsigned char)ch[1] & 0x3Fu) << 6)) >= 0x2E80;
+			chars.push_back(Narrow(ch));
+			spaced.push_back(space);
+			space = false;
+		}
+		if (chars.empty() || chars.size() > 160)
+			return;
+		const std::vector<S9xTr::GlyphCell> cells = S9xTr::SplitLine(s, b, line, (int)chars.size(), even);
+		if (cells.size() != chars.size())
+			return;   // the pixels don't split into that many characters
+		char hex[24];
+		for (size_t k = 0; k < cells.size(); k++)
+		{
+			const uint64 key = cells[k].key;
+			snprintf(hex, sizeof(hex), "%016llx", (unsigned long long)key);
+			if (bad_.count(key))
+				continue;
+			auto it = glyphs_.find(key);
+			if (it == glyphs_.end())
+			{
+				const int len = b.vertical ? cells[k].r.h : cells[k].r.w;
+				glyphs_[key] = chars[k];
+				lengths_.insert(len);
+				Append(std::string("G\t") + hex + "\t" + std::to_string(len) + "\t" + Escape(chars[k]) + "\n");
+			}
+			else if (it->second != chars[k])
+			{
+				glyphs_.erase(it);
+				bad_.insert(key);
+				Append(std::string("X\t") + hex + "\n");
+			}
+		}
+		// The widest gap with no space after it, the narrowest that had one.
+		bool gaps = false;
+		for (size_t k = 1; k < cells.size(); k++)
+		{
+			if (spaced[k] && cells[k].gap < space_gap_)
+			{
+				space_gap_ = cells[k].gap;
+				gaps = true;
+			}
+			if (!spaced[k] && cells[k].gap > plain_gap_)
+			{
+				plain_gap_ = cells[k].gap;
+				gaps = true;
+			}
+		}
+		if (gaps)
+			Append("S\t" + std::to_string(plain_gap_) + "\t" + std::to_string(space_gap_) + "\n");
+	}
+
+	void Wipe()
+	{
+		Clear();
+		if (!path_.empty())
+			DeleteFileW(path_.c_str());
+	}
+
+private:
+	void Clear()
+	{
+		glyphs_.clear();
+		bad_.clear();
+		lengths_.clear();
+		plain_gap_ = -1;
+		space_gap_ = INT32_MAX;
+	}
+
+	// Full-width ASCII (？ vs ?) as the plain one: a model writes either.
+	static std::string Narrow(const std::string &ch)
+	{
+		if (ch.size() == 3 && (unsigned char)ch[0] == 0xEF)
+		{
+			const unsigned cp = ((0xEFu & 0x0F) << 12) | (((unsigned char)ch[1] & 0x3Fu) << 6) | ((unsigned char)ch[2] & 0x3Fu);
+			if (cp >= 0xFF01 && cp <= 0xFF5E)
+				return std::string(1, (char)(cp - 0xFEE0));
+		}
+		return ch;
+	}
+
+	void Append(const std::string &line)
+	{
+		if (path_.empty())
+			return;
+		FILE *f = _wfopen(path_.c_str(), L"ab");
+		if (!f)
+			return;
+		fwrite(line.data(), 1, line.size(), f);
+		fclose(f);
+	}
+
+	std::string game_;
+	std::wstring path_;
+	std::unordered_map<uint64, std::string> glyphs_;
+	std::unordered_set<uint64> bad_;
+	std::set<int> lengths_;
+	int plain_gap_ = -1, space_gap_ = INT32_MAX;
+};
+
+GlyphBook g_glyphs;   // worker only
+
+void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest)
 {
 	const ULONGLONG t_start = GetTickCount64();
 	S9xTr::LayoutOptions opt;
@@ -1585,12 +1822,39 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen)
 		}
 		const std::string key = wc.cfg.Reader == TR_READER_VISION_BOXES ? "v|" + b.ocr_text : b.ocr_text;
 		auto it = g_cache.text.find(key);
-		if (it != g_cache.text.end())
+		if (it != g_cache.text.end() && !(it->second.empty() && MustChange(wc, b.ocr_text)))
 		{
 			b.translation = it->second;
 			b.done = true;
 		}
 	}
+
+	// Boxes of glyphs read before read themselves: no model for them.
+	if (wc.cfg.Reader != TR_READER_OCR)
+		for (Block &b : blocks)
+		{
+			if (b.done || b.box < 0 || boxes[b.box].lines.empty())
+				continue;
+			std::vector<std::string> texts;
+			for (const S9xTr::Rect &row : boxes[b.box].lines)
+			{
+				std::string t;
+				if (!g_glyphs.Read(s, boxes[b.box], row, t))
+					break;
+				texts.push_back(t);
+			}
+			if (texts.size() != boxes[b.box].lines.size())
+				continue;
+			report.font_lines += (int)texts.size();
+			b.source = JoinLines(texts);
+			b.from_glyphs = true;
+			auto it = g_cache.text.find("r|" + b.source);
+			if (it != g_cache.text.end() && !(it->second.empty() && MustChange(wc, b.source)))
+			{
+				b.translation = it->second;
+				b.done = true;
+			}
+		}
 
 	const Plan plan = MakePlan(wc.cfg);
 	Server &text_server = plan.split ? g_server2 : g_server;
@@ -1599,7 +1863,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen)
 	                                      : std::any_of(blocks.begin(), blocks.end(), [](const Block &b) { return !b.done; });
 	if (ok && need_model)
 	{
-		if (wc.cfg.PauseWhileTranslating)
+		if (wc.cfg.PauseWhileTranslating && newest)   // not for text already gone
 			PostNotify(TRN_PAUSE, gen);
 		PostStatus(ST_TRANSLATING);
 		const ULONGLONG t0 = GetTickCount64();
@@ -1617,20 +1881,27 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen)
 			// skip a line it is never shown whole); translating is text work.
 			for (Block &b : blocks)
 			{
-				if (b.done)
+				if (b.done || b.from_glyphs)
 					continue;
 				if (b.box >= 0 && !boxes[b.box].lines.empty())
 				{
 					std::vector<std::string> texts;
 					for (const S9xTr::Rect &row : boxes[b.box].lines)
 					{
-						Block one;
-						one.rect = row;
-						one.vertical = boxes[b.box].vertical;
-						if (!(ok = ReadBlockWithVision(s, wc, one, true, err)))
-							break;
-						std::string t = one.source;
-						std::replace(t.begin(), t.end(), '\n', ' ');
+						std::string t;
+						if (g_glyphs.Read(s, boxes[b.box], row, t))
+							report.font_lines++;
+						else
+						{
+							Block one;
+							one.rect = row;
+							one.vertical = boxes[b.box].vertical;
+							if (!(ok = ReadBlockWithVision(s, wc, one, true, err)))
+								break;
+							t = one.source;
+							std::replace(t.begin(), t.end(), '\n', ' ');
+							g_glyphs.Learn(s, boxes[b.box], row, t);
+						}
 						texts.push_back(t);
 					}
 					if (!ok)
@@ -1675,7 +1946,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen)
 				if (b.done || b.source.empty())
 					continue;
 				auto it = g_cache.text.find("r|" + b.source);
-				if (it != g_cache.text.end())
+				if (it != g_cache.text.end() && !(it->second.empty() && MustChange(wc, b.source)))
 				{
 					b.translation = it->second;
 					b.done = true;
@@ -1702,6 +1973,11 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen)
 			continue;
 		}
 		const bool unchanged = b.translation.empty() || SameText(b.translation, b.source);
+		if (unchanged && MustChange(wc, b.source.empty() ? b.ocr_text : b.source))
+		{
+			report.lines.push_back({ b.source.empty() ? b.ocr_text : b.source, std::string(), false, true });
+			continue;   // not kept: asked again next time
+		}
 		if (!b.ocr_text.empty())
 			g_cache.AddText(wc.cfg.Reader == TR_READER_VISION_BOXES ? "v|" + b.ocr_text : b.ocr_text,
 			                unchanged ? std::string() : b.translation);
@@ -1735,7 +2011,8 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen)
 	report.read_ms = read_ms;
 	report.model_ms = model_ms;
 	report.total_ms = (double)(GetTickCount64() - t_start);
-	SetReport(std::move(report));
+	if (s.forced)
+		SetReport(std::move(report));
 	PostNotify(TRN_RESULTS, gen);
 }
 
@@ -1745,11 +2022,11 @@ void WorkerMain()
 	{
 		WorkerConfig wc;
 		S9xTr::Snapshot job;
-		bool have_job = false, wipe = false;
+		bool have_job = false, wipe = false, newest = true;
 		uint32 gen;
 		{
 			std::unique_lock<std::mutex> lock(g_lock);
-			g_cv.wait(lock, [] { return g_quit.load() || g_have_job || g_wake_server || g_wipe_cache; });
+			g_cv.wait(lock, [] { return g_quit.load() || !g_jobs.empty() || g_wake_server || g_wipe_cache; });
 			if (g_quit)
 				break;
 			wc = g_wcfg;
@@ -1757,13 +2034,19 @@ void WorkerMain()
 			g_wake_server = false;
 			wipe = g_wipe_cache;
 			g_wipe_cache = false;
-			if (g_have_job)
+			if (!g_jobs.empty())
 			{
-				job = std::move(g_job);
-				g_have_job = false;
+				job = std::move(g_jobs.back().snap);
+				const uint32 job_gen = g_jobs.back().gen;
+				// Newer than all read so far: the text on screen now.
+				static uint64 last_seq = 0;
+				newest = g_jobs.back().seq > last_seq;
+				last_seq = std::max(last_seq, g_jobs.back().seq);
+				g_jobs.pop_back();
 				// A picture from before a game or language change is the old one's.
-				have_job = g_job_gen == gen;
-				gen = g_job_gen;
+				have_job = job_gen == gen;
+				gen = job_gen;
+				g_busy = true;
 			}
 		}
 
@@ -1775,9 +2058,11 @@ void WorkerMain()
 			g_nothing_here.clear();
 		}
 		g_cache.Load(wc.game_key, wc.target.code);
+		g_glyphs.Load(wc.game_key);
 		if (wipe)
 		{
 			g_cache.Wipe();
+			g_glyphs.Wipe();
 			g_nothing_here.clear();
 		}
 
@@ -1787,7 +2072,7 @@ void WorkerMain()
 			g_server2.Stop();
 		}
 		else if (EnsureServer(wc) && have_job)
-			Process(job, wc, gen);
+			Process(job, wc, gen, newest);
 		g_busy = false;
 	}
 	g_server.Stop();
@@ -1833,6 +2118,10 @@ static void EndBusyStatus()
 void ClearOverlay()
 {
 	EndBusyStatus();
+	{
+		std::lock_guard<std::mutex> lock(g_lock);
+		g_jobs.clear();
+	}
 	g_generation++;
 	g_server.Abort();
 	g_server2.Abort();
@@ -1902,15 +2191,12 @@ bool ReadyToRun()
 void WinTranslateInit()
 {
 	S9xTr::Overlay &o = S9xTr::TheOverlay();
-	o.ready = [] { return !g_busy.load(); };
+	o.ready = [] { return true; };
 	o.submit = [](S9xTr::Snapshot &s) {
 		std::lock_guard<std::mutex> lock(g_lock);
-		if (g_busy || g_have_job)
-			return false;
-		g_job = std::move(s);
-		g_job_gen = g_generation.load();
-		g_have_job = true;
-		g_busy = true;
+		g_jobs.push_back({ std::move(s), g_generation.load(), ++g_job_seq });
+		while (g_jobs.size() > kMaxJobs)
+			g_jobs.pop_front();   // the oldest goes
 		g_cv.notify_all();
 		return true;
 	};
@@ -2093,6 +2379,12 @@ std::wstring Report()
 	swprintf(head, ARRAYSIZE(head), L"%s %.0f ms   %s %.0f ms   %s %.0f ms\r\n", _L(TEXT("Reading:")), r.read_ms,
 	         _L(TEXT("Model:")), r.model_ms, _L(TEXT("Total:")), r.total_ms);
 	std::wstring out = head;
+	if (r.font_lines > 0)
+	{
+		wchar_t font[160];
+		swprintf(font, ARRAYSIZE(font), _L(TEXT("%d lines read from the game's learned font, no model")), r.font_lines);
+		out += std::wstring(font) + L"\r\n";
+	}
 	if (!r.error.empty())
 		out += std::wstring(_L(TEXT("Error:"))) + L" " + r.error + L"\r\n";
 	if (r.lines.empty() && r.error.empty())

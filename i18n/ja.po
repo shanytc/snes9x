@@ -12654,14 +12654,6 @@ msgstr "Windows OCR"
 msgid "%s isn't downloaded yet."
 msgstr "%s はまだダウンロードされていません。"
 
-#: win32/wtranslate_dlg.cpp
-msgid "%s isn't downloaded yet; %s reads until it is."
-msgstr "%s はまだダウンロードされていません。それまでは %s で読み取ります。"
-
-#: win32/wtranslate_dlg.cpp
-msgid "%s isn't downloaded yet; %s translates until it is."
-msgstr "%s はまだダウンロードされていません。それまでは %s で翻訳します。"
-
 #: win32/wtranslate.cpp
 msgid "(read, but no translation came back)"
 msgstr "（読み取れたが翻訳が返ってこなかった）"
@@ -12669,3 +12661,9 @@ msgstr "（読み取れたが翻訳が返ってこなかった）"
 #: win32/wtranslate.cpp
 msgid "Error:"
 msgstr "エラー:"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate.cpp
+msgid "%d lines read from the game's learned font, no model"
+msgstr "%d 行をゲームの学習済みフォントで読み取り（モデルなし）"

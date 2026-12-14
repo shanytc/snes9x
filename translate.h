@@ -152,6 +152,27 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text, int line_h,
 // Pulls a rough box (a vision model's) onto the text pixels inside it.
 Rect SnapToText(const Snapshot &snap, const Rect &rough);
 
+// One character of a line: its ink (frame coords), its exact pixels as a
+// key, and the empty run along the line before it. A game's font learned
+// this way reads lines it has shown before without a model.
+struct GlyphCell
+{
+	Rect r;
+	uint64 key = 0;
+	int gap = 0;
+};
+
+// A line read as `chars` characters (spaces left out) split into them; empty
+// when its ink doesn't split that way. `even`: a monospaced script's (kana,
+// kanji), whose touching glyphs may be cut into equal cells.
+std::vector<GlyphCell> SplitLine(const Snapshot &snap, const TextBox &box, const Rect &line, int chars, bool even);
+
+// A line tiled from its start with known glyphs: at each first ink, the
+// longest of `lengths` (along the line, longest first) whose key `known`
+// holds. Empty when a piece matches none.
+std::vector<GlyphCell> TileLine(const Snapshot &snap, const TextBox &box, const Rect &line,
+                                const std::function<bool(uint64)> &known, const std::vector<int> &lengths);
+
 // The game picture of the current content in a frame of this size.
 Geometry CurrentGeometry(int frame_w, int frame_h);
 

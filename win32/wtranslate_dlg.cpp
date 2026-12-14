@@ -128,6 +128,63 @@ void ComboAdd(HWND dlg, int id, const std::wstring &text)
 	SendDlgItemMessage(dlg, id, CB_ADDSTRING, 0, (LPARAM)text.c_str());
 }
 
+// The models to pick from are the downloaded ones; each item keeps its
+// catalog index (-1: "the vision model").
+void FillModelChoices(HWND dlg)
+{
+	auto add = [&](int id, const std::wstring &text, LPARAM data) {
+		const LRESULT at = SendDlgItemMessage(dlg, id, CB_ADDSTRING, 0, (LPARAM)text.c_str());
+		SendDlgItemMessage(dlg, id, CB_SETITEMDATA, at, data);
+	};
+	SendDlgItemMessage(dlg, IDC_TR_READ_MODEL, CB_RESETCONTENT, 0, 0);
+	for (size_t i = 0; i < Models().size(); i++)
+		if (ModelInstalled(Models()[i]))
+			add(IDC_TR_READ_MODEL, Models()[i].name, (LPARAM)i);
+	SendDlgItemMessage(dlg, IDC_TR_TRANSLATOR, CB_RESETCONTENT, 0, 0);
+	add(IDC_TR_TRANSLATOR, _L(TEXT("The vision model")), (LPARAM)-1);
+	for (const char *id : kTranslators)
+		for (size_t i = 0; i < Models().size(); i++)
+			if (!strcmp(Models()[i].id, id) && ModelFileInstalled(Models()[i]))
+				add(IDC_TR_TRANSLATOR, Models()[i].name, (LPARAM)i);
+}
+
+// The item holding catalog index data, or -1 (nothing selected).
+int ComboFind(HWND dlg, int id, LPARAM data)
+{
+	const int n = (int)SendDlgItemMessage(dlg, id, CB_GETCOUNT, 0, 0);
+	for (int k = 0; k < n; k++)
+		if ((LPARAM)SendDlgItemMessage(dlg, id, CB_GETITEMDATA, k, 0) == data)
+			return k;
+	return -1;
+}
+
+// The catalog model a combo item stands for: NULL for none or "the vision model".
+const ModelInfo *ComboModel(HWND dlg, int id, bool *picked = NULL)
+{
+	const int k = ComboSel(dlg, id);
+	if (picked)
+		*picked = k >= 0;
+	if (k < 0)
+		return NULL;
+	const LPARAM d = (LPARAM)SendDlgItemMessage(dlg, id, CB_GETITEMDATA, k, 0);
+	return d >= 0 && d < (LPARAM)Models().size() ? &Models()[(size_t)d] : NULL;
+}
+
+void SelectModelChoices(HWND dlg)
+{
+	LPARAM mi = -2, ti = g_edit.Translator[0] ? -2 : -1;
+	for (size_t i = 0; i < Models().size(); i++)
+	{
+		if (!strcmp(Models()[i].id, g_edit.Model))
+			mi = (LPARAM)i;
+		if (g_edit.Translator[0] && !strcmp(Models()[i].id, g_edit.Translator))
+			ti = (LPARAM)i;
+	}
+	// One that isn't downloaded shows nothing picked and stays the setting.
+	SendDlgItemMessage(dlg, IDC_TR_READ_MODEL, CB_SETCURSEL, ComboFind(dlg, IDC_TR_READ_MODEL, mi), 0);
+	SendDlgItemMessage(dlg, IDC_TR_TRANSLATOR, CB_SETCURSEL, ComboFind(dlg, IDC_TR_TRANSLATOR, ti), 0);
+}
+
 int GetInt(HWND dlg, int id, int fallback)
 {
 	BOOL ok = FALSE;
@@ -256,22 +313,17 @@ void UpdateStatus(HWND dlg)
 	EnableWindow(GetDlgItem(dlg, IDC_TR_MODEL_DL), hw.os64 && m && !m_have && !Downloading());
 	EnableWindow(GetDlgItem(dlg, IDC_TR_MODEL_DEL), m_have && !Downloading());
 
-	// A model picked but not downloaded yet: say what is used until it is.
+	// A model set (by a setup, say) that isn't downloaded yet: say so.
 	if (!Downloading())
 	{
 		static bool noted = false;
-		const int mi = ComboSel(dlg, IDC_TR_READ_MODEL), ti = ComboSel(dlg, IDC_TR_TRANSLATOR);
-		const ModelInfo *want_read = mi >= 0 && mi < (int)Models().size() ? &Models()[mi] : NULL;
-		const ModelInfo *want_tr = ti > 0 && ti <= (int)ARRAYSIZE(kTranslators) ? FindModel(kTranslators[ti - 1]) : NULL;
-		const ModelInfo *used_read = FindModel(TranslateCfg.Model);
-		const ModelInfo *used_tr = TranslateCfg.Translator[0] ? FindModel(TranslateCfg.Translator) : used_read;
+		const ModelInfo *read = FindModel(g_edit.Model);
+		const ModelInfo *tr = g_edit.Translator[0] ? FindModel(g_edit.Translator) : NULL;
 		std::wstring note;
-		if (want_read && !ModelFileInstalled(*want_read))
-			note = used_read ? Fmt(_L(TEXT("%s isn't downloaded yet; %s reads until it is.")), want_read->name, used_read->name)
-			                 : Fmt(_L(TEXT("%s isn't downloaded yet.")), want_read->name);
-		else if (want_tr && !ModelFileInstalled(*want_tr))
-			note = used_tr ? Fmt(_L(TEXT("%s isn't downloaded yet; %s translates until it is.")), want_tr->name, used_tr->name)
-			               : Fmt(_L(TEXT("%s isn't downloaded yet.")), want_tr->name);
+		if (read && !ModelInstalled(*read))
+			note = Fmt(_L(TEXT("%s isn't downloaded yet.")), read->name);
+		else if (tr && !ModelFileInstalled(*tr))
+			note = Fmt(_L(TEXT("%s isn't downloaded yet.")), tr->name);
 		if (!note.empty() || noted)
 			SetDlgItemText(dlg, IDC_TR_PROGRESS_TEXT, note.c_str());
 		noted = !note.empty();
@@ -327,16 +379,7 @@ void LoadControls(HWND dlg)
 	SendDlgItemMessage(dlg, IDC_TR_GPU_LAYERS, CB_SETCURSEL, gl, 0);
 	SendDlgItemMessage(dlg, IDC_TR_DETAIL, CB_SETCURSEL, std::max(0, std::min(2, g_edit.VisionDetail - 2)), 0);
 	SendDlgItemMessage(dlg, IDC_TR_MIRROR, CB_SETCURSEL, std::max(0, std::min(SOURCE_COUNT - 1, g_edit.DownloadSource)), 0);
-	int ti = 0;
-	for (size_t i = 0; i < ARRAYSIZE(kTranslators); i++)
-		if (!strcmp(kTranslators[i], g_edit.Translator))
-			ti = (int)i + 1;
-	SendDlgItemMessage(dlg, IDC_TR_TRANSLATOR, CB_SETCURSEL, ti, 0);
-	int mi = -1;
-	for (size_t i = 0; i < Models().size(); i++)
-		if (!strcmp(Models()[i].id, g_edit.Model))
-			mi = (int)i;
-	SendDlgItemMessage(dlg, IDC_TR_READ_MODEL, CB_SETCURSEL, mi, 0);
+	SelectModelChoices(dlg);
 
 	CheckDlgButton(dlg, IDC_TR_PAUSE, g_edit.PauseWhileTranslating ? BST_CHECKED : BST_UNCHECKED);
 	SetDlgItemInt(dlg, IDC_TR_THREADS, std::max(0, g_edit.Threads), FALSE);
@@ -403,18 +446,22 @@ void SaveControls(HWND dlg)
 		strncpy(g_edit.Runtime, rt->id, sizeof(g_edit.Runtime) - 1);
 		g_edit.Runtime[sizeof(g_edit.Runtime) - 1] = 0;
 	}
-	const int mi = ComboSel(dlg, IDC_TR_READ_MODEL);
-	if (mi >= 0 && mi < (int)Models().size())
+	if (const ModelInfo *m = ComboModel(dlg, IDC_TR_READ_MODEL))
 	{
-		strncpy(g_edit.Model, Models()[mi].id, sizeof(g_edit.Model) - 1);
+		strncpy(g_edit.Model, m->id, sizeof(g_edit.Model) - 1);
 		g_edit.Model[sizeof(g_edit.Model) - 1] = 0;
 	}
 	const int gl = ComboSel(dlg, IDC_TR_GPU_LAYERS);
 	g_edit.GpuLayers = gl == 1 ? TR_GPU_LAYERS_ALL : gl == 2 ? TR_GPU_LAYERS_NONE : TR_GPU_LAYERS_AUTO;
 	g_edit.VisionDetail = 2 + std::max(0, ComboSel(dlg, IDC_TR_DETAIL));
 	g_edit.DownloadSource = std::max(0, ComboSel(dlg, IDC_TR_MIRROR));
-	const int ti = ComboSel(dlg, IDC_TR_TRANSLATOR);
-	strcpy(g_edit.Translator, ti > 0 && ti <= (int)ARRAYSIZE(kTranslators) ? kTranslators[ti - 1] : "");
+	bool tr_picked = false;
+	const ModelInfo *tr = ComboModel(dlg, IDC_TR_TRANSLATOR, &tr_picked);
+	if (tr_picked)
+	{
+		strncpy(g_edit.Translator, tr ? tr->id : "", sizeof(g_edit.Translator) - 1);
+		g_edit.Translator[sizeof(g_edit.Translator) - 1] = 0;
+	}
 	g_edit.PauseWhileTranslating = IsDlgButtonChecked(dlg, IDC_TR_PAUSE) == BST_CHECKED;
 	g_edit.Threads = std::min(256, GetInt(dlg, IDC_TR_THREADS, 0));
 	g_edit.ScanIntervalMs = std::max(16, std::min(60000, GetInt(dlg, IDC_TR_SCAN_MS, 300)));
@@ -657,6 +704,9 @@ void FinishDownload(HWND dlg, bool ok)
 	else
 		SetDlgItemText(dlg, IDC_TR_PROGRESS_TEXT, (std::wstring(_L(TEXT("Download failed:"))) + L" " + err).c_str());
 	FillModels(dlg);
+	SaveControls(dlg);
+	FillModelChoices(dlg);
+	SelectModelChoices(dlg);
 	UpdateStatus(dlg);
 	if (ok)
 		ApplySoon(0);   // now it can be used
@@ -739,6 +789,9 @@ void DeleteSelected(HWND dlg, bool runtime)
 		RemoveDirectoryW(path.substr(0, path.find_last_of(L'\\')).c_str());
 	}
 	FillModels(dlg);
+	SaveControls(dlg);
+	FillModelChoices(dlg);
+	SelectModelChoices(dlg);
 	UpdateStatus(dlg);
 }
 
@@ -813,12 +866,7 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		ComboAdd(dlg, IDC_TR_DETAIL, _L(TEXT("Normal")));
 		ComboAdd(dlg, IDC_TR_DETAIL, _L(TEXT("High (slow)")));
 
-		for (const ModelInfo &m : Models())
-			ComboAdd(dlg, IDC_TR_READ_MODEL, m.name);
-		ComboAdd(dlg, IDC_TR_TRANSLATOR, _L(TEXT("The vision model")));
-		for (const char *id : kTranslators)
-			if (const ModelInfo *m = FindModel(id))
-				ComboAdd(dlg, IDC_TR_TRANSLATOR, m->name);
+		FillModelChoices(dlg);
 
 		// Same files everywhere; each download is checked against its SHA-256.
 		ComboAdd(dlg, IDC_TR_MIRROR, _L(TEXT("Fastest")));

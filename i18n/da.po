@@ -11766,18 +11766,16 @@ msgstr ""
 msgid "%s isn't downloaded yet."
 msgstr ""
 
-#: win32/wtranslate_dlg.cpp
-msgid "%s isn't downloaded yet; %s reads until it is."
-msgstr ""
-
-#: win32/wtranslate_dlg.cpp
-msgid "%s isn't downloaded yet; %s translates until it is."
-msgstr ""
-
 #: win32/wtranslate.cpp
 msgid "(read, but no translation came back)"
 msgstr ""
 
 #: win32/wtranslate.cpp
 msgid "Error:"
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate.cpp
+msgid "%d lines read from the game's learned font, no model"
 msgstr ""

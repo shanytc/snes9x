@@ -12215,3 +12215,413 @@ msgid "Your host name is: %s\nYour port number is: %d"
 msgstr ""
 "ホスト名: %s\n"
 "ポート番号: %d"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate_dlg.cpp
+msgid "%d GB RAM / %d GB GPU"
+msgstr "RAM %d GB / GPU %d GB"
+
+#: win32/wtranslate_dlg.cpp
+msgid "%s (set in File > Language)"
+msgstr "%s（ファイル > 言語 で設定）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "%s (suggested)"
+msgstr "%s（おすすめ）"
+
+#: win32/wtranslate.cpp
+msgid "(left as it is)"
+msgstr "（そのまま）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "As many as fit"
+msgstr "入るだけ"
+
+#: win32/rsrc/snes9x.rc
+msgid "Behavior"
+msgstr "動作"
+
+#: win32/wtranslate_dlg.cpp
+msgid "By itself, when new text appears"
+msgstr "新しい文字が出たら自動で"
+
+#: win32/rsrc/snes9x.rc
+msgid "Check every (ms):"
+msgstr "確認の間隔 (ms):"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Checking %s%s"
+msgstr "%s%s を確認中"
+
+#: win32/wtranslate_dlg.cpp
+msgid "CPU (works on any computer)"
+msgstr "CPU（どのパソコンでも動作）"
+
+#: win32/rsrc/snes9x.rc
+msgid "CPU threads:"
+msgstr "CPU スレッド:"
+
+#: win32/wtranslate_dlg.cpp
+msgid "CPU: %s, %d cores / %d threads%s"
+msgstr "CPU: %s、%d コア / %d スレッド%s"
+
+#: win32/wtranslate_dlg.cpp
+msgid "CUDA 12 (NVIDIA GTX 900 or newer)"
+msgstr "CUDA 12（NVIDIA GTX 900 以降）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Delete %s?"
+msgstr "%s を削除しますか？"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Done."
+msgstr "完了しました。"
+
+#: win32/rsrc/snes9x.rc
+msgid "Download"
+msgstr "ダウンロード"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Download failed:"
+msgstr "ダウンロードに失敗しました:"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Downloaded"
+msgstr "ダウンロード済み"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Downloading %s%s: %s of %s"
+msgstr "%s%s をダウンロード中: %s / %s"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Fast CPU, no GPU"
+msgstr "高速な CPU（GPU なし）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Find out by itself"
+msgstr "自動で判別"
+
+#: win32/rsrc/snes9x.rc
+msgid "Font:"
+msgstr "フォント:"
+
+#: win32/rsrc/snes9x.rc
+msgid "Forget this game's translations"
+msgstr "このゲームの翻訳を消去"
+
+#: win32/rsrc/snes9x.rc
+msgid "GPU layers:"
+msgstr "GPU レイヤー:"
+
+#: win32/wtranslate_dlg.cpp
+msgid "GPU with 3-6 GB"
+msgstr "GPU（3〜6 GB）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "GPU with 6 GB or more"
+msgstr "GPU（6 GB 以上）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "GPU: %s (%s)"
+msgstr "GPU: %s (%s)"
+
+#: win32/wtranslate_dlg.cpp
+msgid "GPU: none found"
+msgstr "GPU: 見つかりません"
+
+#: win32/wtranslate_dlg.cpp
+msgid "High (slow)"
+msgstr "高（遅い）"
+
+#: win32/rsrc/snes9x.rc
+msgid "Install OCR"
+msgstr "OCR をインストール"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Installed"
+msgstr "インストール済み"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Installing Windows OCR"
+msgstr "Windows OCR をインストール中"
+
+#: win32/rsrc/snes9x.rc
+msgid "Languages"
+msgstr "言語"
+
+#: win32/rsrc/snes9x.rc
+msgid "llama.cpp"
+msgstr "llama.cpp"
+
+#: win32/wtranslate_dlg.cpp
+msgid "llama.cpp needs 64-bit Windows."
+msgstr "llama.cpp には 64 ビット版 Windows が必要です。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Low (fast)"
+msgstr "低（速い）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Memory: %s"
+msgstr "メモリ: %s"
+
+#: win32/rsrc/snes9x.rc
+msgid "Model"
+msgstr "モデル"
+
+#: win32/wtranslate.cpp
+msgid "Model:"
+msgstr "モデル:"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Needs"
+msgstr "必要なもの"
+
+#: win32/wtranslate.cpp
+msgid "No new text found."
+msgstr "新しい文字は見つかりませんでした。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Not enough free disk space: %s is needed."
+msgstr "ディスクの空き容量が足りません。%s 必要です。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Not installed (%s)"
+msgstr "未インストール (%s)"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Older computer (CPU only)"
+msgstr "古いパソコン（CPU のみ）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Only with the Translate Now hotkey"
+msgstr "「今すぐ翻訳」ホットキーのときだけ"
+
+#: win32/rsrc/snes9x.rc
+msgid "Open folder"
+msgstr "フォルダーを開く"
+
+#: win32/rsrc/snes9x.rc
+msgid "Pause the game while the model works"
+msgstr "モデルの処理中はゲームを一時停止"
+
+#: win32/rsrc/snes9x.rc
+msgid "Picture detail:"
+msgstr "画像の細かさ:"
+
+#: win32/rsrc/snes9x.rc
+msgid "Read with:"
+msgstr "読み取り方法:"
+
+#: win32/rsrc/snes9x.rc
+msgid "Reading the text"
+msgstr "文字の読み取り"
+
+#: win32/wtranslate.cpp
+msgid "Reading:"
+msgstr "読み取り:"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Remove %s?"
+msgstr "%s を削除しますか？"
+
+#: win32/rsrc/snes9x.rc
+msgid "Runs on:"
+msgstr "実行環境:"
+
+#: win32/rsrc/snes9x.rc
+msgid "Setup:"
+msgstr "構成:"
+
+#: win32/wlanguage.h
+msgid "Show Original:"
+msgstr "原文を表示:"
+
+#: win32/rsrc/snes9x.rc
+msgid "Smallest text (px):"
+msgstr "最小の文字 (px):"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Stop the download? It continues where it left off next time."
+msgstr "ダウンロードを中止しますか？ 次回は続きから再開します。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Stopped. Download again to continue where it left off."
+msgstr "中止しました。もう一度ダウンロードすると続きから再開します。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "SuperSnes9x can't write to %s. Move SuperSnes9x to a folder you can write to, then try again."
+msgstr "SuperSnes9x は %s に書き込めません。書き込めるフォルダーに SuperSnes9x を移動してから、もう一度お試しください。"
+
+#: win32/rsrc/snes9x.rc
+msgid "Test on the current screen"
+msgstr "今の画面でテスト"
+
+#: win32/rsrc/snes9x.rc
+msgid "The game's language:"
+msgstr "ゲームの言語:"
+
+#: win32/rsrc/snes9x.rc
+msgid "This computer"
+msgstr "このパソコン"
+
+#: win32/wtranslate_dlg.cpp
+msgid "This game's saved translations are gone."
+msgstr "このゲームの保存済み翻訳を消去しました。"
+
+#: win32/wtranslate.cpp
+msgid "Total:"
+msgstr "合計:"
+
+#: win32/rsrc/snes9x.rc
+msgid "Translate"
+msgstr "翻訳"
+
+#: win32/rsrc/snes9x.rc
+msgid "Translate into:"
+msgstr "翻訳先:"
+
+#: win32/wlanguage.h
+msgid "Translate Now:"
+msgstr "今すぐ翻訳:"
+
+#: win32/wlanguage.h
+msgid "Translate On/Off:"
+msgstr "翻訳 オン/オフ:"
+
+#: win32/rsrc/snes9x.rc
+msgid "Translate Settings"
+msgstr "翻訳の設定"
+
+#: win32/rsrc/snes9x.rc
+msgid "Translate the text on screen"
+msgstr "画面の文字を翻訳する"
+
+#: win32/rsrc/snes9x.rc
+msgid "Translate:"
+msgstr "翻訳:"
+
+#: win32/wtranslate.cpp
+msgid "Translate: download llama.cpp and a model first"
+msgstr "翻訳: 先に llama.cpp とモデルをダウンロードしてください"
+
+#: win32/wtranslate.cpp
+msgid "Translate: download llama.cpp and a model in Video > Translate > Settings"
+msgstr "翻訳: ビデオ > 翻訳 > 設定 で llama.cpp とモデルをダウンロードしてください"
+
+#: win32/wtranslate.cpp
+msgid "Translate: llama.cpp needs 64-bit Windows"
+msgstr "翻訳: llama.cpp には 64 ビット版 Windows が必要です"
+
+#: win32/wtranslate.cpp
+msgid "Translate: ready"
+msgstr "翻訳: 準備完了"
+
+#: win32/wtranslate.cpp
+msgid "Translate: starting llama.cpp"
+msgstr "翻訳: llama.cpp を起動中"
+
+#: win32/wtranslate.cpp
+msgid "Translate: translating"
+msgstr "翻訳: 翻訳中"
+
+#: win32/wtranslate.cpp
+msgid "Translate: Windows OCR for the game's language is not installed (see Settings)"
+msgstr "翻訳: ゲームの言語の Windows OCR がインストールされていません（設定を参照）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Turn off Video > Translate before replacing the llama.cpp it is using."
+msgstr "使用中の llama.cpp を入れ替える前に、ビデオ > 翻訳 をオフにしてください。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Turn off Video > Translate first: it is using this."
+msgstr "先に ビデオ > 翻訳 をオフにしてください。現在使用中です。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Unknown CPU"
+msgstr "不明な CPU"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Unpacking %s"
+msgstr "%s を展開中"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Vision model, on text Windows OCR finds"
+msgstr "画像モデル（Windows OCR が見つけた文字）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Vision model, whole screen (no OCR)"
+msgstr "画像モデル（画面全体、OCR なし）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Vulkan (NVIDIA, AMD or Intel GPU)"
+msgstr "Vulkan（NVIDIA・AMD・Intel の GPU）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Windows OCR (fastest)"
+msgstr "Windows OCR（最速）"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Windows OCR can't read this language: use a vision model to read."
+msgstr "Windows OCR はこの言語を読めません。画像モデルで読み取ってください。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Windows OCR for this language is installed."
+msgstr "この言語の Windows OCR はインストール済みです。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Windows OCR for this language isn't installed."
+msgstr "この言語の Windows OCR はインストールされていません。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Windows OCR isn't available on this Windows: use a vision model to read."
+msgstr "この Windows では Windows OCR を使えません。画像モデルで読み取ってください。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Working... the first time, loading the model can take a while."
+msgstr "処理中… 初回はモデルの読み込みに時間がかかることがあります。"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Yes"
+msgstr "はい"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate_dlg.cpp
+msgid "Automatic (%s)"
+msgstr "自動 (%s)"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/rsrc/snes9x.rc
+msgid "Download from:"
+msgstr "ダウンロード元:"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Downloading %s%s from %s: %s of %s"
+msgstr "%s%s を %s からダウンロード中: %s / %s"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Fastest"
+msgstr "最速"
+
+#: win32/wtranslate_dlg.cpp
+msgid "Finding the fastest server"
+msgstr "最速のサーバーを探しています"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate_dlg.cpp
+msgid "The reading model"
+msgstr "読み取りと同じモデル"
+
+#: win32/rsrc/snes9x.rc
+msgid "Translate with:"
+msgstr "翻訳に使うモデル:"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate.cpp
+msgid "Translate: vertical text needs a vision model (Settings > Read with)"
+msgstr "翻訳: 縦書きの文字には画像モデルが必要です（設定 > 読み取り方法）"

@@ -23,6 +23,7 @@
 #include "debug_viewer_common.h"
 #include "debug_viewer_marquee.h"
 #include "wlanguage.h"
+#include "wtranslate.h"
 #include "../display.h"
 #include "../conffile.h"
 #include "../biosmanager.h"
@@ -1333,6 +1334,7 @@ void WinRegisterConfigItems()
 	ADD(GBTiltFlip);
 	ADDN(GBTiltSens[0],GBTiltSensUp); ADDN(GBTiltSens[1],GBTiltSensDown);
 	ADD(GBTiltMode);
+	ADD(TranslateToggle); ADD(TranslateNow); ADD(TranslateOriginal);
 #undef ADD
 #undef ADDN
 
@@ -1383,6 +1385,7 @@ void WinRegisterConfigItems()
 	ADDXALL(GBTiltFlip);
 	ADDXALLN(GBTiltSens[0],GBTiltSensUp); ADDXALLN(GBTiltSens[1],GBTiltSensDown);
 	ADDXALL(GBTiltMode);
+	ADDXALL(TranslateToggle); ADDXALL(TranslateNow); ADDXALL(TranslateOriginal);
 #undef ADDX
 #undef ADDXN
 #undef ADDXALL
@@ -1425,6 +1428,24 @@ void WinRegisterConfigItems()
     AddUIntC("PowerFest94TimerDisplay", Settings.PF94TimerDisplay, 0, "PowerFest '94 session timer display: 0=none, 1=on screen, 2=window title");
     AddUIntC("CampusChallenge92TimeLimit", Settings.CC92TimerMinutes, 6, "Campus Challenge '92 event cart session length in minutes (DIP switches, 3-18)");
     AddUIntC("CampusChallenge92TimerDisplay", Settings.CC92TimerDisplay, 0, "Campus Challenge '92 session timer display: 0=none, 1=on screen, 2=window title");
+#undef CATEGORY
+#define CATEGORY "Translate"
+	AddBoolC("Enabled", TranslateCfg.Enabled, false, "Video > Translate: paint translations over the game's text");
+	AddAStringC("GameLanguage", TranslateCfg.Source, sizeof(TranslateCfg.Source), "", "the language games are in (ja, en, zh_CN, ...); empty = find out");
+	AddIntC("Reader", TranslateCfg.Reader, TR_READER_OCR, "0 = Windows OCR reads, 1 = a vision model reads what Windows OCR finds, 2 = a vision model reads the whole screen");
+	AddIntC("Trigger", TranslateCfg.Trigger, TR_TRIGGER_AUTO, "0 = when new text settles on screen, 1 = only on the Translate Now hotkey");
+	AddAStringC("Runtime", TranslateCfg.Runtime, sizeof(TranslateCfg.Runtime), "cpu", "llama.cpp build under translate\\bin: cpu, vulkan or cuda");
+	AddAStringC("Model", TranslateCfg.Model, sizeof(TranslateCfg.Model), "qwen3.5-2b", "model under translate\\models (see Video > Translate > Settings)");
+	AddBoolC("PauseWhileTranslating", TranslateCfg.PauseWhileTranslating, false, "true to pause the game while the model works (slow computers)");
+	AddIntC("Threads", TranslateCfg.Threads, 0, "CPU threads for llama.cpp; 0 = all cores but one");
+	AddIntC("GpuLayers", TranslateCfg.GpuLayers, TR_GPU_LAYERS_AUTO, "-1 = as many as fit in the GPU, 0 = none, 999 = all");
+	AddIntC("VisionDetail", TranslateCfg.VisionDetail, 3, "picture scale sent to a vision model, 2 (fast) to 4 (sharp)");
+	AddIntC("ScanIntervalMs", TranslateCfg.ScanIntervalMs, 300, "least time between two automatic looks at the screen");
+	AddIntC("MinTextPx", TranslateCfg.MinTextPx, 0, "smallest glyph height for translated text, in game pixels; 0 = by language");
+	AddStringC("Font", TranslateCfg.Font, 64, "", "font for translated text; empty = by language");
+	AddIntC("Preset", TranslateCfg.Preset, TR_PRESET_UNSET, "last setup applied in the settings (-2 = none yet)");
+	AddIntC("DownloadFrom", TranslateCfg.DownloadSource, 0, "where models download from: 0 = the fastest, 1 = huggingface.co, 2 = hf-mirror.com");
+	AddAStringC("Translator", TranslateCfg.Translator, sizeof(TranslateCfg.Translator), "", "model that translates what the reading model read; empty = the reading model itself");
 #undef CATEGORY
 
 #ifdef RETROACHIEVEMENTS_SUPPORT

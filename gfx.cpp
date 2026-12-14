@@ -35,6 +35,7 @@ bool8 S9xInterlacedBGRows (void)
 }
 
 void (*S9xCustomDisplayString) (const char *, int, int, bool, int) = NULL;
+void (*S9xTranslateHook) (uint16 *, int, int, int) = NULL;
 
 static void SetupOBJ (void);
 static void DrawOBJS (int);
@@ -1329,6 +1330,9 @@ void S9xEndScreenRefresh (void)
 
 			if (Settings.TakeScreenshot)
 				S9xDoScreenshot(IPPU.RenderedScreenWidth, IPPU.RenderedScreenHeight);
+
+			if (S9xTranslateHook)
+				S9xTranslateHook(GFX.Screen, GFX.RealPPL, IPPU.RenderedScreenWidth, IPPU.RenderedScreenHeight);
 
 #ifdef LUA_SUPPORT
 			// Scripts draw on this frame once it's finished: S9xLuaFrameEnd shows it.

@@ -238,6 +238,10 @@ void S9xSyncSpeed (void);
 
 // called instead of S9xDisplayString if set to non-NULL
 extern void (*S9xCustomDisplayString) (const char *, int, int, bool, int type);
+
+// Video > Translate: run on every shown frame after the screenshot, before
+// the OSD and present (translate.h). NULL unless a port installs it.
+extern void (*S9xTranslateHook) (uint16 *screen, int pitch, int width, int height);
 void S9xVariableDisplayString(const char* string, int linesFromBottom, int pixelsFromLeft, bool allowWrap, int type);
 
 #endif

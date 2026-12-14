@@ -240,6 +240,9 @@ Nintendo is a trademark.")
 #define HOTKEYS_BARCODE_CONNECT TEXT("Connect:")
 #define HOTKEYS_BARCODE_SCAN TEXT("Scan Barcode:")
 #define HOTKEYS_BARCODE_RESCAN TEXT("Use Last Barcode Again:")
+#define HOTKEYS_TRANSLATE_TOGGLE TEXT("Translate On/Off:")
+#define HOTKEYS_TRANSLATE_NOW TEXT("Translate Now:")
+#define HOTKEYS_TRANSLATE_ORIGINAL TEXT("Show Original:")
 // Keep these short enough for the 72-DLU IDC_LABEL_HK* statics: longer text
 // word-wraps and the clipped second line shows as pixel garbage under the label.
 #define HOTKEYS_KEYSWITCH_1 TEXT("Key Switch Options:")

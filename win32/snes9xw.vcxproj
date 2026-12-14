@@ -523,6 +523,9 @@
     <ClInclude Include="CHexEditorDlg.h" />
     <ClInclude Include="..\memdomains.h" />
     <ClInclude Include="wbarcodebattler.h" />
+    <ClInclude Include="wtranslate.h" />
+    <ClInclude Include="wtranslate_internal.h" />
+    <ClInclude Include="..\translate.h" />
     <ClInclude Include="gb_viewer_common.h" />
     <ClInclude Include="debug_viewer_common.h" />
     <ClInclude Include="tool_windows.h" />
@@ -813,6 +816,13 @@
     <ClCompile Include="CGBSpriteViewerDlg.cpp" />
     <ClCompile Include="CHexEditorDlg.cpp" />
     <ClCompile Include="wbarcodebattler.cpp" />
+    <ClCompile Include="wtranslate.cpp" />
+    <ClCompile Include="wtranslate_catalog.cpp" />
+    <ClCompile Include="wtranslate_dlg.cpp" />
+    <ClCompile Include="wtranslate_net.cpp" />
+    <ClCompile Include="wtranslate_ocr.cpp" />
+    <ClCompile Include="wtranslate_text.cpp" />
+    <ClCompile Include="..\translate.cpp" />
     <ClCompile Include="AcidTestsDlg.cpp" />
     <ClCompile Include="debug_viewer_common.cpp" />
     <ClCompile Include="tool_windows.cpp" />

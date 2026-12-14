@@ -1,0 +1,230 @@
+/*****************************************************************************\
+     Snes9x - Portable Super Nintendo Entertainment System (TM) emulator.
+                This file is licensed under the Snes9x License.
+   For further information, consult the LICENSE file in the root directory.
+\*****************************************************************************/
+
+#ifndef _TRANSLATE_H_
+#define _TRANSLATE_H_
+
+// Video > Translate, the part every port can share: watch the finished frame
+// for text that appeared and settled, hand a clean copy to the port's reader,
+// and paint translated blocks over the original text (its own background and
+// colours, no label). Display only; with no hook installed gfx.cpp skips it.
+
+#include "port.h"
+#include <functional>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace S9xTr
+{
+
+struct Rect
+{
+	int x = 0, y = 0, w = 0, h = 0;
+
+	int Right() const { return x + w; }
+	int Bottom() const { return y + h; }
+	bool Empty() const { return w <= 0 || h <= 0; }
+	bool Intersects(const Rect &o) const;
+	Rect Union(const Rect &o) const;
+	Rect Intersect(const Rect &o) const;
+};
+
+// Where the game picture sits in the frame and how fine its pixels are.
+struct Geometry
+{
+	int frame_w = 0, frame_h = 0;
+	Rect crop;            // the game picture (the GB window inside an SGB border)
+	int dx = 1, dy = 1;   // 2 = hi-res columns / interlaced rows
+
+	bool operator==(const Geometry &o) const;
+	bool operator!=(const Geometry &o) const { return !(*this == o); }
+};
+
+// The picture as the reader gets it, copied before anything was painted.
+struct Snapshot
+{
+	Geometry geo;
+	std::vector<uint16> px;   // crop.w * crop.h, RGB565
+	Rect dirty;               // what changed since the last scan (frame coords)
+	bool forced = false;      // "translate now"
+	uint32 serial = 0;
+
+	uint16 At(int fx, int fy) const
+	{
+		return px[(size_t)(fy - geo.crop.y) * geo.crop.w + (fx - geo.crop.x)];
+	}
+	const uint16 *Ptr(int fx, int fy) const
+	{
+		return &px[(size_t)(fy - geo.crop.y) * geo.crop.w + (fx - geo.crop.x)];
+	}
+};
+
+// One page of paint, frame coords.
+struct Page
+{
+	Rect area;
+	std::vector<uint16> color;   // area.w * area.h
+	std::vector<uint8>  on;      // 1 = write this pixel
+};
+
+// A row span that was plain background when the block was built.
+struct BgRun
+{
+	int y, x0, x1;
+	uint16 c;
+};
+
+// A translated block, painted while its original text is still on screen.
+struct Replacement
+{
+	Geometry geo;
+	Rect probe;                  // the original text, frame coords
+	uint64 probe_hash = 0;
+	std::vector<Rect> probes;    // its lines, checked one by one (a cursor or a
+	std::vector<uint64> probe_hashes;   // blinking arrow between them is no change)
+	std::vector<BgRun> keep_bg;  // painted-over background that must stay so
+	std::vector<Page> pages;
+	int page_frames = 180;
+	std::string source, translation;
+};
+
+uint64 HashPixels(const uint16 *p, int pitch, int w, int h);
+
+// What the port's text renderer hands back: glyph pixels laid out in lines.
+struct TextMask
+{
+	int w = 0, h = 0;
+	int line_h = 0, lines = 0;
+	std::vector<uint8> ink;      // w * h, 1 = glyph
+};
+
+// Lays utf8 out in lines no wider than max_w frame pixels with glyphs px
+// pixels tall (dx/dy scale both to the frame's density), no anti-aliasing;
+// pitch (frame pixels) spaces the lines like the game's, 0 = the font's own.
+typedef std::function<bool(const std::string &utf8, int px, int max_w,
+                           int dx, int dy, bool rtl, int pitch, TextMask &out)> Rasterizer;
+
+struct LayoutOptions
+{
+	int min_px = 8;      // smallest glyph height tried, in game pixels
+	bool rtl = false;
+	int page_frames = 180;
+};
+
+// Text the game wrote into a plain box (a dialogue window, a menu, a black
+// screen): one colour fills the box, glyph-sized blobs sit on it in lines.
+struct TextBox
+{
+	Rect box;            // the box's plain colour, frame coords
+	uint16 bg = 0;
+	Rect text;           // all of its glyphs: replaced as one block
+	Rect room;           // where a translation may go (art beside it left out)
+	int line_h = 0;
+	int line_pitch = 0;  // from one line's top to the next, 0 = one line
+	uint16 fg = 0;
+	std::vector<Rect> lines;    // each line's text, top to bottom
+	std::vector<Rect> markers;  // cursors and arrows beside the text: left alone
+	bool list = false;          // separate items (a menu): translated line by line
+	bool vertical = false;      // lines are columns, right to left
+};
+
+// Every text box on screen, found from the pixels alone.
+std::vector<TextBox> FindTextBoxes(const Snapshot &snap);
+
+// Builds the paint for one block: the source text (frame coords; line_h its
+// line height) erased with its background, the translation drawn in the
+// game's text colour with its drop shadow or outline when it has one. Shrinks
+// the text to fit, grows into the empty part of the box, and pages what still
+// doesn't fit. With a box, all of its text is replaced and only its room is
+// used; without one, a block that doesn't look like text is refused.
+bool BuildReplacement(const Snapshot &snap, const Rect &text, int line_h,
+                      const std::string &translation, const LayoutOptions &opt,
+                      const Rasterizer &raster, Replacement &out, const TextBox *box = nullptr);
+
+// Pulls a rough box (a vision model's) onto the text pixels inside it.
+Rect SnapToText(const Snapshot &snap, const Rect &rough);
+
+// The game picture of the current content in a frame of this size.
+Geometry CurrentGeometry(int frame_w, int frame_h);
+
+class Overlay
+{
+public:
+	// Whether the reader can take a snapshot now (checked before copying).
+	std::function<bool()> ready;
+	// Hands the reader a snapshot; it moves from it and returns true, or
+	// leaves it and returns false.
+	std::function<bool(Snapshot &)> submit;
+
+	void SetAuto(bool on)              { auto_scan = on; }
+	void SetMinInterval(int frames)    { min_interval = frames < 1 ? 1 : frames; }
+	void RequestScan()                 { scan_requested = true; }
+	void SetPeek(bool on)              { peek = on; }
+	bool Peeking() const               { return peek; }
+	size_t ActiveCount() const         { return active.size(); }
+
+	// Drops every block and the change history (game, language, settings).
+	void Clear();
+	// Finished blocks from the reader; any thread.
+	void AddResults(std::vector<Replacement> &&r);
+
+	// The gfx.cpp hook: validate, watch, maybe scan, paint.
+	void OnFrame(uint16 *screen, int pitch, int w, int h);
+
+	// While paused (GFX.Screen holds the shown frame): put the clean pixels
+	// back, take what the reader sent, paint again unless peeking. The port
+	// repaints the window afterwards.
+	void Recomposite();
+	// While paused: "translate now" on the frame that is shown.
+	void ScanPaused();
+	// Puts the clean pixels back into GFX.Screen (turning off, peeking).
+	void Restore();
+
+private:
+	struct Active
+	{
+		Replacement r;
+		std::vector<uint16> clean;   // what was under the paint
+		Rect painted;
+		bool is_painted = false;
+	};
+
+	void ResetGrid(const Geometry &g);
+	void UpdateGrid(const uint16 *screen, int pitch);
+	bool TrySubmit(const uint16 *screen, int pitch, bool forced);
+	void TakePending(const uint16 *screen, int pitch);
+	void Validate(const uint16 *screen, int pitch);
+	void Paint(uint16 *screen, int pitch);
+
+	bool auto_scan = true;
+	bool scan_requested = false;
+	bool peek = false;
+	int min_interval = 15;
+
+	Geometry geo;
+	uint64 frame_no = 0;
+	uint64 last_submit = 0;
+	uint32 serial = 0;
+
+	// Change grid over the game picture, one cell per 16x16 game pixels.
+	int cols = 0, rows = 0, cw = 16, ch = 16;
+	std::vector<uint64> cell_now, cell_prev, cell_scanned;
+	std::vector<uint32> cell_history;   // bit n: changed n frames ago
+
+	std::vector<Active> active;
+	std::mutex pending_lock;
+	std::vector<Replacement> pending;
+};
+
+Overlay &TheOverlay();
+
+// Installs or removes the gfx.cpp frame hook (S9xTranslateHook, gfx.h).
+void Install(bool on);
+
+}
+
+#endif

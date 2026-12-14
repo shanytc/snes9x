@@ -525,6 +525,15 @@
     <ClInclude Include="wbarcodebattler.h">
       <Filter>GUI</Filter>
     </ClInclude>
+    <ClInclude Include="wtranslate.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
+    <ClInclude Include="wtranslate_internal.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
+    <ClInclude Include="..\translate.h">
+      <Filter>Emu</Filter>
+    </ClInclude>
     <ClInclude Include="gb_viewer_common.h">
       <Filter>GUI</Filter>
     </ClInclude>
@@ -1144,6 +1153,27 @@
     </ClCompile>
     <ClCompile Include="wbarcodebattler.cpp">
       <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="wtranslate.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="wtranslate_catalog.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="wtranslate_dlg.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="wtranslate_net.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="wtranslate_ocr.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="wtranslate_text.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="..\translate.cpp">
+      <Filter>Emu</Filter>
     </ClCompile>
     <ClCompile Include="AcidTestsDlg.cpp">
       <Filter>GUI</Filter>

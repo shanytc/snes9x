@@ -51,6 +51,7 @@
 #include "debug_viewer_common.h"
 #include "win32_webcam.h"
 #include "wbarcodebattler.h"
+#include "wtranslate.h"
 
 #include "../snes9x.h"
 #include "../memmap.h"
@@ -1043,6 +1044,8 @@ static SuperDiscHotkeyGate g_superDiscGate[2];
 static unsigned g_gbTiltHeld = 0;
 // Tilt Flip, Tilt Sensitivity +/- and Tilt Mode: one step a press, re-armed when the chord breaks.
 static bool g_gbTiltOnce[4] = {};
+// Video > Translate toggle and Translate Now: one shot per press.
+static bool g_translateOnce[2] = {};
 // A held Tilt Sensitivity +/- key: when its next step is due (timeGetTime).
 static DWORD g_gbTiltSensDue[2] = {};
 
@@ -2181,6 +2184,29 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
             PostMenuCommand(ID_EMULATION_BIOS_POLICY0 + S9xGBModelHotkeys[gbm].policy);
             hitHotKey = true;
         }
+        if(HKmatch(TranslateToggle))
+        {
+            if(!g_translateOnce[0])
+            {
+                g_translateOnce[0] = true;
+                WinTranslateSetEnabled(!WinTranslateEnabled());
+            }
+            hitHotKey = true;
+        }
+        if(HKmatch(TranslateNow))
+        {
+            if(!g_translateOnce[1])
+            {
+                g_translateOnce[1] = true;
+                WinTranslateNow();
+            }
+            hitHotKey = true;
+        }
+        if(HKmatch(TranslateOriginal))
+        {
+            WinTranslatePeek(true);   // held: the game's own text
+            hitHotKey = true;
+        }
         // Tilt hotkeys only while a cart with a tilt sensor (MBC7) is loaded.
         if((Settings.SuperGameBoy || Settings.SGB_BIOSModeActive) && S9xSGBCartHasTilt())
         {
@@ -2888,9 +2914,19 @@ LRESULT CALLBACK WinProc(
 					g_gbTiltOnce[1 + d] = false;
 			if(HotkeyChordBroken((WORD)wParam, &CustomKeys.GBTiltMode, &CustomKeysExtra.GBTiltMode))
 				g_gbTiltOnce[3] = false;
+			if(HotkeyChordBroken((WORD)wParam, &CustomKeys.TranslateToggle, &CustomKeysExtra.TranslateToggle))
+				g_translateOnce[0] = false;
+			if(HotkeyChordBroken((WORD)wParam, &CustomKeys.TranslateNow, &CustomKeysExtra.TranslateNow))
+				g_translateOnce[1] = false;
+			if(HotkeyChordBroken((WORD)wParam, &CustomKeys.TranslateOriginal, &CustomKeysExtra.TranslateOriginal))
+				WinTranslatePeek(false);
 
 		}
 		break;
+
+	case WM_TRANSLATE_NOTIFY:
+		WinTranslateOnNotify(wParam, lParam);
+		return 0;
 
 	case WM_DROPFILES:
 		HDROP hDrop;
@@ -2937,6 +2973,7 @@ LRESULT CALLBACK WinProc(
 			RefreshSaveSlotMenuText();
 			lstrcpyn(GUI.UILanguage, code.c_str(), 64);
 			GUI.UILanguage[63] = TEXT('\0');
+			WinTranslateLanguageChanged();
 			CheckMenuRadioItem(GUI.hMenu, ID_TRANSLATIONS_BASE,
 				ID_TRANSLATIONS_BASE + (int)g_translationCodes.size() - 1, cmd_id, MF_BYCOMMAND);
 			DrawMenuBar(GUI.hWnd);
@@ -3607,6 +3644,12 @@ LRESULT CALLBACK WinProc(
 			s_hColorDlg = CreateDialogParam(g_hInst, MAKEINTRESOURCE(IDD_COLORCORRECTION), hWnd, DlgColorCorrectionProc, 0);
 			if (!s_hColorDlg)
 				RestoreSNESDisplay();
+			break;
+		case ID_VIDEO_TRANSLATE_ENABLE:
+			WinTranslateSetEnabled(!WinTranslateEnabled());
+			break;
+		case ID_VIDEO_TRANSLATE_SETTINGS:
+			WinShowTranslateDialog(hWnd);
 			break;
 		case ID_SAVESCREENSHOT:
 			WinRequestScreenshot();
@@ -5567,6 +5610,8 @@ void S9xOnSNESPadRead()
 					continue;
 				if (WinBarcodeBattlerDialog() && IsDialogMessage (WinBarcodeBattlerDialog(), &msg))
 					continue;
+				if (WinTranslateDialog() && IsDialogMessage (WinTranslateDialog(), &msg))
+					continue;
 				if (WinViewerTakesHotkey (msg))
 					continue;
 
@@ -6420,6 +6465,7 @@ int WINAPI WinMain(
 
 	// The Tools menu, and last session's tools (those for a game wait for one).
 	ToolWindows_Init();
+	WinTranslateInit();
 
 	if (rom_filename)
 	{
@@ -6490,6 +6536,8 @@ int WINAPI WinMain(
                 continue;
             if (WinBarcodeBattlerDialog() && IsDialogMessage (WinBarcodeBattlerDialog(), &msg))
                 continue;
+            if (WinTranslateDialog() && IsDialogMessage (WinTranslateDialog(), &msg))
+                continue;
             if (WinViewerTakesHotkey (msg))
                 continue;
 
@@ -6512,6 +6560,7 @@ loop_exit:
 #ifdef RETROACHIEVEMENTS_SUPPORT
 	RA_Shutdown();
 #endif
+	WinTranslateShutdown();   // stops llama-server
 
 	// stop sound playback
 	CloseSoundDevice();
@@ -7155,6 +7204,9 @@ static void CheckMenuStates ()
 
 	mii.fState = Settings.DisplayFrameNumber ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_VIDEO_SHOWFRAMENUMBER, FALSE, &mii);
+
+	mii.fState = WinTranslateEnabled() ? MFS_CHECKED : MFS_UNCHECKED;
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_TRANSLATE_ENABLE, FALSE, &mii);
 
 	mii.fState = (Settings.Paused && !Settings.StopEmulation) ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_FILE_PAUSE, FALSE, &mii);
@@ -7979,6 +8031,7 @@ static bool LoadROM(const TCHAR *filename, const TCHAR *filename2 /*= NULL*/) {
 	}
 
 	ToolWindows_OnContentChanged();
+	WinTranslateContentChanged();
 	return !Settings.StopEmulation;
 }
 
@@ -19600,7 +19653,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.ScopeTurbo,  &CustomKeysExtra.ScopeTurbo,  HOTKEYS_LABEL_3_13 },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
-    // Tab 3: Display (15 items in 2 columns of 9 + 6)
+    // Tab 3: Display (18 items in 2 columns of 9)
     {
         // Column 1
         { &CustomKeys.BGL1,              &CustomKeysExtra.BGL1,              HOTKEYS_LABEL_2_1 },
@@ -19619,7 +19672,9 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.ShowPressed,       &CustomKeysExtra.ShowPressed,       HOTKEYS_LABEL_2_12 },
         { &CustomKeys.FrameCount,        &CustomKeysExtra.FrameCount,        HOTKEYS_LABEL_2_13 },
         { &CustomKeys.ReadOnly,          &CustomKeysExtra.ReadOnly,          HOTKEYS_LABEL_2_14 },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { &CustomKeys.TranslateToggle,   &CustomKeysExtra.TranslateToggle,   HOTKEYS_TRANSLATE_TOGGLE },
+        { &CustomKeys.TranslateNow,      &CustomKeysExtra.TranslateNow,      HOTKEYS_TRANSLATE_NOW },
+        { &CustomKeys.TranslateOriginal, &CustomKeysExtra.TranslateOriginal, HOTKEYS_TRANSLATE_ORIGINAL },
     },
     // Tab 4: SFC Box front-panel controls. Always visible; the hotkeys
     // themselves only act while a Super Famicom Box cart/BIOS is loaded.

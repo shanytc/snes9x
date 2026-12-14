@@ -2303,6 +2303,10 @@ bool8 CMemory::LoadROM (const char *filename)
         return TRUE;
     }
 
+    // Before the teardown: after it a Game Boy session saves as a SNES whose
+    // APU never powered on (NULL DSP echo pointer, a crash).
+    S9xResetSaveTimer(FALSE); // reset oops timer here so that .oops file has rom name of previous rom
+
     // Loading a non-GB ROM — tear down any previous SGB state first.
     if (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive)
     {
@@ -2330,8 +2334,6 @@ bool8 CMemory::LoadROM (const char *filename)
     // A Super Disc CD image boots through the BIOS cart in the BIOS Manager.
     if (S9xSuperDiscIsDiscImage(filename))
         return (LoadSuperDiscImage(filename));
-
-    S9xResetSaveTimer(FALSE); // reset oops timer here so that .oops file has rom name of previous rom
 
     int32 totalFileSize;
 

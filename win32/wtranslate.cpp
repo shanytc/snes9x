@@ -544,12 +544,14 @@ struct ReportLine
 {
 	std::string source, translation;
 	bool unchanged;
+	bool missing = false;   // read, but no translation came back
 };
 
 struct ReportData
 {
 	double read_ms = 0, model_ms = 0, total_ms = 0;
 	std::vector<ReportLine> lines;
+	std::wstring error;
 };
 
 std::mutex g_lock;
@@ -1057,13 +1059,13 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 	       " Write natural " + target + " short enough for a game's text box."
 	       " If an item is already in " + target + ", return it unchanged.";
 
-	std::string user;
+	std::string context;
 	if (!g_context.empty())
 	{
-		user += "Earlier lines and their translations:\n";
+		context += "Earlier lines and their translations:\n";
 		for (auto &c : g_context)
-			user += "- " + c.first + " => " + c.second + "\n";
-		user += "\n";
+			context += "- " + c.first + " => " + c.second + "\n";
+		context += "\n";
 	}
 	// A menu's choices go one by one; their answers come back in order.
 	struct Item
@@ -1084,44 +1086,90 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 		else
 			flat.push_back({ b, 0, b->source });
 	}
-	user += "Translate each item. Items marked \"choice\" are menu choices: keep them short.\n{\"items\":[";
-	size_t chars = 0;
-	for (size_t i = 0; i < flat.size(); i++)
-	{
-		user += (i ? "," : "") + std::string("{\"id\":") + std::to_string(i) + ",\"text\":" + JQuote(flat[i].text) +
-		        (flat[i].b->list ? ",\"choice\":true}" : "}");
-		chars += flat[i].text.size();
-	}
-	user += "]}";
 
 	const std::string schema =
 		"{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\","
 		"\"properties\":{\"id\":{\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"id\",\"text\"]}}},"
 		"\"required\":[\"items\"]}";
-	const int max_tokens = (int)std::min<size_t>(2048, 96 + chars * 3);
-	JValue reply;
-	if (!Chat(srv, ChatBody(sys, JQuote(user), schema, max_tokens), 180000, reply, err))
+	std::vector<std::string> got(flat.size());
+	std::vector<bool> have(flat.size(), false);
+	enum { ASK_FAILED, ASK_BAD_FORM, ASK_OK };
+	auto ask = [&](const std::vector<size_t> &ids, std::wstring &e) {
+		std::string user = context + "Translate each item. Items marked \"choice\" are menu choices: keep them short.\n{\"items\":[";
+		size_t chars = 0;
+		for (size_t n = 0; n < ids.size(); n++)
+		{
+			const Item &it = flat[ids[n]];
+			user += (n ? "," : "") + std::string("{\"id\":") + std::to_string(ids[n]) + ",\"text\":" + JQuote(it.text) +
+			        (it.b->list ? ",\"choice\":true}" : "}");
+			chars += it.text.size();
+		}
+		user += "]}";
+		const int max_tokens = (int)std::min<size_t>(2048, 96 + chars * 3);
+		JValue reply;
+		if (!Chat(srv, ChatBody(sys, JQuote(user), schema, max_tokens), 180000, reply, e))
+			return ASK_FAILED;
+		const JValue *arr = reply.Get("items");
+		if (!arr || arr->t != JValue::Arr)
+			return ASK_BAD_FORM;
+		bool any_id = false;
+		for (const JValue &it : arr->a)
+		{
+			const JValue *id = it.Get("id"), *text = it.Get("text");
+			if (!id || !text || text->t != JValue::Str)
+				continue;
+			// Small models write the id as a string now and then.
+			long long k = -1;
+			if (id->t == JValue::Num)
+				k = (long long)id->n;
+			else if (id->t == JValue::Str && !id->s.empty() && id->s[0] >= '0' && id->s[0] <= '9')
+				k = atoll(id->s.c_str());
+			if (k < 0 || std::find(ids.begin(), ids.end(), (size_t)k) == ids.end())
+				continue;
+			any_id = true;
+			if (text->s.empty() && !flat[(size_t)k].text.empty())
+				continue;   // an empty answer is no answer
+			got[(size_t)k] = text->s;
+			have[(size_t)k] = true;
+		}
+		// No ids to go by, but one answer per item: they came in order.
+		if (!any_id && arr->a.size() == ids.size())
+			for (size_t n = 0; n < ids.size(); n++)
+			{
+				const JValue *text = arr->a[n].Get("text");
+				if (text && text->t == JValue::Str && (!text->s.empty() || flat[ids[n]].text.empty()))
+				{
+					got[ids[n]] = text->s;
+					have[ids[n]] = true;
+				}
+			}
+		return ASK_OK;
+	};
+	// A small model can leave items out (or answer out of form): those are
+	// asked for once more on their own. What still has none shows in the
+	// report as read but not translated.
+	std::vector<size_t> ids;
+	for (size_t k = 0; k < flat.size(); k++)
+		ids.push_back(k);
+	int res = ask(ids, err);
+	if (res == ASK_FAILED)
 		return false;
-	const JValue *arr = reply.Get("items");
-	if (!arr || arr->t != JValue::Arr)
+	ids.clear();
+	for (size_t k = 0; k < flat.size(); k++)
+		if (!have[k])
+			ids.push_back(k);
+	if (!ids.empty())
+	{
+		res = ask(ids, err);
+		if (res == ASK_FAILED)
+			return false;
+	}
+	if (res == ASK_BAD_FORM && std::none_of(have.begin(), have.end(), [](bool h) { return h; }))
 	{
 		err = L"the model did not answer in the expected form";
 		return false;
 	}
-	std::vector<std::string> got(flat.size());
-	std::vector<bool> have(flat.size(), false);
-	for (const JValue &it : arr->a)
-	{
-		const JValue *id = it.Get("id"), *text = it.Get("text");
-		if (!id || !text || id->t != JValue::Num || text->t != JValue::Str)
-			continue;
-		const size_t k = (size_t)id->n;
-		if (k < flat.size())
-		{
-			got[k] = text->s;
-			have[k] = true;
-		}
-	}
+	err.clear();
 	for (Block *b : items)
 	{
 		std::vector<std::string> parts;
@@ -1639,13 +1687,20 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen)
 		}
 		model_ms = (double)(GetTickCount64() - t0);
 		if (!ok && !err.empty())
+		{
 			PostStatus(ST_ERROR, err);
+			report.error = err;
+		}
 	}
 
 	for (Block &b : blocks)
 	{
 		if (!b.done)
+		{
+			if (!b.source.empty())
+				report.lines.push_back({ b.source, std::string(), false, true });
 			continue;
+		}
 		const bool unchanged = b.translation.empty() || SameText(b.translation, b.source);
 		if (!b.ocr_text.empty())
 			g_cache.AddText(wc.cfg.Reader == TR_READER_VISION_BOXES ? "v|" + b.ocr_text : b.ocr_text,
@@ -2038,11 +2093,15 @@ std::wstring Report()
 	swprintf(head, ARRAYSIZE(head), L"%s %.0f ms   %s %.0f ms   %s %.0f ms\r\n", _L(TEXT("Reading:")), r.read_ms,
 	         _L(TEXT("Model:")), r.model_ms, _L(TEXT("Total:")), r.total_ms);
 	std::wstring out = head;
-	if (r.lines.empty())
+	if (!r.error.empty())
+		out += std::wstring(_L(TEXT("Error:"))) + L" " + r.error + L"\r\n";
+	if (r.lines.empty() && r.error.empty())
 		out += _L(TEXT("No new text found."));
 	for (const ReportLine &l : r.lines)
 		out += L"\x2022 " + FromUtf8(l.source) + L"\r\n    \x2192 " +
-		       (l.unchanged ? std::wstring(_L(TEXT("(left as it is)"))) : FromUtf8(l.translation)) + L"\r\n";
+		       (l.missing     ? std::wstring(_L(TEXT("(read, but no translation came back)")))
+		        : l.unchanged ? std::wstring(_L(TEXT("(left as it is)")))
+		                      : FromUtf8(l.translation)) + L"\r\n";
 	return out;
 }
 

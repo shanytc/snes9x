@@ -294,11 +294,51 @@ bool JParse(const std::string &text, JValue &out)
 	return parser.Value(out);
 }
 
+// Bytes of a UTF-8 sequence starting at s[i], or 0 if it is ill-formed.
+static size_t Utf8Len(const std::string &s, size_t i)
+{
+	const unsigned char c = (unsigned char)s[i];
+	size_t n;
+	if (c < 0x80)
+		return 1;
+	else if (c >= 0xC2 && c <= 0xDF)
+		n = 2;
+	else if (c >= 0xE0 && c <= 0xEF)
+		n = 3;
+	else if (c >= 0xF0 && c <= 0xF4)
+		n = 4;
+	else
+		return 0;
+	if (i + n > s.size())
+		return 0;
+	for (size_t k = 1; k < n; k++)
+		if (((unsigned char)s[i + k] & 0xC0) != 0x80)
+			return 0;
+	const unsigned char c1 = (unsigned char)s[i + 1];
+	if ((c == 0xE0 && c1 < 0xA0) || (c == 0xED && c1 > 0x9F) || (c == 0xF0 && c1 < 0x90) || (c == 0xF4 && c1 > 0x8F))
+		return 0;   // overlong, a surrogate, or past U+10FFFF
+	return n;
+}
+
+// llama-server refuses a request with ill-formed UTF-8 anywhere in it.
 std::string JQuote(const std::string &s)
 {
 	std::string out = "\"";
-	for (unsigned char c : s)
+	for (size_t i = 0; i < s.size(); i++)
 	{
+		const unsigned char c = (unsigned char)s[i];
+		if (c >= 0x80)
+		{
+			const size_t n = Utf8Len(s, i);
+			if (n == 0)
+				out += "\xEF\xBF\xBD";   // U+FFFD
+			else
+			{
+				out.append(s, i, n);
+				i += n - 1;
+			}
+			continue;
+		}
 		switch (c)
 		{
 		case '"': out += "\\\""; break;
@@ -600,9 +640,20 @@ std::string CurrentGameKey(std::string &title)
 		return key;
 	}
 	snprintf(key, sizeof(key), "%08X", Memory.ROMCRC32);
-	title = Memory.ROMName;
-	while (!title.empty() && title.back() == ' ')
-		title.pop_back();
+	// The header's name is JIS X 0201 or Shift-JIS (ﾔｺｳﾁｭｳ), not UTF-8.
+	std::string raw;
+	for (const char *p = Memory.ROMName; *p; p++)
+		if ((unsigned char)*p >= 0x20 && *p != 0x7F)
+			raw += *p;
+	while (!raw.empty() && raw.back() == ' ')
+		raw.pop_back();
+	const int n = raw.empty() ? 0 : MultiByteToWideChar(932, 0, raw.data(), (int)raw.size(), NULL, 0);
+	if (n > 0)
+	{
+		std::wstring w(n, 0);
+		MultiByteToWideChar(932, 0, raw.data(), (int)raw.size(), &w[0], n);
+		title = ToUtf8(w);
+	}
 	return key;
 }
 
@@ -1421,6 +1472,20 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen)
 			m.source = m.ocr_text = JoinLines(items);
 		}
 		blocks.swap(merged);
+		// The vision model reads what the pixels show as text even where OCR
+		// saw none (Windows OCR doesn't read columns).
+		if (wc.cfg.Reader == TR_READER_VISION_BOXES)
+			for (size_t i = 0; i < boxes.size(); i++)
+			{
+				if (std::any_of(blocks.begin(), blocks.end(), [&](const Block &b) { return b.box == (int)i; }))
+					continue;
+				Block b;
+				b.rect = boxes[i].text;
+				b.line_h = boxes[i].line_h;
+				b.box = (int)i;
+				b.list = boxes[i].list;
+				blocks.push_back(b);
+			}
 		if (wc.cfg.Reader == TR_READER_OCR)
 		{
 			// Windows OCR reads rows only: columns need a vision model.
@@ -1466,7 +1531,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen)
 		{
 			// A box the model found no text in, the same pixels again.
 			const uint64 h = S9xTr::HashPixels(s.Ptr(b.rect.x, b.rect.y), s.geo.crop.w, b.rect.w, b.rect.h);
-			if (NothingHere(h))
+			if (!s.forced && NothingHere(h))   // "translate now" always looks again
 				b.done = true;
 			continue;
 		}
@@ -1694,8 +1759,25 @@ void ApplyOverlaySettings()
 	o.SetMinInterval(std::max(1, TranslateCfg.ScanIntervalMs * 60 / 1000));
 }
 
+// "Starting" and "translating" stay up while that work lasts, not the usual
+// few seconds; whatever comes next replaces them.
+static std::string g_busy_osd;
+
+static void EndBusyStatus()
+{
+	if (!g_busy_osd.empty() && GFX.InfoString == g_busy_osd)
+	{
+		GFX.InfoString.clear();
+		GFX.InfoStringTimeout = 0;
+		if (PausedNow())
+			WinRefreshDisplay();
+	}
+	g_busy_osd.clear();
+}
+
 void ClearOverlay()
 {
+	EndBusyStatus();
 	g_generation++;
 	g_server.Abort();
 	g_server2.Abort();
@@ -1717,14 +1799,37 @@ void ShowStatus(const Status &st)
 	{
 	case ST_STARTING: text = _L(TEXT("Translate: starting llama.cpp...")); break;
 	case ST_READY: text = _L(TEXT("Translate: ready")); break;
-	case ST_TRANSLATING: text = _L(TEXT("Translate: translating...")); break;
+	case ST_TRANSLATING:
+	{
+		// Which models are at work: the one reading the screen, the one translating.
+		const Plan plan = MakePlan(TranslateCfg);
+		const ModelInfo *tr = plan.split ? plan.translator : plan.reader;
+		if (!plan.reader || !tr)
+		{
+			text = _L(TEXT("Translate: translating..."));
+			break;
+		}
+		TCHAR buf[256];
+		_sntprintf(buf, ARRAYSIZE(buf) - 1, _L(TEXT("Capturing using %s and translating using %s...")),
+		           plan.vision ? plan.reader->name : _L(TEXT("Windows OCR")), tr->name);
+		buf[ARRAYSIZE(buf) - 1] = 0;
+		text = buf;
+		break;
+	}
 	case ST_NEED_DOWNLOAD: text = _L(TEXT("Translate: download llama.cpp and a model in Video > Translate > Settings")); break;
 	case ST_NEED_64BIT: text = _L(TEXT("Translate: llama.cpp needs 64-bit Windows")); break;
 	case ST_NO_OCR: text = _L(TEXT("Translate: Windows OCR for the game's language is not installed (see Settings)")); break;
 	case ST_VERTICAL_NEEDS_VISION: text = _L(TEXT("Translate: vertical text needs a vision model (Settings > Read with)")); break;
 	default: text = std::wstring(_L(TEXT("Translate:"))) + L" " + st.detail; break;
 	}
-	S9xSetInfoString(ToUtf8(text).c_str());
+	const std::string utf8 = ToUtf8(text);
+	S9xSetInfoString(utf8.c_str());
+	g_busy_osd.clear();
+	if ((st.id == ST_STARTING || st.id == ST_TRANSLATING) && GFX.InfoString == utf8)
+	{
+		g_busy_osd = utf8;
+		GFX.InfoStringTimeout = 0xFFFFFFFF;
+	}
 }
 
 bool ReadyToRun()
@@ -1871,6 +1976,7 @@ void WinTranslateOnNotify(WPARAM what, LPARAM arg)
 	switch (what)
 	{
 	case TRN_RESULTS:
+		EndBusyStatus();
 		if (TranslateCfg.Enabled && PausedNow())
 		{
 			S9xTr::TheOverlay().Recomposite();

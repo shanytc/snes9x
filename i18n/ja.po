@@ -12625,3 +12625,25 @@ msgstr "翻訳に使うモデル:"
 #: win32/wtranslate.cpp
 msgid "Translate: vertical text needs a vision model (Settings > Read with)"
 msgstr "翻訳: 縦書きの文字には画像モデルが必要です（設定 > 読み取り方法）"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate.cpp
+msgid "Capturing using %s and translating using %s"
+msgstr "%s で読み取り、%s で翻訳中"
+
+#: win32/rsrc/snes9x.rc
+msgid "Models"
+msgstr "モデル一覧"
+
+#: win32/wtranslate_dlg.cpp
+msgid "The vision model"
+msgstr "画像モデル"
+
+#: win32/rsrc/snes9x.rc
+msgid "Vision model:"
+msgstr "画像モデル:"
+
+#: win32/wtranslate.cpp
+msgid "Windows OCR"
+msgstr "Windows OCR"

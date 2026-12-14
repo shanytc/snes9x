@@ -11772,3 +11772,25 @@ msgstr ""
 #: win32/wtranslate.cpp
 msgid "Translate: vertical text needs a vision model (Settings > Read with)"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate.cpp
+msgid "Capturing using %s and translating using %s"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Models"
+msgstr ""
+
+#: win32/wtranslate_dlg.cpp
+msgid "The vision model"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Vision model:"
+msgstr ""
+
+#: win32/wtranslate.cpp
+msgid "Windows OCR"
+msgstr ""

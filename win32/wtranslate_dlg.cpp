@@ -50,9 +50,6 @@ double g_dl_speed = 0;          // bytes/s, smoothed, UI thread only
 uint64 g_dl_last_done = 0;
 ULONGLONG g_dl_last_tick = 0;
 
-// Models offered to translate what the reading model read.
-const char *const kTranslators[] = { "qwen3.5-4b", "qwen3.5-9b" };
-
 HANDLE g_ocr_install = NULL;
 uint32 g_seen_report = 0;
 bool g_waiting_test = false;
@@ -142,10 +139,9 @@ void FillModelChoices(HWND dlg)
 			add(IDC_TR_READ_MODEL, Models()[i].name, (LPARAM)i);
 	SendDlgItemMessage(dlg, IDC_TR_TRANSLATOR, CB_RESETCONTENT, 0, 0);
 	add(IDC_TR_TRANSLATOR, _L(TEXT("The vision model")), (LPARAM)-1);
-	for (const char *id : kTranslators)
-		for (size_t i = 0; i < Models().size(); i++)
-			if (!strcmp(Models()[i].id, id) && ModelFileInstalled(Models()[i]))
-				add(IDC_TR_TRANSLATOR, Models()[i].name, (LPARAM)i);
+	for (size_t i = 0; i < Models().size(); i++)
+		if (ModelFileInstalled(Models()[i]))
+			add(IDC_TR_TRANSLATOR, Models()[i].name, (LPARAM)i);
 }
 
 // The item holding catalog index data, or -1 (nothing selected).
@@ -850,7 +846,7 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
 		ComboAdd(dlg, IDC_TR_READER, _L(TEXT("Windows OCR (fastest)")));
 		ComboAdd(dlg, IDC_TR_READER, _L(TEXT("Vision model, on text Windows OCR finds")));
-		ComboAdd(dlg, IDC_TR_READER, _L(TEXT("Vision model, whole screen (no OCR)")));
+		ComboAdd(dlg, IDC_TR_READER, _L(TEXT("Vision model finds the text (no OCR)")));
 
 		ComboAdd(dlg, IDC_TR_TRIGGER, _L(TEXT("By itself, when new text appears")));
 		ComboAdd(dlg, IDC_TR_TRIGGER, _L(TEXT("Only with the Translate Now hotkey")));

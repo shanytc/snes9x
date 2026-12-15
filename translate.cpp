@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstring>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace S9xTr
 {
@@ -120,22 +121,31 @@ bool Geometry::operator==(const Geometry &o) const
 	       crop.w == o.crop.w && crop.h == o.crop.h && dx == o.dx && dy == o.dy;
 }
 
+// The picture's shape: which pixels match their left and upper neighbours.
+// Palette animation (a pulsing highlight, flashing, a fade) only recolours.
 uint64 HashPixels(const uint16 *p, int pitch, int w, int h)
 {
+	// Four pixels a step: a lane's top bit says it differs from its neighbour.
+	const uint64 lo = 0x7FFF7FFF7FFF7FFFull, hi = 0x8000800080008000ull;
+	auto differs = [&](uint64 d) { return (((d & lo) + lo) | d) & hi; };
 	uint64 hsh = 0xcbf29ce484222325ull ^ ((uint64)(uint32)w << 32) ^ (uint32)h;
 	for (int y = 0; y < h; y++, p += pitch)
 	{
-		const uint16 *q = p;
+		const uint16 *up = y ? p - pitch : p;
+		uint64 prev = p[0];
 		int x = 0;
-		for (; x + 4 <= w; x += 4, q += 4)
+		for (; x + 4 <= w; x += 4)
 		{
-			uint64 v;
-			memcpy(&v, q, sizeof v);
-			hsh = (hsh ^ v) * 0x100000001b3ull;
+			uint64 a, u;
+			memcpy(&a, p + x, sizeof a);
+			memcpy(&u, up + x, sizeof u);
+			const uint64 l = (a << 16) | prev;   // each one's left neighbour
+			prev = p[x + 3];
+			hsh = (hsh ^ differs(a ^ l) ^ (differs(a ^ u) >> 1)) * 0x100000001b3ull;
 			hsh ^= hsh >> 32;
 		}
-		for (; x < w; x++, q++)
-			hsh = (hsh ^ *q) * 0x100000001b3ull;
+		for (; x < w; x++)
+			hsh = (hsh ^ (uint64)((p[x] != (x ? p[x - 1] : p[x])) << 1 | (p[x] != up[x]))) * 0x100000001b3ull;
 	}
 	return hsh;
 }
@@ -194,8 +204,55 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 	for (const Rect &b : snap.blinks)
 		blinks.push_back({ b.x - c.x, b.y - c.y, b.w, b.h });
 
-	// Areas of one colour (4-connected): a box's fill is one, the glyphs on
-	// it only make holes.
+	auto luma = [](uint16 v) {
+		return (((v >> 11) * 255 / 31) * 299 + (((v >> 5) & 63) * 255 / 63) * 587 + ((v & 31) * 255 / 31) * 114) / 1000;
+	};
+
+	// A gradient drawn a scanline at a time (HDMA on the backdrop, the fixed
+	// colour or a palette) gives a box's fill a new colour every row: two rows
+	// of near colours whose long runs lie over each other are one fill there.
+	std::unordered_set<uint64> stripe;   // row << 32 | colour above << 16 | colour below
+	{
+		struct Run { int x0, x1; uint16 c; };
+		const int min_run = 8 * dx;
+		auto runs_of = [&](int y, std::vector<Run> &out) {
+			out.clear();
+			const uint16 *row = px + (size_t)y * W;
+			for (int x = 0; x < W;)
+			{
+				int e = x + 1;
+				while (e < W && row[e] == row[x])
+					e++;
+				if (e - x >= min_run)
+					out.push_back({ x, e, row[x] });
+				x = e;
+			}
+		};
+		auto near_hue = [](int a, int b) { return a == b || (a < 12 && b < 12 && (abs(a - b) == 1 || abs(a - b) == 11)); };
+		std::vector<Run> above, below;
+		runs_of(0, above);
+		for (int y = 0; y + 1 < H; y++)
+		{
+			runs_of(y + 1, below);
+			size_t j = 0;
+			for (const Run &a : above)
+			{
+				while (j < below.size() && below[j].x1 <= a.x0)
+					j++;
+				for (size_t k = j; k < below.size() && below[k].x0 < a.x1; k++)
+				{
+					const Run &b = below[k];
+					if (a.c != b.c && std::min(a.x1, b.x1) - std::max(a.x0, b.x0) >= min_run && near_hue(Hue(a.c), Hue(b.c)) &&
+					    abs(luma(a.c) - luma(b.c)) <= 24)
+						stripe.insert(((uint64)y << 32) | ((uint64)a.c << 16) | b.c);
+				}
+			}
+			above.swap(below);
+		}
+	}
+
+	// Areas of one fill (4-connected): a box's fill is one, the glyphs on it
+	// only make holes.
 	struct Comp
 	{
 		uint16 color;
@@ -203,6 +260,7 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		bool joined;
 		bool ink;          // no plain fill: everything but the ink colour counts as it
 		uint16 ink_color;
+		bool striped;      // the fill's colour changes row by row
 	};
 	std::vector<int> label((size_t)W * H, -1);
 	std::vector<Comp> comps;
@@ -212,7 +270,7 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		if (label[i] >= 0)
 			continue;
 		const int id = (int)comps.size();
-		Comp cp = { px[i], 0, W, H, -1, -1, false, false, 0 };
+		Comp cp = { px[i], 0, W, H, -1, -1, false, false, 0, false };
 		label[i] = id;
 		stack.push_back(i);
 		while (!stack.empty())
@@ -227,11 +285,23 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 			cp.y1 = std::max(cp.y1, y);
 			const int nb[4] = { x > 0 ? q - 1 : -1, x < W - 1 ? q + 1 : -1, y > 0 ? q - W : -1, y < H - 1 ? q + W : -1 };
 			for (int k : nb)
-				if (k >= 0 && label[k] < 0 && px[k] == cp.color)
+			{
+				if (k < 0 || label[k] >= 0)
+					continue;
+				bool same = px[k] == px[q];
+				if (!same && (k == q - W || k == q + W))
+				{
+					const int top = k < q ? y - 1 : y;
+					const uint16 a = k < q ? px[k] : px[q], b = k < q ? px[q] : px[k];
+					same = stripe.count(((uint64)top << 32) | ((uint64)a << 16) | b) != 0;
+					cp.striped |= same;
+				}
+				if (same)
 				{
 					label[k] = id;
 					stack.push_back(k);
 				}
+			}
 		}
 		comps.push_back(cp);
 	}
@@ -244,7 +314,7 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 	for (size_t id = 0; id < comps.size(); id++)
 	{
 		Comp &k = comps[id];
-		if (k.x1 < 0)
+		if (k.x1 < 0 || k.striped)
 			continue;
 		const int kw = k.x1 - k.x0 + 1, kh = k.y1 - k.y0 + 1;
 		for (int vert = 1; vert >= 0; vert--)
@@ -362,10 +432,6 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		}
 	}
 
-	auto luma = [](uint16 v) {
-		return (((v >> 11) * 255 / 31) * 299 + (((v >> 5) & 63) * 255 / 63) * 587 + ((v & 31) * 255 / 31) * 114) / 1000;
-	};
-
 	// Text with no plain fill behind it (a see-through window over a picture,
 	// a gradient): glyph-sized pieces of one colour that stand out from all
 	// around them, close together, make a box of their own whose "fill" is
@@ -468,7 +534,7 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 			const int r = root((int)a);
 			auto it = clusters.find(r);
 			if (it == clusters.end())
-				clusters[r] = { 0, 0, k.x0, k.y0, k.x1, k.y1, false, true, k.color };
+				clusters[r] = { 0, 0, k.x0, k.y0, k.x1, k.y1, false, true, k.color, false };
 			else
 			{
 				Comp &v = it->second;
@@ -560,6 +626,7 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		bool edge = false;
 		int sides = 0;   // box sides it touches
 		uint64 shape = 0;
+		int parts = 1;   // characters in it (outlined glyphs touch their neighbours)
 		std::unordered_map<uint16, int> colors;
 		int W() const { return x1 - x0 + 1; }
 		int H() const { return y1 - y0 + 1; }
@@ -638,6 +705,30 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 				for (int q : pixels)
 					h = (h ^ (uint64)((q % W - b.x0) * 64 + (q / W - b.y0))) * 1099511628211ull;
 				b.shape = h;
+				// A long piece is characters that touch: where one ends, its ink
+				// across the line dips to a pixel or so.
+				const bool along_x = b.W() >= b.H();
+				const int len = along_x ? b.W() : b.H(), thick = along_x ? b.H() : b.W();
+				if (len * 2 >= thick * 3)
+				{
+					std::vector<int> prof(len, 0);
+					for (int q : pixels)
+						prof[along_x ? q % W - b.x0 : q / W - b.y0]++;
+					const int top = *std::max_element(prof.begin(), prof.end());
+					int parts = 0, run = 0;
+					for (int v : prof)
+					{
+						if (v * 3 > top)
+							run++;
+						else
+						{
+							parts += run * 3 >= thick;
+							run = 0;
+						}
+					}
+					parts += run * 3 >= thick;
+					b.parts = std::max(1, parts);
+				}
 				blobs.push_back(std::move(b));
 			}
 		for (int i : touched)
@@ -661,7 +752,7 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		for (const Blob &b : blobs)
 			shape_count[b.shape]++;
 		std::vector<const Blob *> glyphs, specks, art;
-		int glyph_px = 0, speck_px = 0;
+		int glyph_px = 0, speck_px = 0, chars = 0;
 		for (const Blob &b : blobs)
 		{
 			// Something that blinks (a "more" hand) is the game's mark, not text.
@@ -683,9 +774,10 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 			{
 				glyphs.push_back(&b);
 				glyph_px += b.n;
+				chars += b.parts;
 			}
 		}
-		if (glyphs.size() < 3)
+		if (chars < 3)
 			continue;
 		// The box: its colour plus the text on it fill most of the rectangle.
 		if ((int64)(cp.n + glyph_px + speck_px) * 100 < (int64)bw * bh * 65)
@@ -858,8 +950,13 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 
 		int in_lines = 0;
 		for (const Line &l : lines)
-			if (l.blobs.size() >= 2)
-				in_lines += (int)l.blobs.size();
+		{
+			int n = 0;
+			for (const Blob *b : l.blobs)
+				n += b->parts;
+			if (n >= 2)
+				in_lines += n;
+		}
 		if (in_lines < 3)
 			continue;
 
@@ -1154,6 +1251,7 @@ std::vector<TextBox> FindTextBoxes(const Snapshot &snap)
 		tb.fg = fg;
 		tb.vertical = vertical;
 		tb.inpaint = cp.ink;
+		tb.striped = cp.striped;
 		std::vector<int> thick, starts;
 		for (const Rect &lr : line_rects)
 		{
@@ -1328,6 +1426,23 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 	// agree on another colour is a gradient box's.
 	const uint16 ring_bg = RingMode(snap, text);
 	auto row_bg = [&](int y) -> uint16 {
+		if (box && box->striped)
+		{
+			// A gradient box: this row's own fill, the commonest colour along it.
+			std::unordered_map<uint16, int> n;
+			for (int x = box->box.x; x < box->box.Right(); x++)
+				if (snap.At(x, y) != box->fg)
+					n[snap.At(x, y)]++;
+			uint16 c = box->bg;
+			int best = 0;
+			for (auto &kv : n)
+				if (kv.second > best || (kv.second == best && kv.first < c))
+				{
+					c = kv.first;
+					best = kv.second;
+				}
+			return c;
+		}
 		if (box)
 			return box->bg;
 		const bool hl = text.x - 1 >= crop.x, hr = text.Right() < crop.Right();
@@ -1349,7 +1464,7 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 		for (int x = text.x; x < text.Right(); x++)
 		{
 			const uint16 c = snap.At(x, y);
-			if (c != bg[y - text.y])
+			if (c != bg[y - text.y] && (!box || box->ink.empty() || std::binary_search(box->ink.begin(), box->ink.end(), c)))
 				census[c]++;
 		}
 	if (census.empty())
@@ -1493,7 +1608,9 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 	if (box)
 	{
 		area = box->room.Union(text).Intersect(crop);
-		area_bg.assign(area.h, box->bg);
+		area_bg.resize(area.h);
+		for (int i = 0; i < area.h; i++)
+			area_bg[i] = row_bg(area.y + i);
 	}
 	while (!box && area.Right() < crop.Right())
 	{
@@ -1828,6 +1945,8 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 	// either side, and the rest stays the game's.
 	const bool inpaint = box && box->inpaint;
 	std::vector<uint16> clean;
+	std::vector<uint32> clean_src, clean_src2;   // the picture pixels it was taken from
+	auto pos = [](int x, int y) { return ((uint32)y << 16) | (uint32)x; };
 	if (inpaint)
 	{
 		std::vector<uint8> is_text((size_t)area.w * area.h, 0);
@@ -1845,7 +1964,8 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 				for (int x = l.x; x < l.Right(); x++)
 				{
 					const uint16 v = snap.At(x, y);
-					if (v == fg || (shadow != SH_NONE && v == second && fg_near(x, y)))
+					if (v == fg || (shadow != SH_NONE && v == second && fg_near(x, y)) ||
+					    std::binary_search(box->ink.begin(), box->ink.end(), v))
 						is_text[(size_t)(y - area.y) * area.w + (x - area.x)] = 1;
 				}
 		}
@@ -1854,13 +1974,17 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 			return (uint16)(((((a >> 11) + (b >> 11)) / 2) << 11) | (((((a >> 5) & 63) + ((b >> 5) & 63)) / 2) << 5) | (((a & 31) + (b & 31)) / 2));
 		};
 		clean.resize((size_t)area.w * area.h);
+		clean_src.assign(clean.size(), kNoSrc);
+		clean_src2.assign(clean.size(), kNoSrc);
 		for (int y = area.y; y < area.Bottom(); y++)
 			for (int x = area.x; x < area.Right(); x++)
 			{
-				uint16 &o = clean[(size_t)(y - area.y) * area.w + (x - area.x)];
+				const size_t ci = (size_t)(y - area.y) * area.w + (x - area.x);
+				uint16 &o = clean[ci];
 				if (!text_at(x, y))
 				{
 					o = snap.At(x, y);
+					clean_src[ci] = pos(x, y);
 					continue;
 				}
 				int l = x - 1, r = x + 1, u = y - 1, d = y + 1;
@@ -1873,14 +1997,29 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 				while (d < area.Bottom() && text_at(x, d))
 					d++;
 				const bool hl = l >= area.x, hr = r < area.Right(), hu = u >= area.y, hd = d < area.Bottom();
+				uint32 &s1 = clean_src[ci], &s2 = clean_src2[ci];
 				if (hl && hr && (!hu || !hd || r - l <= d - u))
+				{
 					o = mix(snap.At(l, y), snap.At(r, y));
+					s1 = pos(l, y);
+					s2 = pos(r, y);
+				}
 				else if (hu && hd)
+				{
 					o = mix(snap.At(x, u), snap.At(x, d));
+					s1 = pos(x, u);
+					s2 = pos(x, d);
+				}
 				else if (hl || hr)
+				{
 					o = snap.At(hl ? l : r, y);
+					s1 = pos(hl ? l : r, y);
+				}
 				else if (hu || hd)
+				{
 					o = snap.At(x, hu ? u : d);
+					s1 = pos(x, hu ? u : d);
+				}
 				else
 					o = box->bg;
 			}
@@ -1926,6 +2065,31 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 			keep(y, text.Right(), paint.Right(), c);
 	}
 
+	// Where each colour comes from every frame: the original glyphs' own pixels
+	// for the text and its shadow; for the erase, the fill on that same row
+	// (a gradient's) nearest the text's middle, away from cursors at its ends.
+	auto find_src = [&](uint16 want) -> uint32 {
+		const std::vector<Rect> where = box && !box->lines.empty() ? box->lines : std::vector<Rect>{ text };
+		for (const Rect &L : where)
+			for (int y = std::max(L.y, crop.y); y < std::min(L.Bottom(), crop.Bottom()); y++)
+				for (int x = std::max(L.x, crop.x); x < std::min(L.Right(), crop.Right()); x++)
+					if (snap.At(x, y) == want && !in_marker(x, y))
+						return pos(x, y);
+		return kNoSrc;
+	};
+	const uint32 fg_src = find_src(fg), second_src = has_second ? find_src(second) : kNoSrc;
+	std::vector<uint32> row_src(area.h, kNoSrc);
+	for (int y = area.y; y < area.Bottom() && !inpaint; y++)
+	{
+		const int cx = text.x + text.w / 2;
+		for (int d = 0; d < area.w * 2 && row_src[y - area.y] == kNoSrc; d++)
+		{
+			const int x = d & 1 ? cx + (d + 1) / 2 : cx - d / 2;
+			if (x >= area.x && x < area.Right() && snap.At(x, y) == area_bg[y - area.y] && !in_marker(x, y))
+				row_src[y - area.y] = pos(x, y);
+		}
+	}
+
 	for (int p = 0; p < pages; p++)
 	{
 		const TextMask &pm = paged_columns ? col_pages[p].m : m;
@@ -1943,6 +2107,8 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 		pg.area = paint;
 		pg.color.assign((size_t)paint.w * paint.h, 0);
 		pg.on.assign((size_t)paint.w * paint.h, 0);
+		pg.src.assign((size_t)paint.w * paint.h, kNoSrc);
+		pg.src2.assign((size_t)paint.w * paint.h, kNoSrc);
 		for (int y = paint.y; y < paint.Bottom(); y++)
 		{
 			const uint16 b = area_bg[y - area.y];
@@ -1951,20 +2117,31 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 				if (in_marker(x, y))
 					continue;   // a cursor or arrow stays the game's
 				const size_t i = (size_t)(y - paint.y) * paint.w + (x - paint.x);
+				const size_t ci = (size_t)(y - area.y) * area.w + (x - area.x);
 				const int mx = x - pox, my = y - poy;
-				uint16 c = inpaint ? clean[(size_t)(y - area.y) * area.w + (x - area.x)] : b;
+				uint16 c = inpaint ? clean[ci] : b;
+				uint32 s = inpaint ? clean_src[ci] : row_src[y - area.y], s2 = inpaint ? clean_src2[ci] : kNoSrc;
+				const bool outline = shadow == SH_OUTLINE &&
+				                     (ink(mx - dx, my) || ink(mx + dx, my) || ink(mx, my - dy) || ink(mx, my + dy) ||
+				                      ink(mx - dx, my - dy) || ink(mx + dx, my - dy) || ink(mx - dx, my + dy) || ink(mx + dx, my + dy));
 				if (ink(mx, my))
+				{
 					c = fg;
-				else if (shadow == SH_OFFSET && ink(mx - sx, my - sy))
+					s = fg_src;
+					s2 = kNoSrc;
+				}
+				else if ((shadow == SH_OFFSET && ink(mx - sx, my - sy)) || outline)
+				{
 					c = second;
-				else if (shadow == SH_OUTLINE &&
-				         (ink(mx - dx, my) || ink(mx + dx, my) || ink(mx, my - dy) || ink(mx, my + dy) ||
-				          ink(mx - dx, my - dy) || ink(mx + dx, my - dy) || ink(mx - dx, my + dy) || ink(mx + dx, my + dy)))
-					c = second;
+					s = second_src;
+					s2 = kNoSrc;
+				}
 				if (c != snap.At(x, y))
 				{
 					pg.color[i] = c;
 					pg.on[i] = 1;
+					pg.src[i] = s;
+					pg.src2[i] = s2;
 				}
 			}
 		}
@@ -1999,7 +2176,7 @@ struct LineScan
 			if (m.Contains(x, y))
 				return false;
 		const uint16 v = s.At(x, y);
-		return b.inpaint ? v == b.fg : v != b.bg;
+		return b.inpaint || b.striped ? v == b.fg : v != b.bg;
 	}
 	bool Ink(int l, int a) const { return vert ? InkXY(a, l) : InkXY(l, a); }
 	bool Any(int l) const
@@ -2167,6 +2344,198 @@ Rect SnapToText(const Snapshot &snap, const Rect &rough)
 	if (x1 < x0 || y1 < y0)
 		return rough.Intersect(crop);
 	return { x0, y0, x1 - x0 + 1, y1 - y0 + 1 };
+}
+
+bool TextBoxFor(const Snapshot &snap, const std::vector<Rect> &rough, bool vertical, TextBox &out)
+{
+	const Rect crop = snap.geo.crop;
+	const int dx = snap.geo.dx, dy = snap.geo.dy;
+	auto luma = [](uint16 v) {
+		return (((v >> 11) * 255 / 31) * 299 + (((v >> 5) & 63) * 255 / 63) * 587 + ((v & 31) * 255 / 31) * 114) / 1000;
+	};
+	// A model's box is rough (off by a few pixels, short): a line's thickness
+	// all round, so its glyphs are inside.
+	std::vector<Rect> wide;
+	int thick_px = 0;
+	for (const Rect &l : rough)
+	{
+		const int t = vertical ? l.w / dx : l.h / dy;
+		const int m = std::max(3, t);
+		const Rect r = Rect{ l.x - m * dx, l.y - m * dy, l.w + 2 * m * dx, l.h + 2 * m * dy }.Intersect(crop);
+		if (r.Empty())
+			continue;
+		wide.push_back(r);
+		thick_px = std::max(thick_px, t);
+	}
+	if (wide.empty())
+		return false;
+	Rect all;
+	for (const Rect &r : wide)
+		all = all.Union(r);
+	auto in_any = [&](int x, int y) {
+		for (const Rect &r : wide)
+			if (r.Contains(x, y))
+				return true;
+		return false;
+	};
+
+	// One-colour pieces (8-connected) inside: a glyph's body stands out from
+	// all that touches it (its outline, or the fill), a picture's patches don't.
+	struct Piece
+	{
+		uint16 c;
+		int n = 0, x0, y0, x1, y1, ring = 0, darker = 0, brighter = 0;
+	};
+	std::vector<int> lab((size_t)all.w * all.h, -1);
+	auto at = [&](int x, int y) -> int & { return lab[(size_t)(y - all.y) * all.w + (x - all.x)]; };
+	std::vector<Piece> pieces;
+	std::vector<std::pair<int, int>> stack;
+	for (int y = all.y; y < all.Bottom(); y++)
+		for (int x = all.x; x < all.Right(); x++)
+		{
+			if (at(x, y) >= 0 || !in_any(x, y))
+				continue;
+			Piece p;
+			p.c = snap.At(x, y);
+			p.x0 = p.x1 = x;
+			p.y0 = p.y1 = y;
+			const int id = (int)pieces.size();
+			at(x, y) = id;
+			stack.push_back({ x, y });
+			while (!stack.empty())
+			{
+				const int qx = stack.back().first, qy = stack.back().second;
+				stack.pop_back();
+				p.n++;
+				p.x0 = std::min(p.x0, qx);
+				p.x1 = std::max(p.x1, qx);
+				p.y0 = std::min(p.y0, qy);
+				p.y1 = std::max(p.y1, qy);
+				for (int oy = -1; oy <= 1; oy++)
+					for (int ox = -1; ox <= 1; ox++)
+					{
+						const int nx = qx + ox, ny = qy + oy;
+						if ((ox || oy) && all.Contains(nx, ny) && in_any(nx, ny) && at(nx, ny) < 0 && snap.At(nx, ny) == p.c)
+						{
+							at(nx, ny) = id;
+							stack.push_back({ nx, ny });
+						}
+					}
+			}
+			pieces.push_back(p);
+		}
+	for (int y = all.y; y < all.Bottom(); y++)
+		for (int x = all.x; x < all.Right(); x++)
+		{
+			const int id = at(x, y);
+			if (id < 0)
+				continue;
+			Piece &p = pieces[id];
+			const int l = luma(p.c);
+			const int nb[4][2] = { { x - 1, y }, { x + 1, y }, { x, y - 1 }, { x, y + 1 } };
+			for (const auto &q : nb)
+			{
+				if (!crop.Contains(q[0], q[1]) || snap.At(q[0], q[1]) == p.c)
+					continue;
+				const int lq = luma(snap.At(q[0], q[1]));
+				p.ring++;
+				p.darker += lq + 48 <= l;
+				p.brighter += lq >= l + 48;
+			}
+		}
+	const int big = std::max(2 * thick_px, 6) * std::max(dx, dy);
+	auto glyph_body = [&](const Piece &p) {
+		return p.n >= 2 * dx * dy && p.x1 - p.x0 < big && p.y1 - p.y0 < big && p.ring &&
+		       (p.darker * 100 >= p.ring * 85 || p.brighter * 100 >= p.ring * 85);
+	};
+	std::unordered_map<uint16, int> score;
+	for (const Piece &p : pieces)
+		if (glyph_body(p))
+			score[p.c] += p.n;
+	uint16 fg = 0;
+	int best = 0;
+	for (auto &kv : score)
+		if (kv.second > best || (kv.second == best && kv.first < fg))
+		{
+			fg = kv.first;
+			best = kv.second;
+		}
+	if (!best)
+		return false;
+
+	// Around the box: fill or picture. What touches the glyphs and isn't
+	// that is their outline, shadow or shading.
+	std::unordered_map<uint16, int> ring;
+	for (const Rect &r : wide)
+		for (int y = r.y - 2 * dy; y < r.Bottom() + 2 * dy; y++)
+			for (int x = r.x - 2 * dx; x < r.Right() + 2 * dx; x++)
+				if (crop.Contains(x, y) && !in_any(x, y))
+					ring[snap.At(x, y)]++;
+	std::vector<uint16> ink(1, fg);
+	std::vector<Rect> lines(wide.size());
+	for (int y = all.y; y < all.Bottom(); y++)
+		for (int x = all.x; x < all.Right(); x++)
+		{
+			const int id = at(x, y);
+			if (id < 0 || pieces[id].c != fg || !glyph_body(pieces[id]))
+				continue;
+			for (size_t i = 0; i < wide.size(); i++)
+				if (wide[i].Contains(x, y))
+					lines[i] = lines[i].Union({ x, y, 1, 1 });
+			for (int oy = -1; oy <= 1; oy++)
+				for (int ox = -1; ox <= 1; ox++)
+				{
+					if (!crop.Contains(x + ox, y + oy))
+						continue;
+					const uint16 v = snap.At(x + ox, y + oy);
+					auto r = ring.find(v);
+					if (v != fg && (r == ring.end() || r->second < 2) && std::find(ink.begin(), ink.end(), v) == ink.end())
+						ink.push_back(v);
+				}
+		}
+	std::sort(ink.begin(), ink.end());
+	// Each line around its glyph bodies, and their outline a pixel beyond.
+	std::vector<Rect> kept;
+	for (const Rect &l : lines)
+		if (!l.Empty())
+			kept.push_back(Rect{ l.x - dx, l.y - dy, l.w + 2 * dx, l.h + 2 * dy }.Intersect(crop));
+	if (kept.empty())
+		return false;
+	std::sort(kept.begin(), kept.end(), [vertical](const Rect &a, const Rect &b) { return vertical ? a.x > b.x : a.y < b.y; });
+	Rect text;
+	for (const Rect &l : kept)
+		text = text.Union(l);
+
+	uint16 around = 0;
+	int around_n = -1;
+	for (auto &kv : ring)
+		if (kv.second > around_n || (kv.second == around_n && kv.first < around))
+		{
+			around = kv.first;
+			around_n = kv.second;
+		}
+	out = TextBox();
+	out.text = text;
+	out.box = Rect{ text.x - 2 * dx, text.y - 2 * dy, text.w + 4 * dx, text.h + 4 * dy }.Intersect(crop);
+	out.room = out.box;
+	out.lines = kept;
+	out.fg = fg;
+	out.bg = around;
+	out.inpaint = true;
+	out.ink = ink;
+	out.vertical = vertical;
+	std::vector<int> thick, gaps;
+	for (size_t i = 0; i < kept.size(); i++)
+	{
+		thick.push_back(vertical ? kept[i].w : kept[i].h);
+		if (i)
+			gaps.push_back(vertical ? (kept[i - 1].x + kept[i - 1].w / 2) - (kept[i].x + kept[i].w / 2) : kept[i].y - kept[i - 1].y);
+	}
+	std::sort(thick.begin(), thick.end());
+	std::sort(gaps.begin(), gaps.end());
+	out.line_h = thick[thick.size() / 2];
+	out.line_pitch = gaps.empty() ? 0 : gaps[gaps.size() / 2];
+	return true;
 }
 
 void Overlay::Clear()
@@ -2349,16 +2718,23 @@ bool Overlay::OnlyMarkersChanged(const uint16 *screen, int pitch) const
 			if (cell_now[i] == cell_scanned[i] || PopCount(cell_history[i]) >= kAnimatedChanges)
 				continue;
 			const Rect cell = Rect{ c.x + k * cw, c.y + r * ch, cw, ch }.Intersect(c);
+			auto in_marker = [&](int x, int y) {
+				for (const Active &a : active)
+					for (const Rect &m : a.r.markers)
+						if (m.Contains(x, y))
+							return true;
+				return false;
+			};
 			for (int y = cell.y; y < cell.Bottom(); y++)
 				for (int x = cell.x; x < cell.Right(); x++)
 				{
-					if (screen[(size_t)y * pitch + x] == scanned_px[(size_t)(y - c.y) * c.w + (x - c.x)])
-						continue;
-					bool in = false;
-					for (const Active &a : active)
-						for (const Rect &m : a.r.markers)
-							in |= x >= m.x && x < m.Right() && y >= m.y && y < m.Bottom();
-					if (!in)
+					// Shapes, not colours (a pulsing highlight changed nothing);
+					// a mark's own pixels may change, and so its edge with the rest.
+					const uint16 *s = screen + (size_t)y * pitch + x;
+					const uint16 *o = &scanned_px[(size_t)(y - c.y) * c.w + (x - c.x)];
+					const bool left = x > c.x && (s[0] == s[-1]) != (o[0] == o[-1]) && !in_marker(x - 1, y);
+					const bool up = y > c.y && (s[0] == s[-pitch]) != (o[0] == o[-c.w]) && !in_marker(x, y - 1);
+					if ((left || up) && !in_marker(x, y))
 						return false;
 				}
 		}
@@ -2379,11 +2755,12 @@ static bool StillThere(const Replacement &r, const uint16 *screen, int pitch)
 			if (HashPixels(screen + (size_t)p.y * pitch + p.x, pitch, p.w, p.h) != r.probe_hashes[i])
 				return false;
 		}
+	// Still plain, in whatever colour the palette gives it now.
 	for (const BgRun &run : r.keep_bg)
 	{
 		const uint16 *p = screen + (size_t)run.y * pitch;
-		for (int x = run.x0; x < run.x1; x++)
-			if (p[x] != run.c)
+		for (int x = run.x0 + 1; x < run.x1; x++)
+			if (p[x] != p[run.x0])
 				return false;
 	}
 	return true;
@@ -2436,17 +2813,35 @@ void Overlay::Validate(const uint16 *screen, int pitch)
 
 void Overlay::Paint(uint16 *screen, int pitch)
 {
+	auto page_of = [&](const Active &a) -> const Page & {
+		const size_t n = a.r.pages.size();
+		return a.r.pages[n > 1 ? (size_t)((frame_no / (uint64)std::max(1, a.r.page_frames)) % n) : 0];
+	};
+	auto at = [&](uint32 s) { return screen[(size_t)(s >> 16) * pitch + (s & 0xFFFF)]; };
+	auto mix = [](uint16 a, uint16 b) {
+		return (uint16)(((((a >> 11) + (b >> 11)) / 2) << 11) | (((((a >> 5) & 63) + ((b >> 5) & 63)) / 2) << 5) | (((a & 31) + (b & 31)) / 2));
+	};
+	// This frame's colours, all read before anything is painted over.
 	for (auto &a : active)
 	{
-		const size_t n = a.r.pages.size();
-		const Page &pg = a.r.pages[n > 1 ? (size_t)((frame_no / (uint64)std::max(1, a.r.page_frames)) % n) : 0];
+		const Page &pg = page_of(a);
+		a.live = pg.color;
+		if (pg.src.size() != pg.color.size())
+			continue;
+		for (size_t i = 0; i < a.live.size(); i++)
+			if (pg.on[i] && pg.src[i] != kNoSrc)
+				a.live[i] = pg.src2[i] != kNoSrc ? mix(at(pg.src[i]), at(pg.src2[i])) : at(pg.src[i]);
+	}
+	for (auto &a : active)
+	{
+		const Page &pg = page_of(a);
 		const Rect &ar = pg.area;
 		a.clean.resize((size_t)ar.w * ar.h);
 		for (int y = 0; y < ar.h; y++)
 		{
 			uint16 *line = screen + (size_t)(ar.y + y) * pitch + ar.x;
 			memcpy(&a.clean[(size_t)y * ar.w], line, ar.w * sizeof(uint16));
-			const uint16 *color = &pg.color[(size_t)y * ar.w];
+			const uint16 *color = &a.live[(size_t)y * ar.w];
 			const uint8 *on = &pg.on[(size_t)y * ar.w];
 			for (int x = 0; x < ar.w; x++)
 				if (on[x])

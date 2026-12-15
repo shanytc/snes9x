@@ -66,11 +66,15 @@ struct Snapshot
 };
 
 // One page of paint, frame coords.
+constexpr uint32 kNoSrc = 0xFFFFFFFF;
 struct Page
 {
 	Rect area;
 	std::vector<uint16> color;   // area.w * area.h
 	std::vector<uint8>  on;      // 1 = write this pixel
+	// The game pixel (y << 16 | x) whose colour each one takes every frame, two
+	// averaged if src2 is set; kNoSrc = color[]. Palette animation carries on.
+	std::vector<uint32> src, src2;
 };
 
 // A row span that was plain background when the block was built.
@@ -95,6 +99,7 @@ struct Replacement
 	std::string source, translation;
 };
 
+// Same shapes hash the same whatever their colours (palette animation).
 uint64 HashPixels(const uint16 *p, int pitch, int w, int h);
 
 // What the port's text renderer hands back: glyph pixels laid out in lines.
@@ -134,6 +139,8 @@ struct TextBox
 	bool list = false;          // separate items (a menu): translated line by line
 	bool vertical = false;      // lines are columns, right to left
 	bool inpaint = false;       // no plain fill (over a picture): erased from beside each glyph
+	bool striped = false;       // its fill changes colour each scanline (an HDMA gradient)
+	std::vector<uint16> ink;    // inpaint: all its glyphs' colours (body, outline, shading); empty = fg
 };
 
 // Every text box on screen, found from the pixels alone.
@@ -151,6 +158,12 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text, int line_h,
 
 // Pulls a rough box (a vision model's) onto the text pixels inside it.
 Rect SnapToText(const Snapshot &snap, const Rect &rough);
+
+// A box for text a vision model found (rough line rects) where the pixels
+// show no box (over a picture, a textured window): its glyphs are every colour
+// common in its lines and rare just around them, erased from beside each one.
+// False if no such pixels.
+bool TextBoxFor(const Snapshot &snap, const std::vector<Rect> &rough, bool vertical, TextBox &out);
 
 // One character of a line: its ink (frame coords), its exact pixels as a
 // key, and the empty run along the line before it. A game's font learned
@@ -214,6 +227,7 @@ private:
 	{
 		Replacement r;
 		std::vector<uint16> clean;   // what was under the paint
+		std::vector<uint16> live;    // this frame's colours for the page
 		Rect painted;
 		bool is_painted = false;
 	};

@@ -1432,7 +1432,7 @@ void WinRegisterConfigItems()
 #define CATEGORY "Translate"
 	AddBoolC("Enabled", TranslateCfg.Enabled, false, "Video > Translate: paint translations over the game's text");
 	AddAStringC("GameLanguage", TranslateCfg.Source, sizeof(TranslateCfg.Source), "", "the language games are in (ja, en, zh_CN, ...); empty = find out");
-	AddIntC("Reader", TranslateCfg.Reader, TR_READER_OCR, "0 = Windows OCR reads, 1 = a vision model reads what Windows OCR finds, 2 = a vision model reads the whole screen");
+	AddIntC("Reader", TranslateCfg.Reader, TR_READER_OCR, "0 = Windows OCR reads, 1 = a vision model reads what Windows OCR finds, 2 = a vision model finds and reads the text");
 	AddIntC("Trigger", TranslateCfg.Trigger, TR_TRIGGER_AUTO, "0 = when new text settles on screen, 1 = only on the Translate Now hotkey");
 	AddAStringC("Runtime", TranslateCfg.Runtime, sizeof(TranslateCfg.Runtime), "cpu", "llama.cpp build under translate\\bin: cpu, vulkan or cuda");
 	AddAStringC("Model", TranslateCfg.Model, sizeof(TranslateCfg.Model), "qwen3.5-2b", "model under translate\\models (see Video > Translate > Settings)");

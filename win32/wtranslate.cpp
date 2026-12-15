@@ -1343,77 +1343,186 @@ bool NothingHere(uint64 h)
 	return it != g_nothing_here.end() && it->second >= 2;
 }
 
-bool ReadScreenWithVision(const S9xTr::Snapshot &s, const WorkerConfig &wc, std::vector<Block> &blocks, std::wstring &err)
+// A line of text the vision model found: the place it was on, and with
+// coordinates asked for, where on it (frame coords; else the whole place).
+// Lines of one passage (a dialogue, a sentence) share a group; each menu
+// choice has its own.
+struct Found
 {
-	const S9xTr::Rect &crop = s.geo.crop;
-	S9xTr::Rect region = crop;
-	if (!s.forced && !s.dirty.Empty())
-	{
-		// Only the band that changed: fewer picture tokens, much faster on a CPU.
-		region = { crop.x, s.dirty.y - 8 * s.geo.dy, crop.w, s.dirty.h + 16 * s.geo.dy };
-		region = region.Intersect(crop);
-	}
-	const uint64 key = S9xTr::HashPixels(s.Ptr(region.x, region.y), crop.w, region.w, region.h);
-	if (!s.forced && NothingHere(key))
-		return true;
+	size_t place = 0;
+	S9xTr::Rect rect;    // pulled onto the pixels that differ from around it
+	S9xTr::Rect rough;   // as the model gave it
+	std::string text;
+	int group = 0;
+	bool vertical = false;
+};
 
-	std::vector<uint8> rgb;
-	int w, h;
-	Enlarge(s, region, std::max(2, std::min(4, wc.cfg.VisionDetail)), false, rgb, w, h);
-	const std::string target = wc.target.english;
+// Detection: the vision model is shown only where text may be, every place
+// packed into one picture (fewer picture tokens, one call), and says what each
+// line says and, when asked, where it is. Each place is numbered in the margin:
+// a model's coordinates drift down a tall picture, the number it reads doesn't.
+bool DetectWithVision(const S9xTr::Snapshot &s, const WorkerConfig &wc, const std::vector<S9xTr::Rect> &places, bool want_boxes,
+                      std::vector<Found> &out, std::wstring &err)
+{
+	const int scale = std::max(2, std::min(4, wc.cfg.VisionDetail)), gap = 16, label = 48;
+	const int dx = s.geo.dx, dy = s.geo.dy;
+	struct Piece
+	{
+		size_t place;
+		S9xTr::Rect r;
+		int y, w, h;
+		uint64 key;
+		std::vector<uint8> rgb;
+	};
+	std::vector<Piece> pieces;
+	int W = 0, H = 0;
+	for (size_t i = 0; i < places.size(); i++)
+	{
+		Piece pc;
+		pc.place = i;
+		pc.r = places[i].Intersect(s.geo.crop);
+		if (pc.r.Empty())
+			continue;
+		pc.key = S9xTr::HashPixels(s.Ptr(pc.r.x, pc.r.y), s.geo.crop.w, pc.r.w, pc.r.h);
+		if (!s.forced && NothingHere(pc.key))
+			continue;   // read as empty twice before
+		Enlarge(s, pc.r, scale, false, pc.rgb, pc.w, pc.h);
+		if (pc.w <= 0 || pc.h <= 0)
+			continue;
+		H += pieces.empty() ? 0 : gap;
+		pc.y = H;
+		H += pc.h;
+		W = std::max(W, pc.w);
+		pieces.push_back(std::move(pc));
+	}
+	if (pieces.empty())
+		return true;
+	// One above the other on grey, each number black on white beside it.
+	W += label;
+	std::vector<uint8> sheet((size_t)W * H * 3, 0x80);
+	for (size_t i = 0; i < pieces.size(); i++)
+	{
+		const Piece &pc = pieces[i];
+		for (int y = 0; y < pc.h; y++)
+			memcpy(&sheet[((size_t)(pc.y + y) * W + label) * 3], &pc.rgb[(size_t)y * pc.w * 3], (size_t)pc.w * 3);
+		const int cy = pc.y + pc.h / 2, top = std::max(0, cy - 18), bottom = std::min(H, cy + 18);
+		for (int y = top; y < bottom; y++)
+			memset(&sheet[((size_t)y * W + 4) * 3], 0xFF, (size_t)(label - 10) * 3);
+		S9xTr::TextMask m;
+		if (Rasterize(std::to_string(i + 1), 28, label - 10, 1, 1, false, 0, L"Arial", m))
+			for (int y = 0; y < m.h; y++)
+				for (int x = 0; x < m.w; x++)
+				{
+					const int sx = 4 + (label - 10 - m.w) / 2 + x, sy = cy - m.h / 2 + y;
+					if (m.ink[(size_t)y * m.w + x] && sx >= 0 && sx < W && sy >= 0 && sy < H)
+						memset(&sheet[((size_t)sy * W + sx) * 3], 0, 3);
+				}
+	}
+
 	const std::string src = LanguageClause(wc);
-	std::string prompt = "This picture is part of a video game screen";
-	prompt += ". Find every piece of " + (src.empty() ? std::string("") : src + " ") +
-	          "text in it: dialogue, menus, names, signs. Lines that belong together are one block. For each block give "
-	          "box = [x0, y0, x1, y1] as coordinates from 0 to 1000 relative to the picture's width and height, "
-	          "text = the text exactly as written, and translation = the text in " + target +
-	          ". Leave out text already in " + target + " and anything that is not text.";
-	const std::string content = "[" + ImagePart(rgb, w, h) + ",{\"type\":\"text\",\"text\":" + JQuote(prompt) + "}]";
-	const std::string schema =
-		"{\"type\":\"object\",\"properties\":{\"blocks\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{"
-		"\"box\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}},\"text\":{\"type\":\"string\"},"
-		"\"translation\":{\"type\":\"string\"}},\"required\":[\"box\",\"text\",\"translation\"]}}},\"required\":[\"blocks\"]}";
+	std::string prompt = "This picture holds " + std::to_string(pieces.size()) +
+	                     (pieces.size() > 1 ? " pieces of a video game screen, one above the other on grey, each"
+	                                        : " piece of a video game screen,") + " with its number on the left";
+	prompt += ". Find every line of " + (src.empty() ? std::string("") : src + " ") +
+	          "text in it: dialogue, menus, buttons, names, signs, titles. Each line, menu choice or button is its own entry; "
+	          "text written vertically is one entry per column. For each give piece = the number of the piece it is on, ";
+	if (want_boxes)
+		prompt += "box = [x0, y0, x1, y1] as coordinates from 0 to 1000 relative to the picture's width and height, ";
+	prompt += "text = the line exactly as written, and block = a number the lines of one sentence or dialogue share (each menu "
+	          "choice, button, name or label gets its own). Leave out the piece numbers, text already in " + std::string(wc.target.english) +
+	          " and anything that is not text.";
+	const std::string content = "[" + ImagePart(sheet, W, H) + ",{\"type\":\"text\",\"text\":" + JQuote(prompt) + "}]";
+	const std::string schema = want_boxes
+		? "{\"type\":\"object\",\"properties\":{\"lines\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{"
+		  "\"piece\":{\"type\":\"integer\"},\"box\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}},\"text\":{\"type\":\"string\"},"
+		  "\"block\":{\"type\":\"integer\"}},\"required\":[\"piece\",\"box\",\"text\"]}}},\"required\":[\"lines\"]}"
+		: "{\"type\":\"object\",\"properties\":{\"lines\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{"
+		  "\"piece\":{\"type\":\"integer\"},\"text\":{\"type\":\"string\"},\"block\":{\"type\":\"integer\"}},"
+		  "\"required\":[\"piece\",\"text\"]}}},\"required\":[\"lines\"]}";
 	JValue reply;
 	if (!Chat(g_server, ChatBody(std::string(), content, schema, 1536), 300000, reply, err))
 		return false;
-	const JValue *arr = reply.Get("blocks");
+	const JValue *arr = reply.Get("lines");
 	if (!arr || arr->t != JValue::Arr)
 	{
 		err = L"the model did not answer in the expected form";
 		return false;
 	}
-	for (const JValue &it : arr->a)
+	std::vector<bool> got(pieces.size(), false);
+	for (size_t n = 0; n < arr->a.size(); n++)
 	{
-		const JValue *box = it.Get("box"), *text = it.Get("text"), *tr = it.Get("translation");
-		if (!box || box->t != JValue::Arr || box->a.size() != 4 || !tr || tr->t != JValue::Str || tr->s.empty())
+		const JValue &it = arr->a[n];
+		const JValue *box = it.Get("box"), *text = it.Get("text"), *block = it.Get("block"), *piece = it.Get("piece");
+		if (!text || text->t != JValue::Str || text->s.empty())
 			continue;
-		double v[4];
-		for (int i = 0; i < 4; i++)
+		const bool has_box = box && box->t == JValue::Arr && box->a.size() == 4;
+		if (want_boxes && !has_box)
+			continue;
+		double v[4] = { 0, 0, 0, 0 };
+		for (int i = 0; has_box && i < 4; i++)
 			v[i] = box->a[i].t == JValue::Num ? box->a[i].n : 0;
 		// Some models answer in pixels whatever they're told.
-		const bool pixels = v[0] > 1000 || v[1] > 1000 || v[2] > 1000 || v[3] > 1000;
-		const double sx = pixels ? (double)region.w / w : region.w / 1000.0;
-		const double sy = pixels ? (double)region.h / h : region.h / 1000.0;
-		S9xTr::Rect rough;
-		rough.x = region.x + (int)(std::min(v[0], v[2]) * sx);
-		rough.y = region.y + (int)(std::min(v[1], v[3]) * sy);
-		rough.w = (int)(fabs(v[2] - v[0]) * sx) + 1;
-		rough.h = (int)(fabs(v[3] - v[1]) * sy) + 1;
-		const S9xTr::Rect snapped = S9xTr::SnapToText(s, rough);
-		if (snapped.Empty())
+		const bool px = v[0] > 1000 || v[1] > 1000 || v[2] > 1000 || v[3] > 1000;
+		const double sx = px ? 1.0 : W / 1000.0, sy = px ? 1.0 : H / 1000.0;
+		const double X0 = std::min(v[0], v[2]) * sx, X1 = std::max(v[0], v[2]) * sx;
+		const double Y0 = std::min(v[1], v[3]) * sy, Y1 = std::max(v[1], v[3]) * sy;
+		// The piece it lies on: its number, else the one its middle is in or nearest.
+		const int pn = piece && piece->t == JValue::Num ? (int)piece->n : 0;
+		size_t k = 0;
+		if (pn >= 1 && pn <= (int)pieces.size())
+			k = (size_t)pn - 1;
+		else if (has_box)
+		{
+			const double cy = (Y0 + Y1) / 2;
+			double best = 1e18;
+			for (size_t i = 0; i < pieces.size(); i++)
+			{
+				const double d = cy < pieces[i].y ? pieces[i].y - cy : cy >= pieces[i].y + pieces[i].h ? cy - (pieces[i].y + pieces[i].h) : 0;
+				if (d < best)
+				{
+					best = d;
+					k = i;
+				}
+			}
+		}
+		else
 			continue;
-		Block b;
-		b.rect = snapped;
-		b.line_h = LineHeightIn(s, snapped);
-		b.source = text && text->t == JValue::Str ? text->s : std::string();
-		b.translation = tr->s;
-		b.done = true;
-		blocks.push_back(b);
+		// The number it was told to leave out.
+		bool digits = true;
+		for (char c : text->s)
+			digits &= (c >= '0' && c <= '9') || c == ' ';
+		if ((digits && atoi(text->s.c_str()) == (int)k + 1) || (has_box && X1 <= label))
+			continue;
+		const Piece &pc = pieces[k];
+		Found f;
+		f.place = pc.place;
+		f.rect = f.rough = pc.r;
+		if (has_box)
+		{
+			auto fx = [&](double X) { return pc.r.x + (int)(std::max(0.0, std::min((double)pc.w, X - label)) * dx / scale); };
+			auto fy = [&](double Y) { return pc.r.y + (int)(std::max(0.0, std::min((double)pc.h, Y - pc.y)) * dy / scale); };
+			f.rough = S9xTr::Rect{ fx(X0), fy(Y0), fx(X1) - fx(X0) + dx, fy(Y1) - fy(Y0) + dy }.Intersect(pc.r);
+			if (f.rough.Empty())
+				continue;
+			f.rect = S9xTr::SnapToText(s, f.rough).Intersect(pc.r);
+			if (f.rect.Empty())
+				f.rect = f.rough;
+		}
+		f.text = text->s;
+		std::replace(f.text.begin(), f.text.end(), '\n', ' ');
+		f.group = block && block->t == JValue::Num ? (int)block->n : 100000 + (int)n;
+		size_t chars = 0;
+		for (size_t i = 0; i < f.text.size(); i += std::max<size_t>(1, Utf8Len(f.text, i)))
+			chars++;
+		f.vertical = chars >= 2 && f.rect.h * dx > f.rect.w * dy * 3 / 2;
+		out.push_back(f);
+		got[k] = true;
 	}
-	if (blocks.empty())
-		g_nothing_here[key]++;
-	else
-		g_nothing_here.erase(key);
+	for (size_t i = 0; i < pieces.size(); i++)
+		if (got[i])
+			g_nothing_here.erase(pieces[i].key);
+		else
+			g_nothing_here[pieces[i].key]++;
 	return true;
 }
 
@@ -1631,6 +1740,279 @@ private:
 
 GlyphBook g_glyphs;   // worker only
 
+// Joins pieces of one line: no space between characters of a script written
+// without spaces (kana, kanji).
+std::string JoinWords(const std::string &a, const std::string &b)
+{
+	if (a.empty() || b.empty())
+		return a + b;
+	auto cp_at = [](const std::string &s, size_t i) -> unsigned {
+		const unsigned char c = (unsigned char)s[i];
+		if (c >= 0xE0 && c < 0xF0 && i + 2 < s.size())
+			return ((c & 0x0Fu) << 12) | (((unsigned char)s[i + 1] & 0x3Fu) << 6) | ((unsigned char)s[i + 2] & 0x3Fu);
+		return c >= 0xF0 ? 0x20000u : c;   // four bytes: the CJK extension planes
+	};
+	size_t last = a.size() - 1;
+	while (last && ((unsigned char)a[last] & 0xC0) == 0x80)
+		last--;
+	return cp_at(a, last) >= 0x2E80 || cp_at(b, 0) >= 0x2E80 ? a + b : a + " " + b;
+}
+
+// The vision screen's detection and placement (translation follows in Process).
+// Detection: the vision model reads only where text may be: the lines of the
+// boxes the pixels show that no cache or learned font knows, and changed areas
+// no box explains. Placement: each line it read goes to its box line; lines in
+// no box get a box of their own, built around their glyphs.
+bool ReadScreen(const S9xTr::Snapshot &s, const WorkerConfig &wc, std::vector<S9xTr::TextBox> &boxes, std::vector<Block> &blocks,
+                const std::vector<S9xTr::Rect> &search, const std::vector<S9xTr::Rect> &covered, ReportData &report,
+                std::wstring &err)
+{
+	const int dx = s.geo.dx, dy = s.geo.dy;
+	auto grow = [&](const S9xTr::Rect &r, int m) {
+		return S9xTr::Rect{ r.x - m * dx, r.y - m * dy, r.w + 2 * m * dx, r.h + 2 * m * dy }.Intersect(s.geo.crop);
+	};
+	auto area = [](const S9xTr::Rect &r) { return (int64)r.w * r.h; };
+
+	struct Pending
+	{
+		size_t block, place;
+		std::vector<std::string> texts;
+		std::vector<uint8> state;   // 0 unread, 1 read, 2 read as part of another line
+	};
+	std::vector<Pending> pend;
+	std::vector<S9xTr::Rect> places;
+	bool want_boxes = !search.empty();
+	for (size_t bi = 0; bi < blocks.size(); bi++)
+	{
+		const Block &b = blocks[bi];
+		if (b.done || b.from_glyphs || b.box < 0 || boxes[b.box].lines.empty())
+			continue;
+		const S9xTr::TextBox &tb = boxes[b.box];
+		Pending p = { bi, 0, std::vector<std::string>(tb.lines.size()), std::vector<uint8>(tb.lines.size(), 0) };
+		S9xTr::Rect unread;
+		int n_unread = 0;
+		for (size_t i = 0; i < tb.lines.size(); i++)
+			if (g_glyphs.Read(s, tb, tb.lines[i], p.texts[i]))
+			{
+				p.state[i] = 1;
+				report.font_lines++;
+			}
+			else
+			{
+				unread = unread.Union(tb.lines[i]);
+				n_unread++;
+			}
+		if (!n_unread)
+			continue;
+		// Lines of one place told apart by where they are: coordinates needed.
+		want_boxes |= n_unread > 1;
+		p.place = places.size();
+		places.push_back(grow(unread, 3));
+		pend.push_back(std::move(p));
+	}
+	const size_t first_search = places.size();
+	places.insert(places.end(), search.begin(), search.end());
+
+	std::vector<Found> found;
+	if (!places.empty() && !DetectWithVision(s, wc, places, want_boxes, found, err))
+		return false;
+
+	// Placement, boxes first.
+	for (Pending &p : pend)
+	{
+		const S9xTr::TextBox &tb = boxes[blocks[p.block].box];
+		std::vector<size_t> mine, unread;
+		for (size_t f = 0; f < found.size(); f++)
+			if (found[f].place == p.place)
+				mine.push_back(f);
+		for (size_t i = 0; i < tb.lines.size(); i++)
+			if (!p.state[i])
+				unread.push_back(i);
+		if (mine.empty())
+			continue;   // the model saw no text there
+		// Along a line, and line after line in reading order (columns right to left).
+		auto along = [&](size_t a, size_t b) {
+			return tb.vertical ? found[a].rect.y < found[b].rect.y : found[a].rect.x < found[b].rect.x;
+		};
+		auto across = [&](size_t a, size_t b) {
+			return tb.vertical ? found[a].rect.x + found[a].rect.w > found[b].rect.x + found[b].rect.w : found[a].rect.y < found[b].rect.y;
+		};
+		if (unread.size() == 1)
+		{
+			// One line: whatever it was read as, in pieces or whole.
+			if (want_boxes)
+				std::stable_sort(mine.begin(), mine.end(), along);
+			std::string t;
+			for (size_t f : mine)
+				t = JoinWords(t, found[f].text);
+			p.texts[unread[0]] = t;
+			p.state[unread[0]] = 1;
+			if (mine.size() == 1)
+				g_glyphs.Learn(s, tb, tb.lines[unread[0]], t);
+		}
+		else if (mine.size() == unread.size())
+		{
+			// As many as the box has lines: one each, in order across.
+			std::stable_sort(mine.begin(), mine.end(), across);
+			for (size_t k = 0; k < unread.size(); k++)
+			{
+				p.texts[unread[k]] = found[mine[k]].text;
+				p.state[unread[k]] = 1;
+				g_glyphs.Learn(s, tb, tb.lines[unread[k]], found[mine[k]].text);
+			}
+		}
+		else
+		{
+			// Split or joined differently: each goes to the line it covers most,
+			// or, a little off, the nearest one across.
+			std::vector<std::vector<size_t>> on(tb.lines.size());
+			std::vector<int> spans(found.size(), 0);
+			for (size_t f : mine)
+			{
+				int best = -1;
+				int64 best_ov = 0;
+				for (size_t i : unread)
+				{
+					const int64 ov = area(found[f].rect.Intersect(tb.lines[i]));
+					if (ov > best_ov)
+					{
+						best_ov = ov;
+						best = (int)i;
+					}
+				}
+				for (size_t i : unread)
+				{
+					if (best_ov)
+						break;
+					const S9xTr::Rect &l = tb.lines[i], &r = found[f].rect;
+					const int d = abs(tb.vertical ? (l.x + l.w / 2) - (r.x + r.w / 2) : (l.y + l.h / 2) - (r.y + r.h / 2));
+					const int bd = best < 0 ? INT32_MAX
+					               : abs(tb.vertical ? (tb.lines[best].x + tb.lines[best].w / 2) - (r.x + r.w / 2)
+					                                 : (tb.lines[best].y + tb.lines[best].h / 2) - (r.y + r.h / 2));
+					if (d < bd)
+						best = (int)i;
+				}
+				if (best < 0)
+					continue;
+				on[best].push_back(f);
+				spans[f] = 1;
+				// Read over several box lines at once: they are all its.
+				for (size_t i : unread)
+					if ((int)i != best && area(found[f].rect.Intersect(tb.lines[i])) * 2 >= area(tb.lines[i]))
+					{
+						p.state[i] = 2;
+						spans[f]++;
+					}
+			}
+			for (size_t i : unread)
+			{
+				if (on[i].empty())
+					continue;
+				std::stable_sort(on[i].begin(), on[i].end(), along);
+				std::string t;
+				for (size_t f : on[i])
+					t = JoinWords(t, found[f].text);
+				p.texts[i] = t;
+				p.state[i] = 1;
+				if (on[i].size() == 1 && spans[on[i][0]] == 1)
+					g_glyphs.Learn(s, tb, tb.lines[i], t);
+			}
+		}
+		// The model read this box but skipped a line: that line alone.
+		for (size_t i : unread)
+		{
+			if (p.state[i])
+				continue;
+			Block one;
+			one.rect = tb.lines[i];
+			one.vertical = tb.vertical;
+			if (!ReadBlockWithVision(s, wc, one, true, err))
+				return false;
+			p.texts[i] = one.source;
+			std::replace(p.texts[i].begin(), p.texts[i].end(), '\n', ' ');
+			p.state[i] = 1;
+			g_glyphs.Learn(s, tb, tb.lines[i], p.texts[i]);
+		}
+		Block &b = blocks[p.block];
+		std::vector<std::string> kept;
+		bool every = true;
+		for (size_t i = 0; i < tb.lines.size(); i++)
+		{
+			every &= p.state[i] == 1 && !p.texts[i].empty();
+			if (!p.texts[i].empty())
+				kept.push_back(p.texts[i]);
+		}
+		if (b.list && !every)
+			b.list = false;   // choices read together or not at all: one passage
+		b.source = JoinLines(kept);
+		b.translation.clear();
+		b.done = false;
+	}
+
+	// Lines in no box: grouped as the model grouped them while they follow
+	// one another, each group a box of its own around its glyphs.
+	auto known = [&](const S9xTr::Rect &r) {
+		for (const S9xTr::Rect &c : covered)
+			if (c.Intersects(r))
+				return true;
+		for (const Block &b : blocks)
+			if (b.rect.Intersects(r) || (b.box >= 0 && boxes[b.box].text.Intersects(r)))
+				return true;
+		return false;
+	};
+	std::vector<size_t> free;
+	for (size_t f = 0; f < found.size(); f++)
+		if (found[f].place >= first_search && !known(found[f].rect))
+			free.push_back(f);
+	std::stable_sort(free.begin(), free.end(), [&](size_t a, size_t b) {
+		const Found &p = found[a], &q = found[b];
+		if (p.group != q.group)
+			return p.group < q.group;
+		return p.vertical ? p.rect.x > q.rect.x : p.rect.y < q.rect.y;
+	});
+	std::vector<Block> added;
+	for (size_t i = 0; i < free.size();)
+	{
+		size_t j = i + 1;
+		for (; j < free.size(); j++)
+		{
+			const Found &p = found[free[j - 1]], &q = found[free[j]];
+			if (q.group != p.group || q.vertical != p.vertical)
+				break;
+			// The next line: close across, overlapping along.
+			const S9xTr::Rect &a = p.rect, &c = q.rect;
+			const int thick = p.vertical ? std::max(a.w, c.w) : std::max(a.h, c.h);
+			const int gap = p.vertical ? a.x - c.Right() : c.y - a.Bottom();
+			const bool overlap = p.vertical ? std::min(a.Bottom(), c.Bottom()) > std::max(a.y, c.y)
+			                                : std::min(a.Right(), c.Right()) > std::max(a.x, c.x);
+			if (gap > thick * 3 / 2 || !overlap)
+				break;
+		}
+		std::vector<S9xTr::Rect> rects;
+		std::vector<std::string> texts;
+		for (size_t k = i; k < j; k++)
+		{
+			rects.push_back(found[free[k]].rough);
+			texts.push_back(found[free[k]].text);
+		}
+		S9xTr::TextBox tb;
+		if (S9xTr::TextBoxFor(s, rects, found[free[i]].vertical, tb))
+		{
+			Block nb;
+			nb.rect = tb.text;
+			nb.line_h = tb.line_h;
+			nb.vertical = tb.vertical;
+			nb.box = (int)boxes.size();
+			nb.source = JoinLines(texts);
+			boxes.push_back(tb);
+			added.push_back(nb);
+		}
+		i = j;
+	}
+	blocks.insert(blocks.end(), added.begin(), added.end());
+	return true;
+}
+
 void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest)
 {
 	const ULONGLONG t_start = GetTickCount64();
@@ -1647,9 +2029,9 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 	std::vector<S9xTr::Rect> covered;
 	ReportData report;
 
-	// Where the game writes text, from the pixels: a block in one of these
-	// is the box's whole text, put back inside the box.
-	const std::vector<S9xTr::TextBox> boxes = S9xTr::FindTextBoxes(s);
+	// The boxes the pixels show: where text may be, and how to put a
+	// translation back (fill, lines, cursors). A box's text is one block.
+	std::vector<S9xTr::TextBox> boxes = S9xTr::FindTextBoxes(s);
 	auto box_of = [&](const S9xTr::Rect &r) -> int {
 		for (size_t i = 0; i < boxes.size(); i++)
 		{
@@ -1788,8 +2170,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 	}
 	else
 	{
-		// The vision model reads each box's text; it only has to say where
-		// text is when the pixels show no box.
+		// Each box is a place the vision model is shown (ReadScreen).
 		for (size_t i = 0; i < boxes.size(); i++)
 		{
 			Block b;
@@ -1858,9 +2239,20 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 
 	const Plan plan = MakePlan(wc.cfg);
 	Server &text_server = plan.split ? g_server2 : g_server;
-	const bool screen_search = wc.cfg.Reader == TR_READER_VISION_SCREEN && boxes.empty();
-	const bool need_model = screen_search ? (covered.empty() || s.forced)
-	                                      : std::any_of(blocks.begin(), blocks.end(), [](const Block &b) { return !b.done; });
+	// A changed area no box explains is searched whole by the vision model.
+	std::vector<S9xTr::Rect> search;
+	if (wc.cfg.Reader == TR_READER_VISION_SCREEN)
+	{
+		const S9xTr::Rect &crop = s.geo.crop;
+		const int dx = s.geo.dx, dy = s.geo.dy;
+		const S9xTr::Rect changed = s.forced || s.dirty.Empty()
+			? crop
+			: S9xTr::Rect{ s.dirty.x - 8 * dx, s.dirty.y - 8 * dy, s.dirty.w + 16 * dx, s.dirty.h + 16 * dy }.Intersect(crop);
+		const bool boxed = std::any_of(boxes.begin(), boxes.end(), [&](const S9xTr::TextBox &t) { return t.box.Intersects(changed); });
+		if (!boxed && (covered.empty() || s.forced))
+			search.push_back(changed);
+	}
+	const bool need_model = !search.empty() || std::any_of(blocks.begin(), blocks.end(), [](const Block &b) { return !b.done; });
 	if (ok && need_model)
 	{
 		if (wc.cfg.PauseWhileTranslating && newest)   // not for text already gone
@@ -1875,7 +2267,9 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 					todo.push_back(&b);
 			ok = TranslateTexts(g_server, wc, todo, err);
 		}
-		else if (!screen_search)
+		else if (wc.cfg.Reader == TR_READER_VISION_SCREEN)
+			ok = ReadScreen(s, wc, boxes, blocks, search, covered, report, err);
+		else
 		{
 			// The vision model copies the text out line by line (it can't
 			// skip a line it is never shown whole); translating is text work.
@@ -1923,16 +2317,6 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 				if (b.ocr_text.empty() && b.source.empty())
 					g_nothing_here[S9xTr::HashPixels(s.Ptr(b.rect.x, b.rect.y), s.geo.crop.w, b.rect.w, b.rect.h)]++;
 			}
-		}
-		else
-		{
-			ok = ReadScreenWithVision(s, wc, blocks, err);
-			if (plan.split)
-				for (Block &b : blocks)
-				{
-					b.translation.clear();
-					b.done = false;
-				}
 		}
 
 		// What the vision model read is translated as text: by the

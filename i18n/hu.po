@@ -11684,10 +11684,6 @@ msgid "Vision model, on text Windows OCR finds"
 msgstr ""
 
 #: win32/wtranslate_dlg.cpp
-msgid "Vision model, whole screen (no OCR)"
-msgstr ""
-
-#: win32/wtranslate_dlg.cpp
 msgid "Vulkan (NVIDIA, AMD or Intel GPU)"
 msgstr ""
 
@@ -11799,4 +11795,10 @@ msgstr ""
 
 #: win32/wtranslate.cpp
 msgid "%d lines read from the game's learned font, no model"
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate_dlg.cpp
+msgid "Vision model finds the text (no OCR)"
 msgstr ""

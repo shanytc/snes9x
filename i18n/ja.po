@@ -12551,10 +12551,6 @@ msgid "Vision model, on text Windows OCR finds"
 msgstr "画像モデル（Windows OCR が見つけた文字）"
 
 #: win32/wtranslate_dlg.cpp
-msgid "Vision model, whole screen (no OCR)"
-msgstr "画像モデル（画面全体、OCR なし）"
-
-#: win32/wtranslate_dlg.cpp
 msgid "Vulkan (NVIDIA, AMD or Intel GPU)"
 msgstr "Vulkan（NVIDIA・AMD・Intel の GPU）"
 
@@ -12667,3 +12663,9 @@ msgstr "エラー:"
 #: win32/wtranslate.cpp
 msgid "%d lines read from the game's learned font, no model"
 msgstr "%d 行をゲームの学習済みフォントで読み取り（モデルなし）"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate_dlg.cpp
+msgid "Vision model finds the text (no OCR)"
+msgstr "画像モデルが文字を見つける（OCR なし）"

@@ -560,7 +560,7 @@ struct SCustomKeys {
 	SCustomKey View3DReset;
 	SCustomKey TranslateToggle;      // Video > Translate > Enable
 	SCustomKey TranslateNow;         // scan the screen now
-	SCustomKey TranslateOriginal;    // held: the game's own text
+	SCustomKey TranslateOriginal;    // Toggle Translation: the game's own text or the translation
 };
 
 struct SCustomKeyExtra {

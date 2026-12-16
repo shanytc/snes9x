@@ -11003,20 +11003,12 @@ msgid "Fastest"
 msgstr "最速"
 
 #: win32/wtranslate_dlg.cpp
-msgid "Find out by itself"
-msgstr "自動で判別"
-
-#: win32/wtranslate_dlg.cpp
 msgid "Finding the fastest server"
 msgstr "最速のサーバーを探しています"
 
 #: win32/rsrc/snes9x.rc
 msgid "Font:"
 msgstr "フォント:"
-
-#: win32/rsrc/snes9x.rc
-msgid "Forget this game's translations"
-msgstr "このゲームの翻訳を消去"
 
 #: win32/rsrc/snes9x.rc
 msgid "GPU layers:"
@@ -11134,10 +11126,6 @@ msgstr "実行環境:"
 msgid "Setup:"
 msgstr "構成:"
 
-#: win32/wlanguage.h
-msgid "Show Original:"
-msgstr "原文を表示:"
-
 #: win32/rsrc/snes9x.rc
 msgid "Smallest text (px):"
 msgstr "最小の文字 (px):"
@@ -11153,10 +11141,6 @@ msgstr "中止しました。もう一度ダウンロードすると続きから
 #: win32/wtranslate_dlg.cpp
 msgid "SuperSnes9x can't write to %s. Move SuperSnes9x to a folder you can write to, then try again."
 msgstr "SuperSnes9x は %s に書き込めません。書き込めるフォルダーに SuperSnes9x を移動してから、もう一度お試しください。"
-
-#: win32/rsrc/snes9x.rc
-msgid "Test on the current screen"
-msgstr "今の画面でテスト"
 
 #: win32/rsrc/snes9x.rc
 msgid "The game's language:"
@@ -11333,3 +11317,41 @@ msgstr "%d 行をゲームの学習済みフォントで読み取り（モデル
 #: win32/wtranslate_dlg.cpp
 msgid "Vision model finds the text (no OCR)"
 msgstr "画像モデルが文字を見つける（OCR なし）"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate_dlg.cpp
+msgid "%s to %s (translation pack)"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Clean Cache"
+msgstr "キャッシュを消去"
+
+#: win32/wtranslate_dlg.cpp
+msgid "CPU, 0.5 GB RAM"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Force Translation"
+msgstr "強制翻訳"
+
+#: win32/wtranslate_dlg.cpp
+msgid "No translation pack translates into %s yet."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Toggle Translation:"
+msgstr "翻訳/原文 切替:"
+
+#: win32/wtranslate.cpp
+msgid "Translate: download a translation pack first"
+msgstr ""
+
+#: win32/wtranslate.cpp
+msgid "translation packs"
+msgstr ""
+
+#: win32/wtranslate_dlg.cpp
+msgid "Translation packs (no AI model)"
+msgstr ""

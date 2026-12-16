@@ -37,6 +37,7 @@ uint32 ReportSerial();
 std::wstring Report();
 void ClearGameCache();
 bool ServerBusyWith(const char *runtime, const char *model);
+bool PacksReady(const WinTranslateConfig &cfg);
 }
 
 namespace
@@ -593,16 +594,18 @@ struct Plan
 {
 	const ModelInfo *reader = NULL, *translator = NULL;
 	bool vision = false, split = false;
+	bool packs = false;   // translation packs translate; Windows OCR + packs run no llama.cpp
 };
 
 Plan MakePlan(const WinTranslateConfig &cfg)
 {
 	Plan p;
 	p.vision = cfg.Reader != TR_READER_OCR;
+	p.packs = !strcmp(cfg.Translator, kPackTranslator);
 	const ModelInfo *m = FindModel(cfg.Model);
-	const ModelInfo *t = cfg.Translator[0] ? FindModel(cfg.Translator) : NULL;
+	const ModelInfo *t = cfg.Translator[0] && !p.packs ? FindModel(cfg.Translator) : NULL;
 	if (!p.vision)
-		p.reader = t ? t : m;
+		p.reader = p.packs ? NULL : t ? t : m;
 	else
 	{
 		p.reader = m;
@@ -717,6 +720,13 @@ std::wstring BuildArgs(const WorkerConfig &wc, const RuntimeInfo &rt, const Mode
 
 bool EnsureServer(const WorkerConfig &wc)
 {
+	// Windows OCR reads and packs translate: nothing to run.
+	if (MakePlan(wc.cfg).packs && !MakePlan(wc.cfg).reader)
+	{
+		g_server.Stop();
+		g_server2.Stop();
+		return true;
+	}
 	if (!DetectHardware().os64)
 	{
 		PostStatus(ST_NEED_64BIT);
@@ -1014,6 +1024,113 @@ std::string ChatBody(const std::string &system, const std::string &user_content_
 	return body;
 }
 
+const wchar_t kBadForm[] = L"the model did not answer in the expected form";
+
+// JSON cut off mid-way, closed: the open string ends, a dangling comma or key
+// goes, and the open arrays and objects are closed in order.
+std::string CloseJson(std::string s)
+{
+	std::vector<char> open;
+	bool in_str = false, esc = false;
+	size_t key_at = std::string::npos;   // where an object's key with no value yet starts
+	for (size_t i = 0; i < s.size(); i++)
+	{
+		const char c = s[i];
+		if (in_str)
+		{
+			if (esc)
+				esc = false;
+			else if (c == '\\')
+				esc = true;
+			else if (c == '"')
+				in_str = false;
+			continue;
+		}
+		if (c == '"')
+		{
+			in_str = true;
+			if (!open.empty() && open.back() == '{' && key_at == std::string::npos)
+				key_at = i;
+		}
+		else if (c == ':')
+			key_at = std::string::npos - 1;   // the key has its value coming
+		else if (c == ',')
+			key_at = std::string::npos;
+		else if (c == '{' || c == '[')
+		{
+			open.push_back(c);
+			key_at = std::string::npos;
+		}
+		else if ((c == '}' || c == ']') && !open.empty())
+		{
+			open.pop_back();
+			key_at = std::string::npos - 1;
+		}
+	}
+	if (esc)
+		s.pop_back();
+	if (key_at < s.size())
+		s.erase(key_at);   // a key with no value yet: it goes
+	else if (in_str)
+	{
+		// Cut inside a value: no half UTF-8 character at its end.
+		size_t k = s.size();
+		while (k > 0 && ((unsigned char)s[k - 1] & 0xC0) == 0x80)
+			k--;
+		if (k > 0)
+		{
+			const unsigned char lead = (unsigned char)s[k - 1];
+			const size_t need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+			if (s.size() - (k - 1) < need)
+				s.erase(k - 1);
+		}
+		s += '"';
+	}
+	while (!s.empty() && (s.back() == ' ' || s.back() == '\n' || s.back() == '\r' || s.back() == '\t'))
+		s.pop_back();
+	if (!s.empty() && s.back() == ',')
+		s.pop_back();
+	else if (!s.empty() && s.back() == ':')
+		s += "\"\"";
+	for (auto it = open.rbegin(); it != open.rend(); ++it)
+		s += *it == '{' ? '}' : ']';
+	return s;
+}
+
+// A piece of up to 8 characters said over and over is said 3 times.
+void SqueezeRepeats(JValue &v)
+{
+	for (JValue &x : v.a)
+		SqueezeRepeats(x);
+	for (auto &kv : v.o)
+		SqueezeRepeats(kv.second);
+	if (v.t != JValue::Str)
+		return;
+	std::vector<std::string> cp;   // UTF-8 characters
+	for (size_t i = 0; i < v.s.size();)
+	{
+		size_t n = 1;
+		while (i + n < v.s.size() && ((unsigned char)v.s[i + n] & 0xC0) == 0x80)
+			n++;
+		cp.push_back(v.s.substr(i, n));
+		i += n;
+	}
+	for (size_t p = 1; p <= 8; p++)
+		for (size_t i = 0; i + p <= cp.size(); i++)
+		{
+			size_t reps = 1;
+			while (i + (reps + 1) * p <= cp.size() && std::equal(cp.begin() + i, cp.begin() + i + p, cp.begin() + i + reps * p))
+				reps++;
+			if (reps > 3)
+				cp.erase(cp.begin() + i + 3 * p, cp.begin() + i + reps * p);
+		}
+	v.s.clear();
+	for (const std::string &c : cp)
+		v.s += c;
+	while (!v.s.empty() && v.s.back() == ' ')
+		v.s.pop_back();
+}
+
 bool Chat(Server &srv, const std::string &body, int timeout_ms, JValue &reply, std::wstring &err)
 {
 	std::string resp;
@@ -1044,12 +1161,18 @@ bool Chat(Server &srv, const std::string &body, int timeout_ms, JValue &reply, s
 	}
 	const JValue *msg = choices->a[0].Get("message");
 	const JValue *content = msg ? msg->Get("content") : NULL;
-	if (!content || !JParse(content->s, reply))
+	if (content && JParse(content->s, reply))
+		return true;
+	// Cut off at max_tokens (a small model going round "・・・・…"): close what it
+	// wrote and take the answer with the repeats squeezed out.
+	const JValue *finish = choices->a[0].Get("finish_reason");
+	if (content && finish && finish->Str_() == "length" && JParse(CloseJson(content->s), reply))
 	{
-		err = L"the model did not answer in the expected form";
-		return false;
+		SqueezeRepeats(reply);
+		return true;
 	}
-	return true;
+	err = kBadForm;
+	return false;
 }
 
 std::deque<std::pair<std::string, std::string>> g_context;   // worker only
@@ -1208,7 +1331,7 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 	}
 	if (res == ASK_BAD_FORM && std::none_of(have.begin(), have.end(), [](bool h) { return h; }))
 	{
-		err = L"the model did not answer in the expected form";
+		err = kBadForm;
 		return false;
 	}
 	err.clear();
@@ -1237,6 +1360,55 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 std::string ImagePart(const std::vector<uint8> &rgb, int w, int h)
 {
 	return "{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64," + PngBase64(rgb, w, h) + "\"}}";
+}
+
+// The language a text is in, as Opus-MT names it: the game's when set, else
+// by its script (kana or kanji alone: Japanese, as most games; hangul: Korean).
+std::string PackSource(const WorkerConfig &wc, const std::string &text)
+{
+	if (!wc.source_code.empty())
+		return PackLang(wc.source_code.c_str());
+	bool han = false;
+	for (wchar_t c : FromUtf8(text))
+	{
+		if (c >= 0xAC00 && c <= 0xD7AF)
+			return "ko";
+		if (c >= 0x3040 && c <= 0x30FF)
+			return "ja";
+		han |= c >= 0x4E00 && c <= 0x9FFF;
+	}
+	return han ? "ja" : "en";
+}
+
+// Translation packs instead of a model: each item (a menu's choices one by one)
+// through the packs from its language to the target's.
+bool TranslateWithPacks(const WorkerConfig &wc, std::vector<Block *> &items, std::wstring &err)
+{
+	const std::string to = PackLang(wc.target.code);
+	const int threads = wc.cfg.Threads > 0 ? wc.cfg.Threads : std::min(4, std::max(1, DetectHardware().cores));
+	for (Block *b : items)
+	{
+		std::vector<std::string> parts = b->list ? SplitLines(b->source) : std::vector<std::string>(1, b->source);
+		for (std::string &part : parts)
+		{
+			const std::string from = PackSource(wc, part);
+			if (from == to)
+				continue;   // already in the target language
+			const std::vector<const PackInfo *> route = PackRoute(from, to);
+			if (route.empty())
+			{
+				err = L"no translation pack goes from " + FromUtf8(from) + L" to " + FromUtf8(to);
+				return false;
+			}
+			std::vector<std::string> out;
+			if (!PackTranslate(route, threads, std::vector<std::string>(1, part), out, err))
+				return false;
+			part = out.empty() ? std::string() : out[0];
+		}
+		b->translation = JoinLines(parts);
+		b->done = true;
+	}
+	return true;
 }
 
 bool ReadBlockWithVision(const S9xTr::Snapshot &s, const WorkerConfig &wc, Block &b, bool read_only, std::wstring &err)
@@ -1296,8 +1468,14 @@ bool ReadBlockWithVision(const S9xTr::Snapshot &s, const WorkerConfig &wc, Block
 		? "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}"
 		: "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"},\"translation\":{\"type\":\"string\"}},"
 		  "\"required\":[\"text\",\"translation\"]}";
+	// As many tokens as the crop can hold text for: a model going round in a loop
+	// is cut off soon (glyphs a line height square, twice over).
+	const int gw = b.rect.w / dx, gh = b.rect.h / dy;
+	const int lh = std::max(4, b.line_h > 0 ? b.line_h / (b.vertical ? dx : dy) : std::min(gw, gh));
+	const int glyphs = 2 * std::max(1, gw / lh) * std::max(1, gh / lh) + 4;
+	const int max_tokens = std::min(512, (read_only ? 48 : 96) + glyphs * (read_only ? 3 : 6));
 	JValue reply;
-	if (!Chat(g_server, ChatBody(std::string(), content, schema, 512), 300000, reply, err))
+	if (!Chat(g_server, ChatBody(std::string(), content, schema, max_tokens), 300000, reply, err))
 		return false;
 	const JValue *text = reply.Get("text"), *tr = reply.Get("translation");
 	if (text && text->t == JValue::Str)
@@ -1445,7 +1623,7 @@ bool DetectWithVision(const S9xTr::Snapshot &s, const WorkerConfig &wc, const st
 	const JValue *arr = reply.Get("lines");
 	if (!arr || arr->t != JValue::Arr)
 	{
-		err = L"the model did not answer in the expected form";
+		err = kBadForm;
 		return false;
 	}
 	std::vector<bool> got(pieces.size(), false);
@@ -2053,6 +2231,9 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 			const S9xTr::Rect r = e.r.Intersect(s.geo.crop);
 			if (r.w != e.r.w || r.h != e.r.h)
 				continue;
+			// Read before a mark there was seen blinking, it took the mark for text: read afresh.
+			if (std::any_of(s.blinks.begin(), s.blinks.end(), [&](const S9xTr::Rect &b) { return b.Intersects(r); }))
+				continue;
 			const std::string rk = std::to_string(r.x) + "," + std::to_string(r.y) + "," + std::to_string(r.w) + "," + std::to_string(r.h);
 			auto it = hashes.find(rk);
 			const uint64 h = it != hashes.end() ? it->second : (hashes[rk] = S9xTr::HashPixels(s.Ptr(r.x, r.y), s.geo.crop.w, r.w, r.h));
@@ -2186,6 +2367,10 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 		for (const S9xTr::Rect &c : covered)
 			if (c.Intersects(b.rect))
 				return false;
+		// Still being written (or something passing over it): read once it stops.
+		for (const S9xTr::Rect &c : s.busy)
+			if (!s.forced && c.Intersects(b.rect))
+				return false;
 		return s.forced || s.dirty.Empty() || s.dirty.Intersects(b.rect);
 	};
 	blocks.erase(std::remove_if(blocks.begin(), blocks.end(), [&](const Block &b) { return !wanted(b); }), blocks.end());
@@ -2265,7 +2450,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 			for (Block &b : blocks)
 				if (!b.done)
 					todo.push_back(&b);
-			ok = TranslateTexts(g_server, wc, todo, err);
+			ok = plan.packs ? TranslateWithPacks(wc, todo, err) : TranslateTexts(g_server, wc, todo, err);
 		}
 		else if (wc.cfg.Reader == TR_READER_VISION_SCREEN)
 			ok = ReadScreen(s, wc, boxes, blocks, search, covered, report, err);
@@ -2280,6 +2465,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 				if (b.box >= 0 && !boxes[b.box].lines.empty())
 				{
 					std::vector<std::string> texts;
+					bool unread = false;   // a line the model answered out of form
 					for (const S9xTr::Rect &row : boxes[b.box].lines)
 					{
 						std::string t;
@@ -2290,8 +2476,17 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 							Block one;
 							one.rect = row;
 							one.vertical = boxes[b.box].vertical;
-							if (!(ok = ReadBlockWithVision(s, wc, one, true, err)))
-								break;
+							if (!ReadBlockWithVision(s, wc, one, true, err))
+							{
+								if (err != kBadForm)
+								{
+									ok = false;   // the server itself failed
+									break;
+								}
+								err.clear();
+								unread = true;
+								continue;
+							}
 							t = one.source;
 							std::replace(t.begin(), t.end(), '\n', ' ');
 							g_glyphs.Learn(s, boxes[b.box], row, t);
@@ -2300,6 +2495,15 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 					}
 					if (!ok)
 						break;
+					// One line the model couldn't read: the box goes as Windows OCR read it.
+					if (unread && !b.ocr_text.empty())
+					{
+						b.source = b.ocr_text;
+						b.list = false;
+						b.translation.clear();
+						b.done = false;
+						continue;
+					}
 					const bool any = std::any_of(texts.begin(), texts.end(), [](const std::string &t) { return !t.empty(); });
 					const bool every = std::all_of(texts.begin(), texts.end(), [](const std::string &t) { return !t.empty(); });
 					if (b.list && !every)
@@ -2312,8 +2516,16 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 					b.translation.clear();
 					b.done = false;
 				}
-				else if (!(ok = ReadBlockWithVision(s, wc, b, true, err)))
-					break;
+				else if (!ReadBlockWithVision(s, wc, b, true, err))
+				{
+					if (err != kBadForm || b.ocr_text.empty())
+					{
+						ok = false;
+						break;
+					}
+					err.clear();
+					b.source = b.ocr_text;   // as Windows OCR read it
+				}
 				if (b.ocr_text.empty() && b.source.empty())
 					g_nothing_here[S9xTr::HashPixels(s.Ptr(b.rect.x, b.rect.y), s.geo.crop.w, b.rect.w, b.rect.h)]++;
 			}
@@ -2338,7 +2550,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 				else
 					todo.push_back(&b);
 			}
-			ok = TranslateTexts(text_server, wc, todo, err);
+			ok = plan.packs ? TranslateWithPacks(wc, todo, err) : TranslateTexts(text_server, wc, todo, err);
 		}
 		model_ms = (double)(GetTickCount64() - t0);
 		if (!ok && !err.empty())
@@ -2509,6 +2721,7 @@ void ClearOverlay()
 	g_generation++;
 	g_server.Abort();
 	g_server2.Abort();
+	S9xTr::TheOverlay().SetPeek(false);   // after off, a new game or new settings: translations show again
 	S9xTr::TheOverlay().Clear();
 	if (PausedNow())
 		WinRefreshDisplay();
@@ -2532,14 +2745,14 @@ void ShowStatus(const Status &st)
 		// Which models are at work: the one reading the screen, the one translating.
 		const Plan plan = MakePlan(TranslateCfg);
 		const ModelInfo *tr = plan.split ? plan.translator : plan.reader;
-		if (!plan.reader || !tr)
+		if ((plan.vision && !plan.reader) || (!plan.packs && !tr))
 		{
 			text = _L(TEXT("Translate: translating..."));
 			break;
 		}
 		TCHAR buf[256];
 		_sntprintf(buf, ARRAYSIZE(buf) - 1, _L(TEXT("Capturing using %s and translating using %s...")),
-		           plan.vision ? plan.reader->name : _L(TEXT("Windows OCR")), tr->name);
+		           plan.vision ? plan.reader->name : _L(TEXT("Windows OCR")), plan.packs ? _L(TEXT("translation packs")) : tr->name);
 		buf[ARRAYSIZE(buf) - 1] = 0;
 		text = buf;
 		break;
@@ -2564,6 +2777,10 @@ bool ReadyToRun()
 {
 	const RuntimeInfo *rt = FindRuntime(TranslateCfg.Runtime);
 	const Plan plan = MakePlan(TranslateCfg);
+	if (plan.packs && !PacksReady(TranslateCfg))
+		return false;
+	if (plan.packs && !plan.reader)
+		return true;   // Windows OCR and packs: no llama.cpp
 	if (!DetectHardware().os64 || !rt || !RuntimeInstalled(*rt) || !plan.reader)
 		return false;
 	if (!(plan.vision ? ModelInstalled(*plan.reader) : ModelFileInstalled(*plan.reader)))
@@ -2620,7 +2837,9 @@ void WinTranslateSetEnabled(bool on)
 	{
 		if (!ReadyToRun())
 		{
-			S9xSetInfoString(ToUtf8(_L(TEXT("Translate: download llama.cpp and a model first"))).c_str());
+			S9xSetInfoString(ToUtf8(MakePlan(TranslateCfg).packs && !MakePlan(TranslateCfg).reader
+			                            ? _L(TEXT("Translate: download a translation pack first"))
+			                            : _L(TEXT("Translate: download llama.cpp and a model first"))).c_str());
 			WinShowTranslateDialog(GUI.hWnd);
 			TranslateCfg.Enabled = false;
 			UpdateMenu();
@@ -2641,6 +2860,7 @@ void WinTranslateSetEnabled(bool on)
 		ClearOverlay();
 		S9xClearPause(PAUSE_TRANSLATE);
 		PushConfig(true);
+		PackUnload();
 	}
 	UpdateMenu();
 }
@@ -2677,6 +2897,11 @@ void WinTranslatePeek(bool on)
 	}
 }
 
+bool WinTranslatePeeking()
+{
+	return S9xTr::TheOverlay().Peeking();
+}
+
 void WinTranslateContentChanged()
 {
 	ClearOverlay();
@@ -2693,6 +2918,8 @@ void WinTranslateSettingsChanged()
 {
 	ApplyOverlaySettings();
 	ClearOverlay();
+	if (!MakePlan(TranslateCfg).packs)
+		PackUnload();   // ~350 MB each, not needed now
 	PushConfig(true);
 }
 
@@ -2735,6 +2962,24 @@ void WinTranslateOnNotify(WPARAM what, LPARAM arg)
 
 namespace WinTr
 {
+// Packs that translate the game's language (any of the usual ones when it is
+// found out by itself) into File > Language's.
+bool PacksReady(const WinTranslateConfig &cfg)
+{
+	if (!OrtInstalled())
+		return false;
+	const std::string to = PackLang(TargetLanguage().code);
+	const std::vector<std::string> from = cfg.Source[0] ? std::vector<std::string>(1, PackLang(cfg.Source))
+	                                                     : std::vector<std::string>{ "ja", "zh", "ko", "en" };
+	for (const std::string &f : from)
+	{
+		const std::vector<const PackInfo *> route = PackRoute(f, to);
+		if (!route.empty() && std::all_of(route.begin(), route.end(), [](const PackInfo *p) { return PackInstalled(*p); }))
+			return true;
+	}
+	return false;
+}
+
 void TestNow()
 {
 	if (!TranslateCfg.Enabled)

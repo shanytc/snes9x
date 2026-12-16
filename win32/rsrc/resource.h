@@ -1250,6 +1250,8 @@
 #define IDC_TR_MIRROR                   3855
 #define IDC_TR_TRANSLATOR               3856
 #define IDC_TR_READ_MODEL               3857
+#define IDC_TR_READ_MODEL_LABEL         3858
+#define IDC_TR_TRANSLATOR_LABEL         3859
 #define IDC_STATIC                      -1
 
 // Next default values for new objects
@@ -1258,7 +1260,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        208
 #define _APS_NEXT_COMMAND_VALUE         44615
-#define _APS_NEXT_CONTROL_VALUE         3858
+#define _APS_NEXT_CONTROL_VALUE         3860
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

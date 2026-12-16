@@ -47,5 +47,6 @@ InputCust * GetInputCustom(HWND hwnd);
 void TranslateKey(WORD keyz, char *out);
 // A hotkey's name as menus show it ("Ctrl + F1"); empty when unbound.
 void TranslateHotkey(WORD key, WORD modifiers, char *out);
+void TranslateKeyWithModifiers(int wParam, int modifiers, char *outStr);   // "Ctrl + Shift + T"
 
 #endif

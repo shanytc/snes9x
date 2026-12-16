@@ -10230,19 +10230,11 @@ msgid "Fastest"
 msgstr ""
 
 #: win32/wtranslate_dlg.cpp
-msgid "Find out by itself"
-msgstr ""
-
-#: win32/wtranslate_dlg.cpp
 msgid "Finding the fastest server"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Font:"
-msgstr ""
-
-#: win32/rsrc/snes9x.rc
-msgid "Forget this game's translations"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -10361,10 +10353,6 @@ msgstr ""
 msgid "Setup:"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Show Original:"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
 msgid "Smallest text (px):"
 msgstr ""
@@ -10379,10 +10367,6 @@ msgstr ""
 
 #: win32/wtranslate_dlg.cpp
 msgid "SuperSnes9x can't write to %s. Move SuperSnes9x to a folder you can write to, then try again."
-msgstr ""
-
-#: win32/rsrc/snes9x.rc
-msgid "Test on the current screen"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -10559,4 +10543,42 @@ msgstr ""
 
 #: win32/wtranslate_dlg.cpp
 msgid "Vision model finds the text (no OCR)"
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wtranslate_dlg.cpp
+msgid "%s to %s (translation pack)"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Clean Cache"
+msgstr ""
+
+#: win32/wtranslate_dlg.cpp
+msgid "CPU, 0.5 GB RAM"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Force Translation"
+msgstr ""
+
+#: win32/wtranslate_dlg.cpp
+msgid "No translation pack translates into %s yet."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Toggle Translation:"
+msgstr ""
+
+#: win32/wtranslate.cpp
+msgid "Translate: download a translation pack first"
+msgstr ""
+
+#: win32/wtranslate.cpp
+msgid "translation packs"
+msgstr ""
+
+#: win32/wtranslate_dlg.cpp
+msgid "Translation packs (no AI model)"
 msgstr ""

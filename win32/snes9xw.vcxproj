@@ -821,6 +821,7 @@
     <ClCompile Include="wtranslate_dlg.cpp" />
     <ClCompile Include="wtranslate_net.cpp" />
     <ClCompile Include="wtranslate_ocr.cpp" />
+    <ClCompile Include="wtranslate_pack.cpp" />
     <ClCompile Include="wtranslate_text.cpp" />
     <ClCompile Include="..\translate.cpp" />
     <ClCompile Include="AcidTestsDlg.cpp" />

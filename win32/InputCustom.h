@@ -45,5 +45,6 @@ InputCust * GetInputCustom(HWND hwnd);
 
 // C++ linkage declarations (must be outside extern "C")
 void TranslateKey(WORD keyz, char *out);
+void TranslateKeyWithModifiers(int wParam, int modifiers, char *outStr);   // "Ctrl + Shift + T"
 
 #endif

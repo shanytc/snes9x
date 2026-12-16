@@ -71,7 +71,8 @@ void WinTranslateShutdown();      // stops the worker and the server
 void WinTranslateSetEnabled(bool on);
 bool WinTranslateEnabled();
 void WinTranslateNow();           // hotkey: scan the current picture
-void WinTranslatePeek(bool on);   // hotkey held: show the original text
+void WinTranslatePeek(bool on);   // Toggle Translation: show the original text
+bool WinTranslatePeeking();
 void WinTranslateContentChanged();   // a game was loaded
 void WinTranslateLanguageChanged();  // File > Language changed the target
 void WinTranslateSettingsChanged();  // the settings dialog applied

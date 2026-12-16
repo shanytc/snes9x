@@ -556,7 +556,7 @@ struct SCustomKeys {
 	SCustomKey Tools[TOOL_HOTKEY_SLOTS];  // tool_windows.cpp's tools, then its Tool Window
 	SCustomKey TranslateToggle;      // Video > Translate > Enable
 	SCustomKey TranslateNow;         // scan the screen now
-	SCustomKey TranslateOriginal;    // held: the game's own text
+	SCustomKey TranslateOriginal;    // Toggle Translation: the game's own text or the translation
 };
 
 struct SCustomKeyExtra {

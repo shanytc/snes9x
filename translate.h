@@ -52,6 +52,7 @@ struct Snapshot
 	std::vector<uint16> px;   // crop.w * crop.h, RGB565
 	Rect dirty;               // what changed since the last scan (frame coords)
 	std::vector<Rect> blinks; // spots that blink (frame coords): never text
+	std::vector<Rect> busy;   // still changing (frame coords): a box there is still being drawn
 	bool forced = false;      // "translate now"
 	uint32 serial = 0;
 
@@ -97,6 +98,7 @@ struct Replacement
 	std::vector<Page> pages;
 	int page_frames = 180;
 	std::string source, translation;
+	uint32 serial = 0;           // the snapshot it was read from
 };
 
 // Same shapes hash the same whatever their colours (palette animation).
@@ -235,7 +237,7 @@ private:
 	void ResetGrid(const Geometry &g);
 	void UpdateGrid(const uint16 *screen, int pitch);
 	bool TrySubmit(const uint16 *screen, int pitch, bool forced);
-	bool OnlyMarkersChanged(const uint16 *screen, int pitch) const;
+	bool OnlyMarkersChanged(const uint16 *screen, int pitch, const std::vector<size_t> &cells) const;
 	void TakePending(const uint16 *screen, int pitch);
 	void Validate(const uint16 *screen, int pitch);
 	void Paint(uint16 *screen, int pitch);
@@ -253,14 +255,50 @@ private:
 	// Change grid over the game picture, one cell per 16x16 game pixels.
 	int cols = 0, rows = 0, cw = 16, ch = 16;
 	std::vector<uint64> cell_now, cell_prev, cell_scanned;
-	std::vector<uint32> cell_history;   // bit n: changed n frames ago
-	std::vector<uint16> scanned_px;     // the picture last sent for reading
-	// Spots going back and forth between two pictures (a blinking hand).
+	std::vector<uint64> cell_history;   // bit n: changed n frames ago
+	std::vector<uint16> scanned_px;     // each cell's pixels when it was last read
+	std::vector<uint8> cell_px_read;    // 1 = scanned_px holds them
 	std::vector<uint16> grid_px;        // the last frame
-	std::vector<uint64> cell_before;    // a cell's picture before its last change
-	std::vector<Rect> cell_flip;        // the pixels its changes touched
-	std::vector<uint8> cell_blink;      // times it went back to that picture
+	// A cell going round pictures it showed before: a blinking hand or arrow,
+	// a flapping wing, a bouncing cursor. Its changes are no new text.
+	struct Motion
+	{
+		uint64 seen[8] = {};   // its last distinct pictures
+		uint8 count = 0, next = 0;
+		uint8 loop = 0;        // which of them it keeps going back to
+		uint8 repeats = 0;     // changes in a row back to one of them
+		Rect flip;             // the pixels those changes touched
+		uint64 last_change = 0, fast_last = 0, moving_until = 0;   // frame_no
+	};
+	std::vector<Motion> motion;
 	std::vector<Rect> Blinks() const;
+	bool Moving(size_t i) const;
+	bool Looping(size_t i) const;
+	bool InLoop(size_t i, uint64 picture) const;
+	bool OnlyBlinked(const Replacement &r) const;
+	uint64 grid_frame = 0;              // the frame UpdateGrid last saw
+	std::vector<Rect> reread_for;       // marks a block was read again for (once each)
+	uint64 hold_since = 0;              // new text held back by something drawing beside it
+	bool holding = false;
+	uint64 busy_since = 0, last_busy = 0;   // the screen has been changing since
+	int settle = 20;                    // frames text must stay still, learned per game
+	uint64 settle_learned = 0;
+	Rect read_area;                     // what the last look read (and a cell around it)
+	uint64 read_change = 0;             // its last change before then
+	uint32 read_serial = 0;
+	// Ink that landed beside text just read: settle learns the pause once that
+	// look's results show text there and the ink stays (a logo's sparkle goes).
+	size_t grew_cell = 0;
+	uint32 grew_serial = 0;
+	int grew_pause = 0;
+	uint64 grew_frame = 0;
+	bool grew_by_text = false;
+	bool NextTo(const Rect &text, size_t cell) const;
+	void Unread(const Rect &r);
+	// TrySubmit's per-frame work space, kept to save allocations.
+	std::vector<uint8> state_buf, held_buf;
+	std::vector<int> region_buf;
+	std::vector<size_t> stack_buf;
 
 	std::vector<Active> active;
 	std::mutex pending_lock;

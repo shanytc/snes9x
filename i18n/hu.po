@@ -11431,16 +11431,12 @@ msgstr ""
 msgid "Fast CPU, no GPU"
 msgstr ""
 
-#: win32/wtranslate_dlg.cpp
-msgid "Find out by itself"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
 msgid "Font:"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
-msgid "Forget this game's translations"
+msgid "Clean Cache"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -11568,7 +11564,7 @@ msgid "Setup:"
 msgstr ""
 
 #: win32/wlanguage.h
-msgid "Show Original:"
+msgid "Toggle Translation:"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -11588,7 +11584,7 @@ msgid "SuperSnes9x can't write to %s. Move SuperSnes9x to a folder you can write
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
-msgid "Test on the current screen"
+msgid "Force Translation"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc

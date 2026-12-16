@@ -1334,7 +1334,8 @@ void WinRegisterConfigItems()
 	ADD(GBTiltFlip);
 	ADDN(GBTiltSens[0],GBTiltSensUp); ADDN(GBTiltSens[1],GBTiltSensDown);
 	ADD(GBTiltMode);
-	ADD(TranslateToggle); ADD(TranslateNow); ADD(TranslateOriginal);
+	AddVKey("Key:TranslateToggle", CustomKeys.TranslateToggle.key, 'T'); AddVKMod("Mods:TranslateToggle", CustomKeys.TranslateToggle.modifiers, (CUSTKEY_CTRL_MASK | CUSTKEY_SHIFT_MASK));
+	ADD(TranslateNow); ADD(TranslateOriginal);
 #undef ADD
 #undef ADDN
 

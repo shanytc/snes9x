@@ -21,16 +21,30 @@ namespace
 {
 // Frames a changed cell must stay still before its text counts as settled
 // (typewriter text pauses at commas; scanning mid-sentence wastes a pass).
+// A game that pauses longer between words or lines teaches its own (up to
+// 1 s, kept 30 s after it last showed).
 constexpr int kSettleFrames = 20;
+constexpr int kMaxSettleFrames = 60;
+constexpr int kForgetSettleFrames = 1800;
 // Changes in the last 32 frames that make a cell animation, not text.
 constexpr int kAnimatedChanges = 8;
+// Longest wait for something changing beside new text to stop (2 s), and
+// for the rest of a screen being drawn (1 s: past that it's motion).
+constexpr int kMaxHoldFrames = 120;
+constexpr int kDrawingFrames = 60;
+// A cell moving fast again this soon after it stopped is drifting (clouds,
+// water stop and go) and stays moving this long after: text stays put.
+constexpr int kRecurFrames = 120;
+// Changes in a row back to pictures it showed before that make a cell a
+// blinking mark: a text cell back to empty once (the box cleared) is not one.
+constexpr int kBlinkRepeats = 3;
 
-int PopCount(uint32 v)
+int PopCount(uint64 v)
 {
-	int n = 0;
-	for (; v; v &= v - 1)
-		n++;
-	return n;
+	v = v - ((v >> 1) & 0x5555555555555555ull);
+	v = (v & 0x3333333333333333ull) + ((v >> 2) & 0x3333333333333333ull);
+	v = (v + (v >> 4)) & 0x0F0F0F0F0F0F0F0Full;
+	return (int)((v * 0x0101010101010101ull) >> 56);
 }
 
 uint16 RowMode(const Snapshot &s, int x0, int x1, int y)
@@ -2027,6 +2041,7 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 
 	out = Replacement();
 	out.geo = snap.geo;
+	out.serial = snap.serial;
 	if (box)
 		out.markers = box->markers;
 	out.probe = text;
@@ -2549,6 +2564,7 @@ void Overlay::Clear()
 	ResetGrid(Geometry());
 	scanned_px.clear();
 	scan_requested = false;
+	settle = kSettleFrames;
 }
 
 void Overlay::AddResults(std::vector<Replacement> &&r)
@@ -2570,14 +2586,19 @@ void Overlay::ResetGrid(const Geometry &g)
 	cell_prev.assign(n, 0);
 	cell_scanned.assign(n, 0);
 	cell_history.assign(n, 0);
-	cell_before.assign(n, 0);
-	cell_flip.assign(n, Rect());
-	cell_blink.assign(n, 0);
+	cell_px_read.assign(n, 0);
+	motion.assign(n, Motion());
 	grid_px.clear();
+	holding = false;
+	busy_since = last_busy = 0;
+	read_area = Rect();
+	grew_pause = 0;
+	reread_for.clear();
 }
 
 void Overlay::UpdateGrid(const uint16 *screen, int pitch)
 {
+	grid_frame = frame_no;
 	std::swap(cell_prev, cell_now);
 	const Rect &c = geo.crop;
 	const bool have_px = grid_px.size() == (size_t)c.w * c.h;
@@ -2591,11 +2612,32 @@ void Overlay::UpdateGrid(const uint16 *screen, int pitch)
 			const int ww = std::min(cw, c.Right() - x0);
 			const size_t i = (size_t)r * cols + k;
 			cell_now[i] = HashPixels(screen + (size_t)y0 * pitch + x0, pitch, ww, hh);
-			cell_history[i] = (cell_history[i] << 1) | (cell_now[i] != cell_prev[i] ? 1u : 0u);
-			if (cell_now[i] == cell_prev[i] || !have_px)
+			Motion &m = motion[i];
+			if (!have_px)
+			{
+				m = Motion();
+				m.seen[0] = cell_now[i];
+				m.count = m.next = 1;
 				continue;
-			// What changed, and is the cell back to the picture before it?
+			}
+			cell_history[i] = (cell_history[i] << 1) | (cell_now[i] != cell_prev[i] ? 1u : 0u);
+			if (cell_now[i] == cell_prev[i])
+				continue;
+			// Fast again after a pause: stop-and-go drift (one burst is a fade or a
+			// wipe, done when it stops).
+			if (PopCount(cell_history[i] & 0xFFFFFFFFull) >= kAnimatedChanges)
+			{
+				const uint64 gap = frame_no - m.fast_last;
+				if (frame_no < m.moving_until || (m.fast_last && gap > (uint64)kSettleFrames && gap < (uint64)kRecurFrames))
+					m.moving_until = frame_no + kRecurFrames;
+				m.fast_last = frame_no;
+			}
+			m.last_change = frame_no;
+			// What changed, was it all one colour (ink landing on empty fill),
+			// and is the cell back to a picture it showed lately?
 			Rect d;
+			bool onto_fill = true;
+			uint16 fill = 0;
 			for (int y = y0; y < y0 + hh; y++)
 				for (int x = x0; x < x0 + ww; x++)
 				{
@@ -2603,14 +2645,52 @@ void Overlay::UpdateGrid(const uint16 *screen, int pitch)
 					const uint16 v = screen[(size_t)y * pitch + x];
 					if (o != v)
 					{
+						if (d.Empty())
+							fill = o;
+						onto_fill &= o == fill;
 						d = d.Union({ x, y, 1, 1 });
 						o = v;
 					}
 				}
-			const bool back = cell_now[i] == cell_before[i];
-			cell_blink[i] = back ? (uint8)std::min(255, cell_blink[i] + 1) : 0;
-			cell_flip[i] = back ? cell_flip[i].Union(d) : d;
-			cell_before[i] = cell_prev[i];
+			int now_at = -1, prev_at = -1;
+			for (int s = 0; s < m.count; s++)
+			{
+				now_at = m.seen[s] == cell_now[i] ? s : now_at;
+				prev_at = m.seen[s] == cell_prev[i] ? s : prev_at;
+			}
+			// Text growing where it was just read (a word or line at a time):
+			// the game paused longer than we waited. A logo's shine isn't that.
+			if (now_at < 0 && onto_fill && !d.Empty() && !read_area.Empty() && read_area.Intersects(Rect{ x0, y0, ww, hh }) &&
+			    PopCount(cell_history[i] & 0xFFFFFFFFull) < kAnimatedChanges && frame_no >= m.moving_until)
+			{
+				const uint64 pause = frame_no - read_change;
+				if (pause > (uint64)settle && pause < (uint64)kMaxSettleFrames)
+				{
+					grew_cell = i;
+					grew_serial = read_serial;
+					grew_pause = (int)pause;
+					grew_frame = frame_no;
+					grew_by_text = false;
+					for (const Active &a : active)
+						grew_by_text |= a.r.serial == grew_serial && NextTo(a.r.probe, i);
+				}
+				read_area = Rect();
+			}
+			if (now_at >= 0)
+			{
+				m.loop |= (uint8)((1 << now_at) | (prev_at >= 0 ? 1 << prev_at : 0));
+				m.repeats = (uint8)std::min(255, m.repeats + 1);
+				m.flip = m.flip.Union(d);
+			}
+			else
+			{
+				m.seen[m.next] = cell_now[i];
+				m.next = (uint8)((m.next + 1) % 8);
+				m.count = (uint8)std::min(8, m.count + 1);
+				m.loop = 0;
+				m.repeats = 0;
+				m.flip = d;
+			}
 		}
 	}
 	if (!have_px)
@@ -2624,9 +2704,9 @@ void Overlay::UpdateGrid(const uint16 *screen, int pitch)
 std::vector<Rect> Overlay::Blinks() const
 {
 	std::vector<Rect> out;
-	for (size_t i = 0; i < cell_blink.size(); i++)
-		if (cell_blink[i] && !cell_flip[i].Empty())
-			out.push_back(cell_flip[i]);
+	for (size_t i = 0; i < motion.size(); i++)
+		if (motion[i].repeats >= kBlinkRepeats && cell_history[i] && !motion[i].flip.Empty())
+			out.push_back(motion[i].flip);
 	// One spot across cells is one rect.
 	for (bool merged = true; merged;)
 	{
@@ -2652,33 +2732,127 @@ bool Overlay::TrySubmit(const uint16 *screen, int pitch, bool forced)
 	if (!submit || geo.crop.Empty())
 		return false;
 
+	const size_t n = cell_now.size();
+	auto cell_rect = [&](size_t i) {
+		return Rect{ geo.crop.x + (int)(i % cols) * cw, geo.crop.y + (int)(i / cols) * ch, cw, ch }.Intersect(geo.crop);
+	};
+	// Text grew right after it was read and stayed: this game pauses longer
+	// (for a while: an intro's slow reveal shouldn't slow its menus).
+	if (grew_pause && grew_cell < n && frame_no - grew_frame >= (uint64)kSettleFrames)
+	{
+		if (grew_by_text && !motion[grew_cell].repeats && !Moving(grew_cell))
+		{
+			settle = std::min(kMaxSettleFrames, std::max(settle, grew_pause + 8));
+			settle_learned = frame_no;
+		}
+		if (grew_by_text || frame_no - grew_frame > 300)
+			grew_pause = 0;
+	}
+	if (settle != kSettleFrames && frame_no - settle_learned > (uint64)kForgetSettleFrames)
+		settle = kSettleFrames;
+	// Each cell: 1 = new and still (text that appeared), 2 = still being drawn
+	// or moving slowly, 3 = moving fast or drifting (scrolling, flapping).
+	// Loops (a blinking arrow) are none, and the picture a loop was read in
+	// is not new.
+	const uint64 settle_mask = (1ull << settle) - 1;
+	std::vector<uint8> &state = state_buf;
+	state.assign(n, 0);
+	bool any_new = false;
+	for (size_t i = 0; i < n; i++)
+	{
+		if (Moving(i))
+		{
+			state[i] = 3;
+			continue;
+		}
+		if ((cell_history[i] & settle_mask) && !Looping(i))
+			state[i] = 2;
+		else if (cell_now[i] != cell_scanned[i] && !InLoop(i, cell_scanned[i]))
+		{
+			state[i] = 1;
+			any_new = true;
+		}
+	}
+	// Something started changing a moment ago: a screen being drawn, read
+	// whole once done. What keeps changing past that (a walking sprite) is
+	// motion and holds nothing back.
+	const bool any_busy = std::find(state.begin(), state.end(), 2) != state.end();
+	if (any_busy)
+	{
+		if (frame_no - last_busy > (uint64)settle)
+			busy_since = frame_no;
+		last_busy = frame_no;
+	}
+	const bool drawing = any_busy && frame_no - busy_since < (uint64)kDrawingFrames;
+	// New areas (8-connected). One that something still changing touches
+	// where it just changed is still being written (a typewriter): it waits.
+	std::vector<int> &region = region_buf;
+	std::vector<uint8> &held = held_buf;
+	std::vector<size_t> &stack = stack_buf;
+	region.assign(n, -1);
+	held.clear();
+	for (size_t i = 0; i < n && any_new; i++)
+	{
+		if (state[i] != 1 || region[i] >= 0)
+			continue;
+		const int id = (int)held.size();
+		held.push_back(0);
+		stack.assign(1, i);
+		region[i] = id;
+		while (!stack.empty())
+		{
+			const size_t q = stack.back();
+			stack.pop_back();
+			const int qr = (int)(q / cols), qk = (int)(q % cols);
+			for (int oy = -1; oy <= 1; oy++)
+				for (int ox = -1; ox <= 1; ox++)
+				{
+					const int r = qr + oy, k = qk + ox;
+					if (r < 0 || r >= rows || k < 0 || k >= cols)
+						continue;
+					const size_t j = (size_t)r * cols + k;
+					if (state[j] == 2 && cell_history[q])
+						held[id] = 1;
+					if (state[j] == 1 && region[j] < 0)
+					{
+						region[j] = id;
+						stack.push_back(j);
+					}
+				}
+		}
+	}
+	const bool any_held = std::find(held.begin(), held.end(), 1) != held.end();
+	if (!any_held)
+		holding = false;
+	else if (!holding)
+	{
+		holding = true;
+		hold_since = frame_no;
+	}
+	else if (frame_no - hold_since >= (uint64)kMaxHoldFrames)
+		std::fill(held.begin(), held.end(), 0);   // something moves beside it for good
+
 	Rect dirty;
+	std::vector<size_t> fresh;
 	if (forced)
 		dirty = geo.crop;
 	else
 	{
-		if (frame_no - last_submit < (uint64)min_interval)
+		if (frame_no - last_submit < (uint64)min_interval || drawing)
 			return false;
-		const uint32 settle_mask = (1u << kSettleFrames) - 1;
-		bool any = false;
-		for (int r = 0; r < rows; r++)
-			for (int k = 0; k < cols; k++)
+		for (size_t i = 0; i < n; i++)
+			if (state[i] == 1 && !held[region[i]])
 			{
-				const size_t i = (size_t)r * cols + k;
-				if (cell_now[i] == cell_scanned[i] || PopCount(cell_history[i]) >= kAnimatedChanges)
-					continue;
-				if (cell_history[i] & settle_mask)
-					return false;   // still changing
-				any = true;
-				dirty = dirty.Union({ geo.crop.x + k * cw, geo.crop.y + r * ch, cw, ch });
+				fresh.push_back(i);
+				dirty = dirty.Union(cell_rect(i));
 			}
-		if (!any)
+		if (fresh.empty())
 			return false;
-		dirty = dirty.Intersect(geo.crop);
 		// A cursor or "more" arrow blinking by translated text is no new text.
-		if (OnlyMarkersChanged(screen, pitch))
+		if (OnlyMarkersChanged(screen, pitch, fresh))
 		{
-			cell_scanned = cell_now;
+			for (size_t i : fresh)
+				cell_scanned[i] = cell_now[i];
 			return false;
 		}
 	}
@@ -2690,6 +2864,9 @@ bool Overlay::TrySubmit(const uint16 *screen, int pitch, bool forced)
 	s.geo = geo;
 	s.dirty = dirty;
 	s.blinks = Blinks();
+	for (size_t i = 0; i < n; i++)
+		if (state[i] == 2)
+			s.busy.push_back(cell_rect(i));
 	s.forced = forced;
 	s.serial = ++serial;
 	s.px.resize((size_t)geo.crop.w * geo.crop.h);
@@ -2700,44 +2877,123 @@ bool Overlay::TrySubmit(const uint16 *screen, int pitch, bool forced)
 	if (!submit(s))
 		return false;
 
-	scanned_px.swap(px);
-	cell_scanned = cell_now;
+	// What is still moving or being written is looked at again once it stops
+	// (a sprite that walks off leaves the picture that was read). Each cell
+	// keeps the pixels it was read with.
+	const bool all = scanned_px.size() != px.size();
+	if (all)
+		scanned_px.swap(px);
+	for (size_t i = 0; i < n; i++)
+		if (forced || (state[i] != 2 && state[i] != 3 && !(state[i] == 1 && held[region[i]])))
+		{
+			cell_scanned[i] = cell_now[i];
+			cell_px_read[i] = 1;
+			if (all)
+				continue;
+			const Rect r = cell_rect(i);
+			for (int y = r.y; y < r.Bottom(); y++)
+			{
+				const size_t at = (size_t)(y - geo.crop.y) * geo.crop.w + (r.x - geo.crop.x);
+				memcpy(&scanned_px[at], &px[at], r.w * sizeof(uint16));
+			}
+		}
 	last_submit = frame_no;
+	holding = false;
+	read_area = Rect();
+	read_change = 0;
+	read_serial = serial;   // the snapshot just handed over
+	// Only what was just written, a few changes like typing (not a drift's burst).
+	for (size_t i : fresh)
+		if (cell_history[i] && PopCount(cell_history[i]) <= 6)
+		{
+			read_area = read_area.Union(Rect{ cell_rect(i).x - cw, cell_rect(i).y - ch, 3 * cw, 3 * ch });
+			read_change = std::max(read_change, motion[i].last_change);
+		}
 	return true;
 }
 
-bool Overlay::OnlyMarkersChanged(const uint16 *screen, int pitch) const
+bool Overlay::NextTo(const Rect &text, size_t cell) const
+{
+	const Rect c{ geo.crop.x + (int)(cell % cols) * cw, geo.crop.y + (int)(cell / cols) * ch, cw, ch };
+	return Rect{ text.x - cw, text.y - ch, text.w + 2 * cw, text.h + 2 * ch }.Intersects(c);
+}
+
+// Fast (scrolling, flapping) or drifting, and not back and forth.
+bool Overlay::Moving(size_t i) const
+{
+	return PopCount(cell_history[i] & 0xFFFFFFFFull) >= kAnimatedChanges || (frame_no < motion[i].moving_until && !Looping(i));
+}
+
+// Changing, but back and forth between pictures it showed lately.
+bool Overlay::Looping(size_t i) const
+{
+	return motion[i].repeats >= 1 && PopCount(cell_history[i]) >= 2;
+}
+
+// Whether `picture` is one the cell keeps going round (so no new text).
+bool Overlay::InLoop(size_t i, uint64 picture) const
+{
+	const Motion &m = motion[i];
+	if (m.repeats < kBlinkRepeats || !cell_history[i])
+		return false;
+	for (int s = 0; s < m.count; s++)
+		if ((m.loop >> s & 1) && m.seen[s] == picture)
+			return true;
+	return false;
+}
+
+// Whether all that changed under a block since it was read is cells going round
+// pictures they keep showing (a "more" arrow blinking in the box): no new text.
+bool Overlay::OnlyBlinked(const Replacement &r) const
+{
+	if (grid_frame != frame_no || r.geo != geo)
+		return false;
+	Rect area = r.probe;
+	for (const Page &p : r.pages)
+		area = area.Union(p.area);
+	bool blinked = false;
+	for (size_t i = 0; i < cell_now.size(); i++)
+	{
+		const Rect cell{ geo.crop.x + (int)(i % cols) * cw, geo.crop.y + (int)(i / cols) * ch, cw, ch };
+		if (!cell.Intersects(area) || cell_now[i] == cell_scanned[i])
+			continue;
+		if (!cell_scanned[i] || !InLoop(i, cell_now[i]) || !InLoop(i, cell_scanned[i]))
+			return false;
+		blinked = true;
+	}
+	return blinked;
+}
+
+bool Overlay::OnlyMarkersChanged(const uint16 *screen, int pitch, const std::vector<size_t> &cells) const
 {
 	const Rect &c = geo.crop;
 	if (active.empty() || scanned_px.size() != (size_t)c.w * c.h)
 		return false;
-	for (int r = 0; r < rows; r++)
-		for (int k = 0; k < cols; k++)
-		{
-			const size_t i = (size_t)r * cols + k;
-			if (cell_now[i] == cell_scanned[i] || PopCount(cell_history[i]) >= kAnimatedChanges)
-				continue;
-			const Rect cell = Rect{ c.x + k * cw, c.y + r * ch, cw, ch }.Intersect(c);
-			auto in_marker = [&](int x, int y) {
-				for (const Active &a : active)
-					for (const Rect &m : a.r.markers)
-						if (m.Contains(x, y))
-							return true;
-				return false;
-			};
-			for (int y = cell.y; y < cell.Bottom(); y++)
-				for (int x = cell.x; x < cell.Right(); x++)
-				{
-					// Shapes, not colours (a pulsing highlight changed nothing);
-					// a mark's own pixels may change, and so its edge with the rest.
-					const uint16 *s = screen + (size_t)y * pitch + x;
-					const uint16 *o = &scanned_px[(size_t)(y - c.y) * c.w + (x - c.x)];
-					const bool left = x > c.x && (s[0] == s[-1]) != (o[0] == o[-1]) && !in_marker(x - 1, y);
-					const bool up = y > c.y && (s[0] == s[-pitch]) != (o[0] == o[-c.w]) && !in_marker(x, y - 1);
-					if ((left || up) && !in_marker(x, y))
-						return false;
-				}
-		}
+	auto in_marker = [&](int x, int y) {
+		for (const Active &a : active)
+			for (const Rect &m : a.r.markers)
+				if (m.Contains(x, y))
+					return true;
+		return false;
+	};
+	for (size_t i : cells)
+	{
+		if (!cell_px_read[i])
+			return false;   // never read: whatever it shows is news
+		const Rect cell = Rect{ c.x + (int)(i % cols) * cw, c.y + (int)(i / cols) * ch, cw, ch }.Intersect(c);
+		for (int y = cell.y; y < cell.Bottom(); y++)
+			for (int x = cell.x; x < cell.Right(); x++)
+			{
+				// Shapes, not colours (a pulsing highlight changed nothing);
+				// a mark's own pixels may change, and so its edge with the rest.
+				const uint16 *s = screen + (size_t)y * pitch + x;
+				const uint16 *o = &scanned_px[(size_t)(y - c.y) * c.w + (x - c.x)];
+				const bool left = x > c.x && (s[0] == s[-1]) != (o[0] == o[-1]) && !in_marker(x - 1, y);
+				const bool up = y > c.y && (s[0] == s[-pitch]) != (o[0] == o[-c.w]) && !in_marker(x, y - 1);
+				if ((left || up) && !in_marker(x, y))
+					return false;
+			}
+	}
 	return true;
 }
 
@@ -2776,22 +3032,37 @@ void Overlay::TakePending(const uint16 *screen, int pitch)
 	const std::vector<Rect> blinks = in.empty() ? std::vector<Rect>() : Blinks();
 	for (auto &r : in)
 	{
-		if (r.geo != geo || r.pages.empty() || !StillThere(r, screen, pitch))
+		grew_by_text |= grew_pause && r.serial == grew_serial && NextTo(r.probe, grew_cell);
+		if (r.geo != geo || r.pages.empty())
 			continue;
-		// Read before a mark was seen blinking, it took the mark for text and
-		// would drop at its next blink: read it again instead.
+		if (!StillThere(r, screen, pitch) && !OnlyBlinked(r))
+		{
+			Unread(r.probe);   // changed while it was read: what is there now wasn't
+			continue;
+		}
+		// Read before a mark was seen blinking, it took the mark for text: read
+		// it again, once per mark (one the reader can't leave out stays in).
 		bool stale = false;
 		for (const Rect &b : blinks)
 		{
 			bool known = false;
 			for (const Rect &m : r.markers)
 				known |= m.Intersects(b);
+			for (const Rect &done : reread_for)
+				known |= done.Intersects(b);
+			bool in_text = false;
 			for (const Rect &p : r.probes)
-				stale |= !known && p.Intersects(b);
+				in_text |= p.Intersects(b);
+			if (!known && in_text)
+			{
+				stale = true;
+				reread_for.push_back(b);
+			}
 		}
 		if (stale)
 		{
 			std::fill(cell_scanned.begin(), cell_scanned.end(), 0);
+			std::fill(cell_px_read.begin(), cell_px_read.end(), 0);
 			continue;
 		}
 		const Rect area = r.pages[0].area;
@@ -2806,9 +3077,24 @@ void Overlay::TakePending(const uint16 *screen, int pitch)
 
 void Overlay::Validate(const uint16 *screen, int pitch)
 {
+	// What replaces gone text is read, even if it is a picture shown before
+	// (a blinking mark the block took for text).
 	active.erase(std::remove_if(active.begin(), active.end(), [&](const Active &a) {
-		return !StillThere(a.r, screen, pitch);
+		if (StillThere(a.r, screen, pitch) || OnlyBlinked(a.r))
+			return false;
+		Unread(a.r.probe);
+		return true;
 	}), active.end());
+}
+
+void Overlay::Unread(const Rect &r)
+{
+	for (size_t i = 0; i < cell_scanned.size(); i++)
+		if (Rect{ geo.crop.x + (int)(i % cols) * cw, geo.crop.y + (int)(i / cols) * ch, cw, ch }.Intersects(r))
+		{
+			cell_scanned[i] = 0;
+			cell_px_read[i] = 0;
+		}
 }
 
 void Overlay::Paint(uint16 *screen, int pitch)
@@ -2879,15 +3165,17 @@ void Overlay::OnFrame(uint16 *screen, int pitch, int w, int h)
 	for (auto &a : active)
 		a.is_painted = false;   // the frame was drawn afresh
 
+	// Fast-forward and rewind race through text: what is still on screen
+	// stays translated, but nothing new is watched for or scanned. The grid
+	// is watched first: a block isn't dropped for a mark blinking in it.
+	const bool watch = !Settings.TurboMode && !Settings.Rewinding;
+	if (watch)
+		UpdateGrid(screen, pitch);
 	TakePending(screen, pitch);
 	Validate(screen, pitch);
 
-	// Fast-forward and rewind race through text: what is still on screen
-	// stays translated, but nothing new is watched for or scanned.
-	if (!Settings.TurboMode && !Settings.Rewinding)
+	if (watch)
 	{
-		if (auto_scan)
-			UpdateGrid(screen, pitch);
 		if (scan_requested)
 		{
 			if (TrySubmit(screen, pitch, true))

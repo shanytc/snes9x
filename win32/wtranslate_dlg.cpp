@@ -26,6 +26,7 @@ uint32 ReportSerial();
 std::wstring Report();
 void ClearGameCache();
 bool ServerBusyWith(const char *runtime, const char *model);
+bool PacksReady(const WinTranslateConfig &cfg);
 }
 
 namespace
@@ -125,8 +126,33 @@ void ComboAdd(HWND dlg, int id, const std::wstring &text)
 	SendDlgItemMessage(dlg, id, CB_ADDSTRING, 0, (LPARAM)text.c_str());
 }
 
-// The models to pick from are the downloaded ones; each item keeps its
-// catalog index (-1: "the vision model").
+const LPARAM kPackItem = -10;   // "Translate with" item: the translation packs
+
+std::wstring PackName(const PackInfo &p)
+{
+	auto name = [](const char *code) { return LanguageName(!strcmp(code, "zh") ? "zh_CN" : code); };
+	return Fmt(_L(TEXT("%s to %s (translation pack)")), name(p.from).c_str(), name(p.to).c_str());
+}
+
+// The packs that take the game's language (the usual ones when it is found out
+// by itself) into File > Language's, as indexes into Packs().
+std::vector<int> PacksShown()
+{
+	std::vector<int> out;
+	const std::string to = PackLang(TargetLanguage().code);
+	const std::vector<std::string> from = g_edit.Source[0] ? std::vector<std::string>(1, PackLang(g_edit.Source))
+	                                                       : std::vector<std::string>{ "ja", "zh", "ko", "en" };
+	for (const std::string &f : from)
+		for (const PackInfo *p : PackRoute(f, to))
+		{
+			const int k = (int)(p - &Packs()[0]);
+			if (std::find(out.begin(), out.end(), k) == out.end())
+				out.push_back(k);
+		}
+	return out;
+}
+
+// The models to pick from are the downloaded ones; each item keeps its catalog index.
 void FillModelChoices(HWND dlg)
 {
 	auto add = [&](int id, const std::wstring &text, LPARAM data) {
@@ -138,10 +164,11 @@ void FillModelChoices(HWND dlg)
 		if (ModelInstalled(Models()[i]))
 			add(IDC_TR_READ_MODEL, Models()[i].name, (LPARAM)i);
 	SendDlgItemMessage(dlg, IDC_TR_TRANSLATOR, CB_RESETCONTENT, 0, 0);
-	add(IDC_TR_TRANSLATOR, _L(TEXT("The vision model")), (LPARAM)-1);
 	for (size_t i = 0; i < Models().size(); i++)
 		if (ModelFileInstalled(Models()[i]))
 			add(IDC_TR_TRANSLATOR, Models()[i].name, (LPARAM)i);
+	// Always offered: picking it shows the pack to download.
+	add(IDC_TR_TRANSLATOR, _L(TEXT("Translation packs (no AI model)")), kPackItem);
 }
 
 // The item holding catalog index data, or -1 (nothing selected).
@@ -154,7 +181,7 @@ int ComboFind(HWND dlg, int id, LPARAM data)
 	return -1;
 }
 
-// The catalog model a combo item stands for: NULL for none or "the vision model".
+// The catalog model a combo item stands for: NULL for none.
 const ModelInfo *ComboModel(HWND dlg, int id, bool *picked = NULL)
 {
 	const int k = ComboSel(dlg, id);
@@ -168,14 +195,18 @@ const ModelInfo *ComboModel(HWND dlg, int id, bool *picked = NULL)
 
 void SelectModelChoices(HWND dlg)
 {
-	LPARAM mi = -2, ti = g_edit.Translator[0] ? -2 : -1;
+	// No translator set: the reading model translates too (MakePlan), so it shows there.
+	const char *translator = g_edit.Translator[0] ? g_edit.Translator : g_edit.Model;
+	LPARAM mi = -2, ti = -2;
 	for (size_t i = 0; i < Models().size(); i++)
 	{
 		if (!strcmp(Models()[i].id, g_edit.Model))
 			mi = (LPARAM)i;
-		if (g_edit.Translator[0] && !strcmp(Models()[i].id, g_edit.Translator))
+		if (!strcmp(Models()[i].id, translator))
 			ti = (LPARAM)i;
 	}
+	if (!strcmp(g_edit.Translator, kPackTranslator))
+		ti = kPackItem;
 	// One that isn't downloaded shows nothing picked and stays the setting.
 	SendDlgItemMessage(dlg, IDC_TR_READ_MODEL, CB_SETCURSEL, ComboFind(dlg, IDC_TR_READ_MODEL, mi), 0);
 	SendDlgItemMessage(dlg, IDC_TR_TRANSLATOR, CB_SETCURSEL, ComboFind(dlg, IDC_TR_TRANSLATOR, ti), 0);
@@ -199,6 +230,15 @@ const ModelInfo *SelectedModel(HWND dlg)
 {
 	const int i = (int)SendDlgItemMessage(dlg, IDC_TR_MODELS, LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED);
 	return (i >= 0 && i < (int)Models().size()) ? &Models()[i] : NULL;
+}
+
+// The list's rows after the models are packs (PacksShown, as last filled).
+std::vector<int> g_pack_rows;
+
+const PackInfo *SelectedPack(HWND dlg)
+{
+	const int i = (int)SendDlgItemMessage(dlg, IDC_TR_MODELS, LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED) - (int)Models().size();
+	return (i >= 0 && i < (int)g_pack_rows.size()) ? &Packs()[(size_t)g_pack_rows[(size_t)i]] : NULL;
 }
 
 bool OcrReadyFor(const char *source)
@@ -230,7 +270,28 @@ void FillModels(HWND dlg)
 		if (!strcmp(m.id, g_edit.Model))
 			sel = (int)i;
 	}
-	if (keep >= 0)
+	g_pack_rows = PacksShown();
+	for (size_t k = 0; k < g_pack_rows.size(); k++)
+	{
+		const PackInfo &p = Packs()[(size_t)g_pack_rows[k]];
+		const int row = (int)(Models().size() + k);
+		uint64 bytes = 0;
+		for (const RemoteFile &f : p.files)
+			bytes += f.size;
+		LVITEM it = {};
+		it.mask = LVIF_TEXT;
+		it.iItem = row;
+		std::wstring name = PackName(p);
+		it.pszText = (LPTSTR)name.c_str();
+		ListView_InsertItem(lv, &it);
+		std::wstring size = SizeText(bytes);
+		std::wstring needs = _L(TEXT("CPU, 0.5 GB RAM"));
+		std::wstring have = PackInstalled(p) ? _L(TEXT("Yes")) : TEXT("");
+		ListView_SetItemText(lv, row, 1, (LPTSTR)size.c_str());
+		ListView_SetItemText(lv, row, 2, (LPTSTR)needs.c_str());
+		ListView_SetItemText(lv, row, 3, (LPTSTR)have.c_str());
+	}
+	if (keep >= 0 && keep < ListView_GetItemCount(lv))
 		sel = keep;
 	if (sel >= 0)
 	{
@@ -242,17 +303,57 @@ void FillModels(HWND dlg)
 void ShowInList(HWND dlg, const char *id)
 {
 	HWND lv = GetDlgItem(dlg, IDC_TR_MODELS);
+	int row = -1;
 	for (size_t i = 0; i < Models().size(); i++)
 		if (!strcmp(Models()[i].id, id))
-		{
-			ListView_SetItemState(lv, (int)i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
-			ListView_EnsureVisible(lv, (int)i, FALSE);
-		}
+			row = (int)i;
+	// The packs: the first one still to download.
+	if (!strcmp(id, kPackTranslator))
+		for (size_t k = g_pack_rows.size(); k-- > 0;)
+			if (!PackInstalled(Packs()[(size_t)g_pack_rows[k]]) || row < 0)
+				row = (int)(Models().size() + k);
+	if (row >= 0)
+	{
+		ListView_SetItemState(lv, row, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+		ListView_EnsureVisible(lv, row, FALSE);
+	}
 }
 
 bool Downloading()
 {
 	return g_dl != NULL;
+}
+
+// Under "Read with": the OCR line while the reader uses Windows OCR (its
+// button only while there is something to install), the vision model while
+// one reads, then the translator; shown rows close up.
+void LayoutReading(HWND dlg, int reader, bool install)
+{
+	const bool ocr = reader != TR_READER_VISION_SCREEN, vision = reader != TR_READER_OCR;
+	ShowWindow(GetDlgItem(dlg, IDC_TR_OCR_STATUS), ocr ? SW_SHOW : SW_HIDE);
+	ShowWindow(GetDlgItem(dlg, IDC_TR_OCR_INSTALL), ocr && install ? SW_SHOW : SW_HIDE);
+	ShowWindow(GetDlgItem(dlg, IDC_TR_READ_MODEL_LABEL), vision ? SW_SHOW : SW_HIDE);
+	ShowWindow(GetDlgItem(dlg, IDC_TR_READ_MODEL), vision ? SW_SHOW : SW_HIDE);
+	// Dialog units below the OCR line's top (snes9x.rc): its row is 22 tall, the others 18.
+	const int vision_dy = ocr ? 22 : 0, translator_dy = vision_dy + (vision ? 18 : 0);
+	const struct { int id, dy; } rows[] = {
+		{ IDC_TR_READ_MODEL_LABEL, vision_dy + 2 }, { IDC_TR_READ_MODEL, vision_dy },
+		{ IDC_TR_TRANSLATOR_LABEL, translator_dy + 2 }, { IDC_TR_TRANSLATOR, translator_dy },
+	};
+	RECT a;
+	GetWindowRect(GetDlgItem(dlg, IDC_TR_OCR_STATUS), &a);
+	MapWindowPoints(NULL, dlg, (POINT *)&a, 2);
+	for (const auto &r : rows)
+	{
+		RECT d = { 0, 0, 0, r.dy };
+		MapDialogRect(dlg, &d);
+		HWND c = GetDlgItem(dlg, r.id);
+		RECT cr;
+		GetWindowRect(c, &cr);
+		MapWindowPoints(NULL, dlg, (POINT *)&cr, 2);
+		if (cr.top != a.top + d.bottom)
+			SetWindowPos(c, NULL, cr.left, a.top + d.bottom, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+	}
 }
 
 void UpdateStatus(HWND dlg)
@@ -284,6 +385,7 @@ void UpdateStatus(HWND dlg)
 		ocr = _L(TEXT("Installing Windows OCR..."));
 	SetDlgItemText(dlg, IDC_TR_OCR_STATUS, ocr.c_str());
 	EnableWindow(GetDlgItem(dlg, IDC_TR_OCR_INSTALL), can_install && !g_ocr_install);
+	LayoutReading(dlg, std::max(0, ComboSel(dlg, IDC_TR_READER)), can_install || g_ocr_install);
 
 	// llama.cpp
 	const RuntimeInfo *rt = SelectedRuntime(dlg);
@@ -306,20 +408,32 @@ void UpdateStatus(HWND dlg)
 
 	const ModelInfo *m = SelectedModel(dlg);
 	const bool m_have = m && ModelInstalled(*m);
-	EnableWindow(GetDlgItem(dlg, IDC_TR_MODEL_DL), hw.os64 && m && !m_have && !Downloading());
-	EnableWindow(GetDlgItem(dlg, IDC_TR_MODEL_DEL), m_have && !Downloading());
+	const PackInfo *pk = SelectedPack(dlg);
+	const bool pk_have = pk && PackInstalled(*pk);
+	EnableWindow(GetDlgItem(dlg, IDC_TR_MODEL_DL), ((hw.os64 && m && !m_have) || (pk && !pk_have && OrtRuntime())) && !Downloading());
+	EnableWindow(GetDlgItem(dlg, IDC_TR_MODEL_DEL), (m_have || pk_have) && !Downloading());
 
 	// A model set (by a setup, say) that isn't downloaded yet: say so.
 	if (!Downloading())
 	{
 		static bool noted = false;
-		const ModelInfo *read = FindModel(g_edit.Model);
-		const ModelInfo *tr = g_edit.Translator[0] ? FindModel(g_edit.Translator) : NULL;
+		// Windows OCR reads with no vision model.
+		const ModelInfo *read = ComboSel(dlg, IDC_TR_READER) != TR_READER_OCR ? FindModel(g_edit.Model) : NULL;
+		const ModelInfo *tr = FindModel(g_edit.Translator[0] ? g_edit.Translator : g_edit.Model);
 		std::wstring note;
 		if (read && !ModelInstalled(*read))
 			note = Fmt(_L(TEXT("%s isn't downloaded yet.")), read->name);
 		else if (tr && !ModelFileInstalled(*tr))
 			note = Fmt(_L(TEXT("%s isn't downloaded yet.")), tr->name);
+		else if (!strcmp(g_edit.Translator, kPackTranslator) && PacksShown().empty())
+			note = Fmt(_L(TEXT("No translation pack translates into %s yet.")), LanguageName(TargetLanguage().code).c_str());
+		else if (!strcmp(g_edit.Translator, kPackTranslator) && !PacksReady(g_edit))
+			for (int k : PacksShown())
+				if (!PackInstalled(Packs()[(size_t)k]))
+				{
+					note = Fmt(_L(TEXT("%s isn't downloaded yet.")), PackName(Packs()[(size_t)k]).c_str());
+					break;
+				}
 		if (!note.empty() || noted)
 			SetDlgItemText(dlg, IDC_TR_PROGRESS_TEXT, note.c_str());
 		noted = !note.empty();
@@ -453,9 +567,11 @@ void SaveControls(HWND dlg)
 	g_edit.DownloadSource = std::max(0, ComboSel(dlg, IDC_TR_MIRROR));
 	bool tr_picked = false;
 	const ModelInfo *tr = ComboModel(dlg, IDC_TR_TRANSLATOR, &tr_picked);
+	const int tk = ComboSel(dlg, IDC_TR_TRANSLATOR);
+	const bool packs = tk >= 0 && (LPARAM)SendDlgItemMessage(dlg, IDC_TR_TRANSLATOR, CB_GETITEMDATA, tk, 0) == kPackItem;
 	if (tr_picked)
 	{
-		strncpy(g_edit.Translator, tr ? tr->id : "", sizeof(g_edit.Translator) - 1);
+		strncpy(g_edit.Translator, packs ? kPackTranslator : tr ? tr->id : "", sizeof(g_edit.Translator) - 1);
 		g_edit.Translator[sizeof(g_edit.Translator) - 1] = 0;
 	}
 	g_edit.PauseWhileTranslating = IsDlgButtonChecked(dlg, IDC_TR_PAUSE) == BST_CHECKED;
@@ -489,8 +605,9 @@ void Apply(HWND dlg)
 	const ModelInfo *m = FindModel(cfg.Model);
 	if (!m || !ModelFileInstalled(*m))
 		strcpy(cfg.Model, TranslateCfg.Model);
-	const ModelInfo *t = cfg.Translator[0] ? FindModel(cfg.Translator) : NULL;
-	if (cfg.Translator[0] && (!t || !ModelFileInstalled(*t)))
+	const bool packs = !strcmp(cfg.Translator, kPackTranslator);
+	const ModelInfo *t = cfg.Translator[0] && !packs ? FindModel(cfg.Translator) : NULL;
+	if (packs ? !PacksReady(cfg) : cfg.Translator[0] && (!t || !ModelFileInstalled(*t)))
 		strcpy(cfg.Translator, TranslateCfg.Translator);
 	const RuntimeInfo *rt = FindRuntime(cfg.Runtime);
 	if (!rt || !RuntimeInstalled(*rt))
@@ -647,8 +764,81 @@ void DownloadRuntime(HWND dlg)
 	});
 }
 
+// A pack's five files, and ONNX Runtime first if this is the first pack.
+void DownloadPack(HWND dlg, const PackInfo &p)
+{
+	const OrtRuntimeInfo *rt = OrtRuntime();
+	if (!rt)
+		return;
+	const bool need_ort = !OrtInstalled();
+	uint64 bytes = need_ort ? rt->zip.size * 3 : 0;   // the zip and what it unpacks to
+	for (const RemoteFile &f : p.files)
+		bytes += f.size;
+	if (!CheckRoom(dlg, bytes))
+		return;
+	const PackInfo info = p;
+	const OrtRuntimeInfo ort = *rt;
+	const int source = std::max(0, ComboSel(dlg, IDC_TR_MIRROR));
+	g_dl_count = PACK_FILES + (need_ort ? 1 : 0);
+	StartDownload(dlg, PackName(info), [info, ort, need_ort, source](std::wstring &err) {
+		int index = 1;
+		if (need_ort)
+		{
+			// Only its DLL is kept, in a folder of its own.
+			g_dl_index = index++;
+			const std::wstring tmp = TranslateDir() + L"\\downloads";
+			const std::wstring zip = tmp + L"\\" + FromUtf8(ort.zip.name), unpacked = tmp + L"\\onnxruntime";
+			if (!Download(ort.zip, zip, Progress_, err))
+				return false;
+			g_dl_phase = PHASE_UNPACK;
+			DeleteTree(unpacked);
+			if (!Unzip(zip, unpacked, err))
+				return false;
+			std::wstring inner = FromUtf8(ort.dll_in_zip);
+			std::replace(inner.begin(), inner.end(), L'/', L'\\');
+			const std::wstring dll = OrtDll();
+			CreateDirectoryW((TranslateDir() + L"\\bin").c_str(), NULL);
+			CreateDirectoryW(dll.substr(0, dll.find_last_of(L'\\')).c_str(), NULL);
+			if (!CopyFileW((unpacked + L"\\" + inner).c_str(), dll.c_str(), FALSE))
+			{
+				err = L"could not write " + dll;
+				return false;
+			}
+			DeleteTree(unpacked);
+			DeleteFileW(zip.c_str());
+			RemoveDirectoryW(tmp.c_str());
+		}
+		// One server for every file; "fastest" tries each on the first.
+		g_dl_phase = PHASE_PROBE;
+		std::string host;
+		for (int i = 0; i < PACK_FILES; i++)
+		{
+			std::string used;
+			const std::string url = ModelUrl(info.files[i].url, i == 0 ? source : host == "hf-mirror.com" ? SOURCE_HF_MIRROR : SOURCE_HF, used);
+			if (i == 0)
+			{
+				host = used;
+				std::lock_guard<std::mutex> lock(g_dl_lock);
+				g_dl_host = FromUtf8(host);
+			}
+			RemoteFile f = info.files[i];
+			f.url = url.c_str();
+			g_dl_index = index++;
+			g_dl_phase = PHASE_DOWNLOAD;
+			if (!Download(f, PackPath(info, i), Progress_, err))
+				return false;
+		}
+		return true;
+	});
+}
+
 void DownloadModel(HWND dlg)
 {
+	if (const PackInfo *p = SelectedPack(dlg))
+	{
+		DownloadPack(dlg, *p);
+		return;
+	}
 	const ModelInfo *m = SelectedModel(dlg);
 	if (!m)
 		return;
@@ -767,6 +957,16 @@ void DeleteSelected(HWND dlg, bool runtime)
 			return;
 		DeleteTree(RuntimeDir(*rt));
 	}
+	else if (const PackInfo *p = SelectedPack(dlg))
+	{
+		if (MessageBox(dlg, Fmt(_L(TEXT("Delete %s?")), PackName(*p).c_str()).c_str(), _L(TEXT("Translate")), MB_YESNO | MB_ICONQUESTION) != IDYES)
+			return;
+		PackUnload();   // let go of its files
+		for (int i = 0; i < PACK_FILES; i++)
+			DeleteFileW(PackPath(*p, i).c_str());
+		const std::wstring path = PackPath(*p, 0);
+		RemoveDirectoryW(path.substr(0, path.find_last_of(L'\\')).c_str());
+	}
 	else
 	{
 		const ModelInfo *m = SelectedModel(dlg);
@@ -827,7 +1027,7 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		g_edit = TranslateCfg;
 		const Hardware &hw = DetectHardware();
 
-		ComboAdd(dlg, IDC_TR_SOURCE, _L(TEXT("Find out by itself")));
+		ComboAdd(dlg, IDC_TR_SOURCE, _L(TEXT("Auto")));
 		for (const LangInfo &l : SourceLanguages())
 			ComboAdd(dlg, IDC_TR_SOURCE, LanguageName(l.code));
 
@@ -945,6 +1145,15 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		switch (LOWORD(wParam))
 		{
 		case IDC_TR_SOURCE:
+			// Which packs are listed follows the game's language.
+			if (HIWORD(wParam) == CBN_SELCHANGE)
+			{
+				SaveControls(dlg);
+				FillModels(dlg);
+				UpdateStatus(dlg);
+				ApplySoon(150);
+			}
+			return TRUE;
 		case IDC_TR_RUNTIME:
 		case IDC_TR_READER:
 		case IDC_TR_TRIGGER:

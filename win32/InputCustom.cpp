@@ -1034,7 +1034,7 @@ static LRESULT CALLBACK InputCustomWndProc(HWND hwnd, UINT msg, WPARAM wParam, L
     return DefWindowProc(hwnd, msg, wParam, lParam);
 }
 
-static void TranslateKeyWithModifiers(int wParam, int modifiers, char * outStr)
+void TranslateKeyWithModifiers(int wParam, int modifiers, char * outStr)
 {
 
 	// if the key itself is a modifier, special case output:

@@ -64,6 +64,44 @@ bool ModelInstalled(const ModelInfo &m);      // with its vision part
 bool ModelFileInstalled(const ModelInfo &m);  // enough to translate text
 bool FolderWritable(const std::wstring &dir);
 
+// A translation pack: one language pair's translation model (Opus-MT), not a
+// language model. Runs in this process on ONNX Runtime, no llama.cpp.
+struct PackInfo
+{
+	const char *id;          // "ja-en": its folder under translate\packs
+	const char *from, *to;   // Opus-MT's language codes
+	RemoteFile files[5];     // encoder, decoder, source.spm, vocab.json, config.json
+};
+enum { PACK_ENCODER, PACK_DECODER, PACK_SPM, PACK_VOCAB, PACK_CONFIG, PACK_FILES };
+
+struct OrtRuntimeInfo
+{
+	RemoteFile zip;
+	const char *dll_in_zip;  // the one file taken from it
+	uint32 api_version;      // asked of it (the 32-bit build is older)
+};
+
+extern const char *const kPackTranslator;    // cfg.Translator for "translation packs"
+const std::vector<PackInfo> &Packs();
+const PackInfo *FindPack(const char *id);
+const OrtRuntimeInfo *OrtRuntime();          // for this build of the emulator
+std::wstring OrtDll();
+bool OrtInstalled();
+std::wstring PackPath(const PackInfo &p, int file);
+bool PackInstalled(const PackInfo &p);
+// A File > Language or game language code as Opus-MT names it ("zh_TW" -> "zh").
+std::string PackLang(const char *code);
+// The packs that take from -> to: one, or two through English; empty if none.
+std::vector<const PackInfo *> PackRoute(const std::string &from, const std::string &to);
+
+// ---- Translation packs at work (wtranslate_pack.cpp), worker thread ----
+
+// Each text through the route's packs in turn (sentence by sentence).
+bool PackTranslate(const std::vector<const PackInfo *> &route, int threads, const std::vector<std::string> &in,
+                   std::vector<std::string> &out, std::wstring &error);
+// Lets go of the loaded packs (before one is deleted); any thread.
+void PackUnload();
+
 // ---- This computer (wtranslate_catalog.cpp) ----
 
 struct Gpu

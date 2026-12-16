@@ -1169,6 +1169,9 @@
     <ClCompile Include="wtranslate_ocr.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
+    <ClCompile Include="wtranslate_pack.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
     <ClCompile Include="wtranslate_text.cpp">
       <Filter>GUI</Filter>
     </ClCompile>

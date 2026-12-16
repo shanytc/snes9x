@@ -12298,17 +12298,13 @@ msgstr "%s%s をダウンロード中: %s / %s"
 msgid "Fast CPU, no GPU"
 msgstr "高速な CPU（GPU なし）"
 
-#: win32/wtranslate_dlg.cpp
-msgid "Find out by itself"
-msgstr "自動で判別"
-
 #: win32/rsrc/snes9x.rc
 msgid "Font:"
 msgstr "フォント:"
 
 #: win32/rsrc/snes9x.rc
-msgid "Forget this game's translations"
-msgstr "このゲームの翻訳を消去"
+msgid "Clean Cache"
+msgstr "キャッシュを消去"
 
 #: win32/rsrc/snes9x.rc
 msgid "GPU layers:"
@@ -12435,8 +12431,8 @@ msgid "Setup:"
 msgstr "構成:"
 
 #: win32/wlanguage.h
-msgid "Show Original:"
-msgstr "原文を表示:"
+msgid "Toggle Translation:"
+msgstr "翻訳/原文 切替:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Smallest text (px):"
@@ -12455,8 +12451,8 @@ msgid "SuperSnes9x can't write to %s. Move SuperSnes9x to a folder you can write
 msgstr "SuperSnes9x は %s に書き込めません。書き込めるフォルダーに SuperSnes9x を移動してから、もう一度お試しください。"
 
 #: win32/rsrc/snes9x.rc
-msgid "Test on the current screen"
-msgstr "今の画面でテスト"
+msgid "Force Translation"
+msgstr "強制翻訳"
 
 #: win32/rsrc/snes9x.rc
 msgid "The game's language:"

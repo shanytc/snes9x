@@ -707,6 +707,24 @@ static void RefreshSaveSlotMenuText()
 	}
 }
 
+// A menu item's text in the language in use, with the hotkey bound to it after a tab.
+static void SetHotkeyMenuText(UINT id, const TCHAR *english, const SCustomKey &hk)
+{
+	std::wstring text = _L(english);
+	if (hk.key && hk.key != VK_ESCAPE)
+	{
+		char name[256];
+		TranslateKeyWithModifiers(hk.key, hk.modifiers, name);
+		text += L"\t";
+		text += (wchar_t *)Utf8ToWide(name);
+	}
+	MENUITEMINFO mii = {};
+	mii.cbSize = sizeof(mii);
+	mii.fMask = MIIM_STRING;
+	mii.dwTypeData = (LPTSTR)text.c_str();
+	SetMenuItemInfo(GUI.hMenu, id, FALSE, &mii);
+}
+
 // "<label> crc32=XXXXXXXX, name=<rom>" for the Play Movie dialog.
 static void MovieRomInfoText(TCHAR *out, int len, const TCHAR *label, uint32 crc, const char *romName, bool mismatch)
 {
@@ -1044,8 +1062,8 @@ static SuperDiscHotkeyGate g_superDiscGate[2];
 static unsigned g_gbTiltHeld = 0;
 // Tilt Flip, Tilt Sensitivity +/- and Tilt Mode: one step a press, re-armed when the chord breaks.
 static bool g_gbTiltOnce[4] = {};
-// Video > Translate toggle and Translate Now: one shot per press.
-static bool g_translateOnce[2] = {};
+// Video > Translate On/Off, Translate Now and Toggle Translation: one shot per press.
+static bool g_translateOnce[3] = {};
 // A held Tilt Sensitivity +/- key: when its next step is due (timeGetTime).
 static DWORD g_gbTiltSensDue[2] = {};
 
@@ -2189,7 +2207,10 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
             if(!g_translateOnce[0])
             {
                 g_translateOnce[0] = true;
-                WinTranslateSetEnabled(!WinTranslateEnabled());
+                const bool on = !WinTranslateEnabled();
+                WinTranslateSetEnabled(on);
+                if(WinTranslateEnabled() == on)   // not when it still needs a model (that says so)
+                    S9xSetInfoString(on ? "Translate: ON" : "Translate: OFF");
             }
             hitHotKey = true;
         }
@@ -2204,7 +2225,19 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
         }
         if(HKmatch(TranslateOriginal))
         {
-            WinTranslatePeek(true);   // held: the game's own text
+            if(!g_translateOnce[2])
+            {
+                // The game's own text or the translation; reading and translating carry on.
+                g_translateOnce[2] = true;
+                if(WinTranslateEnabled())
+                {
+                    const bool original = !WinTranslatePeeking();
+                    WinTranslatePeek(original);
+                    S9xSetInfoString(original ? "Translate: showing original" : "Translate: showing translation");
+                }
+                else
+                    S9xSetInfoString("Translate: OFF");
+            }
             hitHotKey = true;
         }
         // Tilt hotkeys only while a cart with a tilt sensor (MBC7) is loaded.
@@ -2919,7 +2952,7 @@ LRESULT CALLBACK WinProc(
 			if(HotkeyChordBroken((WORD)wParam, &CustomKeys.TranslateNow, &CustomKeysExtra.TranslateNow))
 				g_translateOnce[1] = false;
 			if(HotkeyChordBroken((WORD)wParam, &CustomKeys.TranslateOriginal, &CustomKeysExtra.TranslateOriginal))
-				WinTranslatePeek(false);
+				g_translateOnce[2] = false;
 
 		}
 		break;
@@ -7207,6 +7240,7 @@ static void CheckMenuStates ()
 
 	mii.fState = WinTranslateEnabled() ? MFS_CHECKED : MFS_UNCHECKED;
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_TRANSLATE_ENABLE, FALSE, &mii);
+	SetHotkeyMenuText(ID_VIDEO_TRANSLATE_ENABLE, TEXT("&Enable"), CustomKeys.TranslateToggle);
 
 	mii.fState = (Settings.Paused && !Settings.StopEmulation) ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_FILE_PAUSE, FALSE, &mii);

@@ -6607,8 +6607,9 @@ static bool8 ReadBPSPatch (Stream *r, long, int32 &rom_size)
 				}
 				break;
 			case TargetRead:
-                // do not read outside of bps data
-                if (length > size - 12 - addr) {
+                // do not read outside of bps data (addr can already be past
+                // the CRC trailer, where size - 12 - addr would wrap)
+                if (addr > size - 12 || length > size - 12 - addr) {
                     return false;
                 }
 				while(length--) patched_rom[outputOffset++] = data[addr++];
@@ -6622,8 +6623,9 @@ static bool8 ReadBPSPatch (Stream *r, long, int32 &rom_size)
 
 				if(mode == SourceCopy) {
 					sourceRelativeOffset += offset;
-                    // do not read outside Memory.ROM
-                    if (length > (uint32)rom_size - sourceRelativeOffset) {
+                    // do not read outside Memory.ROM (a negative or too large
+                    // offset leaves sourceRelativeOffset past rom_size)
+                    if (sourceRelativeOffset > (uint32)rom_size || length > (uint32)rom_size - sourceRelativeOffset) {
                         return false;
                     }
 					while(length--) patched_rom[outputOffset++] = Memory.ROM[sourceRelativeOffset++];

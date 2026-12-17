@@ -26,6 +26,7 @@
 #include "gb_infrared.h"
 #include "gb_kisslink.h"
 #include "gb_tvremote.h"
+#include "gb_irpet.h"
 #include "gb_barcodeboy.h"
 #include "gb_bardigun.h"
 #include "gb_mobile.h"
@@ -5930,6 +5931,28 @@ void S9xSGBSetTvRemote(int vendor)
 void S9xSGBTvRemoteKey(int key, bool down) { SGB::TvRemoteKey(key, down); }
 
 bool S9xSGBTvReceived(unsigned *serial, const char **text) { return SGB::TvReceived(serial, text); }
+
+static void IrPetShow(const char *text)
+{
+	static char buf[96];
+	snprintf(buf, sizeof buf, "%s", text);
+	S9xMessage(S9X_INFO, S9X_NO_INFO, buf);
+}
+
+const char *S9xSGBIrPetName(int pet)           { return SGB::IrPetName(pet); }
+int         S9xSGBGetIrPet(void)               { return SGB::IrPetDevice(); }
+int         S9xSGBIrPetInUse(void)             { return SGB::IrPetInUse(); }
+void        S9xSGBIrPetSetWatts(int watts)     { SGB::IrPetSetWatts(watts); }
+void        S9xSGBIrPetSetPoints(int points)   { SGB::IrPetSetPoints(points); }
+void        S9xSGBIrPetSetSteps(int steps)     { SGB::IrPetSetSteps(steps); }
+const char *S9xSGBIrPetWattItem(int watts)     { return SGB::IrPetWattItem(watts); }
+bool        S9xSGBIrPetSend(const char **why)  { return SGB::IrPetSend(why); }
+
+void S9xSGBSetIrPet(int pet)
+{
+	SGB::IrPetSetNotify(IrPetShow);
+	SGB::IrPetFace(&SGB::Instance().DebugImpl()->mem, pet);
+}
 
 int S9xSGBKissLinkStatus(int *kind, int *percent, unsigned *serial, const char **error)
 {

@@ -278,7 +278,7 @@ void S9xWinScanJoypads();
 #define WM_GBSEAT_NEWS (WM_APP + 5)
 
 constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS = 18;
-constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES = 11;
+constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES = 12;
 constexpr int HOTKEY_TAB_SFCBOX = 4;
 constexpr int HOTKEY_TAB_EMULATION  = 0;
 constexpr int HOTKEY_TAB_SAVESTATES = 1;
@@ -286,7 +286,7 @@ constexpr int HOTKEY_TAB_TURBO      = 2;
 constexpr int HOTKEY_TAB_DISPLAY    = 3;
 constexpr int HOTKEY_TAB_GBMODEL    = 5;
 constexpr int HOTKEY_TAB_BARCODES   = 8;
-constexpr int HOTKEY_TAB_TOOLS      = 10;
+constexpr int HOTKEY_TAB_TOOLS      = 11;
 
 #ifdef UNICODE
 #define S9XW_SHARD_PATH SHARD_PATHW
@@ -432,6 +432,36 @@ struct SJoypad Joypad[NUM_JOYPAD_BINDS] = {
 static_assert(TVREMOTE_HOTKEYS == S9X_TVREMOTE_KEYS, "one hotkey per remote key");
 // A key's hotkey (Customize Hotkeys > TV Remote) is down.
 static bool g_tvRemoteHotkeyHeld[S9X_TVREMOTE_KEYS];
+
+// Input > Virtual Pet's amounts, in menu order: a Pikachu 2 watt tier's lowest amount
+// (999 alone gets the Rare Candy), Pocket Sakura points and step totals.
+static const int kIrPetWattTiers[] = { 1, 100, 200, 300, 400, 500, 600, 700, 800, 900, 999 };
+static const int kIrPetPointChoices[] = { 1, 5, 10, 25, 50, 100, 250, 500, 999 };
+static const int kIrPetStepChoices[] = { 0, 200000, 400000, 600000, 800000 };
+
+// The last choice at or below v: the item a configured amount ticks.
+template <size_t N> static int IrPetChoiceIndex (const int (&choices)[N], int v)
+{
+	int at = 0;
+	for (int i = 0; i < (int) N; i++)
+		if (v >= choices[i]) at = i;
+	return at;
+}
+
+// The choice a step up (dir 1) or down (-1) from v's, stopping at either end.
+template <size_t N> static int IrPetNextChoice (const int (&choices)[N], int v, int dir)
+{
+	const int at = IrPetChoiceIndex (choices, v) + dir;
+	return at < 0 ? 0 : at >= (int) N ? (int) N - 1 : at;
+}
+
+static void ApplyIrPet (void)
+{
+	S9xSGBIrPetSetWatts (GBIrPetWatts);
+	S9xSGBIrPetSetPoints (GBIrPetPoints);
+	S9xSGBIrPetSetSteps (GBIrPetSteps);
+	S9xSGBSetIrPet (GBIrPet);
+}
 
 // stores on/off toggle info for each key of each controller
 SJoypad ToggleJoypadStorage [8] = {
@@ -1967,6 +1997,28 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 					PostMenuCommand (barcodeCommand);
 			}
 		}
+		{
+			// Input -> Virtual Pet, through its menu items, once per press: a repeat
+			// would start another transfer or skip past the choice.
+			UINT petCommand = 0;
+			if      (HKmatch(IrPetSend))      petCommand = ID_INPUT_IRPET_SEND;
+			else if (HKmatch(IrPet[0]))       petCommand = ID_INPUT_IRPET_OFF;
+			else if (HKmatch(IrPet[1]))       petCommand = ID_INPUT_IRPET_AUTO;
+			else if (HKmatch(IrPet[2]))       petCommand = ID_INPUT_IRPET_DEVICE0 + S9X_IRPET_PIKACHU2;
+			else if (HKmatch(IrPet[3]))       petCommand = ID_INPUT_IRPET_DEVICE0 + S9X_IRPET_POCKET_SAKURA;
+			else if (HKmatch(IrPetWatts[0]))  petCommand = ID_INPUT_IRPET_WATTS0 + IrPetNextChoice (kIrPetWattTiers, GBIrPetWatts, 1);
+			else if (HKmatch(IrPetWatts[1]))  petCommand = ID_INPUT_IRPET_WATTS0 + IrPetNextChoice (kIrPetWattTiers, GBIrPetWatts, -1);
+			else if (HKmatch(IrPetPoints[0])) petCommand = ID_INPUT_IRPET_POINTS0 + IrPetNextChoice (kIrPetPointChoices, GBIrPetPoints, 1);
+			else if (HKmatch(IrPetPoints[1])) petCommand = ID_INPUT_IRPET_POINTS0 + IrPetNextChoice (kIrPetPointChoices, GBIrPetPoints, -1);
+			else if (HKmatch(IrPetSteps[0]))  petCommand = ID_INPUT_IRPET_STEPS0 + IrPetNextChoice (kIrPetStepChoices, GBIrPetSteps, 1);
+			else if (HKmatch(IrPetSteps[1]))  petCommand = ID_INPUT_IRPET_STEPS0 + IrPetNextChoice (kIrPetStepChoices, GBIrPetSteps, -1);
+			if (petCommand)
+			{
+				hitHotKey = true;
+				if (LinkHotkeyPressEdge (wParam))
+					PostMenuCommand (petCommand);
+			}
+		}
 		for (int ksp = 0; ksp < 5; ksp++)
 		{
 			// SFC-Box rotary keyswitch positions (panel order 1/OFF/ON/2/3),
@@ -2867,19 +2919,29 @@ static bool MenuLayerToggle (UINT id)
 	       (id >= ID_DEBUG_GB_SHOW_BG && id <= ID_DEBUG_GB_SHOW_OBJ);
 }
 
-static void MenuToggleLayerInPlace (UINT id)
+// Input > Virtual Pet's Watts, Points and Total Steps pick in place too, so an
+// amount can be set without opening the menu again.
+static HMENU s_irpet_hmenus[3] = {};
+
+static bool MenuIrPetAmount (UINT id)
+{
+	return id >= ID_INPUT_IRPET_WATTS0 && id <= ID_INPUT_IRPET_STEPS0 + 4;
+}
+
+static void MenuCommandInPlace (UINT id)
 {
 	SendMessage (GUI.hWnd, WM_COMMAND, id, 0);
 	CheckMenuStates ();
 	EnumThreadWindows (GetCurrentThreadId (), MenuRedrawProc, 0);
 }
 
-// A click (or Enter) on a layer switch in either PPU popup: true when it was taken.
-static bool MenuLayerFilter (const MSG *msg)
+// A click (or Enter) on an item `pick` takes, in one of `menus`: run it with the menu
+// left open. true when it was taken.
+static bool MenuInPlaceFilter (const MSG *msg, const HMENU *menus, int count, bool (*pick) (UINT))
 {
-	const HMENU menus[2] = { s_sppu_hmenu, s_gbppu_hmenu };
-	for (HMENU m : menus)
+	for (int k = 0; k < count; k++)
 	{
+		const HMENU m = menus[k];
 		if (!m)
 			continue;
 		if (msg->message == WM_LBUTTONDOWN || msg->message == WM_LBUTTONUP)
@@ -2887,11 +2949,11 @@ static bool MenuLayerFilter (const MSG *msg)
 			int idx = MenuItemFromPoint (NULL, m, msg->pt);
 			if (idx < 0) idx = MenuItemFromPoint (GUI.hWnd, m, msg->pt);
 			const UINT id = idx >= 0 ? GetMenuItemID (m, idx) : (UINT) -1;
-			if (MenuLayerToggle (id) &&
+			if (pick (id) &&
 			    !(GetMenuState (m, id, MF_BYCOMMAND) & (MF_DISABLED | MF_GRAYED)))
 			{
 				if (msg->message == WM_LBUTTONUP)
-					MenuToggleLayerInPlace (id);
+					MenuCommandInPlace (id);
 				return true;
 			}
 		}
@@ -2901,15 +2963,22 @@ static bool MenuLayerFilter (const MSG *msg)
 			{
 				MENUITEMINFO mii = { sizeof(mii), MIIM_STATE | MIIM_ID };
 				if (GetMenuItemInfo (m, i, TRUE, &mii) && (mii.fState & MFS_HILITE) &&
-				    MenuLayerToggle (mii.wID) && !(mii.fState & MFS_DISABLED))
+				    pick (mii.wID) && !(mii.fState & MFS_DISABLED))
 				{
-					MenuToggleLayerInPlace (mii.wID);
+					MenuCommandInPlace (mii.wID);
 					return true;
 				}
 			}
 		}
 	}
 	return false;
+}
+
+// A layer switch in either PPU popup.
+static bool MenuLayerFilter (const MSG *msg)
+{
+	const HMENU menus[2] = { s_sppu_hmenu, s_gbppu_hmenu };
+	return MenuInPlaceFilter (msg, menus, 2, MenuLayerToggle);
 }
 
 static bool MenuIsLinkReset (UINT id)
@@ -2927,7 +2996,8 @@ static void MenuToggleLinkResetInPlace (UINT id)
 
 static LRESULT CALLBACK MenuKeepOpenFilter (int code, WPARAM wParam, LPARAM lParam)
 {
-	if (code == MSGF_MENU && MenuLayerFilter ((const MSG *)lParam))
+	if (code == MSGF_MENU && (MenuLayerFilter ((const MSG *)lParam) ||
+	                          MenuInPlaceFilter ((const MSG *)lParam, s_irpet_hmenus, 3, MenuIrPetAmount)))
 		return TRUE;
 	if (code == MSGF_MENU && s_gb_link_hmenu)
 	{
@@ -3445,6 +3515,84 @@ LRESULT CALLBACK WinProc(
 				          S9xSGBTvRemoteVendorName (S9xSGBTvRemoteInUse ()));
 				S9xSetInfoString (message);
 			}
+			break;
+		}
+		case ID_INPUT_IRPET_OFF:
+		case ID_INPUT_IRPET_AUTO:
+		case ID_INPUT_IRPET_DEVICE0 + 0:
+		case ID_INPUT_IRPET_DEVICE0 + 1:
+		{
+			// Input > Virtual Pet: the pet at player 1's Game Boy Color
+			static char message[64];
+			GBIrPet = LOWORD(wParam) == ID_INPUT_IRPET_OFF ? -1 : LOWORD(wParam) == ID_INPUT_IRPET_AUTO ? S9X_IRPET_AUTO :
+			          (int) LOWORD(wParam) - ID_INPUT_IRPET_DEVICE0;
+			S9xSGBSetIrPet (GBIrPet);
+			if (GBIrPet == -1)
+				S9xSetInfoString ("Virtual pet: off");
+			else if (S9xSGBIrPetInUse () < 0)
+				S9xSetInfoString ("Virtual pet: Auto");
+			else
+			{
+				snprintf (message, sizeof (message), GBIrPet == S9X_IRPET_AUTO ? "Virtual pet: Auto (%s)" : "Virtual pet: %s",
+				          S9xSGBIrPetName (S9xSGBIrPetInUse ()));
+				S9xSetInfoString (message);
+			}
+			break;
+		}
+		case ID_INPUT_IRPET_WATTS0 + 0: case ID_INPUT_IRPET_WATTS0 + 1: case ID_INPUT_IRPET_WATTS0 + 2:
+		case ID_INPUT_IRPET_WATTS0 + 3: case ID_INPUT_IRPET_WATTS0 + 4: case ID_INPUT_IRPET_WATTS0 + 5:
+		case ID_INPUT_IRPET_WATTS0 + 6: case ID_INPUT_IRPET_WATTS0 + 7: case ID_INPUT_IRPET_WATTS0 + 8:
+		case ID_INPUT_IRPET_WATTS0 + 9: case ID_INPUT_IRPET_WATTS0 + 10:
+		{
+			static char message[64];
+			GBIrPetWatts = kIrPetWattTiers[LOWORD(wParam) - ID_INPUT_IRPET_WATTS0];
+			S9xSGBIrPetSetWatts (GBIrPetWatts);
+			// A tier's watts and the Mystery Gift item they get, as the menu names them
+			const int next = LOWORD(wParam) - ID_INPUT_IRPET_WATTS0 + 1;
+			if (GBIrPetWatts == 999)
+				snprintf (message, sizeof (message), "Virtual pet: 999 W (%s)", S9xSGBIrPetWattItem (GBIrPetWatts));
+			else
+				snprintf (message, sizeof (message), "Virtual pet: %d-%d W (%s)", GBIrPetWatts,
+				          kIrPetWattTiers[next] - 1, S9xSGBIrPetWattItem (GBIrPetWatts));
+			S9xSetInfoString (message);
+			break;
+		}
+		case ID_INPUT_IRPET_POINTS0 + 0: case ID_INPUT_IRPET_POINTS0 + 1: case ID_INPUT_IRPET_POINTS0 + 2:
+		case ID_INPUT_IRPET_POINTS0 + 3: case ID_INPUT_IRPET_POINTS0 + 4: case ID_INPUT_IRPET_POINTS0 + 5:
+		case ID_INPUT_IRPET_POINTS0 + 6: case ID_INPUT_IRPET_POINTS0 + 7: case ID_INPUT_IRPET_POINTS0 + 8:
+		{
+			static char message[64];
+			GBIrPetPoints = kIrPetPointChoices[LOWORD(wParam) - ID_INPUT_IRPET_POINTS0];
+			S9xSGBIrPetSetPoints (GBIrPetPoints);
+			snprintf (message, sizeof (message), "Virtual pet: %d point%s", GBIrPetPoints, GBIrPetPoints == 1 ? "" : "s");
+			S9xSetInfoString (message);
+			break;
+		}
+		case ID_INPUT_IRPET_STEPS0 + 0: case ID_INPUT_IRPET_STEPS0 + 1: case ID_INPUT_IRPET_STEPS0 + 2:
+		case ID_INPUT_IRPET_STEPS0 + 3: case ID_INPUT_IRPET_STEPS0 + 4:
+		{
+			static char message[64];
+			GBIrPetSteps = kIrPetStepChoices[LOWORD(wParam) - ID_INPUT_IRPET_STEPS0];
+			S9xSGBIrPetSetSteps (GBIrPetSteps);
+			if (GBIrPetSteps == 0)
+				snprintf (message, sizeof (message), "Virtual pet: under 200,000 steps");
+			else
+				snprintf (message, sizeof (message), "Virtual pet: %d,000 steps", GBIrPetSteps / 1000);
+			S9xSetInfoString (message);
+			break;
+		}
+		case ID_INPUT_IRPET_SEND:
+		{
+			// The pet starts the transfer; the game must already be waiting for it.
+			static char message[96];
+			const char *why = nullptr;
+			if (!S9xSGBIrPetSend (&why))
+				snprintf (message, sizeof (message), "Virtual pet: %s", why ? why : "can't send now");
+			else if (S9xSGBIrPetInUse () == S9X_IRPET_PIKACHU2)
+				snprintf (message, sizeof (message), "%s: sending %d W", S9xSGBIrPetName (S9X_IRPET_PIKACHU2), GBIrPetWatts);
+			else
+				snprintf (message, sizeof (message), "%s: sending %d points", S9xSGBIrPetName (S9xSGBIrPetInUse ()), GBIrPetPoints);
+			S9xSetInfoString (message);
 			break;
 		}
 		case ID_INPUT_PACHINKO_CONNECT:
@@ -4995,6 +5143,9 @@ LRESULT CALLBACK WinProc(
 		s_barcodes_hmenu = MenuPopupWith (GUI.hMenu, ID_INPUT_BARCODE_CONNECT);
 		s_sppu_hmenu  = MenuPopupWith (GUI.hMenu, ID_DEBUG_SHOW_BG1);
 		s_gbppu_hmenu = MenuPopupWith (GUI.hMenu, ID_DEBUG_GB_SHOW_BG);
+		s_irpet_hmenus[0] = MenuPopupWith (GUI.hMenu, ID_INPUT_IRPET_WATTS0);
+		s_irpet_hmenus[1] = MenuPopupWith (GUI.hMenu, ID_INPUT_IRPET_POINTS0);
+		s_irpet_hmenus[2] = MenuPopupWith (GUI.hMenu, ID_INPUT_IRPET_STEPS0);
 		S9xSetPause (PAUSE_MENU);
 		CheckMenuStates ();
 		// After CheckMenuStates, which shows the popup or takes it away.
@@ -7060,6 +7211,7 @@ int WINAPI WinMain(
 
 	LoadExts();
 	S9xSGBSetTvRemote (GBTvRemoteVendor);
+	ApplyIrPet ();
 	GBLinkApplyPowerOn ();
 	S9xSGBSetInfrared (GBLinkInfrared);
 	S9xSGBSetGbKiss (GBLinkGbKiss);
@@ -9118,6 +9270,36 @@ static void CheckMenuStates ()
 	{
 		mii.fState = MFS_ENABLED | (GBTvRemoteVendor == v ? MFS_CHECKED : MFS_UNCHECKED);
 		SetMenuItemInfo (GUI.hMenu, v < 0 ? ID_INPUT_TVREMOTE_OFF : ID_INPUT_TVREMOTE_VENDOR0 + v, FALSE, &mii);
+	}
+
+	// Input > Virtual Pet: none, Auto or the pet, what it sends, and Send while a pet faces the game
+	mii.fState = MFS_ENABLED | (GBIrPet == S9X_IRPET_AUTO ? MFS_CHECKED : MFS_UNCHECKED);
+	SetMenuItemInfo (GUI.hMenu, ID_INPUT_IRPET_AUTO, FALSE, &mii);
+	for (int p = -1; p < S9X_IRPETS; p++)
+	{
+		mii.fState = MFS_ENABLED | (GBIrPet == p ? MFS_CHECKED : MFS_UNCHECKED);
+		SetMenuItemInfo (GUI.hMenu, p < 0 ? ID_INPUT_IRPET_OFF : ID_INPUT_IRPET_DEVICE0 + p, FALSE, &mii);
+	}
+	{
+		const int watts = IrPetChoiceIndex (kIrPetWattTiers, GBIrPetWatts);
+		for (int i = 0; i < (int) (sizeof (kIrPetWattTiers) / sizeof (kIrPetWattTiers[0])); i++)
+		{
+			mii.fState = MFS_ENABLED | (i == watts ? MFS_CHECKED : MFS_UNCHECKED);
+			SetMenuItemInfo (GUI.hMenu, ID_INPUT_IRPET_WATTS0 + i, FALSE, &mii);
+		}
+		for (int i = 0; i < (int) (sizeof (kIrPetPointChoices) / sizeof (kIrPetPointChoices[0])); i++)
+		{
+			mii.fState = MFS_ENABLED | (kIrPetPointChoices[i] == GBIrPetPoints ? MFS_CHECKED : MFS_UNCHECKED);
+			SetMenuItemInfo (GUI.hMenu, ID_INPUT_IRPET_POINTS0 + i, FALSE, &mii);
+		}
+		const int steps = IrPetChoiceIndex (kIrPetStepChoices, GBIrPetSteps);
+		for (int i = 0; i < (int) (sizeof (kIrPetStepChoices) / sizeof (kIrPetStepChoices[0])); i++)
+		{
+			mii.fState = MFS_ENABLED | (i == steps ? MFS_CHECKED : MFS_UNCHECKED);
+			SetMenuItemInfo (GUI.hMenu, ID_INPUT_IRPET_STEPS0 + i, FALSE, &mii);
+		}
+		mii.fState = S9xSGBIrPetInUse () >= 0 ? MFS_ENABLED : MFS_DISABLED;
+		SetMenuItemInfo (GUI.hMenu, ID_INPUT_IRPET_SEND, FALSE, &mii);
 	}
 
 	// Input > Barcodes: Connect with any game loaded, Scan for a game that
@@ -16413,6 +16595,8 @@ void GBLinkApplyPowerOn ()
 // Players 1 and 2 face each other: the GBC port / the cart LED, each on unless unticked.
 bool GBLinkInfrared = true;
 int GBTvRemoteVendor = -1;	// Input > TV Remote: the maker, -1 put away
+int GBIrPet = S9X_IRPET_AUTO;	// Input > Virtual Pet: the pet, -1 put away
+int GBIrPetWatts = 999, GBIrPetPoints = 25, GBIrPetSteps = 0;
 bool GBMobileAdapter = false;
 bool GBLinkGbKiss   = true;
 
@@ -24146,7 +24330,25 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.TvRemote[12], &CustomKeysExtra.TvRemote[12], HOTKEYS_TVREMOTE_KEY11 },
         { &CustomKeys.TvRemote[13], &CustomKeysExtra.TvRemote[13], HOTKEYS_TVREMOTE_KEY12 },
     },
-    // Tab 10: the Tools menu, filled from tool_windows.cpp's table (FillToolsHotkeyTab).
+    // Tab 10: Input -> Virtual Pet, the infrared pet aimed at a Game Boy Color: the
+    // menu's pets and Send on the left, its amounts a step up or down on the right.
+    {
+        { &CustomKeys.IrPet[0],       &CustomKeysExtra.IrPet[0],       HOTKEYS_IRPET_NONE },
+        { &CustomKeys.IrPet[1],       &CustomKeysExtra.IrPet[1],       HOTKEYS_IRPET_AUTO },
+        { &CustomKeys.IrPet[2],       &CustomKeysExtra.IrPet[2],       HOTKEYS_IRPET_PIKACHU2 },
+        { &CustomKeys.IrPet[3],       &CustomKeysExtra.IrPet[3],       HOTKEYS_IRPET_POCKET_SAKURA },
+        { NULL, NULL, _T("") },
+        { &CustomKeys.IrPetSend,      &CustomKeysExtra.IrPetSend,      HOTKEYS_IRPET_SEND },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { &CustomKeys.IrPetWatts[0],  &CustomKeysExtra.IrPetWatts[0],  HOTKEYS_IRPET_WATTS_UP },
+        { &CustomKeys.IrPetWatts[1],  &CustomKeysExtra.IrPetWatts[1],  HOTKEYS_IRPET_WATTS_DOWN },
+        { &CustomKeys.IrPetPoints[0], &CustomKeysExtra.IrPetPoints[0], HOTKEYS_IRPET_POINTS_UP },
+        { &CustomKeys.IrPetPoints[1], &CustomKeysExtra.IrPetPoints[1], HOTKEYS_IRPET_POINTS_DOWN },
+        { &CustomKeys.IrPetSteps[0],  &CustomKeysExtra.IrPetSteps[0],  HOTKEYS_IRPET_STEPS_UP },
+        { &CustomKeys.IrPetSteps[1],  &CustomKeysExtra.IrPetSteps[1],  HOTKEYS_IRPET_STEPS_DOWN },
+        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+    },
+    // Tab 11: the Tools menu, filled from tool_windows.cpp's table (FillToolsHotkeyTab).
     {
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
@@ -24412,7 +24614,7 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			static const TCHAR *const kHotkeyTabNames[] = {
 				TEXT("Emulation"), TEXT("States"), TEXT("Turbo"), TEXT("Display"),
 				TEXT("SFC Box"), TEXT("Game Boy"), TEXT("Super System"), TEXT("Super Disc"), TEXT("Barcodes"),
-				TEXT("TV Remote"), TEXT("Tools")
+				TEXT("TV Remote"), TEXT("Virtual Pet"), TEXT("Tools")
 			};
 			FillToolsHotkeyTab();
 			for (i = 0; i < MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES; i++)

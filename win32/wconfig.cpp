@@ -1382,6 +1382,10 @@ void WinRegisterConfigItems()
 	ADDP(Up,Stronger); ADDP(Left,Weaker); ADDP(Down,Stop);
 #undef ADDP
 	AddIntC("TvRemote:Maker", GBTvRemoteVendor, -1, "the TV remote aimed at a Game Boy Color (Input -> TV Remote): -2 auto (the best maker for the loaded game), -1 none, 0 Sony, 1 Panasonic, 2 Toshiba, 3 Hitachi, 4 Sharp, 5 JVC, 6 Mitsubishi, 7 Sanyo, 8 Pioneer, 9 LG, 10 Samsung, 11 Philips.");
+	AddIntC("IrPet:Device", GBIrPet, -2, "the infrared virtual pet aimed at a Game Boy Color (Input -> Virtual Pet): -2 auto (the pet the loaded game takes), -1 none, 0 Pokemon Pikachu 2, 1 Pocket Sakura.");
+	AddIntC("IrPet:Watts", GBIrPetWatts, 999, "watts the Pokemon Pikachu 2 sends to Pokemon Gold/Silver/Crystal's Mystery Gift, 1-999; the amount picks the item.");
+	AddIntC("IrPet:Points", GBIrPetPoints, 25, "points the Pocket Sakura sends to Sakura Taisen GB, 0-999.");
+	AddIntC("IrPet:Steps", GBIrPetSteps, 0, "the Pocket Sakura's total steps, 0-999999; Sakura Taisen GB unlocks more at 200000, 400000, 600000 and 800000.");
 	AddBool2C("Input:Background", GUI.BackgroundInput, false, "on to detect game keypresses and hotkeys while window is inactive, if PauseWhenInactive = FALSE.");
 	AddBool2C("Input:EnableRumble", GUI.EnableRumble, true, "on to pass rumble-cart motor effects (LRG SNES releases, Game Boy rumble carts) to the port-1 gamepad.");
 	AddBool2C("Input:SwapRumbleMotors", GUI.SwapRumbleMotors, false, "on to swap the left and right rumble motors, for gamepads wired the other way round.");
@@ -1439,6 +1443,10 @@ void WinRegisterConfigItems()
 	ADDN(TvRemote[0],TvRemotePower); ADDN(TvRemote[1],TvRemoteMute); ADDN(TvRemote[2],TvRemoteKey1); ADDN(TvRemote[3],TvRemoteKey2); ADDN(TvRemote[4],TvRemoteKey3); ADDN(TvRemote[5],TvRemoteKey4);
 	ADDN(TvRemote[6],TvRemoteKey5); ADDN(TvRemote[7],TvRemoteKey6); ADDN(TvRemote[8],TvRemoteKey7); ADDN(TvRemote[9],TvRemoteKey8); ADDN(TvRemote[10],TvRemoteKey9); ADDN(TvRemote[11],TvRemoteKey10);
 	ADDN(TvRemote[12],TvRemoteKey11); ADDN(TvRemote[13],TvRemoteKey12); ADDN(TvRemote[14],TvRemoteChannelUp); ADDN(TvRemote[15],TvRemoteChannelDown); ADDN(TvRemote[16],TvRemoteVolumeUp); ADDN(TvRemote[17],TvRemoteVolumeDown);
+	ADD(IrPetSend);
+	ADDN(IrPet[0],IrPetNone); ADDN(IrPet[1],IrPetAuto); ADDN(IrPet[2],IrPetPikachu2); ADDN(IrPet[3],IrPetPocketSakura);
+	ADDN(IrPetWatts[0],IrPetWattsUp); ADDN(IrPetWatts[1],IrPetWattsDown); ADDN(IrPetPoints[0],IrPetPointsUp); ADDN(IrPetPoints[1],IrPetPointsDown);
+	ADDN(IrPetSteps[0],IrPetStepsUp); ADDN(IrPetSteps[1],IrPetStepsDown);
 #undef ADD
 #undef ADDN
 
@@ -1494,6 +1502,10 @@ void WinRegisterConfigItems()
 	ADDXALLN(TvRemote[0],TvRemotePower); ADDXALLN(TvRemote[1],TvRemoteMute); ADDXALLN(TvRemote[2],TvRemoteKey1); ADDXALLN(TvRemote[3],TvRemoteKey2); ADDXALLN(TvRemote[4],TvRemoteKey3); ADDXALLN(TvRemote[5],TvRemoteKey4);
 	ADDXALLN(TvRemote[6],TvRemoteKey5); ADDXALLN(TvRemote[7],TvRemoteKey6); ADDXALLN(TvRemote[8],TvRemoteKey7); ADDXALLN(TvRemote[9],TvRemoteKey8); ADDXALLN(TvRemote[10],TvRemoteKey9); ADDXALLN(TvRemote[11],TvRemoteKey10);
 	ADDXALLN(TvRemote[12],TvRemoteKey11); ADDXALLN(TvRemote[13],TvRemoteKey12); ADDXALLN(TvRemote[14],TvRemoteChannelUp); ADDXALLN(TvRemote[15],TvRemoteChannelDown); ADDXALLN(TvRemote[16],TvRemoteVolumeUp); ADDXALLN(TvRemote[17],TvRemoteVolumeDown);
+	ADDXALL(IrPetSend);
+	ADDXALLN(IrPet[0],IrPetNone); ADDXALLN(IrPet[1],IrPetAuto); ADDXALLN(IrPet[2],IrPetPikachu2); ADDXALLN(IrPet[3],IrPetPocketSakura);
+	ADDXALLN(IrPetWatts[0],IrPetWattsUp); ADDXALLN(IrPetWatts[1],IrPetWattsDown); ADDXALLN(IrPetPoints[0],IrPetPointsUp); ADDXALLN(IrPetPoints[1],IrPetPointsDown);
+	ADDXALLN(IrPetSteps[0],IrPetStepsUp); ADDXALLN(IrPetSteps[1],IrPetStepsDown);
 #undef ADDX
 #undef ADDXN
 #undef ADDXALL

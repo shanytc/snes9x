@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: SuperSnes9x\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-10-29 23:56+0100\n"
-"PO-Revision-Date: 2026-12-17 17:19+0200\n"
+"PO-Revision-Date: 2026-12-17 22:39+0200\n"
 "Last-Translator: Gemini AI\n"
 "Language-Team: Hebrew\n"
 "Language: he\n"
@@ -3456,11 +3456,11 @@ msgstr "הצגת כוונת"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Frame Number"
-msgstr "הצגת מספר פriים"
+msgstr "הצגת מספר פריים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Frame Rate"
-msgstr "הצגת קצב פריימים"
+msgstr "הצגת מספר פריים לשניה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Grid"
@@ -6517,7 +6517,9 @@ msgstr "הישגי רטרו — מצב הארדקור"
 msgid ""
 "Disable Hardcore mode to proceed?\n"
 "(Achievement progress for this session will be lost.)"
-msgstr "האם לבטל את מצב הארדקור כדי להמשיך?\n(ההתקדמות בהישגים בהפעלה זו תאבד.)"
+msgstr ""
+"האם לבטל את מצב הארדקור כדי להמשיך?\n"
+"(ההתקדמות בהישגים בהפעלה זו תאבד.)"
 
 #: gtk/src/gtk_retroachievements.cpp
 msgid "_Logout "
@@ -8281,185 +8283,187 @@ msgstr "סופר דיסק"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Super Disc - insert disc"
-msgstr ""
+msgstr "סופר דיסק - הכנס דיסק"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Super Disc: Eject Disc"
-msgstr ""
+msgstr "סופר דיסק: הוצא דיסק"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Super Disc: Insert Disc"
-msgstr ""
+msgstr "סופר דיסק: הכנס דיסק"
 
 #: win32/rsrc/snes9x.rc
 msgid "Super Famicom Box"
-msgstr ""
+msgstr "סופר פאמיקום בוקס"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Super Famicom Box - cartridge for slot %1"
-msgstr ""
+msgstr "סופר פאמיקום בוקס - קלטת עבור חריץ %1"
 
 #: biosmanager.cpp
 msgid "Super Famicom Box OSD Font"
-msgstr ""
+msgstr "סופר פאמיקום בוקס פונט מסך"
 
 #: biosmanager.cpp
 msgid "Super Game Boy 2 Boot ROM"
-msgstr ""
+msgstr "ROM אתחול של סופר גיים בוי 2"
 
 #: biosmanager.cpp
 msgid "Super Game Boy Boot ROM"
-msgstr ""
+msgstr "ROM אתחול של סופר גיים בוי"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Super Nintendo ROM Files (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.cue *.iso)"
-msgstr ""
+msgstr "קבצי ROM של סופר נינטנדו (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.cue *.iso)"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Switch %1"
-msgstr ""
+msgstr "מתג  %1"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Switch %1 - %2"
-msgstr ""
+msgstr "מתג %1 - %2"
 
 #: win32/rsrc/snes9x.rc
 msgid "Switch 1"
-msgstr ""
+msgstr "מתג 1"
 
 #: win32/rsrc/snes9x.rc
 msgid "Switch 2"
-msgstr ""
+msgstr "מתג 2"
 
 #: win32/rsrc/snes9x.rc
 msgid "Switch 3"
-msgstr ""
+msgstr "מתג 3"
 
 #: win32/rsrc/snes9x.rc
 msgid "Switch 4"
-msgstr ""
+msgstr "מתג 4"
 
 #: win32/rsrc/snes9x.rc
 msgid "Switch 5"
-msgstr ""
+msgstr "מתג 5"
 
 #: win32/rsrc/snes9x.rc
 msgid "Switch 6"
-msgstr ""
+msgstr "מתג 6"
 
 #: win32/rsrc/snes9x.rc
 msgid "Switch 7"
-msgstr ""
+msgstr "מתג 7"
 
 #: win32/rsrc/snes9x.rc
 msgid "Switch 8"
-msgstr ""
+msgstr "מתג 8"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Switches the TV between the games and broadcast TV. Works only when the attendant menus set the TV connection to RF."
-msgstr ""
+msgstr "מעביר את הטלוויזיה בין המשחקים לבין שידורי הטלוויזיה. עובד רק כאשר תפריטי המפעיל מגדירים את חיבור הטלוויזיה ל-RF."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "That file is not a readable CD image."
-msgstr ""
+msgstr "הקובץ הזה אינו תמונת דיסק קריאה."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "That is not a Nintendo Super System cartridge, or the same game is already in another slot."
-msgstr ""
+msgstr "זו אינה קלטת של נינטנדו סופר סיסטם, או שהמשחק זהה כבר נמצא בחריץ אחר."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "That is not a Super Famicom Box slot 1 cartridge (PSS-61)."
-msgstr ""
+msgstr "זו אינה קלטת של חריץ 1 ב-סופר פאמיקום בוקס ‏(PSS-61)."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "That is not a Super Famicom Box slot 2 cartridge (PSS-62, PSS-63 or PSS-64)."
-msgstr ""
+msgstr "זו אינה קלטת של חריץ 2 ב-סופר פאמיקום בוקס ‏(PSS-62, PSS-63 או PSS-64)."
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "The camera could not be started."
-msgstr ""
+msgstr "לא ניתן היה להפעיל את המצלמה."
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "The check digit doesn't add up. A printed barcode would not read like this, but it can still be sent."
-msgstr ""
+msgstr "ספרת הביקורת אינה תואמת. ברקוד מודפס לא ייקרא כך, אך עדיין ניתן לשלוח."
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "The running game doesn't read the Barcode Battler."
-msgstr ""
+msgstr "המשחק הפועל אינו קורא את ה-Barcode Battler."
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "This picture could not be opened."
-msgstr ""
+msgstr "לא ניתן לפתוח את התמונה."
 
 #: qt/src/GBViewerWindows.cpp
 msgid ""
 "Tile #%1  bank %2\n"
 "VRAM %3"
 msgstr ""
+"אריח #%1 בנק %2\n"
+"זיכרון וידאו %3"
 
 #: win32/rsrc/snes9x.rc
 msgid "Time"
-msgstr ""
+msgstr "זמן"
 
 #: win32/rsrc/snes9x.rc
 msgid "Time in the chip"
-msgstr ""
+msgstr "זמן בתוך הצי'פ"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Time Limit"
-msgstr ""
+msgstr "זמן מוגבל"
 
 #: win32/wsnes9x.cpp
 msgid "Time spent inside the chip over the same scenes, in millions of CPU clock ticks. Lower is faster. Measured on one PC."
-msgstr ""
+msgstr "הזמן שנוצל בתוך השבב לאורך אותן סצנות, במיליוני מחזורי שעון של המעבד. ערך נמוך יותר מהיר יותר. נמדד במחשב אחד."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Timer Display"
-msgstr ""
+msgstr "תצוגת טיימר"
 
 #: lua/lua_examples.cpp
 msgid "Timing"
-msgstr ""
+msgstr "תזמון"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Toggle Breakpoint"
-msgstr ""
+msgstr "בורר נקודת עצירה"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Toggle Comment"
-msgstr ""
+msgstr "בורר תגובה"
 
 #: lua/lua_examples.cpp
 msgid "Trace Logger"
-msgstr ""
+msgstr "מתעד עקבות"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Translate the supervisor's on-screen text to English. Game text and the game-select menus are drawn by the games and stay Japanese."
-msgstr ""
+msgstr "תרגם את הטקסט של תוכנית בקרה על המסך לאנגלית. טקסט המשחק ותפריטי בחירת המשחקים מצוירים על ידי המשחקים ונשארים ביפנית."
 
 #: common/video/ppu_viewer.cpp
 msgid "Transparent"
-msgstr ""
+msgstr "שקוף"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "Turn on Enable Video Camera and pick a camera in Options > Display."
-msgstr ""
+msgstr "הפעל את אופציית המצלמה ובחר את המצלמה תחת אפשרויות > תצוגה."
 
 #: win32/wlua.cpp
 msgid "Type a line number after the colon and press Enter"
-msgstr ""
+msgstr "הקלד מספר שורה אחרי הנקודתיים ולחץ על אנטר"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Undo"
-msgstr ""
+msgstr "בטל"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Upvalues"
-msgstr ""
+msgstr "משתנים מקומיים"
 
 #: qt/src/PadPictureWidget.cpp
 msgid "USA Controller"
-msgstr ""
+msgstr "בקר אמריקאי"
 
 #: win32/rsrc/snes9x.rc
 msgid "Use Last Barcode Again"
@@ -8475,95 +8479,99 @@ msgstr "שימוש בבקר הפאצ'ינקו של Sunsoft"
 
 #: win32/rsrc/snes9x.rc
 msgid "v1.00"
-msgstr ""
+msgstr "v1.00"
 
 #: win32/rsrc/snes9x.rc
 msgid "v2.00"
-msgstr ""
+msgstr "v2.00"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "Valid %1 barcode."
-msgstr ""
+msgstr "ברקוד %1 תקין."
 
 #: lua/lua_examples.cpp
 msgid "Value Graph"
-msgstr ""
+msgstr "גרף ערכים"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Variable"
-msgstr ""
+msgstr "משתנה"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Variables"
-msgstr ""
+msgstr "משתנים"
 
 #: common/video/ppu_viewer.cpp
 msgid "VRAM"
-msgstr ""
+msgstr "זיכרון וידאו"
 
 #: lua/lua_examples.cpp
 msgid "VRAM Tile Viewer"
-msgstr ""
+msgstr "זיכרון וידאו בתצוגת תמונה"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "Waiting for the camera"
-msgstr ""
+msgstr "מחכה למצלמה"
 
 #: win32/wlanguage.h
 msgid "Weaker"
-msgstr ""
+msgstr "חלש"
 
 #: common/video/ppu_viewer.cpp
 msgid "White"
-msgstr ""
+msgstr "לבן"
 
 #: win32/rsrc/snes9x.rc
 msgid "Widescreen"
-msgstr ""
+msgstr "מסך רחב"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Window Title"
-msgstr ""
+msgstr "כותרת חלון"
 
 #: win32/rsrc/snes9x.rc
 msgid "With the RTC off, this date and time stand in for the PC's clock: the game's clock runs only while it plays, and moving the date forward runs it forward the next time the game loads."
-msgstr ""
+msgstr "כאשר השעון כבוי, התאריך והשעה האלה מחליפים את שעון המחשב: שעון המשחק רץ רק בזמן שהמשחק פועל, והזזת התאריך קדימה מקדמת אותו בטעינה הבאה של המשחק."
 
 #: lua/lua_examples.cpp
 msgid "Write Logger"
-msgstr ""
+msgstr "כותב יומן"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "ZIP Archive (*.zip)"
-msgstr ""
+msgstr "ארכיון ZIP ‏(*.zip)"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Zoom In"
-msgstr ""
+msgstr "זום קדימה"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Zoom Out"
-msgstr ""
+msgstr "זום אחורה"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "— %1 scripts running"
-msgstr ""
+msgstr "— %1 סקריפטים פועלים"
 
 #: gtk/src/gtk_gb_viewer.cpp
 msgid ""
 "\n"
 "OBP%1  %2"
 msgstr ""
+"\n"
+" פלטת אובייקטים %1  %2"
 
 #: gtk/src/gtk_gb_viewer.cpp
 msgid ""
 "\n"
 "pal %1 bank %2  %3"
 msgstr ""
+"\n"
+"פלטה %1 בנק %2  %3"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid " (game not supported)"
-msgstr ""
+msgstr " (משחק לא ניתמך)"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid ""
@@ -8571,10 +8579,13 @@ msgid ""
 "\n"
 "Rename it to "
 msgstr ""
+" מכיל נתוני שמע של MSU-1. SuperSnes9x יכול להזרים רצועות MSU-1 רק מתוך ארכיון שנקרא \".msu1\".\n"
+"\n"
+"שנה את שמו ל- "
 
 #: gtk/src/gtk_sprite_viewer.cpp
 msgid "#"
-msgstr ""
+msgstr "#"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid ""
@@ -8596,178 +8607,195 @@ msgid ""
 "<i>Revision:</i> %s\n"
 "<b><i>%s%s</i></b>"
 msgstr ""
+"מידע עבור %s\n"
+"\n"
+"שם: %s\n"
+"מהירות: %02X/%s\n"
+"מיפוי: %s\n"
+"סוג: %02x\n"
+"תוכן: %s\n"
+"גודל ROM: %s\n"
+"גודל מחושב: %d\n"
+"גודל SRAM: %s\n"
+"סכום ביקורת בכותרת: %04X\n"
+"משלים סכום ביקורת: %04X\n"
+"סכום ביקורת בפועל: %04X\n"
+"וידאו: %s\n"
+"CRC32: %08X\n"
+"גרסה: %s\n"
+"%s%s"
 
 #: gtk/src/snes9x.ui
 msgid "_Auto-Assign"
-msgstr ""
+msgstr "_שיוך אוטומטי"
 
 #: gtk/src/snes9x.ui
 msgid "_Barcodes"
-msgstr ""
+msgstr "_ברקודים"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Break"
-msgstr ""
+msgstr "_עצירה"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_Campus Challenge '92"
-msgstr ""
+msgstr "_אתגר קמפוס 92'"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Close Script"
-msgstr ""
+msgstr "_סגור סקריפט"
 
 #: gtk/src/snes9x.ui
 msgid "_Connect"
-msgstr ""
+msgstr "_התחבר"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Continue"
-msgstr ""
+msgstr "_המשך"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Debug"
-msgstr ""
+msgstr "_דיבאג"
 
 #: gtk/src/snes9x.ui
 msgid "_Debug Menu"
-msgstr ""
+msgstr "_תפריט דיבאג"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Edit"
-msgstr ""
+msgstr "_עריכה"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Edit Breakpoint..."
-msgstr ""
+msgstr "_ערוך נקודת עצירה"
 
 #: gtk/src/snes9x.ui
 msgid "_Eject Disc"
-msgstr ""
+msgstr "_הוצא דיסק"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_English"
-msgstr ""
+msgstr "_אנגלית"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Examples"
-msgstr ""
+msgstr "_דוגמאות"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Find..."
-msgstr ""
+msgstr "_מצא..."
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_GAME/TV Switch"
-msgstr ""
+msgstr "_משחק/בורר טלויזיה"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_GB-PPU"
-msgstr ""
+msgstr "_מעבד גרפי של גיים בוי"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Go"
-msgstr ""
+msgstr "_המשך"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Go to Line..."
-msgstr ""
+msgstr "_לך לשורה..."
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Help"
-msgstr ""
+msgstr "_עזרה"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_HuC-3 clock format (Robopon, Pocket Family):"
-msgstr ""
+msgstr "_פורמט שעון HuC-3 (Robopon, Pocket Family):"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_Insert Coin"
-msgstr ""
+msgstr "_הכנס מטבע"
 
 #: gtk/src/snes9x.ui
 msgid "_Insert Disc…"
-msgstr ""
+msgstr "_הכנס דיסק…"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_Japanese"
-msgstr ""
+msgstr "_יפנית"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_Keyswitch"
-msgstr ""
+msgstr "_מתג"
 
 #: gtk/src/snes9x.ui
 msgid "_Lock Screen Resize"
-msgstr "נעילת שינוי גודל המסך"
+msgstr "_נעילת שינוי גודל המסך"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_New Script"
-msgstr ""
+msgstr "_סקריפט חדש"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_Nintendo Super System"
-msgstr ""
+msgstr "_נינטנדו סופר סיסטם"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_None"
-msgstr ""
+msgstr "_כלום"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Open..."
-msgstr ""
+msgstr "_פתח..."
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_Operational Guide"
-msgstr ""
+msgstr "_חוברת הפעלה"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_PowerFest '94"
-msgstr ""
+msgstr "_פאורפסט 94'"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Programming in Lua"
-msgstr ""
+msgstr "_תכנות ב Lua"
 
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "_Random"
-msgstr ""
+msgstr "_ראנדומלי"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Redo"
-msgstr ""
+msgstr "_החל שוב"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Remove All Breakpoints"
-msgstr ""
+msgstr "_מחק את כל נקודות העצירה"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_Reset Switch"
-msgstr ""
+msgstr "_אפס מתג"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Reset Zoom"
-msgstr ""
+msgstr "_אפס זום"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "_Restart Game"
-msgstr ""
+msgstr "_אפס משחק"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Run"
-msgstr ""
+msgstr "_הרץ"
 
 #: gtk/src/snes9x.ui
 msgid "_S-PPU"
-msgstr ""
+msgstr "_מעבד וידאו של SNES"
 
 #: gtk/src/gtk_bios_manager.cpp
 msgid "_Save Changes"
-msgstr ""
+msgstr "_שמור שינויים"
 
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "_Scan"
-msgstr ""
+msgstr "_סרוק"
 
 #: gtk/src/snes9x.ui
 msgid "_Scan Barcode…"
@@ -11484,13 +11512,11 @@ msgid ""
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/wsnes9x.cpp
 msgid "User Agent: %s"
 msgstr "סוכן משתמש: %s"
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/wsnes9x.cpp
 msgid "Brown"
 msgstr "חום"

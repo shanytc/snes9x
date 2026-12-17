@@ -91,6 +91,10 @@ class Snes9xController
     int rewind_buffer_size;
     int rewind_frame_interval;
     bool rewinding = false;
+    // Fast-forward caps in percent of normal speed, 0 = unlimited (EmuConfig's).
+    int fast_forward_speed = 400;
+    int fast_forward_speed_gb = 400;
+    int fastForwardSpeed() const; // the one for the system loaded
 
     std::function<void(uint16_t *, int, int, int, double)> screen_output_function = nullptr;
     std::function<void(int16_t *, int)> sound_output_function = nullptr;

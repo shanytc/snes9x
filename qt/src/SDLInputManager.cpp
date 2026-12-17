@@ -238,3 +238,98 @@ std::map<std::pair<int, int>, SDL_GamepadBinding> SDLInputManager::getXInputButt
 
     return binding_map;
 }
+
+bool SDLInputManager::getTiltStick(float *x, float *y)
+{
+    // Inside the dead zone the stick reads level; past it the push is rescaled to 0..1.
+    constexpr float kDead = 0.12f;
+    bool found = false;
+    float best = -1.0f;
+    for (auto &pair : devices)
+    {
+        SDLInputDevice &dev = pair.second;
+        if (!dev.gamepad)
+            continue;
+        found = true;
+        const float sx = SDL_GetGamepadAxis(dev.gamepad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
+        const float sy = SDL_GetGamepadAxis(dev.gamepad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.0f;
+        const float len = SDL_sqrtf(sx * sx + sy * sy);
+        if (len <= best)
+            continue;
+        best = len;
+        if (len <= kDead)
+        {
+            *x = *y = 0.0f;
+            continue;
+        }
+        const float scale = SDL_min(1.0f, (len - kDead) / (1.0f - kDead)) / len;
+        *x = -sx * scale; // stick right = right side down
+        *y = -sy * scale; // stick down  = bottom side down
+    }
+    return found;
+}
+
+bool SDLInputManager::getTiltMotion(float *x, float *y)
+{
+    for (auto &pair : devices)
+    {
+        SDLInputDevice &dev = pair.second;
+        if (!dev.gamepad || !SDL_GamepadHasSensor(dev.gamepad, SDL_SENSOR_ACCEL))
+            continue;
+        if (!SDL_GamepadSensorEnabled(dev.gamepad, SDL_SENSOR_ACCEL) &&
+            !SDL_SetGamepadSensorEnabled(dev.gamepad, SDL_SENSOR_ACCEL, true))
+            continue;
+        float a[3];
+        if (!SDL_GetGamepadSensorData(dev.gamepad, SDL_SENSOR_ACCEL, a, 3))
+            continue;
+        // SDL: +x right, +y up, +z toward the player, gravity included, in m/s^2.
+        // Held flat, lowering the left side shows on +x and lowering the far
+        // edge on +z: the two axes the cartridge's own sensor measures.
+        *x = a[0] / SDL_STANDARD_GRAVITY;
+        *y = a[2] / SDL_STANDARD_GRAVITY;
+        return true;
+    }
+    return false;
+}
+
+SDLInputDevice *SDLInputManager::deviceByIndex(int index)
+{
+    for (auto &pair : devices)
+        if (pair.second.index == index)
+            return &pair.second;
+    return nullptr;
+}
+
+bool SDLInputManager::hasRumble(const SDLInputDevice &device)
+{
+    return device.joystick &&
+           SDL_GetBooleanProperty(SDL_GetJoystickProperties(device.joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, false);
+}
+
+bool SDLInputManager::rumble(SDLInputDevice &device, uint16_t low, uint16_t high, uint32_t ms, bool swap)
+{
+    if (!device.joystick)
+        return false;
+    if (swap)
+        std::swap(low, high);
+    return device.gamepad ? SDL_RumbleGamepad(device.gamepad, low, high, ms)
+                          : SDL_RumbleJoystick(device.joystick, low, high, ms);
+}
+
+std::string SDLInputManager::testRumble(SDLInputDevice &device, bool left, bool right, bool swap)
+{
+    if (!device.joystick)
+        return "device not found";
+    // 1 s is a backstop; the caller stops it sooner.
+    if (rumble(device, left ? 0xFFFF : 0, right ? 0xFFFF : 0, 1000, swap))
+        return "";
+    // SDL's own error first (the next SDL call may replace it), then what identifies the device.
+    const char *sdl_error = SDL_GetError();
+    std::string error = (sdl_error && *sdl_error) ? sdl_error : "rumble failed";
+    if (!hasRumble(device))
+        error = "this device reports no rumble support (" + error + ")";
+    char info[48];
+    SDL_snprintf(info, sizeof(info), " [VID %04X PID %04X]",
+                 (unsigned)SDL_GetJoystickVendor(device.joystick), (unsigned)SDL_GetJoystickProduct(device.joystick));
+    return error + info;
+}

@@ -22,7 +22,8 @@ class GBTileViewerWindow : public PPUViewerWindow
 
   private:
     void showTileInfo();
-    void exportTiles(bool to_clipboard);
+    /* The picture without the grid, for Copy, Export and the selection tools. */
+    ppuviewer::Image exportPicture();
 
     gbviewer::TileViewerState state;
     ppuviewer::Image picture;
@@ -46,7 +47,8 @@ class GBTilemapViewerWindow : public PPUViewerWindow
 
   private:
     void showCellInfo(const gbviewer::TilemapCell &cell);
-    void exportMap(bool to_clipboard);
+    /* The map without grid or viewport, for Copy, Export and the selection tools. */
+    ppuviewer::Image exportPicture();
     /* The map, or the Layer stack in BG map space; `overlays` adds the grid
      * and viewport. Core thread. */
     void renderMap(ppuviewer::Image &out, bool for_export, bool overlays,
@@ -82,7 +84,8 @@ class GBSpriteViewerWindow : public PPUViewerWindow
     void refresh() override;
 
   private:
-    void exportSprites(bool to_clipboard);
+    /* The sprites without the screen outline, for Copy, Export and the selection tools. */
+    ppuviewer::Image exportPicture();
 
     gbviewer::SpriteViewerState state;
     ppuviewer::Image picture;

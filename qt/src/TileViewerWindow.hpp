@@ -27,7 +27,8 @@ class TileViewerWindow : public PPUViewerWindow
     void showTileInfo();
     void rerender();
     void gotoBaseAddress(int which);
-    void exportTiles(bool to_clipboard = false);
+    /* The picture without the grid, for Copy, Export and the selection tools. */
+    ppuviewer::Image exportPicture();
 
     ppuviewer::TileViewerState state;
     ppuviewer::Image picture;

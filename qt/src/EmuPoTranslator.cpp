@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <cstring>
 
 static const struct
 {
@@ -159,9 +160,16 @@ static QString poUnescape(const QString &line)
     return out;
 }
 
+bool EmuPoTranslator::isRightToLeftLanguage(const QString &code)
+{
+    const QString base = code.section(QLatin1Char('_'), 0, 0).section(QLatin1Char('@'), 0, 0);
+    return base == QLatin1String("he") || base == QLatin1String("ar") || base == QLatin1String("fa");
+}
+
 bool EmuPoTranslator::loadLanguage(const QString &code)
 {
     map.clear();
+    rtl = false;
     if (code.isEmpty())
         return false;
 
@@ -224,6 +232,7 @@ bool EmuPoTranslator::loadLanguage(const QString &code)
         }
     }
     flush();
+    rtl = !map.isEmpty() && isRightToLeftLanguage(code);
     return !map.isEmpty();
 }
 
@@ -237,6 +246,10 @@ QString EmuPoTranslator::translate(const char *, const char *sourceText,
 {
     if (map.isEmpty() || sourceText == nullptr || sourceText[0] == '\0')
         return QString();
+
+    // What Qt asks a translation for its layout direction.
+    if (!strcmp(sourceText, "QT_LAYOUT_DIRECTION"))
+        return rtl ? QStringLiteral("RTL") : QStringLiteral("LTR");
 
     const QString s = QString::fromUtf8(sourceText);
     QString tail, head = s;

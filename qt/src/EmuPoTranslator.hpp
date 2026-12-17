@@ -17,6 +17,9 @@ class EmuPoTranslator : public QTranslator
     QString translate(const char *context, const char *sourceText,
                       const char *disambiguation = nullptr, int n = -1) const override;
     bool isEmpty() const override;
+    // Hebrew, Arabic and Persian lay out right to left (win32's list).
+    bool isRightToLeft() const { return rtl; }
+    static bool isRightToLeftLanguage(const QString &code);
 
     static QString i18nDir();
     static std::vector<EmuLanguageInfo> availableLanguages();
@@ -24,4 +27,5 @@ class EmuPoTranslator : public QTranslator
 
   private:
     QHash<QString, QString> map;
+    bool rtl = false;
 };

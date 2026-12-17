@@ -66,5 +66,19 @@ struct SDLInputManager
     };
     std::vector<DiscreteHatEvent> discretizeHatEvent(SDL_Event &event);
 
+    // Game Boy tilt, as win32's SDLInput: the left stick of the furthest-pushed
+    // gamepad (x, y in -1..1, dead zone rescaled away), or the first gamepad
+    // motion sensor's tilt (x, y in g). False when there is no such device.
+    bool getTiltStick(float *x, float *y);
+    bool getTiltMotion(float *x, float *y);
+
+    // Rumble on the device in binding slot `index` (SDLInputDevice::index).
+    // low/high = left/right motor; `swap` swaps them for pads wired the other way.
+    SDLInputDevice *deviceByIndex(int index);
+    static bool hasRumble(const SDLInputDevice &device);
+    static bool rumble(SDLInputDevice &device, uint16_t low, uint16_t high, uint32_t ms, bool swap);
+    // A test shake: "" when sent, otherwise what went wrong.
+    static std::string testRumble(SDLInputDevice &device, bool left, bool right, bool swap);
+
     std::map<SDL_JoystickID, SDLInputDevice> devices;
 };

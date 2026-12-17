@@ -25,6 +25,8 @@ namespace fs = std::filesystem;
 #include "movie.h"
 #include "common/recording/avi_recorder.hpp"
 #include "common/video/gb_camera_v4l2.hpp"
+#include "common/video/std_chrono_throttle.hpp"
+#include "acidsgb.h"
 
 #ifdef KAILLERA_SUPPORT
 #include "kaillera_client.h"
@@ -162,6 +164,9 @@ void Snes9xController::updateSettings(EmuConfig *config)
     }
 
     Settings.TurboSkipFrames = config->fast_forward_skip_frames;
+    fast_forward_speed = config->fast_forward_speed;
+    fast_forward_speed_gb = config->fast_forward_speed_gb;
+    S9xSetBackdropCycle(config->backdrop_cycle.c_str());
 
     Settings.DisplayTime = config->show_time;
 
@@ -558,6 +563,8 @@ void Snes9xController::updateSoundBufferLevel(int empty, int total)
 
 bool8 S9xDeinitUpdate(int width, int height)
 {
+    if (S9xAcidSgbChild)
+        return true; // no window to draw into
     static int last_height = 0;
     int yoffset = 0;
 
@@ -677,12 +684,36 @@ bool8 S9xContinueUpdate(int width, int height)
     return S9xDeinitUpdate(width, height);
 }
 
+int Snes9xController::fastForwardSpeed() const
+{
+    const bool gb = Settings.SuperGameBoy || Settings.SGB_BIOSModeActive;
+    return gb ? fast_forward_speed_gb : fast_forward_speed;
+}
+
 void S9xSyncSpeed()
 {
+    if (S9xAcidSgbChild)
+        return; // runs flat out; nothing is shown
+
+    // Frames emulated since the last call; a capped fast-forward draws only some.
+    static uint32 last_frame;
+    const uint32 frames = IPPU.TotalEmulatedFrames - last_frame;
+    last_frame = IPPU.TotalEmulatedFrames;
+
     if (Settings.TurboMode)
     {
+        uint32 skip = Settings.TurboSkipFrames;
+        // Capped: draw about one frame per normal-speed frame period, as win32 does.
+        const int ff = Snes9xController::get()->fastForwardSpeed();
+        if (ff)
+        {
+            const uint32 per_shown = (ff + 99) / 100 - 1;
+            if (skip > per_shown)
+                skip = per_shown;
+        }
+
         IPPU.FrameSkip++;
-        if ((IPPU.FrameSkip > Settings.TurboSkipFrames) && !Settings.HighSpeedSeek)
+        if ((IPPU.FrameSkip > skip) && !Settings.HighSpeedSeek)
         {
             IPPU.FrameSkip = 0;
             IPPU.SkippedFrames = 0;
@@ -694,6 +725,15 @@ void S9xSyncSpeed()
             IPPU.RenderThisFrame = false;
         }
 
+        // Sound sync steps aside while fast-forwarding, so a capped one paces
+        // here, against 100% speed (not the frame rate setting).
+        if (ff && !Settings.NetPlay && !Settings.NetPlayServer)
+        {
+            static Throttle ff_throttle;
+            const double rate = Settings.PAL ? 50.0 : 60.098813;
+            ff_throttle.set_frame_rate(rate * ff / 100.0 / (frames ? frames : 1));
+            ff_throttle.wait_for_frame_and_rebase_time();
+        }
         return;
     }
 
@@ -706,6 +746,9 @@ void S9xParsePortConfig(ConfigFile&, int)
 
 std::string S9xGetDirectory(s9x_getdirtype dirtype)
 {
+    // An Acid Tests SGB child has no config, and the controller must not be built in it.
+    if (S9xAcidSgbChild)
+        return ".";
     std::string dirname;
     auto c = Snes9xController::get();
 
@@ -917,6 +960,9 @@ void Snes9xController::clearSoundBuffer()
 
 void S9xMessage(int message_class, int type, const char *message)
 {
+    // An Acid Tests SGB child has no window, and stdout is its parent's pipe.
+    if (S9xAcidSgbChild)
+        return;
     if (type == S9X_ROM_INFO)
         S9xSetInfoString(Memory.GetMultilineROMInfo().c_str());
     else if (type == S9X_BIOS_NOTICE)
@@ -963,6 +1009,8 @@ void S9xCloseSnapshotFile(STREAM file)
 
 void S9xAutoSaveSRAM()
 {
+    if (S9xAcidSgbChild)
+        return; // never write beside a test ROM
     Memory.SaveSRAM(S9xGetFilename(".srm", SRAM_DIR).c_str());
     S9xSaveCheatFile(S9xGetFilename(".cht", CHEAT_DIR));
 }

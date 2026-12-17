@@ -3,6 +3,8 @@
 // and reopening them at launch.
 
 #include "ToolWindows.hpp"
+#include "AcidTestsWindow.hpp"
+#include "CheatSearchWindow.hpp"
 #include "CheatsDialog.hpp"
 #include "EmuApplication.hpp"
 #include "EmuConfig.hpp"
@@ -16,6 +18,7 @@
 #include "lua/lua_engine.h"
 #include "memdomains.h"
 #include "snes9x.h"
+#include "cheats.h"
 #ifdef RETROACHIEVEMENTS_SUPPORT
 #include "retroachievements.h"
 #endif
@@ -65,6 +68,7 @@ struct ToolDesc
     const char *extra_text;  // a command of the tool's, on the menu below it
     void (*extra)(EmuApplication *);
     bool (*extra_enabled)();
+    bool (*extra_checked)() = nullptr; // a switch: whether it is on
 };
 
 template <class T>
@@ -99,10 +103,41 @@ bool scriptsRunning()
     return !S9xLuaScripts().empty();
 }
 
+// Tools > Apply Cheats, as win32: switches every enabled cheat on or off at once.
+void applyCheats(EmuApplication *app)
+{
+    const bool on = !Cheat.enabled;
+#ifdef RETROACHIEVEMENTS_SUPPORT
+    if (on && !RA_WarnDisableHardcore("Enabling cheats"))
+        return;
+#endif
+    app->emu_thread->runOnThread([on] {
+        Settings.ApplyCheats = on;
+        if (!on)
+        {
+            S9xCheatsDisable();
+            S9xMessage(S9X_INFO, S9X_GAME_GENIE_CODE_ERROR, "Cheats disabled.");
+            return;
+        }
+        S9xCheatsEnable();
+        bool any = false;
+        for (auto &group : Cheat.group)
+            any = any || group.enabled;
+        S9xMessage(S9X_INFO, S9X_GAME_GENIE_CODE_ERROR, any ? "Cheats enabled." : "Cheats enabled. (None are active.)");
+    });
+}
+
+bool cheatsApplied()
+{
+    return Cheat.enabled;
+}
+
 // The tools, in Tools menu order. Add a row (and a Tool) for a new tool.
 const ToolDesc kTools[ToolWindows::Count] = {
     { "CheatEditor", QT_TR_NOOP("&Cheat Editor..."), "ToolCheatEditor", NeedsGame, 0, true, true,
       makeCheatEditor, nullptr, nullptr, nullptr, nullptr },
+    { "CheatSearch", QT_TR_NOOP("Cheat Searc&h..."), "ToolCheatSearch", NeedsGame, 0, true, true,
+      make<CheatSearchWindow>, nullptr, QT_TR_NOOP("Appl&y Cheats"), applyCheats, nullptr, cheatsApplied },
     { "TileViewer", QT_TR_NOOP("SNES &Tile Viewer..."), "ToolTileViewer", NeedsSNES, 1, true, false,
       make<TileViewerWindow>, nullptr, nullptr, nullptr, nullptr },
     { "TilemapViewer", QT_TR_NOOP("SNES Tile&map Viewer..."), "ToolTilemapViewer", NeedsSNES, 1, true, false,
@@ -1320,6 +1355,7 @@ QMenu *ToolWindows::createMenu()
         if (d.extra)
         {
             extra_actions[t] = menu->addAction(tr(d.extra_text));
+            extra_actions[t]->setCheckable(d.extra_checked != nullptr);
             connect(extra_actions[t], &QAction::triggered, this, [this, t] { kTools[t].extra(app); });
         }
     }
@@ -1349,15 +1385,37 @@ QMenu *ToolWindows::createMenu()
         tip_filter()->enabled = checked;
     });
 
+    /* Tools > Tests, as win32: the GB test packs (Acid Tests, Gambatte's
+     * hwtests) ship separately, so the submenu shows when either is near the
+     * emulator, each entry greyed without its own. */
+    auto tests_separator = menu->addSeparator();
+    auto tests_menu = menu->addMenu(tr("T&ests"));
+    auto acid_action = tests_menu->addAction(tr("&Acid Tests..."));
+    connect(acid_action, &QAction::triggered, this, [this] { ShowAcidTestsWindow(main_window, app, false); });
+    auto gambatte_action = tests_menu->addAction(tr("&Gambatte Tests..."));
+    connect(gambatte_action, &QAction::triggered, this, [this] { ShowAcidTestsWindow(main_window, app, true); });
+    auto tests_action = tests_menu->menuAction();
+
     connect(menu, &QMenu::aboutToShow, this,
-            [this, open_actions, extra_actions, window_action, keep_above_action, reopen_action, tooltips_action] {
+            [this, open_actions, extra_actions, window_action, keep_above_action, reopen_action, tooltips_action,
+             tests_separator, tests_action, acid_action, gambatte_action] {
         bool ready = false;
         for (int t = 0; t < Count; t++)
         {
             open_actions[t]->setEnabled(available(t));
             if (extra_actions[t])
+            {
                 extra_actions[t]->setEnabled(!kTools[t].extra_enabled || kTools[t].extra_enabled());
+                if (kTools[t].extra_checked)
+                    extra_actions[t]->setChecked(kTools[t].extra_checked());
+            }
         }
+        const bool have_acid = AcidTestsPackPresent(false);
+        const bool have_gambatte = AcidTestsPackPresent(true);
+        acid_action->setEnabled(have_acid);
+        gambatte_action->setEnabled(have_gambatte);
+        tests_separator->setVisible(have_acid || have_gambatte);
+        tests_action->setVisible(have_acid || have_gambatte);
         for (auto &h : hosts)
             for (int t : h->tools)
                 ready = ready || opensQuietly(t);
@@ -1420,6 +1478,8 @@ void ToolWindows::gameChanging()
 
 void ToolWindows::contentChanged()
 {
+    // A load or reload, the same ROM too: Cheat Search starts a fresh search.
+    CheatSearchWindow::gameLoaded();
     for (Instance *s : copiesOf(HexEditor))
         if (auto editor = qobject_cast<HexEditorWindow *>(s->widget.data()))
             editor->contentChanged();

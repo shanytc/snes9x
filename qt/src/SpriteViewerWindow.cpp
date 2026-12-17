@@ -66,15 +66,12 @@ void SpriteViewerWindow::createWidgets()
         auto copy_action = menu.addAction(tr("Copy to Clipboard"));
         auto chosen = menu.exec(position);
         if (chosen == export_action)
-            exportScreen();
+            exportFromCanvas();
         else if (chosen == copy_action)
-            exportScreen(true);
+            copyFromCanvas();
     });
-    auto screen_area = new QScrollArea;
-    screen_area->setWidget(screen_view);
-    screen_area->setAlignment(Qt::AlignCenter);
-    screen_area->setBackgroundRole(QPalette::Dark);
-    screen_layout->addWidget(screen_area);
+    screen_layout->addWidget(marqueeArea(screen_view, [this] { return exportPicture(); },
+                                         QStringLiteral("sprite_screen.png"), Qt::AlignCenter));
     outer->addWidget(screen_box, 3);
 
     auto bottom = new QHBoxLayout;
@@ -153,17 +150,18 @@ void SpriteViewerWindow::createWidgets()
         app->config->viewers[EmuConfig::eViewerSprite].zoom = index + 1;
     });
     setControlTip(zoom_combo, tr("Zoom of the screen picture."));
+    ppuConnectWheelZoom(screen_view, zoom_combo);
     controls->addWidget(zoom_combo, row++, 1);
 
     auto auto_update_check = new QCheckBox(tr("Auto update"));
     auto_update_check->setChecked(true);
     connect(auto_update_check, &QCheckBox::toggled, this,
-            [this](bool checked) { auto_update = checked; });
+            [this](bool checked) { setAutoUpdate(checked); });
     setControlTip(auto_update_check, tr("Redraw as the game runs. Off: the picture stays on the current frame, whatever you click, until Refresh."));
     controls->addWidget(auto_update_check, row++, 0, 1, 2);
 
     auto refresh_button = new QPushButton(tr("Refresh"));
-    connect(refresh_button, &QPushButton::clicked, this, [this] { refresh(); });
+    connect(refresh_button, &QPushButton::clicked, this, [this] { refreshNow(); });
     setControlTip(refresh_button, tr("Redraw now. With Auto update off, this takes the current frame."));
     controls->addWidget(refresh_button, row++, 0, 1, 2);
 
@@ -464,7 +462,7 @@ void SpriteViewerWindow::exportSelected()
         QMessageBox::warning(this, tr("Export"), tr("Failed to save ZIP."));
 }
 
-void SpriteViewerWindow::exportScreen(bool to_clipboard)
+pv::Image SpriteViewerWindow::exportPicture()
 {
     /* No screen outline in the file, and a transparent background stays
      * transparent rather than becoming the viewer's gray. */
@@ -473,10 +471,7 @@ void SpriteViewerWindow::exportScreen(bool to_clipboard)
         pv::render_sprite_screen(oam, visible, background, false, true, exported, priorities,
                                  draw_order);
     });
-    if (to_clipboard)
-        copyImage(exported);
-    else
-        exportImage(exported, QStringLiteral("sprite_screen.png"));
+    return exported;
 }
 
 void SpriteViewerWindow::exportPreview()

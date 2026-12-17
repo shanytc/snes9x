@@ -27,6 +27,7 @@ class ToolWindows : public QObject
     enum Tool
     {
         CheatEditor,
+        CheatSearch,
         TileViewer,
         TilemapViewer,
         SpriteViewer,

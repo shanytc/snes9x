@@ -22,6 +22,7 @@
 // Last, so snes9x.h's macros don't leak into the Qt headers above.
 #include "snes9x.h"
 #include "ppu.h"
+#include "common/video/viewer_source.hpp"
 
 namespace pv = ppuviewer;
 
@@ -107,11 +108,11 @@ void TilemapViewerWindow::createWidgets()
     auto auto_update_check = new QCheckBox(tr("Auto update"));
     auto_update_check->setChecked(true);
     connect(auto_update_check, &QCheckBox::toggled, this,
-            [this](bool checked) { auto_update = checked; });
+            [this](bool checked) { setAutoUpdate(checked); });
     setControlTip(auto_update_check, tr("Redraw as the game runs. Off: the picture stays on the current frame, whatever you click, until Refresh."));
     update_row->addWidget(auto_update_check);
     auto refresh_button = new QPushButton(tr("Refresh"));
-    connect(refresh_button, &QPushButton::clicked, this, [this] { refresh(); });
+    connect(refresh_button, &QPushButton::clicked, this, [this] { refreshNow(); });
     setControlTip(refresh_button, tr("Redraw now. With Auto update off, this takes the current frame."));
     update_row->addWidget(refresh_button);
     update_row->addStretch();
@@ -306,15 +307,12 @@ void TilemapViewerWindow::createWidgets()
         auto copy_action = menu.addAction(tr("Copy to Clipboard"));
         auto chosen = menu.exec(position);
         if (chosen == export_action)
-            exportTilemap();
+            exportFromCanvas();
         else if (chosen == copy_action)
-            exportTilemap(true);
+            copyFromCanvas();
     });
-    auto scroll_area = new QScrollArea;
-    scroll_area->setWidget(canvas);
-    scroll_area->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    scroll_area->setBackgroundRole(QPalette::Dark);
-    canvas_layout->addWidget(scroll_area);
+    ppuConnectWheelZoom(canvas, zoom_combo);
+    canvas_layout->addWidget(marqueeArea(canvas, [this] { return exportPicture(); }, QStringLiteral("tilemap.png")));
     outer->addWidget(canvas_box, 1);
 
     applyEnabledState();
@@ -380,7 +378,9 @@ TilemapViewerWindow::StackInfo TilemapViewerWindow::renderStack(pv::Image &out, 
                                                                  const layerstack::Order &rows)
 {
     StackInfo s;
-    s.mode = state.custom_screen_mode ? (state.custom_mode & 7) : (PPU.BGMode & 7);
+    // Through the viewer's copy while Auto update is off.
+    const SPPU &ppu = S9xViewPPU();
+    s.mode = state.custom_screen_mode ? (state.custom_mode & 7) : (ppu.BGMode & 7);
 
     pv::Pixel palette[256];
     pv::snapshot_palette(palette);
@@ -390,9 +390,9 @@ TilemapViewerWindow::StackInfo TilemapViewerWindow::renderStack(pv::Image &out, 
     params.palette = palette;
     params.background = pv::tilemap_background_color(state.background, palette, for_export);
     s.base = layerstack::render_snes(params, rows, stack_canvas);
-    s.tile = (s.mode == 7 || !PPU.BG[s.base].BGSize) ? 8 : 16;
-    s.hofs = PPU.BG[s.base].HOffset & 0x3FF;
-    s.vofs = PPU.BG[s.base].VOffset & 0x3FF;
+    s.tile = (s.mode == 7 || !ppu.BG[s.base].BGSize) ? 8 : 16;
+    s.hofs = ppu.BG[s.base].HOffset & 0x3FF;
+    s.vofs = ppu.BG[s.base].VOffset & 0x3FF;
 
     out.pixels = stack_canvas.pixels;
     out.width = stack_canvas.width;
@@ -420,6 +420,8 @@ void TilemapViewerWindow::rerender()
 
     stack_list->sync(hardware, info.mode);
     canvas->setImage(picture);
+    // Snap to Grid's cell: the tiles shown.
+    canvas->setMarqueeGrid(stack ? stacked.tile : (info.mode7 ? 8 : info.tile_size));
     seedAutomaticFields(info);
 
     if (stack)
@@ -464,7 +466,7 @@ void TilemapViewerWindow::refresh()
     rerender();
 }
 
-void TilemapViewerWindow::exportTilemap(bool to_clipboard)
+pv::Image TilemapViewerWindow::exportPicture()
 {
     /* As in the Tile Viewer, the grid overlay stays out of the file, and a
      * Transparent background exports as alpha 0. */
@@ -479,8 +481,5 @@ void TilemapViewerWindow::exportTilemap(bool to_clipboard)
         else
             pv::render_tilemap(without_grid, exported, nullptr, true);
     });
-    if (to_clipboard)
-        copyImage(exported);
-    else
-        exportImage(exported, QStringLiteral("tilemap.png"));
+    return exported;
 }

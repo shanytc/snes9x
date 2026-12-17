@@ -26,7 +26,8 @@ class SpriteViewerWindow : public PPUViewerWindow
     void showListMenu(const QPoint &global_position);
     std::vector<int> selectedSprites() const;
     void exportSelected();
-    void exportScreen(bool to_clipboard = false);
+    /* The Screen picture without the outline, for Copy, Export and the selection tools. */
+    ppuviewer::Image exportPicture();
     void exportPreview();
 
     ppuviewer::OAMSnapshot oam;

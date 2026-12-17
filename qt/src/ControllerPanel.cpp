@@ -5,6 +5,10 @@
 #include "EmuConfig.hpp"
 #include "padpicture.h"
 #include <QAction>
+#include <QComboBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
 #include <QtEvents>
 #include <QTimer>
 #include <algorithm>
@@ -29,6 +33,7 @@ ControllerPanel::ControllerPanel(EmuApplication *app_)
     portComboBox->addItem(tr("Sunsoft Pachinko"));
     QObject::connect(controllerComboBox, &QComboBox::currentIndexChanged, [&](int index) {
         showController(index);
+        fillRumbleDevices();
     });
 
     BindingPanel::setTableWidget(tableWidget_controller,
@@ -74,7 +79,10 @@ ControllerPanel::ControllerPanel(EmuApplication *app_)
     }
 
     recreateAutoAssignMenu();
-    onJoypadsChanged([&]{ recreateAutoAssignMenu(); });
+    onJoypadsChanged([&]{
+        recreateAutoAssignMenu();
+        fillRumbleDevices();
+    });
 
     connect(automapGamepadsCheckbox, &QCheckBox::toggled, [&](bool checked) {
        this->app->config->automap_gamepads = checked;
@@ -117,10 +125,109 @@ ControllerPanel::ControllerPanel(EmuApplication *app_)
     };
     pad_picture_timer.setInterval(30);
     connect(&pad_picture_timer, &QTimer::timeout, [&] { updatePadPicture(); });
+
+    // Test Rumble: a half-second shake of the device picked here.
+    auto rumble_row = new QHBoxLayout;
+    rumble_device_combo = new QComboBox;
+    rumble_device_combo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    rumble_row->addWidget(rumble_device_combo);
+    const QString rumble_labels[3] = { tr("Test Rumble"), tr("L"), tr("R") };
+    for (int i = 0; i < 3; i++)
+    {
+        rumble_test_buttons[i] = new QPushButton(rumble_labels[i]);
+        if (i)
+            rumble_test_buttons[i]->setMaximumWidth(rumble_test_buttons[i]->fontMetrics().horizontalAdvance("MM") + 16);
+        rumble_row->addWidget(rumble_test_buttons[i]);
+        connect(rumble_test_buttons[i], &QPushButton::clicked, [this, i] { testRumble(i != 2, i != 1); });
+    }
+    rumble_status = new QLabel;
+    rumble_status->setWordWrap(true);
+    rumble_status->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    rumble_row->addWidget(rumble_status, 1);
+    verticalLayout->addLayout(rumble_row);
+    connect(rumble_device_combo, &QComboBox::currentIndexChanged, [this](int) {
+        rumble_status->clear();
+        updateRumbleButtons();
+    });
+    rumble_stop_timer.setSingleShot(true);
+    rumble_stop_timer.setInterval(500);
+    connect(&rumble_stop_timer, &QTimer::timeout, [this] { stopRumbleTest(); });
+}
+
+// The connected devices; the pad shown's own device first picked.
+void ControllerPanel::fillRumbleDevices()
+{
+    if (!rumble_device_combo)
+        return;
+    stopRumbleTest();
+    int bound = -1;
+    if (!pachinkoShown())
+        for (auto &b : app->config->binding.controller[controllerComboBox->currentIndex()].buttons)
+            if (b.type == EmuBinding::Joystick)
+            {
+                bound = b.guid;
+                break;
+            }
+
+    const QSignalBlocker blocker(rumble_device_combo);
+    rumble_device_combo->clear();
+    for (auto &[id, device] : app->input_manager->devices)
+    {
+        rumble_device_combo->addItem(QString::fromUtf8(SDL_GetJoystickName(device.joystick)), device.index);
+        if (device.index == bound)
+            rumble_device_combo->setCurrentIndex(rumble_device_combo->count() - 1);
+    }
+    rumble_status->clear();
+    updateRumbleButtons();
+}
+
+// Shown for a device that reports rumble support.
+void ControllerPanel::updateRumbleButtons()
+{
+    auto device = app->input_manager->deviceByIndex(rumble_device_combo->currentData().toInt());
+    const bool has = rumble_device_combo->count() && device && SDLInputManager::hasRumble(*device);
+    rumble_device_combo->setVisible(rumble_device_combo->count() > 0);
+    for (auto button : rumble_test_buttons)
+        button->setVisible(has);
+    if (rumble_device_combo->count() && !has && rumble_status->text().isEmpty())
+        rumble_status->setText(tr("This device reports no rumble support."));
+}
+
+void ControllerPanel::testRumble(bool left, bool right)
+{
+    stopRumbleTest();
+    const int index = rumble_device_combo->currentData().toInt();
+    auto device = app->input_manager->deviceByIndex(index);
+    if (!device)
+        return;
+    const std::string error = SDLInputManager::testRumble(*device, left, right, app->config->swap_rumble_motors);
+    const QString name = rumble_device_combo->currentText();
+    if (error.empty())
+    {
+        const QString which = !right ? tr(" (left motor)") : !left ? tr(" (right motor)") : QString();
+        rumble_status->setText(name + ": " + tr("rumble sent") + which);
+        rumble_test_index = index;
+        rumble_stop_timer.start();
+    }
+    else
+        rumble_status->setText(name + ": " + QString::fromStdString(error));
+    // Back to the table, so a bound Space/Enter can't press the button again.
+    tableWidget_controller->setFocus();
+}
+
+void ControllerPanel::stopRumbleTest()
+{
+    rumble_stop_timer.stop();
+    if (rumble_test_index < 0)
+        return;
+    if (auto device = app->input_manager->deviceByIndex(rumble_test_index))
+        SDLInputManager::rumble(*device, 0, 0, 0, false);
+    rumble_test_index = -1;
 }
 
 ControllerPanel::~ControllerPanel()
 {
+    stopRumbleTest();
     app->binding_monitor = nullptr;
 }
 
@@ -311,10 +418,12 @@ void ControllerPanel::showEvent(QShowEvent *event)
     pad_picture->setPower(0);
     pad_picture_timer.start();
     updatePadPicture();
+    fillRumbleDevices();
 }
 
 void ControllerPanel::hideEvent(QHideEvent *event)
 {
+    stopRumbleTest();
     pad_picture_timer.stop();
     app->qtapp->removeEventFilter(this);
     app->binding_monitor = nullptr;

@@ -28,8 +28,8 @@ class TilemapViewerWindow : public PPUViewerWindow
     void seedAutomaticFields(const ppuviewer::TilemapInfo &info);
     void readOverrideFields();
     void rerender();
-    /* The picture without overlays, to a PNG or the clipboard. */
-    void exportTilemap(bool to_clipboard = false);
+    /* The picture without overlays, for Copy, Export and the selection tools. */
+    ppuviewer::Image exportPicture();
 
     /* What the Layer stack was drawn from, for the info text. */
     struct StackInfo

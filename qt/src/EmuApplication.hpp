@@ -2,6 +2,8 @@
 #include <QApplication>
 #include <QTimer>
 #include <QThread>
+#include <atomic>
+#include <chrono>
 #include <functional>
 
 class EmuMainWindow;
@@ -67,6 +69,32 @@ struct EmuApplication
     void startInputTimer();
     void pollJoysticks();
     void updateRumble();
+    // The SDL device indexes bound to Joypad 1 (all its binding sets, and the
+    // automapped gamepads): where in-game rumble goes.
+    std::vector<int> joypad1Devices();
+
+    /* Game Boy tilt (MBC7 carts), as win32: the tilt shortcuts, the stick or
+     * motion sensor, and each mode's sensitivity. The shortcuts and the input
+     * poll set what the emulation thread hands the core every frame. */
+    static const char *tiltModeName(int mode); // "Keys only", "Analog stick", "Motion controls"
+    void handleTiltBinding(const std::string &name, bool pressed);
+    void stepTiltSensitivity(int step);
+    void stepTiltMode();
+    void updateTilt();      // from the input poll
+    void feedTilt();        // on the emulation thread, before each frame
+    std::atomic<unsigned> tilt_keys{ 0 }; // S9X_GB_TILT_* bits of the tilt shortcuts held
+    std::atomic<unsigned> tilt_keys_down{ 0 }; // the same with any game: the settings' tilt test
+    std::atomic<int> tilt_keys_percent{ 100 };
+    std::atomic<int> tilt_source{ 0 };    // S9X_GB_TILT_SRC_*
+    std::atomic<float> tilt_x{ 0.0f }, tilt_y{ 0.0f };
+    std::atomic<int> tilt_analog_percent{ 100 };
+    bool tilt_sens_held[2] = {};          // Tilt Sensitivity +/- down: they repeat
+    std::chrono::steady_clock::time_point tilt_sens_due[2];
+
+    // After a layer or backdrop change while paused: draw the frame again with it.
+    void redrawIfPaused();
+    // A message on the game screen, set on the emulation thread.
+    void showMessage(const std::string &message);
     void reportPointer(int x, int y);
     void reportPointerAbsolute(int x, int y);
     void reportMouseButton(int button, bool pressed);

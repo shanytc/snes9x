@@ -386,6 +386,20 @@ list(APPEND QT_GUI_SOURCES
     src/HexEditorWindow.hpp
     src/ToolWindows.cpp
     src/ToolWindows.hpp
+    src/CheatSearchWindow.cpp
+    src/CheatSearchWindow.hpp
+    src/AcidTestsWindow.cpp
+    src/AcidTestsWindow.hpp
+    # Tools > Tests' runner and its SGB child mode (main.cpp). Here rather
+    # than in snes9x-core: acid.cpp reads PNGs through ../external/stb.
+    ../sgb/acid.cpp
+    ../sgb/acid.h
+    ../sgb/acid_report.cpp
+    ../sgb/acid_report.h
+    ../sgb/acid_baseline.cpp
+    ../sgb/acid_baseline.h
+    ../acidsgb.cpp
+    ../acidsgb.h
     ../common/video/ppu_viewer.cpp
     ../common/video/ppu_viewer.hpp
     ../common/video/gb_ppu_viewer.cpp

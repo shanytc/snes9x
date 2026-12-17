@@ -407,6 +407,15 @@ int GetNumHotKeysAssignedTo (WORD Key, int modifiers)
 			if(MATCHES_KEY(Tools[i]))       count++;
 		for(int i = 0 ; i < TVREMOTE_HOTKEYS ; i++)
 			if(MATCHES_KEY(TvRemote[i]))       count++;
+		if(MATCHES_KEY(IrPetSend))          count++;
+		for(int i = 0 ; i < 4 ; i++)
+			if(MATCHES_KEY(IrPet[i]))       count++;
+		for(int i = 0 ; i < 2 ; i++)
+		{
+			if(MATCHES_KEY(IrPetWatts[i]))  count++;
+			if(MATCHES_KEY(IrPetPoints[i])) count++;
+			if(MATCHES_KEY(IrPetSteps[i]))  count++;
+		}
 
 		#undef MATCHES_KEY
 	}

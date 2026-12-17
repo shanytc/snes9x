@@ -1965,6 +1965,7 @@ BEGIN
         MENUITEM "Use Dual Justifiers",         IDM_JUSTIFIERS,MFT_STRING,MFS_ENABLED
         MENUITEM "Use M.A.C.S. Rifle",          IDM_MACSRIFLE_TOGGLE,MFT_STRING,MFS_ENABLED
         MENUITEM "Use Sunsoft Pachinko",        ID_INPUT_PACHINKO_CONNECT,MFT_STRING,MFS_ENABLED
+        MENUITEM MFT_SEPARATOR
         POPUP "TV &Remote",                     0,MFT_STRING,MFS_ENABLED
         BEGIN
             MENUITEM "&None",                       ID_INPUT_TVREMOTE_OFF,MFT_STRING,MFS_ENABLED
@@ -1985,7 +1986,50 @@ BEGIN
                 MENUITEM "Philips",                     ID_INPUT_TVREMOTE_VENDOR0 + 11,MFT_STRING,MFS_ENABLED
             END
         END
-        MENUITEM MFT_SEPARATOR
+        POPUP "Virtual &Pet",                   0,MFT_STRING,MFS_ENABLED
+        BEGIN
+            MENUITEM "&None",                       ID_INPUT_IRPET_OFF,MFT_STRING,MFS_ENABLED
+            MENUITEM "&Auto",                       ID_INPUT_IRPET_AUTO,MFT_STRING,MFS_ENABLED
+            MENUITEM "Pokemon Pikachu 2",           ID_INPUT_IRPET_DEVICE0 + 0,MFT_STRING,MFS_ENABLED
+            MENUITEM "Pocket Sakura",               ID_INPUT_IRPET_DEVICE0 + 1,MFT_STRING,MFS_ENABLED
+            MENUITEM MFT_SEPARATOR
+            POPUP "&Watts (Pikachu 2)",             0,MFT_STRING,MFS_ENABLED
+            BEGIN
+                MENUITEM "1-99 W: Eon Mail",            ID_INPUT_IRPET_WATTS0 + 0,MFT_STRING,MFS_ENABLED
+                MENUITEM "100-199 W: Berry",            ID_INPUT_IRPET_WATTS0 + 1,MFT_STRING,MFS_ENABLED
+                MENUITEM "200-299 W: Bitter Berry",     ID_INPUT_IRPET_WATTS0 + 2,MFT_STRING,MFS_ENABLED
+                MENUITEM "300-399 W: Great Ball",       ID_INPUT_IRPET_WATTS0 + 3,MFT_STRING,MFS_ENABLED
+                MENUITEM "400-499 W: Max Repel",        ID_INPUT_IRPET_WATTS0 + 4,MFT_STRING,MFS_ENABLED
+                MENUITEM "500-599 W: Ether",            ID_INPUT_IRPET_WATTS0 + 5,MFT_STRING,MFS_ENABLED
+                MENUITEM "600-699 W: Miracle Berry",    ID_INPUT_IRPET_WATTS0 + 6,MFT_STRING,MFS_ENABLED
+                MENUITEM "700-799 W: Gold Berry",       ID_INPUT_IRPET_WATTS0 + 7,MFT_STRING,MFS_ENABLED
+                MENUITEM "800-899 W: Elixir",           ID_INPUT_IRPET_WATTS0 + 8,MFT_STRING,MFS_ENABLED
+                MENUITEM "900-998 W: Revive",           ID_INPUT_IRPET_WATTS0 + 9,MFT_STRING,MFS_ENABLED
+                MENUITEM "999 W: Rare Candy",           ID_INPUT_IRPET_WATTS0 + 10,MFT_STRING,MFS_ENABLED
+            END
+            POPUP "P&oints (Pocket Sakura)",        0,MFT_STRING,MFS_ENABLED
+            BEGIN
+                MENUITEM "1",                           ID_INPUT_IRPET_POINTS0 + 0,MFT_STRING,MFS_ENABLED
+                MENUITEM "5",                           ID_INPUT_IRPET_POINTS0 + 1,MFT_STRING,MFS_ENABLED
+                MENUITEM "10",                          ID_INPUT_IRPET_POINTS0 + 2,MFT_STRING,MFS_ENABLED
+                MENUITEM "25",                          ID_INPUT_IRPET_POINTS0 + 3,MFT_STRING,MFS_ENABLED
+                MENUITEM "50",                          ID_INPUT_IRPET_POINTS0 + 4,MFT_STRING,MFS_ENABLED
+                MENUITEM "100",                         ID_INPUT_IRPET_POINTS0 + 5,MFT_STRING,MFS_ENABLED
+                MENUITEM "250",                         ID_INPUT_IRPET_POINTS0 + 6,MFT_STRING,MFS_ENABLED
+                MENUITEM "500",                         ID_INPUT_IRPET_POINTS0 + 7,MFT_STRING,MFS_ENABLED
+                MENUITEM "999",                         ID_INPUT_IRPET_POINTS0 + 8,MFT_STRING,MFS_ENABLED
+            END
+            POPUP "&Total Steps (Pocket Sakura)",   0,MFT_STRING,MFS_ENABLED
+            BEGIN
+                MENUITEM "Under 200,000",               ID_INPUT_IRPET_STEPS0 + 0,MFT_STRING,MFS_ENABLED
+                MENUITEM "200,000",                     ID_INPUT_IRPET_STEPS0 + 1,MFT_STRING,MFS_ENABLED
+                MENUITEM "400,000",                     ID_INPUT_IRPET_STEPS0 + 2,MFT_STRING,MFS_ENABLED
+                MENUITEM "600,000",                     ID_INPUT_IRPET_STEPS0 + 3,MFT_STRING,MFS_ENABLED
+                MENUITEM "800,000",                     ID_INPUT_IRPET_STEPS0 + 4,MFT_STRING,MFS_ENABLED
+            END
+            MENUITEM MFT_SEPARATOR
+            MENUITEM "&Send",                       ID_INPUT_IRPET_SEND,MFT_STRING,MFS_ENABLED
+        END
         POPUP "&Barcodes",                      0,MFT_STRING,MFS_ENABLED
         BEGIN
             MENUITEM "&Connect",                    ID_INPUT_BARCODE_CONNECT,MFT_STRING,MFS_ENABLED

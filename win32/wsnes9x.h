@@ -102,6 +102,9 @@ extern bool GBMobileAdapter;
 extern bool GBLinkGbKiss;
 // Input > TV Remote: the maker of the remote (and TV) at player 1's Game Boy Color, -1 none. Persisted.
 extern int GBTvRemoteVendor;
+// Input > Virtual Pet: the pet at player 1's Game Boy Color (S9X_IRPET_*, S9X_IRPET_AUTO or -1)
+// and what it sends: Pikachu 2 watts, Pocket Sakura points and total steps. Persisted.
+extern int GBIrPet, GBIrPetWatts, GBIrPetPoints, GBIrPetSteps;
 
 // True in a Super Game Boy seat's own process (see GBSeatMachine): the frame
 // hooks the core calls from S9xMainLoop - blit, pacing, SRAM autosave -
@@ -642,6 +645,11 @@ struct SCustomKeys {
 	SCustomKey View3DOSD;
 	SCustomKey View3DReset;
 	SCustomKey TvRemote[TVREMOTE_HOTKEYS];   // Input -> TV Remote: its keys, in the core's order
+	SCustomKey IrPetSend;                    // Input -> Virtual Pet -> Send
+	SCustomKey IrPet[4];                     // Input -> Virtual Pet: None, Auto, Pikachu 2, Pocket Sakura
+	SCustomKey IrPetWatts[2];                // its Watts, Points and Total Steps one choice up, down
+	SCustomKey IrPetPoints[2];
+	SCustomKey IrPetSteps[2];
 };
 
 struct SCustomKeyExtra {
@@ -734,6 +742,11 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra View3DOSD;
 	SCustomKeyExtra View3DReset;
 	SCustomKeyExtra TvRemote[TVREMOTE_HOTKEYS];
+	SCustomKeyExtra IrPetSend;
+	SCustomKeyExtra IrPet[4];
+	SCustomKeyExtra IrPetWatts[2];
+	SCustomKeyExtra IrPetPoints[2];
+	SCustomKeyExtra IrPetSteps[2];
 };
 
 struct SJoypad {

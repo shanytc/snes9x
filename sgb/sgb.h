@@ -649,6 +649,25 @@ int  S9xSGBTvRemoteInUse(void);
 void S9xSGBTvRemoteKey(int key, bool down);
 // The TV's last received command and how many it has had; false before the first.
 bool S9xSGBTvReceived(unsigned *serial, const char **text);
+// An infrared virtual pet at player 1's Game Boy Color: Pokemon Pikachu 2 (Mystery Gift
+// in Pokemon Gold/Silver/Crystal) or Pocket Sakura (Sakura Taisen GB). -1 puts it away;
+// S9X_IRPET_AUTO is the pet the loaded game takes. Send starts a transfer; the game must
+// be waiting for it. Its outcome shows as a message.
+#define S9X_IRPET_AUTO (-2)
+enum { S9X_IRPET_PIKACHU2, S9X_IRPET_POCKET_SAKURA, S9X_IRPETS };
+const char *S9xSGBIrPetName(int pet);
+void S9xSGBSetIrPet(int pet);
+int  S9xSGBGetIrPet(void);
+// The pet sending: the one set, or Auto's for the loaded game; -1 none.
+int  S9xSGBIrPetInUse(void);
+// Pikachu 2 watts (1-999), Pocket Sakura points (0-999) and total steps (0-999999).
+void S9xSGBIrPetSetWatts(int watts);
+void S9xSGBIrPetSetPoints(int points);
+void S9xSGBIrPetSetSteps(int steps);
+// The Mystery Gift item a watt amount gets ("Rare Candy").
+const char *S9xSGBIrPetWattItem(int watts);
+// false and *why when nothing can be sent now.
+bool S9xSGBIrPetSend(const char **why);
 // Namcot's Barcode Boy on player 1's link port, while no Game Boy Link session
 // holds it (sgb/gb_barcodeboy.h has the known cards). Scan takes 13 digits,
 // connects it, and the card waits until the game asks for one; ReadCount

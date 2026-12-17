@@ -64,6 +64,7 @@
 #include "gb_joypad.h"
 #include "gb_kisslink.h"
 #include "gb_tvremote.h"
+#include "gb_irpet.h"
 #include "gb_cpu.h"
 #include "sgb.h"
 
@@ -2338,6 +2339,7 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 				if (p.icd_feed) S9xSGBOnPpuVBlank();
 				KissLinkFrame(mem);
 				TvRemoteFrame(mem);
+				IrPetFrame(mem);
 			}
 			else
 			{

@@ -1154,6 +1154,13 @@
 #define ID_SOUND_AUDIOWAVEFORM          40198
 #define ID_INPUT_ENABLERUMBLE           40211
 #define ID_INPUT_SWAPRUMBLEMOTORS       44580
+#define ID_INPUT_IRPET_OFF              44613
+#define ID_INPUT_IRPET_AUTO             44614
+#define ID_INPUT_IRPET_DEVICE0          44615	// + the pet, up to 44616
+#define ID_INPUT_IRPET_SEND             44617
+#define ID_INPUT_IRPET_WATTS0           44618	// + the tier, up to 44628
+#define ID_INPUT_IRPET_POINTS0          44629	// + the amount, up to 44637
+#define ID_INPUT_IRPET_STEPS0           44638	// + the total, up to 44642
 #define ID_EMULATION_GB_LINK            40242
 #define ID_EMULATION_RUNAHEAD_POPUP     40244
 #define ID_FILE_LOAD_SRAM_DATA          40243
@@ -1287,7 +1294,7 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        207
-#define _APS_NEXT_COMMAND_VALUE         44613
+#define _APS_NEXT_COMMAND_VALUE         44643
 #define _APS_NEXT_CONTROL_VALUE         3823
 #define _APS_NEXT_SYMED_VALUE           101
 #endif

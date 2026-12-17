@@ -2465,7 +2465,7 @@ void FillMenu(HMENU bar)
 	}
 	AppendMenuW(help, MF_POPUP, (UINT_PTR)examples, _L(L"&Examples"));
 	separator(help);
-	item(help, CMD_GUIDE, L"Snes9x &Scripting Guide");
+	item(help, CMD_GUIDE, L"SuperSnes9x &Scripting Guide");
 	item(help, CMD_MANUAL, L"Lua 5.4 &Manual");
 	item(help, CMD_PIL, L"&Programming in Lua");
 }

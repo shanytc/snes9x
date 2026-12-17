@@ -1034,7 +1034,7 @@ void LuaScriptWindow::createActions()
     examples_menu = help_menu->addMenu(tr("&Examples"));
     populateExamples();
     help_menu->addSeparator();
-    help_menu->addAction(tr("Snes9x &Scripting Guide"), this, [] {
+    help_menu->addAction(tr("SuperSnes9x &Scripting Guide"), this, [] {
         QDesktopServices::openUrl(QUrl("https://github.com/shanytc/snes9x/blob/master/docs/lua-scripting.md"));
     });
     help_menu->addAction(tr("Lua 5.4 &Manual"), this, [] {

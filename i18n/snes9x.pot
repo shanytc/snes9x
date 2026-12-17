@@ -8096,7 +8096,7 @@ msgid "SMW Info"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
-msgid "Snes9x Scripting Guide"
+msgid "SuperSnes9x Scripting Guide"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -8984,7 +8984,7 @@ msgid "Show S_prites"
 msgstr ""
 
 #: gtk/src/gtk_lua_window.cpp
-msgid "Snes9x _Scripting Guide"
+msgid "SuperSnes9x _Scripting Guide"
 msgstr ""
 
 #: gtk/src/gtk_barcode_battler.cpp

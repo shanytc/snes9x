@@ -8901,8 +8901,8 @@ msgid "SMW Info"
 msgstr "SMW情報"
 
 #: qt/src/LuaScriptWindow.cpp
-msgid "Snes9x Scripting Guide"
-msgstr "Snes9xスクリプトガイド"
+msgid "SuperSnes9x Scripting Guide"
+msgstr "SuperSnes9xスクリプトガイド"
 
 #: win32/rsrc/snes9x.rc
 msgid "Some games look for the Barcode Battler only when they start; reset the game if it doesn't respond."
@@ -9789,8 +9789,8 @@ msgid "Show S_prites"
 msgstr "スプライトを表示(_P)"
 
 #: gtk/src/gtk_lua_window.cpp
-msgid "Snes9x _Scripting Guide"
-msgstr "Snes9xスクリプトガイド(_S)"
+msgid "SuperSnes9x _Scripting Guide"
+msgstr "SuperSnes9xスクリプトガイド(_S)"
 
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "Start _Camera"

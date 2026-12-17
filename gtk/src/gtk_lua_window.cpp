@@ -1449,7 +1449,7 @@ void LuaWindow::build_menus()
                 g_error_free(error);
         };
     };
-    add_item(*help, _("Snes9x _Scripting Guide"), open_url("https://github.com/shanytc/snes9x/blob/master/docs/lua-scripting.md"));
+    add_item(*help, _("SuperSnes9x _Scripting Guide"), open_url("https://github.com/shanytc/snes9x/blob/master/docs/lua-scripting.md"));
     add_item(*help, _("Lua 5.4 _Manual"), open_url("https://www.lua.org/manual/5.4/"));
     add_item(*help, _("_Programming in Lua"), open_url("https://www.lua.org/pil/contents.html"));
 

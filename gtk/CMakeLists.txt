@@ -312,6 +312,10 @@ list(APPEND SOURCES
     src/gtk_binding.h
     src/gtk_cheat.cpp
     src/gtk_cheat.h
+    src/gtk_cheat_search.cpp
+    src/gtk_cheat_search.h
+    src/gtk_acid_tests.cpp
+    src/gtk_acid_tests.h
     src/gtk_config.cpp
     src/gtk_config.h
     src/gtk_control.cpp
@@ -420,6 +424,15 @@ list(APPEND SOURCES
     ../sgb/gb_timer.cpp
     ../sgb/gb_joypad.cpp
     ../sgb/gb_cart.cpp
+    # Tools > Tests: the Acid / Gambatte runner. acid.cpp reads PNGs through ../external/stb.
+    ../sgb/acid.cpp
+    ../sgb/acid.h
+    ../sgb/acid_report.cpp
+    ../sgb/acid_report.h
+    ../sgb/acid_baseline.cpp
+    ../sgb/acid_baseline.h
+    ../acidsgb.cpp
+    ../acidsgb.h
     ../msu1.cpp
     ../msu1.h
     ../dsp.cpp

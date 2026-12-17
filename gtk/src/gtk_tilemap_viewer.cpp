@@ -12,6 +12,7 @@
 #include "snes9x.h"
 #include "memmap.h"
 #include "ppu.h"
+#include "common/video/viewer_source.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -56,8 +57,6 @@ class Snes9xTilemapViewer : public PPUViewerWindow
     int render_stack(pv::Image &out, bool for_export);
     void rerender();
     void render_export(pv::Image &out);
-    void export_tilemap();
-    void copy_tilemap();
     void show_canvas_menu(GdkEventButton *event);
 
     pv::TilemapViewerState state;
@@ -142,9 +141,12 @@ Snes9xTilemapViewer::Snes9xTilemapViewer()
     auto update_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
     auto_update_check.set_active(true);
     auto_update_check.signal_toggled().connect(
-        [this] { auto_update = auto_update_check.get_active(); });
+        [this] { set_auto_update(auto_update_check.get_active()); });
     update_row->pack_start(auto_update_check, Gtk::PACK_SHRINK);
-    refresh_button.signal_clicked().connect([this] { refresh(); });
+    refresh_button.signal_clicked().connect([this] {
+        take_frame();
+        refresh();
+    });
     update_row->pack_start(refresh_button, Gtk::PACK_SHRINK);
     side.pack_start(*update_row, Gtk::PACK_SHRINK);
 
@@ -301,14 +303,16 @@ Snes9xTilemapViewer::Snes9xTilemapViewer()
         sigc::mem_fun(*this, &Snes9xTilemapViewer::show_canvas_menu));
     scroller.add(canvas);
     scroller.set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
-    canvas_frame->add(scroller);
+    canvas_frame->add(canvas.attach_tools(*this, scroller, zoom_combo,
+                                          [this](pv::Image &out) { render_export(out); },
+                                          "Tilemap Viewer", "tilemap.png"));
     outer.pack_start(*canvas_frame, Gtk::PACK_EXPAND_WIDGET);
 
     auto export_item = Gtk::manage(new Gtk::MenuItem(_("Export to PNG..."), true));
-    export_item->signal_activate().connect([this] { export_tilemap(); });
+    export_item->signal_activate().connect([this] { canvas.export_picture(); });
     canvas_menu.append(*export_item);
     auto copy_item = Gtk::manage(new Gtk::MenuItem(_("Copy to Clipboard"), true));
-    copy_item->signal_activate().connect([this] { copy_tilemap(); });
+    copy_item->signal_activate().connect([this] { canvas.copy_picture(); });
     canvas_menu.append(*copy_item);
     canvas_menu.attach_to_widget(*this);
     canvas_menu.show_all();
@@ -398,7 +402,7 @@ void Snes9xTilemapViewer::seed_automatic_fields(const pv::TilemapInfo &info)
 
 int Snes9xTilemapViewer::current_mode() const
 {
-    return state.custom_screen_mode ? (state.custom_mode & 7) : (PPU.BGMode & 7);
+    return state.custom_screen_mode ? (state.custom_mode & 7) : (S9xViewPPU().BGMode & 7);
 }
 
 /* Every layer in the user's order, in the selected BG's map space; returns
@@ -425,13 +429,16 @@ int Snes9xTilemapViewer::render_stack(pv::Image &out, bool for_export)
 
 void Snes9xTilemapViewer::rerender()
 {
+    S9xViewFrozenScope scope(frozen_view());
     const int mode = current_mode();
     stack_list.sync(layerstack::snes_hardware_rows(mode), layerstack::snes_row_name, mode);
     if (stack)
     {
         const int base = render_stack(picture, false);
+        const int cell = (mode == 7 || !S9xViewPPU().BG[base].BGSize) ? 8 : 16;
+        canvas.set_grid_cell(cell);
         if (state.show_grid)
-            draw_grid(picture, (mode == 7 || !PPU.BG[base].BGSize) ? 8 : 16);
+            draw_grid(picture, cell);
         canvas.set_image(picture);
         seed_automatic_fields(pv::resolve_tilemap(state));
 
@@ -441,14 +448,15 @@ void Snes9xTilemapViewer::rerender()
         else
             info_label.set_text(Glib::ustring::compose(
                 _("Layer stack  Mode %1\nBG%2 map  %3x%4 px\nScroll %5,%6"), mode, base + 1,
-                picture.width, picture.height, PPU.BG[base].HOffset & 0x3FF,
-                PPU.BG[base].VOffset & 0x3FF));
+                picture.width, picture.height, S9xViewPPU().BG[base].HOffset & 0x3FF,
+                S9xViewPPU().BG[base].VOffset & 0x3FF));
         return;
     }
 
     pv::TilemapInfo info;
     pv::render_tilemap(state, picture, &info);
 
+    canvas.set_grid_cell(info.mode7 ? 8 : info.tile_size);
     canvas.set_image(picture);
     seed_automatic_fields(info);
 
@@ -479,6 +487,7 @@ void Snes9xTilemapViewer::refresh()
  * out, and a Transparent background comes out as alpha 0. */
 void Snes9xTilemapViewer::render_export(pv::Image &out)
 {
+    S9xViewFrozenScope scope(frozen_view());
     if (stack)
     {
         render_stack(out, true);
@@ -487,20 +496,6 @@ void Snes9xTilemapViewer::render_export(pv::Image &out)
     pv::TilemapViewerState without_grid = state;
     without_grid.show_grid = false;
     pv::render_tilemap(without_grid, out, nullptr, true);
-}
-
-void Snes9xTilemapViewer::export_tilemap()
-{
-    pv::Image exported;
-    render_export(exported);
-    export_image(exported, "tilemap.png");
-}
-
-void Snes9xTilemapViewer::copy_tilemap()
-{
-    pv::Image copied;
-    render_export(copied);
-    copy_image(copied);
 }
 
 void Snes9xTilemapViewer::show_canvas_menu(GdkEventButton *event)

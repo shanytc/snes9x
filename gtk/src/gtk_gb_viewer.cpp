@@ -9,6 +9,7 @@
 #include "gtk_s9x.h"
 #include "gtk_tool_windows.h"
 #include "common/video/gb_ppu_viewer.hpp"
+#include "common/video/viewer_source.hpp"
 #include "sgb/sgb.h"
 
 #include <algorithm>
@@ -30,7 +31,8 @@ std::string hex(uint32_t value, int digits)
 /* Zoom, Auto update, Refresh and Rate: the rows every GB viewer opens with,
  * from and back to `viewer`'s saved options. */
 Gtk::Box *make_update_rows(int viewer, Gtk::ComboBoxText &zoom_combo, PPUImageArea &canvas,
-                           Gtk::CheckButton &auto_update_check, bool &auto_update,
+                           Gtk::CheckButton &auto_update_check,
+                           const std::function<void(bool)> &set_auto_update,
                            Gtk::Button &refresh_button, const std::function<void()> &refresh,
                            Gtk::Widget *beside_zoom, Gtk::ComboBoxText &rate_combo,
                            const std::function<void(int)> &set_rate)
@@ -58,7 +60,7 @@ Gtk::Box *make_update_rows(int viewer, Gtk::ComboBoxText &zoom_combo, PPUImageAr
     auto update_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
     auto_update_check.set_active(true);
     auto_update_check.signal_toggled().connect(
-        [&auto_update_check, &auto_update] { auto_update = auto_update_check.get_active(); });
+        [&auto_update_check, set_auto_update] { set_auto_update(auto_update_check.get_active()); });
     update_row->pack_start(auto_update_check, Gtk::PACK_SHRINK);
     refresh_button.signal_clicked().connect([refresh] { refresh(); });
     update_row->pack_start(refresh_button, Gtk::PACK_SHRINK);
@@ -83,29 +85,26 @@ Gtk::Box *make_update_rows(int viewer, Gtk::ComboBoxText &zoom_combo, PPUImageAr
     return rows;
 }
 
-/* The canvas half: a titled frame around a scrolling picture, with the
- * right-click export menu (and Copy, when given). */
+/* The canvas half: a titled frame around a scrolling picture with the
+ * selection tools, and the right-click Export / Copy menu. `picture` renders
+ * what those take; `what` and `export_name` as PPUImageArea::attach_tools. */
 Gtk::Frame *make_canvas_frame(const char *title, PPUImageArea &canvas, Gtk::ScrolledWindow &scroller,
-                              Gtk::Menu &menu, Gtk::Window &owner,
-                              const std::function<void()> &export_png,
-                              const std::function<void()> &copy = nullptr)
+                              Gtk::Menu &menu, PPUViewerWindow &owner, Gtk::ComboBoxText &zoom_combo,
+                              const PPUPictureFn &picture, const char *what, const char *export_name)
 {
     auto frame = Gtk::manage(new Gtk::Frame(title));
     canvas.signal_menu_requested.connect(
         [&menu](GdkEventButton *event) { menu.popup_at_pointer((GdkEvent *)event); });
     scroller.add(canvas);
     scroller.set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
-    frame->add(scroller);
+    frame->add(canvas.attach_tools(owner, scroller, zoom_combo, picture, what, export_name));
 
     auto export_item = Gtk::manage(new Gtk::MenuItem(_("Export to PNG..."), true));
-    export_item->signal_activate().connect([export_png] { export_png(); });
+    export_item->signal_activate().connect([&canvas] { canvas.export_picture(); });
     menu.append(*export_item);
-    if (copy)
-    {
-        auto copy_item = Gtk::manage(new Gtk::MenuItem(_("Copy to Clipboard"), true));
-        copy_item->signal_activate().connect([copy] { copy(); });
-        menu.append(*copy_item);
-    }
+    auto copy_item = Gtk::manage(new Gtk::MenuItem(_("Copy to Clipboard"), true));
+    copy_item->signal_activate().connect([&canvas] { canvas.copy_picture(); });
+    menu.append(*copy_item);
     menu.attach_to_widget(owner);
     menu.show_all();
     return frame;
@@ -169,7 +168,7 @@ class Snes9xGBTileViewer : public PPUViewerWindow
 
   private:
     void show_tile_info();
-    void export_tiles();
+    void render_export(pv::Image &out);
 
     gv::TileViewerState state;
     pv::Image picture;
@@ -204,8 +203,9 @@ Snes9xGBTileViewer::Snes9xGBTileViewer()
         refresh();
     });
     // GB tiles are small, so this one opens at 3x (its saved option's default).
-    side.pack_start(*make_update_rows(S9X_VIEWER_GB_TILE, zoom_combo, canvas, auto_update_check, auto_update,
-                                      refresh_button, [this] { refresh(); }, &grid_check, rate_combo,
+    side.pack_start(*make_update_rows(S9X_VIEWER_GB_TILE, zoom_combo, canvas, auto_update_check,
+                                      [this](bool on) { set_auto_update(on); }, refresh_button,
+                                      [this] { take_frame(); refresh(); }, &grid_check, rate_combo,
                                       [this](int rate) { set_rate(rate); }),
                     Gtk::PACK_SHRINK);
 
@@ -273,8 +273,9 @@ Snes9xGBTileViewer::Snes9xGBTileViewer()
         selected_tile = tile;
         show_tile_info();
     });
-    outer.pack_start(*make_canvas_frame(_("Tiles"), canvas, scroller, canvas_menu, *this,
-                                        [this] { export_tiles(); }),
+    outer.pack_start(*make_canvas_frame(_("Tiles"), canvas, scroller, canvas_menu, *this, zoom_combo,
+                                        [this](pv::Image &out) { render_export(out); },
+                                        "Tile Viewer", "gb_tiles.png"),
                      Gtk::PACK_EXPAND_WIDGET);
     add(outer);
 
@@ -283,7 +284,7 @@ Snes9xGBTileViewer::Snes9xGBTileViewer()
         return true;
     });
 
-    S9xToolTip(grid_check, S9xViewerTipText(S9X_TIP_GRID));
+    S9xToolTip(grid_check, S9xViewerTipText(S9X_TIP_GRID_COPY));
     S9xToolTip(palette_combo, _("The colors for the tiles: Auto follows the game, or pick a Game Boy palette register, a Game Boy Color palette, or the Super Game Boy's."));
     S9xToolTip(index_spin, _("Which of the Game Boy Color's 8 palettes, 0-7."));
     S9xToolTip(bank_combo, _("VRAM bank. The Game Boy Color has a second bank of tiles."));
@@ -306,18 +307,18 @@ void Snes9xGBTileViewer::show_tile_info()
 
 void Snes9xGBTileViewer::refresh()
 {
+    S9xViewFrozenScope scope(frozen_view());
     gv::render_tiles(state, picture);
     canvas.set_image(picture);
 }
 
-void Snes9xGBTileViewer::export_tiles()
+// What Copy, Export and the selection tools take: the grid is a reading aid, not part of the tiles.
+void Snes9xGBTileViewer::render_export(pv::Image &out)
 {
-    // The grid is a reading aid, not part of the tiles.
-    pv::Image exported;
+    S9xViewFrozenScope scope(frozen_view());
     gv::TileViewerState without_grid = state;
     without_grid.show_grid = false;
-    gv::render_tiles(without_grid, exported);
-    export_image(exported, "gb_tiles.png");
+    gv::render_tiles(without_grid, out);
 }
 
 /* ---- GB Tilemap Viewer --------------------------------------------------- */
@@ -336,8 +337,6 @@ class Snes9xGBTilemapViewer : public PPUViewerWindow
     void show_cell_info();
     void render_stack(pv::Image &out, bool for_export);
     void render_export(pv::Image &out);
-    void export_map();
-    void copy_map();
 
     gv::TilemapViewerState state;
     pv::Image picture;
@@ -381,8 +380,9 @@ Snes9xGBTilemapViewer::Snes9xGBTilemapViewer()
         state.show_grid = S9xViewerPref(S9X_VIEWER_GB_TILEMAP).grid = grid_check.get_active();
         refresh();
     });
-    side.pack_start(*make_update_rows(S9X_VIEWER_GB_TILEMAP, zoom_combo, canvas, auto_update_check, auto_update,
-                                      refresh_button, [this] { refresh(); }, &grid_check, rate_combo,
+    side.pack_start(*make_update_rows(S9X_VIEWER_GB_TILEMAP, zoom_combo, canvas, auto_update_check,
+                                      [this](bool on) { set_auto_update(on); }, refresh_button,
+                                      [this] { take_frame(); refresh(); }, &grid_check, rate_combo,
                                       [this](int rate) { set_rate(rate); }),
                     Gtk::PACK_SHRINK);
 
@@ -468,8 +468,9 @@ Snes9xGBTilemapViewer::Snes9xGBTilemapViewer()
         cell_y = y;
         show_cell_info();
     });
-    outer.pack_start(*make_canvas_frame(_("Map"), canvas, scroller, canvas_menu, *this,
-                                        [this] { export_map(); }, [this] { copy_map(); }),
+    outer.pack_start(*make_canvas_frame(_("Map"), canvas, scroller, canvas_menu, *this, zoom_combo,
+                                        [this](pv::Image &out) { render_export(out); },
+                                        "Tilemap Viewer", "gb_tilemap.png"),
                      Gtk::PACK_EXPAND_WIDGET);
     add(outer);
 
@@ -491,6 +492,7 @@ Snes9xGBTilemapViewer::Snes9xGBTilemapViewer()
 
 void Snes9xGBTilemapViewer::show_cell_info()
 {
+    S9xViewFrozenScope scope(frozen_view());
     if (cell_x < 0)
     {
         cell_info.set_text("");
@@ -531,6 +533,7 @@ void Snes9xGBTilemapViewer::render_stack(pv::Image &out, bool for_export)
 
 void Snes9xGBTilemapViewer::refresh()
 {
+    S9xViewFrozenScope scope(frozen_view());
     stack_list.sync(layerstack::gb_hardware_rows(), stack_row_name, 0);
     stack_list.set_profile_system(layerstack::gb_profile_system());
     if (stack)
@@ -541,7 +544,7 @@ void Snes9xGBTilemapViewer::refresh()
         if (state.show_viewport)
         {
             SgbPpuRegs r;
-            S9xSGBGetPpuRegs(&r);
+            S9xViewGBPpuRegs(&r);
             outline_screen(picture, r.scx, r.scy);
         }
     }
@@ -554,6 +557,7 @@ void Snes9xGBTilemapViewer::refresh()
 // What Export and Copy take: grid and viewport are reading aids, not part of the map.
 void Snes9xGBTilemapViewer::render_export(pv::Image &out)
 {
+    S9xViewFrozenScope scope(frozen_view());
     if (stack)
     {
         render_stack(out, true);
@@ -563,20 +567,6 @@ void Snes9xGBTilemapViewer::render_export(pv::Image &out)
     plain.show_grid = false;
     plain.show_viewport = false;
     gv::render_tilemap(plain, out, true);
-}
-
-void Snes9xGBTilemapViewer::export_map()
-{
-    pv::Image exported;
-    render_export(exported);
-    export_image(exported, "gb_tilemap.png");
-}
-
-void Snes9xGBTilemapViewer::copy_map()
-{
-    pv::Image copied;
-    render_export(copied);
-    copy_image(copied);
 }
 
 /* ---- GB Sprite Viewer ---------------------------------------------------- */
@@ -594,7 +584,7 @@ class Snes9xGBSpriteViewer : public PPUViewerWindow
 
   private:
     void show_sprite_info();
-    void export_sprites();
+    void render_export(pv::Image &out);
 
     gv::SpriteViewerState state;
     pv::Image picture;
@@ -631,8 +621,9 @@ Snes9xGBSpriteViewer::Snes9xGBSpriteViewer()
         state.show_viewport = S9xViewerPref(S9X_VIEWER_GB_SPRITE).overlay = viewport_check.get_active();
         refresh();
     });
-    side.pack_start(*make_update_rows(S9X_VIEWER_GB_SPRITE, zoom_combo, canvas, auto_update_check, auto_update,
-                                      refresh_button, [this] { refresh(); }, &viewport_check, rate_combo,
+    side.pack_start(*make_update_rows(S9X_VIEWER_GB_SPRITE, zoom_combo, canvas, auto_update_check,
+                                      [this](bool on) { set_auto_update(on); }, refresh_button,
+                                      [this] { take_frame(); refresh(); }, &viewport_check, rate_combo,
                                       [this](int rate) { set_rate(rate); }),
                     Gtk::PACK_SHRINK);
 
@@ -688,8 +679,9 @@ Snes9xGBSpriteViewer::Snes9xGBSpriteViewer()
     outer.set_border_width(6);
     outer.pack_start(side, Gtk::PACK_SHRINK);
 
-    outer.pack_start(*make_canvas_frame(_("Sprites"), canvas, scroller, canvas_menu, *this,
-                                        [this] { export_sprites(); }),
+    outer.pack_start(*make_canvas_frame(_("Sprites"), canvas, scroller, canvas_menu, *this, zoom_combo,
+                                        [this](pv::Image &out) { render_export(out); },
+                                        "Sprite Viewer", "gb_sprites.png"),
                      Gtk::PACK_EXPAND_WIDGET);
     add(outer);
 
@@ -711,6 +703,7 @@ Snes9xGBSpriteViewer::Snes9xGBSpriteViewer()
 
 void Snes9xGBSpriteViewer::show_sprite_info()
 {
+    S9xViewFrozenScope scope(frozen_view());
     const gv::SpriteInfo s = gv::sprite_info(state.selected);
     if (!s.valid)
     {
@@ -733,19 +726,20 @@ void Snes9xGBSpriteViewer::show_sprite_info()
 
 void Snes9xGBSpriteViewer::refresh()
 {
+    S9xViewFrozenScope scope(frozen_view());
     gv::render_sprites(state, picture);
     canvas.set_image(picture);
     show_sprite_info();
 }
 
-void Snes9xGBSpriteViewer::export_sprites()
+// What Copy, Export and the selection tools take: the screen outline is a
+// reading aid, and Transparent comes out as alpha 0.
+void Snes9xGBSpriteViewer::render_export(pv::Image &out)
 {
-    // The screen outline is a reading aid, and Transparent exports as alpha 0.
-    pv::Image exported;
+    S9xViewFrozenScope scope(frozen_view());
     gv::SpriteViewerState plain = state;
     plain.show_viewport = false;
-    gv::render_sprites(plain, exported, true);
-    export_image(exported, "gb_sprites.png");
+    gv::render_sprites(plain, out, true);
 }
 
 // Their copies: one per place the Tool Window Manager gives them.

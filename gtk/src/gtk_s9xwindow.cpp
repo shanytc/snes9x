@@ -62,6 +62,7 @@
 #include "apu/apu.h"
 #include "memmap.h"
 #include "cpuexec.h"
+#include "gfx.h"
 #include "snapshot.h"
 #include "screenshot.h"
 #include "netplay.h"
@@ -88,6 +89,10 @@ static const char *bios_policy_item_name(int policy)
     };
     return names[S9xNormalizeGBBootPolicy(policy)];
 }
+
+// S-PPU / GB-PPU layer switches toggle in place (defined with the GB-PPU menu).
+static void keep_menu_open_on_toggle(Gtk::CheckMenuItem *item);
+static void keep_menu_open_on_enter(Gtk::Menu *menu);
 
 static Glib::RefPtr<Gtk::FileFilter> get_save_states_file_filter()
 {
@@ -723,12 +728,19 @@ void Snes9xWindow::connect_signals()
     for (auto &toggle : graphics_toggles)
     {
         const char *command = toggle.command;
-        get_object<Gtk::CheckMenuItem>(toggle.item)->signal_toggled().connect([this, command] {
+        auto item = get_object<Gtk::CheckMenuItem>(toggle.item);
+        item->signal_toggled().connect([this, command] {
             if (syncing_menu)
                 return;
             S9xApplyCommand(S9xGetCommandT(command), 1, 0);
+            redraw_if_paused();
         });
+        keep_menu_open_on_toggle(item.get());
     }
+    keep_menu_open_on_enter(get_object<Gtk::Menu>("sppu_menu").get());
+    get_object<Gtk::Menu>("sppu_menu")->prepend(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+    get_object<Gtk::Menu>("sppu_menu")->prepend(*create_backdrop_menu(0));
+    get_object<Gtk::Menu>("sppu_menu")->show_all();
 
     get_object<Gtk::Menu>("emulation_menu_item_menu")->signal_show().connect([this] {
         // Checkmarks are derived rather than stamped when clicked, so the menu
@@ -754,6 +766,7 @@ void Snes9xWindow::connect_signals()
         for (int layer = 0; layer < 3; layer++)
             gb_layer_items[layer]->set_active(S9xSGBGetLayerEnabled(layer));
         syncing_menu = false;
+        sync_backdrop_menus();
 
         refresh_arcade_menus();
     });
@@ -820,6 +833,7 @@ void Snes9xWindow::connect_signals()
 
     create_arcade_menus();
     create_gbppu_menu();
+    create_gb_revision_menu();
 
     // Tools, built from the tool table (gtk_tool_windows.cpp), before Netplay.
     auto menubar = get_object<Gtk::MenuBar>("menubar");
@@ -903,6 +917,12 @@ void Snes9xWindow::connect_signals()
     rumble_item->set_active(gui_config->enable_rumble);
     rumble_item->signal_toggled().connect([rumble_item] {
         gui_config->enable_rumble = rumble_item->get_active();
+    });
+    // Input -> Rumble (Shake) -> Swap R/L Motors: for pads wired the other way round.
+    auto swap_item = get_object<Gtk::CheckMenuItem>("swap_rumble_motors_item");
+    swap_item->set_active(gui_config->swap_rumble_motors);
+    swap_item->signal_toggled().connect([swap_item] {
+        gui_config->swap_rumble_motors = swap_item->get_active();
     });
 
     get_object<Gtk::MenuItem>("sound_menu_item")->signal_activate().connect([this] {
@@ -1344,12 +1364,148 @@ static std::string mnemonic_escape(const char *s)
     return out;
 }
 
+/* The layer switches toggle in place, as win32's: a click or Enter flips the
+ * check and the menu stays open. Returning true from the item's button
+ * release keeps it from reaching the menu, which would activate the item and
+ * close; the menu's own Enter handling is skipped the same way. */
+static void keep_menu_open_on_toggle(Gtk::CheckMenuItem *item)
+{
+    item->signal_button_release_event().connect([item](GdkEventButton *event) {
+        if (event->button != 1)
+            return false;
+        item->set_active(!item->get_active());
+        return true;
+    }, false);
+}
+
+static void keep_menu_open_on_enter(Gtk::Menu *menu)
+{
+    menu->signal_key_press_event().connect([menu](GdkEventKey *event) {
+        if (event->keyval != GDK_KEY_Return && event->keyval != GDK_KEY_KP_Enter &&
+            event->keyval != GDK_KEY_ISO_Enter && event->keyval != GDK_KEY_space)
+            return false;
+        GtkWidget *selected = gtk_menu_shell_get_selected_item(GTK_MENU_SHELL(menu->gobj()));
+        // Only a check item that stays put: radio picks (the backdrops) close the menu as usual.
+        if (!selected || !GTK_IS_CHECK_MENU_ITEM(selected) || GTK_IS_RADIO_MENU_ITEM(selected) ||
+            !gtk_widget_is_sensitive(selected))
+            return false;
+        auto check = GTK_CHECK_MENU_ITEM(selected);
+        gtk_check_menu_item_set_active(check, !gtk_check_menu_item_get_active(check));
+        return true;
+    }, false);
+}
+
+void Snes9xWindow::redraw_if_paused()
+{
+    if (config->rom_loaded && is_paused())
+        S9xRedrawFrameInPlace();
+}
+
+/* S-PPU / GB-PPU -> Backdrop: Toggle backdrop's steps, picked directly. The
+ * hotkey and both menus share S9xGet/SetBackdropStep; the checks are read
+ * back from it each time the Emulation menu opens. */
+Gtk::MenuItem *Snes9xWindow::create_backdrop_menu(int group)
+{
+    const char *labels[5] = { _("_Game's Own"), _("_Magenta"), _("G_reen"), _("_Cyan"), _("C_heckerboard") };
+    auto menu = Gtk::manage(new Gtk::Menu());
+    Gtk::RadioMenuItem::Group radio_group;
+    for (int step = 0; step < 5; step++)
+    {
+        auto item = Gtk::manage(new Gtk::RadioMenuItem(radio_group, labels[step], true));
+        item->signal_toggled().connect([this, item, step] {
+            if (syncing_menu || !item->get_active())
+                return;
+            S9xSetBackdropStep(step);
+            redraw_if_paused();
+        });
+        backdrop_items[group][step] = item;
+        menu->append(*item);
+    }
+    auto item = Gtk::manage(new Gtk::MenuItem(_("_Backdrop"), true));
+    item->set_submenu(*menu);
+    item->show_all();
+    return item;
+}
+
+void Snes9xWindow::sync_backdrop_menus()
+{
+    const int step = S9xGetBackdropStep();
+    syncing_menu = true;
+    for (auto &group : backdrop_items)
+        if (group[step])
+            group[step]->set_active(true);
+    syncing_menu = false;
+}
+
+/* Emulation -> Game Boy Model -> Chip Revision, as win32's: the Game Boy Color
+ * and Game Boy chip revisions. A and B have no reference data and stay greyed.
+ * The revision holds from power-on, so a change reloads the game. */
+void Snes9xWindow::create_gb_revision_menu()
+{
+    auto menu = Gtk::manage(new Gtk::Menu());
+    Gtk::RadioMenuItem::Group cgb_group, dmg_group;
+
+    for (const char *label : { _("Game Boy Color: CPU CGB A"), _("Game Boy Color: CPU CGB B") })
+    {
+        auto item = Gtk::manage(new Gtk::RadioMenuItem(cgb_group, label, false));
+        item->set_sensitive(false);
+        menu->append(*item);
+    }
+    // GBCgbRevision: 0 = E, 1 = C, 2 = D. Menu order C, D, E.
+    static const int cgb_order[3] = { 1, 2, 0 };
+    const char *cgb_labels[3] = { _("Game Boy Color: CPU CGB _C"), _("Game Boy Color: CPU CGB _D"),
+                                  _("Game Boy Color: CPU CGB _E (default)") };
+    for (int n = 0; n < 3; n++)
+    {
+        const int revision = cgb_order[n];
+        auto item = Gtk::manage(new Gtk::RadioMenuItem(cgb_group, cgb_labels[n], true));
+        item->signal_toggled().connect([this, item, revision] {
+            if (!refreshing_bios_menu && item->get_active())
+                set_gb_revision(true, revision);
+        });
+        cgb_revision_items[revision] = item;
+        menu->append(*item);
+    }
+    menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+    const char *dmg_labels[2] = { _("Game Boy: _Automatic (default)"), _("Game Boy: DMG-CPU-_08") };
+    for (int revision = 0; revision < 2; revision++)
+    {
+        auto item = Gtk::manage(new Gtk::RadioMenuItem(dmg_group, dmg_labels[revision], true));
+        item->signal_toggled().connect([this, item, revision] {
+            if (!refreshing_bios_menu && item->get_active())
+                set_gb_revision(false, revision);
+        });
+        dmg_revision_items[revision] = item;
+        menu->append(*item);
+    }
+
+    auto bios_menu = get_object<Gtk::Menu>("bios_menu");
+    bios_menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+    auto item = Gtk::manage(new Gtk::MenuItem(_("Chip _Revision"), true));
+    item->set_submenu(*menu);
+    bios_menu->append(*item);
+    bios_menu->show_all();
+}
+
+void Snes9xWindow::set_gb_revision(bool cgb, int revision)
+{
+    uint8 &current = cgb ? Settings.GBCgbRevision : Settings.GBDmgRevision;
+    if (current == revision)
+        return;
+    current = (uint8) revision;
+    config->save_config_file();
+    if (Settings.GBRomPath[0])
+        reload_loaded_game();
+}
+
 /* win32's Emulation->GB-PPU, after S-PPU: the Game Boy core's layer switches
  * (its viewers are in Tools). The layer state lives in the core, so the
  * checkmarks are read back from it whenever the menu opens. */
 void Snes9xWindow::create_gbppu_menu()
 {
     auto menu = Gtk::manage(new Gtk::Menu());
+    menu->append(*create_backdrop_menu(1));
+    menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
     const char *labels[3] = { _("Show _Background"), _("Show _Window"), _("Show S_prites") };
     for (int layer = 0; layer < 3; layer++)
     {
@@ -1361,9 +1517,12 @@ void Snes9xWindow::create_gbppu_menu()
             const bool on = gb_layer_items[layer]->get_active();
             S9xSGBSetLayerEnabled(layer, on);
             S9xSetInfoString((std::string(names[layer]) + (on ? " on" : " off")).c_str());
+            redraw_if_paused();
         });
+        keep_menu_open_on_toggle(gb_layer_items[layer]);
         menu->append(*gb_layer_items[layer]);
     }
+    keep_menu_open_on_enter(menu);
 
     gbppu_item = Gtk::manage(new Gtk::MenuItem(_("_GB-PPU"), true));
     gbppu_item->set_submenu(*menu);
@@ -2853,6 +3012,12 @@ void Snes9xWindow::configure_widgets()
         }
         refreshing_bios_menu = true;
         get_object<Gtk::RadioMenuItem>(bios_policy_item_name(policy))->set_active(true);
+        if (cgb_revision_items[0])
+        {
+            cgb_revision_items[Settings.GBCgbRevision == 1 || Settings.GBCgbRevision == 2 ? Settings.GBCgbRevision : 0]
+                ->set_active(true);
+            dmg_revision_items[Settings.GBDmgRevision == 1 ? 1 : 0]->set_active(true);
+        }
         refreshing_bios_menu = false;
     }
 

@@ -7,6 +7,7 @@
 #include "gtk_ppu_viewer.h"
 #include "gtk_s9x.h"
 #include "gtk_tool_windows.h"
+#include "common/video/viewer_source.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -41,7 +42,7 @@ class Snes9xTileViewer : public PPUViewerWindow
     void show_tile_info();
     void rerender();
     void goto_base_address(int which);
-    void export_tiles();
+    void render_export(pv::Image &out);
     void show_canvas_menu(GdkEventButton *event);
 
     pv::TileViewerState state;
@@ -103,9 +104,12 @@ Snes9xTileViewer::Snes9xTileViewer()
     auto update_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
     auto_update_check.set_active(true);
     auto_update_check.signal_toggled().connect(
-        [this] { auto_update = auto_update_check.get_active(); });
+        [this] { set_auto_update(auto_update_check.get_active()); });
     update_row->pack_start(auto_update_check, Gtk::PACK_SHRINK);
-    refresh_button.signal_clicked().connect([this] { refresh(); });
+    refresh_button.signal_clicked().connect([this] {
+        take_frame();
+        refresh();
+    });
     update_row->pack_start(refresh_button, Gtk::PACK_SHRINK);
     side.pack_start(*update_row, Gtk::PACK_SHRINK);
 
@@ -284,12 +288,17 @@ Snes9xTileViewer::Snes9xTileViewer()
         sigc::mem_fun(*this, &Snes9xTileViewer::show_canvas_menu));
     scroller.add(canvas);
     scroller.set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
-    canvas_frame->add(scroller);
+    canvas_frame->add(canvas.attach_tools(*this, scroller, zoom_combo,
+                                          [this](pv::Image &out) { render_export(out); },
+                                          "Tile Viewer", "tiles.png"));
     outer.pack_start(*canvas_frame, Gtk::PACK_EXPAND_WIDGET);
 
     auto export_item = Gtk::manage(new Gtk::MenuItem(_("Export to PNG..."), true));
-    export_item->signal_activate().connect([this] { export_tiles(); });
+    export_item->signal_activate().connect([this] { canvas.export_picture(); });
     canvas_menu.append(*export_item);
+    auto copy_item = Gtk::manage(new Gtk::MenuItem(_("Copy to Clipboard"), true));
+    copy_item->signal_activate().connect([this] { canvas.copy_picture(); });
+    canvas_menu.append(*copy_item);
     canvas_menu.attach_to_widget(*this);
     canvas_menu.show_all();
 
@@ -301,7 +310,7 @@ Snes9xTileViewer::Snes9xTileViewer()
     });
 
     S9xToolTip(zoom_combo, S9xViewerTipText(S9X_TIP_ZOOM));
-    S9xToolTip(grid_check, S9xViewerTipText(S9X_TIP_GRID));
+    S9xToolTip(grid_check, S9xViewerTipText(S9X_TIP_GRID_COPY));
     S9xToolTip(auto_update_check, S9xViewerTipText(S9X_TIP_AUTO_UPDATE));
     S9xToolTip(refresh_button, S9xViewerTipText(S9X_TIP_REFRESH));
     S9xToolTip(rate_combo, S9xViewerTipText(S9X_TIP_RATE));
@@ -343,6 +352,7 @@ void Snes9xTileViewer::show_tile_info()
 
 void Snes9xTileViewer::goto_base_address(int which)
 {
+    S9xViewFrozenScope scope(frozen_view());
     uint32_t addresses[pv::kBaseAddressCount];
     pv::base_addresses(addresses);
 
@@ -364,6 +374,7 @@ void Snes9xTileViewer::goto_base_address(int which)
 
 void Snes9xTileViewer::rerender()
 {
+    S9xViewFrozenScope scope(frozen_view());
     pv::Pixel palette[256];
     pv::render_tiles(state, picture);
     pv::snapshot_palette(palette);
@@ -375,6 +386,7 @@ void Snes9xTileViewer::rerender()
 
 void Snes9xTileViewer::refresh()
 {
+    S9xViewFrozenScope scope(frozen_view());
     rerender();
 
     uint32_t addresses[pv::kBaseAddressCount];
@@ -383,15 +395,14 @@ void Snes9xTileViewer::refresh()
         base_entries[i].set_text(hex(addresses[i], 4));
 }
 
-void Snes9xTileViewer::export_tiles()
+/* What Copy, Export and the selection tools take. The grid is a reading aid,
+ * not part of the tiles: leave it out however the checkbox is set. */
+void Snes9xTileViewer::render_export(pv::Image &out)
 {
-    /* The grid is a reading aid, not part of the tiles: leave it out of the
-     * file however the checkbox is set. */
-    pv::Image exported;
+    S9xViewFrozenScope scope(frozen_view());
     pv::TileViewerState without_grid = state;
     without_grid.show_grid = false;
-    pv::render_tiles(without_grid, exported);
-    export_image(exported, "tiles.png");
+    pv::render_tiles(without_grid, out);
 }
 
 void Snes9xTileViewer::show_canvas_menu(GdkEventButton *event)

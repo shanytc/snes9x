@@ -20,6 +20,7 @@
 #include "padpicture.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 #define SAME_AS_GAME gettext("Same location as current game")
@@ -27,6 +28,173 @@
 #define IN_CONFIG_FOLDER gettext("In the config folder")
 
 static Snes9xPreferences *preferences = nullptr;
+
+// ------------------------------------------------------------ Emulation page extras
+
+// The fast-forward slider's stops, in percent of normal speed; 0 = unlimited.
+static const int kFFSpeedStops[] = { 150, 200, 250, 300, 400, 500, 600, 800, 1000, 0 };
+static const int kFFSpeedLast = (int)(sizeof(kFFSpeedStops) / sizeof(kFFSpeedStops[0])) - 1;
+
+static int ff_speed_to_stop(int speed)
+{
+    if (!speed)
+        return kFFSpeedLast;
+    int best = 0;
+    for (int i = 1; i < kFFSpeedLast; i++)
+        if (std::abs(kFFSpeedStops[i] - speed) < std::abs(kFFSpeedStops[best] - speed))
+            best = i;
+    return best;
+}
+
+static std::string ff_speed_text(int stop)
+{
+    const int speed = kFFSpeedStops[std::clamp(stop, 0, kFFSpeedLast)];
+    if (!speed)
+        return _("Unlimited");
+    if (speed % 100)
+        return fmt::format("{}.{}x", speed / 100, speed % 100 / 10);
+    return fmt::format("{}x", speed / 100);
+}
+
+// A row: its label, then the control(s).
+static Gtk::Box *setting_row(Gtk::Box *parent, const Glib::ustring &label)
+{
+    auto row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 10));
+    row->pack_start(*Gtk::manage(new Gtk::Label(label)), Gtk::PACK_SHRINK);
+    parent->pack_start(*row, Gtk::PACK_SHRINK);
+    return row;
+}
+
+// A titled group, as the page's others: a frame with a bold label and an indented box.
+static Gtk::Box *setting_frame(Gtk::Box *page, const Glib::ustring &title)
+{
+    auto frame = Gtk::manage(new Gtk::Frame());
+    frame->set_shadow_type(Gtk::SHADOW_NONE);
+    frame->set_border_width(5);
+    auto label = Gtk::manage(new Gtk::Label());
+    label->set_markup("<b>" + Glib::Markup::escape_text(title) + "</b>");
+    frame->set_label_widget(*label);
+    auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 5));
+    box->set_border_width(5);
+    box->set_margin_start(12);
+    frame->add(*box);
+    page->pack_start(*frame, Gtk::PACK_SHRINK);
+    return box;
+}
+
+static Gtk::Scale *setting_slider(double low, double high, double step)
+{
+    auto scale = Gtk::manage(new Gtk::Scale(Gtk::ORIENTATION_HORIZONTAL));
+    scale->set_range(low, high);
+    scale->set_increments(step, step);
+    scale->set_digits(0);
+    scale->set_draw_value(false);
+    scale->set_size_request(200, -1);
+    return scale;
+}
+
+// Toggle backdrop's list: row 0 is Game's Own (pinned, its tick greyed), then the user's order.
+struct BackdropColumns : Gtk::TreeModelColumnRecord
+{
+    Gtk::TreeModelColumn<bool> on;
+    Gtk::TreeModelColumn<bool> movable;
+    Gtk::TreeModelColumn<Glib::RefPtr<Gdk::Pixbuf>> swatch;
+    Gtk::TreeModelColumn<Glib::ustring> name;
+    Gtk::TreeModelColumn<int> step;
+    BackdropColumns()
+    {
+        add(on);
+        add(movable);
+        add(swatch);
+        add(name);
+        add(step);
+    }
+};
+
+static BackdropColumns &backdrop_columns()
+{
+    static BackdropColumns columns;
+    return columns;
+}
+
+// A backdrop step's chip, as win32's: a black outline round the swatch. Game's Own is
+// "none" (white, red slash), the checker is the transparency grid in the PPU's two greys.
+static Glib::RefPtr<Gdk::Pixbuf> backdrop_swatch(int step)
+{
+    const int w = 20, h = 14;
+    auto surface = Cairo::ImageSurface::create(Cairo::FORMAT_RGB24, w, h);
+    auto cr = Cairo::Context::create(surface);
+    cr->set_source_rgb(0, 0, 0);
+    cr->paint();
+    const int x0 = 1, y0 = 1, iw = w - 2, ih = h - 2;
+    if (step == 0)
+    {
+        cr->set_source_rgb(1, 1, 1);
+        cr->rectangle(x0, y0, iw, ih);
+        cr->fill();
+        const double line = std::max(1, iw / 8);
+        cr->set_source_rgb(230 / 255.0, 0, 0);
+        cr->set_line_width(line);
+        cr->move_to(x0 + line, y0 + ih - line);
+        cr->line_to(x0 + iw - line, y0 + line);
+        cr->stroke();
+    }
+    else if (step == S9X_BACKDROP_STEPS - 1)
+    {
+        const int cell = std::max(2, ih / 4);
+        for (int y = 0; y < ih; y += cell)
+            for (int x = 0; x < iw; x += cell)
+            {
+                const bool odd = ((x / cell + y / cell) & 1) != 0;
+                const double grey = odd ? 198 / 255.0 : 1.0;
+                cr->set_source_rgb(grey, grey, grey);
+                cr->rectangle(x0 + x, y0 + y, std::min(cell, iw - x), std::min(cell, ih - y));
+                cr->fill();
+            }
+    }
+    else
+    {
+        // The RGB565 colours S9xSetBackdropStep forces: magenta, green, cyan.
+        static const double colours[3][3] = { { 1, 0, 1 }, { 0, 1, 0 }, { 0, 1, 1 } };
+        const double *c = colours[(step - 1) % 3];
+        cr->set_source_rgb(c[0], c[1], c[2]);
+        cr->rectangle(x0, y0, iw, ih);
+        cr->fill();
+    }
+    return Gdk::Pixbuf::create(surface, 0, 0, w, h);
+}
+
+static void fill_backdrop_cycle(Glib::RefPtr<Gtk::ListStore> &store, const S9xBackdropCycle &cycle)
+{
+    const char *names[S9X_BACKDROP_STEPS] = { _("Game's Own"), _("Magenta"), _("Green"), _("Cyan"), _("Checkerboard") };
+    const BackdropColumns &columns = backdrop_columns();
+    store->clear();
+    for (int i = 0; i < S9X_BACKDROP_STEPS; i++)
+    {
+        auto row = *store->append();
+        row[columns.on] = i == 0 || cycle.on[i];
+        row[columns.movable] = i != 0;
+        row[columns.swatch] = backdrop_swatch(cycle.step[i]);
+        row[columns.name] = names[cycle.step[i]];
+        row[columns.step] = cycle.step[i];
+    }
+}
+
+static S9xBackdropCycle backdrop_cycle_from(const Glib::RefPtr<Gtk::ListStore> &store)
+{
+    const BackdropColumns &columns = backdrop_columns();
+    S9xBackdropCycle cycle = S9xDefaultBackdropCycle();
+    int i = 0;
+    for (auto iter = store->children().begin(); iter && i < S9X_BACKDROP_STEPS; ++iter, i++)
+    {
+        const int step = (*iter)[columns.step];
+        const bool on = (*iter)[columns.on];
+        cycle.step[i] = step;
+        cycle.on[i] = i == 0 || on;
+    }
+    return cycle;
+}
+
 
 // data/pads/pad_*.png, embedded by sourcify (CMakeLists.txt).
 extern unsigned char pad_usa[], pad_eur[], pad_sfc[], pad_pachinko[];
@@ -319,6 +487,7 @@ void Snes9xPreferences::connect_signals()
             return;
         device_choice[get_combo("control_combo")] = listed_devices[row].joynum;
         get_object<Gtk::Widget>("auto_assign")->set_sensitive(listed_devices[row].is_gamepad);
+        update_rumble_test_buttons();
     });
     get_object<Gtk::Button>("swap_with")->signal_pressed().connect(sigc::mem_fun(*this, &Snes9xPreferences::swap_with));
     get_object<Gtk::Button>("ntsc_composite_preset")->signal_pressed().connect([&] {
@@ -463,6 +632,9 @@ void Snes9xPreferences::connect_signals()
                      "seconds after change",
                      get_spin("save_sram_after_sec")));
     });
+
+    build_emulation_extras();
+    build_rumble_test();
 }
 
 void Snes9xPreferences::update_sgb_volume_enable_state()
@@ -630,6 +802,15 @@ static bool key_event_binding(GdkEventKey *event, Binding &binding)
 
 bool Snes9xPreferences::key_pressed(GdkEventKey *event)
 {
+    // The tilt test box: a held key there is a tilt hotkey being tried, nothing else.
+    if (tilt_test_entry && tilt_test_entry->has_focus())
+    {
+        Binding held;
+        if (key_event_binding(event, held))
+            tilt_test_keys[event->hardware_keycode] = held;
+        return event->keyval != GDK_KEY_Tab && event->keyval != GDK_KEY_ISO_Left_Tab;
+    }
+
     int focus = get_focused_binding();
 
     // On the joypad page held keys light the pad picture. Off the entries, a key bound on
@@ -688,6 +869,7 @@ bool Snes9xPreferences::key_pressed(GdkEventKey *event)
 bool Snes9xPreferences::key_released(GdkEventKey *event)
 {
     held_keys.erase(event->hardware_keycode);
+    tilt_test_keys.erase(event->hardware_keycode);
     return false;
 }
 
@@ -883,6 +1065,19 @@ void Snes9xPreferences::move_settings_to_dialog()
     set_spin  ("rewind_buffer_size",        config->rewind_buffer_size);
     set_spin  ("rewind_granularity",        config->rewind_granularity);
     set_spin  ("run_ahead_frames",          Settings.RunAhead);
+    ff_speed_scale[0]->set_value(ff_speed_to_stop(config->fast_forward_speed));
+    ff_speed_scale[1]->set_value(ff_speed_to_stop(config->fast_forward_speed_gb));
+    for (int i = 0; i < 2; i++)
+        ff_speed_label[i]->set_text(ff_speed_text((int)lround(ff_speed_scale[i]->get_value())));
+    for (int mode = 0; mode < 3; mode++)
+        tilt_dialog_sens[mode] = config->gb_tilt_sensitivity[mode];
+    show_tilt_mode(config->gb_tilt_source);
+    tilt_test_keys.clear();
+    {
+        S9xBackdropCycle cycle;
+        S9xParseBackdropCycle(config->backdrop_cycle.c_str(), cycle);
+        fill_backdrop_cycle(backdrop_store, cycle);
+    }
     set_check ("avi_hires",                 config->avi_hires);
     set_spin  ("superfx_multiplier",        Settings.SuperFXClockMultiplier);
     set_combo ("splash_background",         config->splash_image);
@@ -1099,6 +1294,18 @@ void Snes9xPreferences::get_settings_from_dialog()
     config->rewind_buffer_size        = get_spin("rewind_buffer_size");
     config->rewind_granularity        = get_spin("rewind_granularity");
     Settings.RunAhead                 = get_spin("run_ahead_frames");
+    config->fast_forward_speed        = kFFSpeedStops[std::clamp((int)lround(ff_speed_scale[0]->get_value()), 0, kFFSpeedLast)];
+    config->fast_forward_speed_gb     = kFFSpeedStops[std::clamp((int)lround(ff_speed_scale[1]->get_value()), 0, kFFSpeedLast)];
+    config->gb_tilt_source            = tilt_dialog_mode;
+    for (int mode = 0; mode < 3; mode++)
+        config->gb_tilt_sensitivity[mode] = tilt_dialog_sens[mode];
+    {
+        pin_game_own_backdrop();
+        char text[32];
+        S9xFormatBackdropCycle(backdrop_cycle_from(backdrop_store), text, sizeof(text));
+        config->backdrop_cycle = text;
+        S9xSetBackdropCycle(text);
+    }
     config->avi_hires                 = get_check("avi_hires");
     config->joystick_threshold        = get_spin("joystick_threshold");
 
@@ -1239,6 +1446,11 @@ void Snes9xPreferences::show()
     pad_picture_lit = pad_picture_outlined = 0;
     pachinko_preview.reset();
     guint source_id = g_timeout_add(30, poll_joystick, (gpointer)this);
+    // The tilt test box follows the keys, the stick or the motion sensor live.
+    auto tilt_test_timer = Glib::signal_timeout().connect([this] {
+        update_tilt_test();
+        return true;
+    }, 50);
 
     if (config->preferences_width > 0 && config->preferences_height > 0)
         resize (config->preferences_width, config->preferences_height);
@@ -1284,6 +1496,8 @@ void Snes9xPreferences::show()
     }
 
     g_source_remove(source_id);
+    tilt_test_timer.disconnect();
+    stop_rumble_test();
     S9xReleaseJoysticks();
 }
 
@@ -1503,6 +1717,7 @@ void Snes9xPreferences::update_device_combo()
     get_object<Gtk::Widget>("auto_assign")->set_sensitive(!devices.empty() && devices[row].is_gamepad);
 
     updating_device_combo = false;
+    update_rumble_test_buttons();
 }
 
 // From the joystick poll: a controller plugged in or out.
@@ -1771,4 +1986,329 @@ bool Snes9xPreferences::draw_pad_picture(const Cairo::RefPtr<Cairo::Context> &cr
     cr->move_to(left + S9X_PACHINKOPIC_POWER_X * s, y + extents.ascent);
     cr->show_text(std::to_string(pachinko_preview.percent()) + "%");
     return true;
+}
+
+
+void Snes9xPreferences::build_emulation_extras()
+{
+    // Speed Control: a fast-forward cap per system.
+    auto speed_box = get_object<Gtk::Box>("vbox4");
+    const char *ff_labels[2] = { _("Fast-forward (SNES):"), _("Fast-forward (Game Boy):") };
+    for (int i = 0; i < 2; i++)
+    {
+        auto row = setting_row(speed_box.get(), ff_labels[i]);
+        ff_speed_scale[i] = setting_slider(0, kFFSpeedLast, 1);
+        ff_speed_label[i] = Gtk::manage(new Gtk::Label());
+        row->pack_start(*ff_speed_scale[i], Gtk::PACK_SHRINK);
+        row->pack_start(*ff_speed_label[i], Gtk::PACK_SHRINK);
+        ff_speed_scale[i]->signal_value_changed().connect([this, i] {
+            const int stop = (int)lround(ff_speed_scale[i]->get_value());
+            ff_speed_label[i]->set_text(ff_speed_text(stop));
+        });
+        ff_speed_scale[i]->set_tooltip_text(_("How fast fast-forward runs, at most. Unlimited runs as fast as the computer can."));
+        row->show_all();
+    }
+
+    auto page = get_object<Gtk::Box>("vbox11");
+
+    // Game Boy tilt (Kirby Tilt 'n' Tumble, Command Master): what tilts it besides the keys, and how far.
+    auto tilt_box = setting_frame(page.get(), _("Tilt"));
+    page->reorder_child(*tilt_box->get_parent(), 1);   // under Speed Control, as on win32
+
+    auto row = setting_row(tilt_box, _("Tilt mode (GBC):"));
+    tilt_mode_combo = Gtk::manage(new Gtk::ComboBoxText());
+    for (const char *mode : { _("Keys only"), _("Analog stick"), _("Motion controls") })
+        tilt_mode_combo->append(mode);
+    tilt_mode_combo->set_tooltip_text(_("What tilts carts with a tilt sensor besides the tilt hotkeys: a gamepad's left stick or its motion sensor"));
+    row->pack_start(*tilt_mode_combo, Gtk::PACK_SHRINK);
+    tilt_mode_combo->signal_changed().connect([this] {
+        if (!showing_tilt_mode && tilt_mode_combo->get_active_row_number() >= 0)
+            show_tilt_mode(tilt_mode_combo->get_active_row_number());
+    });
+
+    row = setting_row(tilt_box, _("Tilt sensitivity (GBC):"));
+    tilt_sens_scale = setting_slider(10, 200, 5);
+    tilt_sens_label = Gtk::manage(new Gtk::Label());
+    row->pack_start(*tilt_sens_scale, Gtk::PACK_SHRINK);
+    row->pack_start(*tilt_sens_label, Gtk::PACK_SHRINK);
+    tilt_sens_scale->set_tooltip_text(_("How far the listed mode tilts the console, in percent of 1 g"));
+    tilt_sens_scale->signal_value_changed().connect([this] {
+        // 10-200% of 1 g in 5% steps
+        const int v = std::clamp((int)lround(tilt_sens_scale->get_value() / 5) * 5, 10, 200);
+        if (!showing_tilt_mode)
+            tilt_dialog_sens[tilt_dialog_mode] = v;
+        tilt_sens_label->set_text(std::to_string(v) + "%");
+    });
+
+    row = setting_row(tilt_box, _("Tilt test (GBC):"));
+    tilt_test_entry = Gtk::manage(new Gtk::Entry());
+    tilt_test_entry->set_editable(false);
+    tilt_test_entry->set_width_chars(34);
+    tilt_test_hint = Gtk::manage(new Gtk::Label());
+    row->pack_start(*tilt_test_entry, Gtk::PACK_SHRINK);
+    row->pack_start(*tilt_test_hint, Gtk::PACK_SHRINK);
+    tilt_test_entry->signal_focus_out_event().connect([this](GdkEventFocus *) {
+        tilt_test_keys.clear();
+        return false;
+    });
+
+    // Toggle backdrop: the colors its hotkey steps through, in order.
+    auto backdrop_box = setting_frame(page.get(), _("Toggle backdrop"));
+    auto hbox = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 10));
+    backdrop_box->pack_start(*hbox, Gtk::PACK_SHRINK);
+
+    const BackdropColumns &columns = backdrop_columns();
+    backdrop_store = Gtk::ListStore::create(columns);
+    backdrop_view = Gtk::manage(new Gtk::TreeView(backdrop_store));
+    backdrop_view->set_headers_visible(false);
+    backdrop_view->set_reorderable(true);
+    auto toggle = Gtk::manage(new Gtk::CellRendererToggle());
+    const int toggle_column = backdrop_view->append_column("", *toggle) - 1;
+    backdrop_view->get_column(toggle_column)->add_attribute(toggle->property_active(), columns.on);
+    backdrop_view->get_column(toggle_column)->add_attribute(toggle->property_sensitive(), columns.movable);
+    toggle->signal_toggled().connect([this](const Glib::ustring &path) {
+        auto iter = backdrop_store->get_iter(path);
+        if (!iter)
+            return;
+        const bool movable = (*iter)[backdrop_columns().movable];
+        const bool on = (*iter)[backdrop_columns().on];
+        if (movable)
+            (*iter)[backdrop_columns().on] = !on;
+    });
+    backdrop_view->append_column("", columns.swatch);
+    backdrop_view->append_column("", columns.name);
+    // A drag may move Game's Own; it goes back on top once the drop is done.
+    backdrop_store->signal_row_deleted().connect([this](const Gtk::TreeModel::Path &) {
+        if (pin_backdrop_queued)
+            return;
+        pin_backdrop_queued = true;
+        Glib::signal_idle().connect_once([this] {
+            pin_backdrop_queued = false;
+            pin_game_own_backdrop();
+        });
+    });
+    hbox->pack_start(*backdrop_view, Gtk::PACK_SHRINK);
+
+    auto buttons = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 5));
+    auto up = Gtk::manage(new Gtk::Button(_("_Up"), true));
+    auto down = Gtk::manage(new Gtk::Button(_("_Down"), true));
+    auto reset = Gtk::manage(new Gtk::Button(_("_Reset"), true));
+    up->signal_clicked().connect([this] { move_backdrop_row(-1); });
+    down->signal_clicked().connect([this] { move_backdrop_row(1); });
+    reset->signal_clicked().connect([this] { fill_backdrop_cycle(backdrop_store, S9xDefaultBackdropCycle()); });
+    for (auto button : { up, down, reset })
+        buttons->pack_start(*button, Gtk::PACK_SHRINK);
+    hbox->pack_start(*buttons, Gtk::PACK_SHRINK);
+
+    auto hint = Gtk::manage(new Gtk::Label(_("The hotkey steps through the ticked colors in this order. Drag or use Up/Down to reorder.")));
+    hint->set_line_wrap(true);
+    hint->set_max_width_chars(30);
+    hint->set_xalign(0.0);
+    hint->set_valign(Gtk::ALIGN_START);
+    hbox->pack_start(*hint, Gtk::PACK_SHRINK);
+
+    // Only what was built here: the page hides some of its own rows on purpose.
+    tilt_box->get_parent()->show_all();
+    backdrop_box->get_parent()->show_all();
+}
+
+// The slider edits the listed mode's sensitivity.
+void Snes9xPreferences::show_tilt_mode(int mode)
+{
+    tilt_dialog_mode = std::clamp(mode, 0, 2);
+    showing_tilt_mode = true;
+    tilt_mode_combo->set_active(tilt_dialog_mode);
+    tilt_sens_scale->set_value(tilt_dialog_sens[tilt_dialog_mode]);
+    tilt_sens_label->set_text(std::to_string(tilt_dialog_sens[tilt_dialog_mode]) + "%");
+    showing_tilt_mode = false;
+}
+
+// The tilt hotkeys held now: keys typed into the test box and joystick buttons, as this dialog binds them.
+unsigned Snes9xPreferences::tilt_test_keys_held()
+{
+    static const char *const names[4] = { "b_gb_tilt_left", "b_gb_tilt_right", "b_gb_tilt_up", "b_gb_tilt_down" };
+    unsigned dirs = 0;
+    for (int t = 0; t < 4; t++)
+        for (int i = NUM_JOYPAD_LINKS; b_links[i].button_name; i++)
+        {
+            if (strcmp(b_links[i].button_name, names[t]))
+                continue;
+            Binding &bound = shortcut[i - NUM_JOYPAD_LINKS];
+            if (!bound.value)
+                break;
+            for (auto &key : tilt_test_keys)
+                if (key.second == bound)
+                    dirs |= 1u << t;
+            for (auto &button : held_joystick)
+                if (button == bound)
+                    dirs |= 1u << t;
+            break;
+        }
+    return dirs;
+}
+
+// The tilt test box: the tilt the listed mode holds the console at right now, at the
+// slider's sensitivity, in g and as the word the cart's sensor reads.
+void Snes9xPreferences::update_tilt_test()
+{
+    float ax = 0.0f, ay = 0.0f;
+    int source = S9X_GB_TILT_SRC_KEYS;
+    const char *hint = _("Click the box, then hold tilt keys.");
+    if (tilt_dialog_mode == 1)
+    {
+        if (S9xTiltStick(&ax, &ay))
+        {
+            source = S9X_GB_TILT_SRC_STICK;
+            hint = _("Push the left stick.");
+        }
+        else
+            hint = _("No gamepad found.");
+    }
+    else if (tilt_dialog_mode == 2)
+    {
+        if (S9xTiltMotion(&ax, &ay))
+        {
+            source = S9X_GB_TILT_SRC_MOTION;
+            hint = _("Tilt the controller.");
+        }
+        else
+            hint = _("No motion sensor found.");
+    }
+
+    float x, y;
+    S9xSGBTiltTarget(tilt_test_keys_held(), tilt_dialog_sens[0], source, ax, ay, tilt_dialog_sens[tilt_dialog_mode], &x, &y);
+    char text[96];
+    snprintf(text, sizeof(text), "X %+.2f g (%04X)   Y %+.2f g (%04X)", x, S9xSGBTiltSensorWord(x), y, S9xSGBTiltSensorWord(y));
+    // only on a change, so the boxes don't flicker
+    if (tilt_test_entry->get_text() != text)
+        tilt_test_entry->set_text(text);
+    if (tilt_test_hint->get_text() != hint)
+        tilt_test_hint->set_text(hint);
+}
+
+// Row 0 (Game's Own) never moves.
+void Snes9xPreferences::move_backdrop_row(int delta)
+{
+    auto selected = backdrop_view->get_selection()->get_selected();
+    if (!selected)
+        return;
+    const int from = backdrop_store->get_path(selected)[0];
+    const int to = from + delta;
+    if (from < 1 || to < 1 || to >= S9X_BACKDROP_STEPS)
+        return;
+    auto other = backdrop_store->get_iter(Gtk::TreeModel::Path(std::to_string(to)));
+    backdrop_store->iter_swap(selected, other);
+    backdrop_view->get_selection()->select(selected);
+}
+
+void Snes9xPreferences::pin_game_own_backdrop()
+{
+    const BackdropColumns &columns = backdrop_columns();
+    for (auto iter = backdrop_store->children().begin(); iter; ++iter)
+    {
+        const int step = (*iter)[columns.step];
+        if (step == 0)
+        {
+            if (iter != backdrop_store->children().begin())
+                backdrop_store->move(iter, backdrop_store->children().begin());
+            return;
+        }
+    }
+}
+
+// ------------------------------------------------------------ Joypad page: Test Rumble
+
+void Snes9xPreferences::build_rumble_test()
+{
+    // After Auto-Assign: both motors at full strength for half a second, or L / R alone
+    // to show which side each motor is on. Shown for a device that reports rumble,
+    // whatever Input -> Rumble (Shake) -> Enable says (that still gates in-game rumble).
+    auto device_box = get_object<Gtk::Box>("device_box");
+    const char *labels[3] = { _("Test Rumble"), "L", "R" };
+    for (int i = 0; i < 3; i++)
+    {
+        rumble_buttons[i] = Gtk::manage(new Gtk::Button(labels[i]));
+        rumble_buttons[i]->set_no_show_all(true);
+        rumble_buttons[i]->signal_clicked().connect([this, i] { run_rumble_test(i != 2, i != 1); });
+        device_box->pack_start(*rumble_buttons[i], Gtk::PACK_SHRINK);
+    }
+    rumble_buttons[1]->set_tooltip_text(_("The left motor alone"));
+    rumble_buttons[2]->set_tooltip_text(_("The right motor alone"));
+
+    // The status line, selectable so a failure's details can be copied.
+    rumble_status = Gtk::manage(new Gtk::Label());
+    rumble_status->set_selectable(true);
+    rumble_status->set_line_wrap(true);
+    rumble_status->set_xalign(0.0);
+    rumble_status->set_margin_start(5);
+    auto parent = dynamic_cast<Gtk::Box *>(device_box->get_parent());
+    if (parent)
+    {
+        parent->pack_start(*rumble_status, Gtk::PACK_SHRINK);
+        int position = 0;
+        for (auto child : parent->get_children())
+        {
+            if (child == device_box.get())
+                break;
+            position++;
+        }
+        parent->reorder_child(*rumble_status, position + 1);
+        rumble_status->show();
+    }
+}
+
+// The device picked in the device list, as a joynum; -1 for none.
+int Snes9xPreferences::picked_device()
+{
+    const int row = get_object<Gtk::ComboBoxText>("joypad_device")->get_active_row_number();
+    if (row < 0 || row >= (int)listed_devices.size())
+        return -1;
+    return listed_devices[row].joynum;
+}
+
+void Snes9xPreferences::update_rumble_test_buttons()
+{
+    if (!rumble_status)
+        return;
+    const int joynum = picked_device();
+    const bool has = joynum >= 0 && S9xJoystickHasRumble(joynum);
+    for (auto button : rumble_buttons)
+        button->set_visible(has);
+    // The status line is rewritten only when the device changes, so a test result stays up.
+    if (joynum == rumble_status_joynum && has == rumble_status_has)
+        return;
+    rumble_status_joynum = joynum;
+    rumble_status_has = has;
+    rumble_status->set_text((joynum >= 0 && !has) ? _("This device reports no rumble support.") : "");
+}
+
+void Snes9xPreferences::run_rumble_test(bool left, bool right)
+{
+    const int joynum = picked_device();
+    if (joynum < 0)
+        return;
+    stop_rumble_test();
+    const std::string error = S9xTestRumble(joynum, left, right);
+    const char *which = left && !right ? " (left motor)" : right && !left ? " (right motor)" : "";
+    std::string name;
+    for (auto &device : listed_devices)
+        if (device.joynum == joynum)
+            name = device.name;
+    rumble_status->set_text(name + ": " + (error.empty() ? std::string("rumble sent") + which : error));
+    if (error.empty())
+    {
+        rumble_test_joynum = joynum;
+        rumble_test_timer = Glib::signal_timeout().connect([this] {
+            stop_rumble_test();
+            return false;
+        }, 500);
+    }
+}
+
+void Snes9xPreferences::stop_rumble_test()
+{
+    rumble_test_timer.disconnect();
+    if (rumble_test_joynum >= 0)
+        S9xStopRumbleTest(rumble_test_joynum);
+    rumble_test_joynum = -1;
 }

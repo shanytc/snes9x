@@ -159,7 +159,18 @@ enum {
     // Input -> Barcodes: Connect, Scan Barcode, Use Last Barcode Again
     PORT_BARCODE0           = 88,
     // Tools: one per tool, then the Tool Window (TOOL_HOTKEY_COUNT of them)
-    PORT_TOOL0              = 91
+    PORT_TOOL0              = 91,
+    // Game Boy tilt (MBC7 carts): Left, Right, Up, Down (S9X_GB_TILT_* bit order),
+    // then Flip, Sensitivity +, Sensitivity - and Mode. Clear of the tools' range.
+    PORT_GB_TILT0           = 160,
+    PORT_GB_TILT_FLIP       = 164,
+    PORT_GB_TILT_SENS_UP    = 165,
+    PORT_GB_TILT_SENS_DOWN  = 166,
+    PORT_GB_TILT_MODE       = 167,
+    // Graphics Layer 3/4 and Toggle backdrop: the core's commands, then a redraw while paused.
+    PORT_LAYER_BG2          = 168,
+    PORT_LAYER_BG3          = 169,
+    PORT_BACKDROP           = 170
 };
 
 typedef struct BindingLink
@@ -174,7 +185,7 @@ extern const int b_breaks[];
 const int NUM_JOYPAD_LINKS = 24;
 // Emulator-wide entries in b_links, after the NUM_JOYPAD_LINKS joypad ones; a
 // static_assert in gtk_control.cpp pins it to that table's real length.
-const int NUM_EMU_LINKS = 122;
+const int NUM_EMU_LINKS = 131;
 
 typedef struct JoypadBinding
 {
@@ -185,6 +196,21 @@ bool S9xGrabJoysticks();
 void S9xReleaseJoysticks();
 void S9xUpdateRumble();
 int S9xCurrentSaveSlot();
+
+/* Rumble on one SDL joystick, by its joynum: whether it reports motors, and a
+ * test shake of both motors or one (Input -> Rumble (Shake) -> Swap R/L Motors
+ * applies). The test returns "" when it started, else what went wrong. */
+bool S9xJoystickHasRumble(int joynum);
+std::string S9xTestRumble(int joynum, bool left, bool right);
+void S9xStopRumbleTest(int joynum);
+
+/* Game Boy tilt (MBC7 carts), as on win32. S9xTiltFrame feeds the held tilt
+ * keys and the chosen analog source to the core once a frame; the stick and
+ * motion readers are what the Preferences tilt test shows too. */
+void S9xTiltFrame();
+bool S9xTiltStick(float *x, float *y);    // left stick of the furthest-pushed gamepad
+bool S9xTiltMotion(float *x, float *y);   // the first gamepad with an accelerometer
+const char *S9xTiltModeName(int mode);    // Keys only, Analog stick, Motion controls
 
 typedef struct JoyEvent
 {
@@ -217,6 +243,7 @@ class JoyDevice
     std::string gamepad_mapping;	// SDL's controller database entry, empty if it doesn't know the device
     bool labelled_face_buttons = false;	// SDL names the face buttons by label: A east, as on Nintendo pads
     SDL_Joystick *filedes;
+    SDL_GameController *controller = nullptr;	// set for a device SDL's controller database knows: the tilt stick and motion sensor
     SDL_JoystickID instance_id;
     std::queue<JoyEvent> queue;
     int mode;

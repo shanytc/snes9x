@@ -5,6 +5,8 @@
 \*****************************************************************************/
 
 #include <csignal>
+#include <cctype>
+#include <cstring>
 #include <cerrno>
 #include <fcntl.h>
 #include <unistd.h>
@@ -46,6 +48,9 @@
 #include "gtk_lua_window.h"
 #include "lua/lua_engine.h"
 #include "memdomains.h"
+#include "acidsgb.h"
+#include "sgb/acid.h"
+#include "sgb/sgb.h"
 
 static void check_pointer_timer();
 static void install_quit_signal_handlers();
@@ -65,14 +70,39 @@ static bool high_performance_idle_loop = true;
 
 Background::Particles particles(Background::Particles::Snow);
 
+// Hebrew, Arabic and Persian lay out right to left, from our own catalog's
+// language (its header), so it holds where GTK's own catalog is missing (AppImage).
+static void apply_text_direction()
+{
+    const char *header = dgettext(GETTEXT_PACKAGE, "");
+    const char *language = header ? strstr(header, "Language:") : nullptr;
+    if (!language)
+        return;
+    language += strlen("Language:");
+    while (*language == ' ')
+        language++;
+    for (const char *rtl : { "he", "ar", "fa" })
+        if (!strncmp(language, rtl, 2) && !isalpha((unsigned char) language[2]))
+            Gtk::Widget::set_default_direction(Gtk::TEXT_DIR_RTL);
+}
+
 int main(int argc, char *argv[])
 {
+    // An Acid Tests SGB child: no window and no config, its frames go to the
+    // parent over stdout. The file hooks still read the folders, so they get a blank config.
+    if (argc > 1 && !strcmp(argv[1], AcidTests::kSgbChildFlag))
+    {
+        gui_config = new Snes9xConfig();
+        return S9xAcidSgbChildMain(argc, argv);
+    }
+
     auto app = Gtk::Application::create("com.snes9x.gtk", Gio::APPLICATION_NON_UNIQUE);
 
     std::locale::global(std::locale(""));
     bindtextdomain(GETTEXT_PACKAGE, SNES9XLOCALEDIR);
     bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
     textdomain(GETTEXT_PACKAGE);
+    apply_text_direction();   // before any widget is built
 
     install_quit_signal_handlers();
 
@@ -351,6 +381,8 @@ static void game_loop()
 
     if (!S9xNetplayPush())
     {
+        S9xTiltFrame();   // the held tilt keys and the analog tilt, for the frames below
+
         if (Settings.Rewinding)
         {
             uint16 joypads[8];
@@ -516,6 +548,10 @@ static bool screen_saver_check_func()
 /* Snes9x core hooks */
 void S9xMessage(int type, int number, const char *message)
 {
+    // An Acid Tests SGB child has no window, and stdout is its parent's pipe.
+    if (S9xAcidSgbChild)
+        return;
+
     switch (number)
     {
         case S9X_MOVIE_INFO:
@@ -620,8 +656,18 @@ void S9xParseArg(char **argv, int &i, int argc)
     }
 }
 
+// The fast-forward cap for the loaded system, in percent of normal speed; 0 = unlimited.
+static int fast_forward_speed()
+{
+    const bool gb = Settings.SuperGameBoy || Settings.SGB_BIOSModeActive;
+    return gb ? gui_config->fast_forward_speed_gb : gui_config->fast_forward_speed;
+}
+
 void S9xSyncSpeed()
 {
+    if (S9xAcidSgbChild)
+        return;   // runs flat out; nothing is shown
+
     if (S9xNetplaySyncSpeed())
         return;
 
@@ -639,8 +685,14 @@ void S9xSyncSpeed()
 
     if (Settings.TurboMode)
     {
+        // Capped: draw about one frame per normal-speed frame period, as win32.
+        const int ff = fast_forward_speed();
+        int every = Settings.TurboSkipFrames;
+        if (ff && every > (ff + 99) / 100)
+            every = (ff + 99) / 100;
+
         IPPU.FrameSkip++;
-        if ((IPPU.FrameSkip >= Settings.TurboSkipFrames) && !Settings.HighSpeedSeek)
+        if ((IPPU.FrameSkip >= every) && !Settings.HighSpeedSeek)
         {
             IPPU.FrameSkip = 0;
             IPPU.SkippedFrames = 0;
@@ -652,7 +704,23 @@ void S9xSyncSpeed()
             IPPU.RenderThisFrame = false;
         }
 
-        frame_clock = now;
+        if (!ff)
+        {
+            frame_clock = now;
+            return;
+        }
+
+        // Sound sync is off while fast-forwarding, so a capped one paces here,
+        // against 100% speed rather than the speed hotkeys' rate.
+        const gint64 frame_time = (gint64) (Settings.PAL ? Settings.FrameTimePAL : Settings.FrameTimeNTSC) * 100 / ff;
+        if (now - frame_clock > 500000)
+            frame_clock = now;   // after a stall (a pause, a dialog), not a burst of catch-up frames
+        while (now - frame_clock < frame_time)
+        {
+            usleep(100);
+            now = g_get_monotonic_time();
+        }
+        frame_clock += frame_time;
 
         return;
     }

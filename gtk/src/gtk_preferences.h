@@ -94,6 +94,42 @@ class Snes9xPreferences final : public GtkBuilderWindow
     std::vector<JoyDeviceEntry> listed_devices;
     bool updating_device_combo = false;
 
+    // Emulation page, built in code as win32's Emulator Settings has them: the
+    // fast-forward caps, the Game Boy tilt rows and Toggle backdrop's cycle.
+    void build_emulation_extras();
+    void show_tilt_mode(int mode);
+    void update_tilt_test();
+    unsigned tilt_test_keys_held();
+    void move_backdrop_row(int delta);
+    void pin_game_own_backdrop();
+    Gtk::Scale *ff_speed_scale[2] = {};       // SNES, Game Boy
+    Gtk::Label *ff_speed_label[2] = {};
+    Gtk::ComboBoxText *tilt_mode_combo = nullptr;
+    Gtk::Scale *tilt_sens_scale = nullptr;
+    Gtk::Label *tilt_sens_label = nullptr;
+    Gtk::Entry *tilt_test_entry = nullptr;
+    Gtk::Label *tilt_test_hint = nullptr;
+    int tilt_dialog_sens[3] = { 100, 100, 100 };   // each mode's sensitivity until OK
+    int tilt_dialog_mode = 0;
+    bool showing_tilt_mode = false;
+    std::map<guint16, Binding> tilt_test_keys;     // held in the tilt test box, by hardware keycode
+    Gtk::TreeView *backdrop_view = nullptr;
+    Glib::RefPtr<Gtk::ListStore> backdrop_store;
+    bool pin_backdrop_queued = false;
+
+    // Joypad page: Test Rumble, L and R for the device picked, and what the test did.
+    void build_rumble_test();
+    void update_rumble_test_buttons();
+    void run_rumble_test(bool left, bool right);
+    void stop_rumble_test();
+    int picked_device();
+    Gtk::Button *rumble_buttons[3] = {};      // both motors, left, right
+    Gtk::Label *rumble_status = nullptr;
+    int rumble_status_joynum = -2;             // the status line is rewritten only when the device changes
+    bool rumble_status_has = false;
+    int rumble_test_joynum = -1;               // the device now shaking
+    sigc::connection rumble_test_timer;
+
     void get_settings_from_dialog();
     void move_settings_to_dialog();
     Glib::ustring format_sound_input_rate_value(double);

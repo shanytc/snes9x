@@ -56,6 +56,9 @@ TABLES = [
     ("w", "win32/wsnes9x.cpp", r'\bkAudioWaveScaleLabels\[\]\s*=\s*\{.*?\};', TEXT_STR),
     ("w", "win32/wsnes9x.cpp", r'\bkWaveTracks\[[^\]]*\]\s*=\s*\{.*?\};', TEXT_STR),
     ("w", "win32/wsnes9x.cpp", r'\bkAudioWaveRefreshOpts\[\]\s*=\s*\{.*?\};', TEXT_STR),
+    # Color Correction: the Toggle backdrop colors and the DMG palette presets.
+    ("w", "win32/wsnes9x.cpp", r'\bnames\[S9X_BACKDROP_STEPS\]\s*=\s*\{.*?\};', TEXT_STR),
+    ("w", "win32/wsnes9x.cpp", r'\bkGBPalettePresets\[\]\s*=\s*\{.*?\n\};', TEXT_STR),
     # Kaillera client status lines with no arguments; the dialog passes them to _L().
     ("w", "win32/kaillera_client.cpp", None, r'sprintf\(KClient\.statusMsg,\s*' + C_STR + r'\s*\)'),
     ("w", "win32/debug_viewer_marquee.cpp", r'\bkTips\[[^\]]*\]\s*=\s*\{.*?\};', r'_T\(\s*' + C_STR + r'\s*\)'),
@@ -87,6 +90,7 @@ TABLES = [
 DYNAMIC_OK = {
     "win32/wlua.cpp": {"scopes", "label", "labels", "panels", "column", "field_labels"},
     "win32/wsnes9x.cpp": {"m", "kBiosChipModes", "Utf8ToWide", "item", "label", "_tFromChar", "host", "game", "ti", "kAudioWaveRefreshOpts",
+                          "names", "kGBPalettePresets", "hint",
                           "kHotkeyTabNames", "kAudioWaveScaleLabels", "INPUTCONFIG_JPCOMBO",
                           "INPUTCONFIG_LABEL_CONTROLLER_TURBO_PANEL_MOD", "INPUTCONFIG_PACHINKO",
                           "MOVIE_INFO_DIRECTORY", "MOVIE_INFO_MISMATCH", "MOVIE_INFO_MOVIEROM",
@@ -188,8 +192,15 @@ def line_of(text, pos):
     return text.count("\n", 0, pos) + 1
 
 
+_wlang_macros = None
+
+
 def warn_dynamic(rel, src, pos, ident):
-    if ident not in DYNAMIC_OK.get(rel, ()):
+    global _wlang_macros
+    if _wlang_macros is None:
+        # A wlanguage.h macro's string is extracted with the rest of that file.
+        _wlang_macros = set(re.findall(r'#define\s+(\w+)\s+TEXT\(', read(WLANG)))
+    if ident not in _wlang_macros and ident not in DYNAMIC_OK.get(rel, ()):
         print("warning: %s:%d: translated variable %s... has no TABLES row" % (rel, line_of(src, pos), ident))
 
 

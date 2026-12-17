@@ -11299,3 +11299,17 @@ msgstr ""
 #: win32/wsnes9x.cpp
 msgid "User Agent: %s"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wsnes9x.cpp
+msgid "Brown"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Grayscale"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Grayscale (high contrast)"
+msgstr ""

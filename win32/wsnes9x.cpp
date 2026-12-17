@@ -10266,7 +10266,7 @@ INT_PTR CALLBACK DlgColorCorrectionProc(HWND hDlg, UINT msg, WPARAM wParam, LPAR
 			if (!menu)
 				return TRUE;
 			for (int i = 0; i < _countof(kGBPalettePresets); i++)
-				AppendMenu(menu, MF_STRING, i + 1, kGBPalettePresets[i].name);
+				AppendMenu(menu, MF_STRING, i + 1, _L(kGBPalettePresets[i].name));
 
 			RECT button;
 			GetWindowRect(GetDlgItem(hDlg, IDC_GB_PAL_PRESET), &button);
@@ -11010,8 +11010,9 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			InitFFSpeedSlider(hDlg, IDC_FF_SPEED_GB, IDC_FF_SPEED_GB_TEXT, GUI.FastForwardSpeedGB);
 			SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETRANGE, TRUE, MAKELONG(2, 40));
 			SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETTICFREQ, 4, 0);
-			for (const TCHAR *name : { GB_TILT_SOURCE_KEYS, GB_TILT_SOURCE_STICK, GB_TILT_SOURCE_MOTION })
-				SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_ADDSTRING, 0, (LPARAM)_L(name));
+			SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_ADDSTRING, 0, (LPARAM)_L(GB_TILT_SOURCE_KEYS));
+			SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_ADDSTRING, 0, (LPARAM)_L(GB_TILT_SOURCE_STICK));
+			SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_ADDSTRING, 0, (LPARAM)_L(GB_TILT_SOURCE_MOTION));
 			SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_SETCURSEL, GUI.GBTiltSource, 0);
 			for (unsigned int m = 0; m < 3; m++)
 				s_tiltDlgSens[m] = TiltSensitivityOf(m);

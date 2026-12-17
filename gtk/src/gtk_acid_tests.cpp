@@ -21,6 +21,11 @@
 #include "snes9x.h"
 #include "memmap.h"
 #include "biosmanager.h"
+
+// Xlib (via gdk/gdkx.h) #defines these, clashing with AcidTests::Status and Match::None.
+#undef None
+#undef Status
+
 #include "sgb/acid.h"
 #include "sgb/acid_report.h"
 #include "sgb/acid_baseline.h"

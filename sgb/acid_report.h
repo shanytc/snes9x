@@ -17,6 +17,12 @@
 
 #include "acid.h"
 
+// Xlib #defines None and Status; keep them out of these declarations.
+#pragma push_macro("None")
+#pragma push_macro("Status")
+#undef None
+#undef Status
+
 namespace AcidTests {
 
 enum class Format { Text, Json, Html };
@@ -79,5 +85,8 @@ std::string Timestamp();
 std::vector<uint8_t> EncodePng(const uint8_t *rgb, int w, int h);
 
 } // namespace AcidTests
+
+#pragma pop_macro("Status")
+#pragma pop_macro("None")
 
 #endif

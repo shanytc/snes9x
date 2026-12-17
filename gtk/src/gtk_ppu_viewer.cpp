@@ -1661,6 +1661,8 @@ bool S9xViewerSaveHotkey(Gtk::Window *window)
 PPUImageArea::PPUImageArea()
 {
     add_events(Gdk::BUTTON_PRESS_MASK);
+    // gtkmm 3 has no virtual on_grab_broken_event to override.
+    signal_grab_broken_event().connect(sigc::mem_fun(*this, &PPUImageArea::on_grab_broken), false);
 }
 
 void PPUImageArea::set_image(const ppuviewer::Image &image)
@@ -1814,11 +1816,11 @@ bool PPUImageArea::on_focus_out_event(GdkEventFocus *event)
     return Gtk::DrawingArea::on_focus_out_event(event);
 }
 
-bool PPUImageArea::on_grab_broken_event(GdkEventGrabBroken *event)
+bool PPUImageArea::on_grab_broken(GdkEventGrabBroken *)
 {
     if (marquee)
         PPUMarquee::grab_broken(marquee.get());
-    return Gtk::DrawingArea::on_grab_broken_event(event);
+    return false;
 }
 
 void PPUImageArea::on_size_allocate(Gtk::Allocation &allocation)

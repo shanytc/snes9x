@@ -19,6 +19,12 @@
 #include <string>
 #include <vector>
 
+// Xlib #defines None and Status; keep them out of these declarations.
+#pragma push_macro("None")
+#pragma push_macro("Status")
+#undef None
+#undef Status
+
 namespace AcidTests {
 
 // SGB2 rows are not in the manifest: LoadManifest adds one per SGB test.
@@ -237,5 +243,8 @@ Summary RunTests(const std::vector<Test> &tests, const RunOptions &opts,
                  std::vector<Result> *results = nullptr);
 
 } // namespace AcidTests
+
+#pragma pop_macro("Status")
+#pragma pop_macro("None")
 
 #endif

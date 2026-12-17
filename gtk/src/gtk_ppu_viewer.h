@@ -102,7 +102,7 @@ class PPUImageArea : public Gtk::DrawingArea
     bool on_key_press_event(GdkEventKey *event) override;
     bool on_key_release_event(GdkEventKey *event) override;
     bool on_focus_out_event(GdkEventFocus *event) override;
-    bool on_grab_broken_event(GdkEventGrabBroken *event) override;
+    bool on_grab_broken(GdkEventGrabBroken *event);
     void on_size_allocate(Gtk::Allocation &allocation) override;
 
   private:

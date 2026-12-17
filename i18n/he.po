@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: SuperSnes9x\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-10-29 23:56+0100\n"
-"PO-Revision-Date: 2026-06-20 22:15+0200\n"
+"PO-Revision-Date: 2026-12-17 13:02+0200\n"
 "Last-Translator: Gemini AI\n"
 "Language-Team: Hebrew\n"
 "Language: he\n"
@@ -16,6 +16,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=4; plural=(n == 1) ? 0 : (n == 2) ? 1 : (n % 10 == 0 && n > 10) ? 2 : 3;\n"
+"X-Generator: Poedit 3.10\n"
 
 #: src/gtk_binding.cpp:248
 msgid "Unknown"
@@ -70,22 +71,12 @@ msgid "No Matching Game Found"
 msgstr "לא נמצא משחק תואם"
 
 #: src/gtk_cheat.cpp:307
-msgid ""
-"The database file <b>cheats.bml</b> was not found. It is normally installed "
-"with Snes9x, but you may also place a custom copy in your configuration or "
-"cheats directory."
-msgstr ""
-"קובץ מסד הנתונים <b>cheats.bml</b> לא נמצא. בדרך כלל הוא מותקן "
-"עם Snes9x, אך באפשרותך גם למקם עותק מותאם אישית בספריית התצורות או הצ'יטים שלך."
+msgid "The database file <b>cheats.bml</b> was not found. It is normally installed with Snes9x, but you may also place a custom copy in your configuration or cheats directory."
+msgstr "קובץ מסד הנתונים <b>cheats.bml</b> לא נמצא. בדרך כלל הוא מותקן עם Snes9x, אך באפשרותך גם למקם עותק מותאם אישית בספריית התצורות או הצ'יטים שלך."
 
 #: src/gtk_cheat.cpp:309
-msgid ""
-"No matching game was found in the databases. If you are using a non-official "
-"translation or modified copy, you may be able to find and manually enter the "
-"codes."
-msgstr ""
-"לא נמצא משחק תואם במסדי הנתונים. אם נעשה שימוש בתרגום לא רשמי "
-"או בעותק שהשתנה, ייתכן שתוכל למצוא ולהזין את הקודים ידנית."
+msgid "No matching game was found in the databases. If you are using a non-official translation or modified copy, you may be able to find and manually enter the codes."
+msgstr "לא נמצא משחק תואם במסדי הנתונים. אם נעשה שימוש בתרגום לא רשמי או בעותק שהשתנה, ייתכן שתוכל למצוא ולהזין את הקודים ידנית."
 
 #: src/gtk_config.cpp:407
 msgid "Couldn't create config directory: {}\n"
@@ -168,13 +159,8 @@ msgid "Select Shader File"
 msgstr "בחירת קובץ Shader"
 
 #: src/gtk_preferences.cpp:720
-msgid ""
-"Changing the SRAM directory with a game loaded will replace the .srm file in "
-"the selected directory with the SRAM from the running game. If this is not "
-"what you want, click 'cancel'."
-msgstr ""
-"שינוי ספריית ה-SRAM כאשר משחק טעון יחליף את קובץ ה-.srm בספרייה שנבחרה "
-"ב-SRAM מהמשחק הפועל. אם זה לא מה שברצונך לעשות, לחץ על 'ביטול'."
+msgid "Changing the SRAM directory with a game loaded will replace the .srm file in the selected directory with the SRAM from the running game. If this is not what you want, click 'cancel'."
+msgstr "שינוי ספריית ה-SRAM כאשר משחק טעון יחליף את קובץ ה-.srm בספרייה שנבחרה ב-SRAM מהמשחק הפועל. אם זה לא מה שברצונך לעשות, לחץ על 'ביטול'."
 
 #: src/gtk_preferences.cpp:725
 msgid "Warning: Possible File Overwrite"
@@ -197,8 +183,7 @@ msgid ""
 "GTK port options:\n"
 "-filter [option]               Use a filter to scale the image.\n"
 "                               [option] is one of: none supereagle 2xsai\n"
-"                               super2xsai hq2x hq3x hq4x 2xbrz 3xbrz 4xbrz "
-"epx ntsc\n"
+"                               super2xsai hq2x hq3x hq4x 2xbrz 3xbrz 4xbrz epx ntsc\n"
 "\n"
 "-mutesound                     Disables sound output.\n"
 msgstr ""
@@ -691,15 +676,10 @@ msgid "SuperSnes9x NetPlay"
 msgstr "משחק רשת SuperSnes9x"
 
 #: src/snes9x.ui:2288
-msgid ""
-"The game chosen will be loaded before connecting. This field can be blank if "
-"the server will send the ROM image"
-msgstr ""
-"המשחק שנבחר ייטען לפני ההתחברות. שדה זה יכול להישאר ריק אם "
-"השרת אמור לשלוח את קובץ ה-ROM באופן אוטומטי"
+msgid "The game chosen will be loaded before connecting. This field can be blank if the server will send the ROM image"
+msgstr "המשחק שנבחר ייטען לפני ההתחברות. שדה זה יכול להישאר ריק אם השרת אמור לשלוח את קובץ ה-ROM באופן אוטומטי"
 
-#: src/snes9x.ui:2303 src/snes9x.ui:4001 src/snes9x.ui:5116 src/snes9x.ui:5131
-#: src/snes9x.ui:5148 src/snes9x.ui:5165 src/snes9x.ui:5182
+#: src/snes9x.ui:2303 src/snes9x.ui:4001 src/snes9x.ui:5116 src/snes9x.ui:5131 src/snes9x.ui:5148 src/snes9x.ui:5165 src/snes9x.ui:5182
 msgid "Browse…"
 msgstr "עיון…"
 
@@ -740,12 +720,8 @@ msgid "Act as a server"
 msgstr "הפעלה כשרת"
 
 #: src/snes9x.ui:2467
-msgid ""
-"Host a game on this computer as Player 1, requiring extra throughput to "
-"support multitple users"
-msgstr ""
-"מארח משחק במחשב זה כשחקן 1, דורש רוחב פס נוסף כדי לתמוך "
-"במשתמשים מרובים"
+msgid "Host a game on this computer as Player 1, requiring extra throughput to support multitple users"
+msgstr "מארח משחק במחשב זה כשחקן 1, דורש רוחב פס נוסף כדי לתמוך במשתמשים מרובים"
 
 #: src/snes9x.ui:2487
 msgid "<b>Server</b>"
@@ -756,24 +732,16 @@ msgid "Sync using reset"
 msgstr "סנכרון באמצעות איפוס"
 
 #: src/snes9x.ui:2521
-msgid ""
-"Reset the game when players join instead of transferring potentially "
-"unreliable freeze states"
-msgstr ""
-"איפוס המשחק כאשר שחקנים מצטרפים במקום להעביר מצבי הקפאה "
-"שעלולים להיות לא אמינים"
+msgid "Reset the game when players join instead of transferring potentially unreliable freeze states"
+msgstr "איפוס המשחק כאשר שחקנים מצטרפים במקום להעביר מצבי הקפאה שעלולים להיות לא אמינים"
 
 #: src/snes9x.ui:2532
 msgid "Send ROM image to clients"
 msgstr "שליחת קובץ ה-ROM למשתמשים המחוברים"
 
 #: src/snes9x.ui:2536
-msgid ""
-"Send the running game image to players instead of requiring them to have "
-"their own copies"
-msgstr ""
-"שליחת קובץ המשחק הפועל לשחקנים במקום לדרוש מהם להחזיק "
-"בעותקים משלהם"
+msgid "Send the running game image to players instead of requiring them to have their own copies"
+msgstr "שליחת קובץ המשחק הפועל לשחקנים במקום לדרוש מהם להחזיק בעותקים משלהם"
 
 #: src/snes9x.ui:2554
 msgid "Default port:"
@@ -968,11 +936,8 @@ msgid "Reduce input lag"
 msgstr "הפחתת השהיית קלט (Input lag)"
 
 #: src/snes9x.ui:3953
-msgid ""
-"Sync the program with the video output after every displayed frame to reduce "
-"input latency"
-msgstr ""
-"סנכרון התוכנית עם פלט הווידאו לאחר כל פריים מוצג כדי להפחית את עכבת הקלט"
+msgid "Sync the program with the video output after every displayed frame to reduce input latency"
+msgstr "סנכרון התוכנית עם פלט הווידאו לאחר כל פריים מוצג כדי להפחית את עכבת הקלט"
 
 #: src/snes9x.ui:3969
 msgid "Shader:"
@@ -983,11 +948,8 @@ msgid "Force an inverted byte‑ordering"
 msgstr "אילוץ סדר בייטים הפוך"
 
 #: src/snes9x.ui:4037
-msgid ""
-"Forces a swapped byte‑ordering for cases where the system’s endian is used "
-"instead of the video card"
-msgstr ""
-"מאלץ סדר בייטים מוחלף במקרים שבהם נעשה שימוש ב-endian של המערכת במקום בכרטיס המסך"
+msgid "Forces a swapped byte‑ordering for cases where the system’s endian is used instead of the video card"
+msgstr "מאלץ סדר בייטים מוחלף במקרים שבהם נעשה שימוש ב-endian של המערכת במקום בכרטיס המסך"
 
 #: src/snes9x.ui:4061
 msgid "Hardware Acceleration"
@@ -1050,14 +1012,8 @@ msgid "Input rate:"
 msgstr "קצב קלט:"
 
 #: src/snes9x.ui:4382
-msgid ""
-"Adjust to produce more or less data. Decrease the rate if experiencing "
-"crackling. Increase the rate if experiencing frame rate stuttering. Best "
-"used with the “Sound buffer synchronization” option."
-msgstr ""
-"כוון כדי להפיק יותר או פחות נתונים. הפחת את הקצב אם נשמעים "
-"רעשי פצפוץ. הגדל את הקצב אם קצב הפריימים מגמגם. מומלץ לשימוש "
-"בשילוב עם האפשרות \"סנכרון באפר סאונד\"."
+msgid "Adjust to produce more or less data. Decrease the rate if experiencing crackling. Increase the rate if experiencing frame rate stuttering. Best used with the “Sound buffer synchronization” option."
+msgstr "כוון כדי להפיק יותר או פחות נתונים. הפחת את הקצב אם נשמעים רעשי פצפוץ. הגדל את הקצב אם קצב הפריימים מגמגם. מומלץ לשימוש בשילוב עם האפשרות \"סנכרון באפר סאונד\"."
 
 #: src/snes9x.ui:4432
 msgid "Video rate:"
@@ -1096,12 +1052,8 @@ msgid "Allow invalid VRAM access"
 msgstr "אפשר גישת VRAM לא חוקית"
 
 #: src/snes9x.ui:4759
-msgid ""
-"Allows ROM hacks to write to screen at the wrong time. Only use if you know "
-"your ROM hack expects this"
-msgstr ""
-"מאפשר להרחבות ושינויי ROM (האקים) לכתוב למסך בזמן הלא נכון. השתמש רק אם "
-"ידוע לך ששינוי ה-ROM הספציפי מצפה לכך"
+msgid "Allows ROM hacks to write to screen at the wrong time. Only use if you know your ROM hack expects this"
+msgstr "מאפשר להרחבות ושינויי ROM (האקים) לכתוב למסך בזמן הלא נכון. השתמש רק אם ידוע לך ששינוי ה-ROM הספציפי מצפה לכך"
 
 #: src/snes9x.ui:4769
 msgid "Allow opposing dpad directions"
@@ -1184,12 +1136,8 @@ msgid "Save SRAM:"
 msgstr "שמירת SRAM:"
 
 #: src/snes9x.ui:5325
-msgid ""
-"Automatically save the game’s SRAM at this interval. Setting this to 0 will "
-"only save when quitting or changing ROMs"
-msgstr ""
-"שמירה אוטומטית של ה-SRAM של המשחק במרווח זמן זה. הגדרת ערך זה ל-0 "
-"תשמור רק בעת יציאה או החלפת קובצי ROM"
+msgid "Automatically save the game’s SRAM at this interval. Setting this to 0 will only save when quitting or changing ROMs"
+msgstr "שמירה אוטומטית של ה-SRAM של המשחק במרווח זמן זה. הגדרת ערך זה ל-0 תשמור רק בעת יציאה או החלפת קובצי ROM"
 
 #: src/snes9x.ui:5355
 msgid "<b>Automatic Saving</b>"
@@ -1292,10 +1240,8 @@ msgid "Set new axis bindings at:"
 msgstr "הגדרת מיפוי צירים חדש ב-:"
 
 #: src/snes9x.ui:6517
-msgid ""
-"Changes the amount a joystick should be tilted to register a button press"
-msgstr ""
-"משנה את מידת ההטיה הנדרשת בג'ויסטיק כדי לרשום לחיצת כפתור"
+msgid "Changes the amount a joystick should be tilted to register a button press"
+msgstr "משנה את מידת ההטיה הנדרשת בג'ויסטיק כדי לרשום לחיצת כפתור"
 
 #: src/snes9x.ui:6536
 msgid "percent"
@@ -1986,19 +1932,34 @@ msgid "Blend Hi-Res Images"
 msgstr "מיזוג תמונות ברזולוציה גבוהה"
 
 #: win32/rsrc/snes9x.rc
-msgid "Blue means already mapped. Pink conflicts with hotkey.\nRed is reserved by Windows. Escape clears bindings.\nPress multiple keys for multi-bind. Delete removes last."
+msgid ""
+"Blue means already mapped. Pink conflicts with hotkey.\n"
+"Red is reserved by Windows. Escape clears bindings.\n"
+"Press multiple keys for multi-bind. Delete removes last."
 msgstr ""
-"כחול פירושו כבר ממופה. ורוד מתנגש עם מקש קיצור.\nאדום שמור על ידי Windows. מקש Escape מנקה מיפויים.\nלחץ על מספר מקשים עבור מיפוי מרובה. מקש Delete מסיר את האחרון."
+"כחול פירושו כבר ממופה. ורוד מתנגש עם מקש קיצור.\n"
+"אדום שמור על ידי Windows. מקש Escape מנקה מיפויים.\n"
+"לחץ על מספר מקשים עבור מיפוי מרובה. מקש Delete מסיר את האחרון."
 
 #: win32/wlanguage.h
-msgid "Blue means the hotkey is already mapped.\nPink means it conflicts with a game button.\nRed means it's reserved by Windows.\nA hotkey can be disabled using Escape."
+msgid ""
+"Blue means the hotkey is already mapped.\n"
+"Pink means it conflicts with a game button.\n"
+"Red means it's reserved by Windows.\n"
+"A hotkey can be disabled using Escape."
 msgstr ""
-"כחול פירושו שמקש הקיצור כבר ממופה.\nורוד פירושו שהוא מתנגש עם כפתור משחק.\nאדום פירושו שהוא שמור על ידי Windows.\nניתן להשבית מקש קיצור באמצעות Escape."
+"כחול פירושו שמקש הקיצור כבר ממופה.\n"
+"ורוד פירושו שהוא מתנגש עם כפתור משחק.\n"
+"אדום פירושו שהוא שמור על ידי Windows.\n"
+"ניתן להשבית מקש קיצור באמצעות Escape."
 
 #: win32/rsrc/snes9x.rc
-msgid "Blue means the hotkey is already mapped. Pink means it conflicts with a game button. Red means it's reserved by Windows. Escape clears bindings.\nPress multiple keys for multi-bind. Delete removes last."
+msgid ""
+"Blue means the hotkey is already mapped. Pink means it conflicts with a game button. Red means it's reserved by Windows. Escape clears bindings.\n"
+"Press multiple keys for multi-bind. Delete removes last."
 msgstr ""
-"כחול פירושו שמקש הקיצור כבר ממופה. ורוד פיροשו שהוא מתנגש עם כפתור משחק. אדום פירושו שהוא שמור על ידי Windows. מקש Escape מנקה מיפויים.\nלחץ על מספר מקשים עבור מיפוי מרובה. מקש Delete מסיר את האחרון."
+"כחול פירושו שמקש הקיצור כבר ממופה. ורוד פיροשו שהוא מתנגש עם כפתור משחק. אדום פירושו שהוא שמור על ידי Windows. מקש Escape מנקה מיפויים.\n"
+"לחץ על מספר מקשים עבור מיפוי מרובה. מקש Delete מסיר את האחרון."
 
 #: win32/rsrc/snes9x.rc
 msgid "Browse"
@@ -3930,7 +3891,7 @@ msgstr "שימוש ברובה כיוון של Konami"
 
 #: win32/rsrc/snes9x.rc
 msgid "Use M.A.C.S. Rifle"
-msgstr "שימוש ברובה M.A.C.S."
+msgstr "השתמש ברובה M.A.C.S"
 
 #: win32/rsrc/snes9x.rc
 msgid "Use Mouse in alternate port"
@@ -4025,8 +3986,12 @@ msgid "You need a different version of SuperSnes9x to play this movie."
 msgstr "אתה זקוק לגרסה אחרת של SuperSnes9x כדי להפעיל את הסרט הזה."
 
 #: win32/rsrc/snes9x.rc
-msgid "Your password is only used to get an API token.\nIt is never stored."
-msgstr "הסיסמה שלך משמשת רק לקבלת אסימון (Token) של API.\nהיא לעולם אינה נשמרת."
+msgid ""
+"Your password is only used to get an API token.\n"
+"It is never stored."
+msgstr ""
+"הסיסמה שלך משמשת רק לקבלת אסימון (Token) של API.\n"
+"היא לעולם אינה נשמרת."
 
 #: win32/rsrc/snes9x.rc
 msgid "Zoom:"
@@ -4917,9 +4882,16 @@ msgid "The vulkan display driver hasn't properly loaded."
 msgstr "מנהל התקן התצוגה של vulkan לא נטען כהלכה."
 
 #: qt/src/DisplayPanel.ui
-msgid "This affects the rarely used 512-pixels-wide mode used by the SNES.\nFor games like Kirby 3 and Jurassic Park, choose the \"merge fields\" option.\nFor games like Seiken Densetsu 3 and Marvelous, choose the \"scale up\" option.\nOutput directly will cause the screen to change between the two modes and look weird."
+msgid ""
+"This affects the rarely used 512-pixels-wide mode used by the SNES.\n"
+"For games like Kirby 3 and Jurassic Park, choose the \"merge fields\" option.\n"
+"For games like Seiken Densetsu 3 and Marvelous, choose the \"scale up\" option.\n"
+"Output directly will cause the screen to change between the two modes and look weird."
 msgstr ""
-"הגדרה זו משפיעה על מצב عرض של 512 פיקסלים הנדיר בשימוש על ידי ה-SNES.\nעבור משחקים כמו קירבי 3 ופארק היורה, בחר באפשרות \"מיזוג שדות\".\nעבור משחקים כמו Seiken Densetsu 3 ו-Marvelous, בחר באפשרות \"הגדלת קנה מידה\".\nפלט ישיר יגרום למסך להשתנות בין שני המצבים ולהיראות מוזר."
+"הגדרה זו משפיעה על מצב عرض של 512 פיקסלים הנדיר בשימוש על ידי ה-SNES.\n"
+"עבור משחקים כמו קירבי 3 ופארק היורה, בחר באפשרות \"מיזוג שדות\".\n"
+"עבור משחקים כמו Seiken Densetsu 3 ו-Marvelous, בחר באפשרות \"הגדלת קנה מידה\".\n"
+"פלט ישיר יגרום למסך להשתנות בין שני המצבים ולהיראות מוזר."
 
 #: qt/src/EmuCanvasOpenGL.cpp
 msgid "This shader preset doesn't offer any configurable parameters."
@@ -5046,8 +5018,14 @@ msgid "Use a hardware shader:"
 msgstr "השתמש במצלל חומרתי:"
 
 #: qt/src/DisplayPanel.ui
-msgid "Use a selected .slangp or .glslp shader file. \n.slangp is supported by Vulkan and OpenGL. \n.glslp is supported by OpenGL."
-msgstr "השתמש בקובץ מצלל נבחר מסוג .slangp או .glslp. \nסוג .slangp נתמך על ידי Vulkan ו-OpenGL. \nסוג .glslp נתמך על ידי OpenGL."
+msgid ""
+"Use a selected .slangp or .glslp shader file. \n"
+".slangp is supported by Vulkan and OpenGL. \n"
+".glslp is supported by OpenGL."
+msgstr ""
+"השתמש בקובץ מצלל נבחר מסוג .slangp או .glslp. \n"
+"סוג .slangp נתמך על ידי Vulkan ו-OpenGL. \n"
+"סוג .glslp נתמך על ידי OpenGL."
 
 #: qt/src/EmulationPanel.ui
 msgid "Use a shadow echo buffer"
@@ -5087,51 +5065,51 @@ msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
 msgid "%1 frames"
-msgstr ""
+msgstr "%1 פריימים"
 
 #: win32/wlanguage.h
 msgid "(Experimental)"
-msgstr ""
+msgstr "(ניסיוני)"
 
 #: win32/wlanguage.h
 msgid "(Missing BIOS)"
-msgstr ""
+msgstr "(ביוס חסר)"
 
 #: win32/rsrc/snes9x.rc
 msgid ".bs"
-msgstr ""
+msgstr ".bs"
 
 #: win32/rsrc/snes9x.rc
 msgid ".fig"
-msgstr ""
+msgstr ".fig"
 
 #: win32/rsrc/snes9x.rc
 msgid ".gb"
-msgstr ""
+msgstr ".gb"
 
 #: win32/rsrc/snes9x.rc
 msgid ".gbc"
-msgstr ""
+msgstr ".gbc"
 
 #: win32/rsrc/snes9x.rc
 msgid ".sfc"
-msgstr ""
+msgstr ".sfc"
 
 #: win32/rsrc/snes9x.rc
 msgid ".smc"
-msgstr ""
+msgstr ".smc"
 
 #: win32/rsrc/snes9x.rc
 msgid ".st"
-msgstr ""
+msgstr ".st"
 
 #: win32/rsrc/snes9x.rc
 msgid ".swc"
-msgstr ""
+msgstr ".swc"
 
 #: win32/rsrc/snes9x.rc
 msgid "32040Hz (SNES native)"
-msgstr ""
+msgstr "32040 הרץ (מקורי של SNES)"
 
 #: qt/src/FoldersPanel.ui
 msgid "<html><head/><body><p>Determines where to save these files.</p><p><span style=\" font-style:italic;\">ROM Folder</span> will always save to the same folder as the ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> will save to a subfolder of the config folder that is shown. If there is a snes9x.conf file next to your executable, Snes9x will operate in portable mode and the config folder will be the folder the executable is in.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
@@ -5139,27 +5117,27 @@ msgstr "<html><head/><body><p>קובע היכן לשמור את הקבצים ה�
 
 #: qt/src/EmulationPanel.ui
 msgid "<html><head/><body><p>Emulates the selected number of frames ahead of the displayed frame, so your input appears to take effect sooner. Reduces input latency at the cost of extra processing every frame.</p><p>One frame is safe for most games; higher values can cause glitches in games that poll input mid-frame.</p></body></html>"
-msgstr ""
+msgstr "<html><head/><body><p>מדמה את מספר הפריימים הנבחר קדימה ביחס לפריים המוצג, כך שהקלט שלך ייראה כאילו הוא משפיע מוקדם יותר. מפחית את השהיית הקלט על חשבון עיבוד נוסף בכל פריים.</p><p>פריים אחד בטוח ברוב המשחקים; ערכים גבוהים יותר עלולים לגרום לתקלות במשחקים שבודקים קלט באמצע הפריים.</p></body></html>"
 
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>Game Boy only: hides the volume jump a channel makes when a game rewrites NRx2 while the channel is still enabled (the \"zombie\" glitch). Off = exact hardware behaviour, which clicks on every note in some games.</p></body></html>"
-msgstr ""
+msgstr "<html><head/><body><p>Game Boy בלבד: מסתיר את קפיצת העוצמה שנוצרת בערוץ כאשר משחק כותב מחדש ל-NRx2 בזמן שהערוץ עדיין מופעל (באג ה-\"zombie\"). כבוי = התנהגות חומרה מדויקת, שגורמת לקליקים בכל תו במשחקים מסוימים.</p></body></html>"
 
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>Master pre-amp applied after the volume percentages. 0 dB is unchanged; boosting can clip loud material.</p></body></html>"
-msgstr ""
+msgstr "<html><head/><body><p>הגבר ראשי (pre-amp) המוחל לאחר אחוזי העוצמה. 0 dB ללא שינוי; הגברה עלולה לגרום לקטימה (clipping) בחומר בעל עוצמה גבוהה.</p></body></html>"
 
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>Pre-amp on the GB side of the SGB mix, applied after its volume percentage. Only active in SGB1/SGB2 BIOS mode.</p></body></html>"
-msgstr ""
+msgstr "<html><head/><body><p>הגבר (pre-amp) בצד של GB במיקס של SGB, המוחל לאחר אחוז העוצמה שלו. פעיל רק במצב BIOS של SGB1/SGB2.</p></body></html>"
 
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>Pre-amp on the SPC side of the SGB mix, applied after its volume percentage. Only active in SGB1/SGB2 BIOS mode.</p></body></html>"
-msgstr ""
+msgstr "<html><head/><body><p>הגבר (pre-amp) בצד של SPC במיקס של SGB, המוחל לאחר אחוז העוצמה שלו. פעיל רק במצב BIOS של SGB1/SGB2.</p></body></html>"
 
 #: qt/src/EmulationPanel.ui
 msgid "<html><head/><body><p>Record File → AVI Recording at twice the SNES resolution (512x448, or 512x478 with overscan shown) so hi-res and interlaced games keep their detail. Doubles the file size.</p></body></html>"
-msgstr ""
+msgstr "<html><head/><body><p>הקלטת קובץ ← הקלטת AVI ברזולוציה כפולה מזו של SNES (512x448, או 512x478 כאשר מוצג overscan) כך שמשחקים ברזולוציה גבוהה ובשזירה (interlaced) ישמרו על הפרטים שלהם. מכפיל את גודל הקובץ.</p></body></html>"
 
 #: qt/src/FoldersPanel.ui
 msgid "<html><head/><body><p>Setting this to anything other than 0 will save the SRAM (internal game saves) file regularly. If it is set to to 0, it will only save when exiting Snes9x or changing games, and you will lose any progress since the last save if your device crashes.</p></body></html>"
@@ -5167,348 +5145,353 @@ msgstr "<html><head/><body><p>הגדרת ערך זה לכל מספר השונה 
 
 #: qt/src/EmuMainWindow.cpp
 msgid "A Super Game Boy 2 with a Game Boy Color inside: real Color graphics in the"
-msgstr ""
+msgstr "גרפיקה צבעונית אמיתית בפנים: Super Game Boy 2 עם Game Boy Color"
 
 #: win32/rsrc/snes9x.rc
 msgid "Acid Tests"
-msgstr ""
+msgstr "בדיקות Acid"
 
 #: win32/rsrc/snes9x.rc
 msgid "Acid Tests - Test SGB/GB/GBC Cores"
-msgstr ""
+msgstr "בדיקות Acid - בדיקת ליבות SGB/GB/GBC"
 
 #: qt/src/DisplayPanel.ui
 msgid "All"
-msgstr ""
+msgstr "הכל"
 
 #: qt/src/ColorCorrectionDialog.cpp
 msgid "Apply adjustments"
-msgstr ""
+msgstr "החל שינויים"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Apply to Launcher Icon"
-msgstr ""
+msgstr "החל על אייקון ההרצה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Attach Audio CD"
-msgstr ""
+msgstr "חבר דיסק אודיו"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Attach Audio CD (.cue or .zip)"
-msgstr ""
+msgstr "חבר דיסק אודיו (.cue or .zip)"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Audio CD Images (*.cue *.zip)"
-msgstr ""
+msgstr "חבר תמונת דיסק (.cue or .zip)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Audio Fidelity:"
-msgstr ""
+msgstr "איכות השמע:"
 
 #: qt/src/AudioWaveformWindow.cpp
 msgid "Audio Waveform  (click SPC/GB to expand channels)"
-msgstr ""
+msgstr "תצוגת השמע (לחץ על SPC/GB כדי להרחיב את הערוצים)"
 
 #: qt/src/DisplayPanel.ui
 msgid "Auto Layer Transparency: pick the blend per game from a built-in list of known flicker-transparency games (off for the rest). Uncheck to set the mode and layer manually for every Game Boy game."
-msgstr ""
+msgstr "שקיפות שכבות אוטומטית: בוחרת את המיזוג לכל משחק מתוך רשימה מובנית של משחקים ידועים עם שקיפות מבוססת הבהוב (כבוי עבור השאר). בטל סימון כדי להגדיר את המצב ואת השכבה ידנית עבור כל משחק Game Boy."
 
 #: win32/rsrc/snes9x.rc
 msgid "Automatic"
-msgstr ""
+msgstr "אוטומטי"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "AVI Files (*.avi)"
-msgstr ""
+msgstr "קבצי AVI (*.avi)"
 
 #: qt/src/DisplayPanel.ui
 msgid "Background"
-msgstr ""
+msgstr "רקע"
 
 #: qt/src/StatePreviewDialog.cpp
 msgid "Bank #%1"
-msgstr ""
+msgstr "בנק #%1"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Bank %1"
-msgstr ""
+msgstr "בנק %1"
 
 #: qt/src/BiosManagerDialog.cpp
 msgid "BIOS files (*.zip *.bin *.rom *.sfc *.gb *.gbc *.BIN);;All files (*)"
-msgstr ""
+msgstr "קבצי ביוס (*.zip *.bin *.rom *.sfc *.gb *.gbc *.BIN) כל הקבצים (*)"
 
 #: win32/rsrc/snes9x.rc
 msgid "BIOS Manager"
-msgstr ""
+msgstr "מנהל הביוס"
 
 #: win32/wlanguage.h
 msgid "BIOS Manager:"
-msgstr ""
+msgstr "מנהל הביוס:"
 
 #: qt/src/DisplayPanel.ui
 msgid "Blend layer:"
-msgstr ""
+msgstr "שכבת מיזוג:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Channel %1"
-msgstr ""
+msgstr "ערוץ %1"
 
 #: qt/src/MovieDialogs.cpp
 msgid "Choose a file name for the movie."
-msgstr ""
+msgstr "בחר שם קובץ עבור הסרט."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Colorizes Game Boy Color carts. Mono-only carts are experimental —"
-msgstr ""
+msgstr "צובע קלטות Game Boy Color. קלטות מונו בלבד הן ניסיוניות —"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Couldn't rename \"%1\". Check that the folder is writable."
-msgstr ""
+msgstr "לא ניתן היה לשנות את השם של \"%1\". ודא שהתיקייה ניתנת לכתיבה."
 
 #: qt/src/EmuMainWindow.cpp
-msgid "Couldn't update the launcher icon.\n\n%1"
+msgid ""
+"Couldn't update the launcher icon.\n"
+"\n"
+"%1"
 msgstr ""
+"לא ניתן היה לעדכן את סמל המשגר\n"
+"\n"
+"%1"
 
 #: qt/src/AudioWaveformWindow.cpp
 msgid "Couldn't write %1"
-msgstr ""
+msgstr "לא ניתן היה לכתוב את %1"
 
 #: qt/src/MovieDialogs.cpp
 msgid "crc32=%1, name=%2"
-msgstr ""
+msgstr "crc32=%1, שם=%2"
 
 #: qt/src/MovieDialogs.cpp
 msgid "Current ROM: %1"
-msgstr ""
+msgstr "ROM נוכחי: %1"
 
 #: qt/src/SoundPanel.ui
 msgid "dB"
-msgstr ""
+msgstr "dB"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Decrease Current Save Bank"
-msgstr ""
+msgstr "הקטן בנק שמירה נוכחי"
 
 #: win32/rsrc/snes9x.rc
 msgid "Diagnosis"
-msgstr ""
+msgstr "דיאגנוזה"
 
 #: qt/src/DisplayPanel.ui
 msgid "Display an extra 15 pixels at the bottom, which few games use. Also increases AVI output size from 256x224 to 256x240."
-msgstr ""
+msgstr "מציג 15 פיקסלים נוספים בתחתית, שמשחקים מעטים משתמשים בהם. מגדיל גם את גודל פלט ה-AVI מ-256x224 ל-256x240."
 
 #: qt/src/ControllerPanel.ui
 msgid "Dual Justifiers"
-msgstr ""
+msgstr "Justifiers כפולים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Eject Audio CD"
-msgstr ""
+msgstr "הוצא דיסק שמע"
 
 #: qt/src/StatePreviewDialog.cpp
 msgid "Empty"
-msgstr ""
+msgstr "ריק"
 
-#: gtk/src/gtk_s9xwindow.cpp
-#: qt/src/ColorCorrectionDialog.cpp
+#: gtk/src/gtk_s9xwindow.cpp qt/src/ColorCorrectionDialog.cpp
 msgid "Enable color correction (accurate SNES colors)"
-msgstr ""
+msgstr "החל תיקון צבעים (צבעי SNES מדויקים)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Enable Rumble (Shake)"
-msgstr ""
+msgstr "הפעל רטט (Shake)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Enable Video Camera"
-msgstr ""
+msgstr "הפעל מצלמת וידאו"
 
 #: win32/rsrc/snes9x.rc
 msgid "Export"
-msgstr ""
+msgstr "ייצא"
 
 #: qt/src/DisplayPanel.ui
 msgid "Feed a connected webcam into the Game Boy Camera (Pocket Camera) cartridge's image sensor. With this off (or no camera connected) the in-game viewfinder is blank."
-msgstr ""
+msgstr "מזין מצלמת רשת מחוברת אל חיישן התמונה של קלטת Game Boy Camera (Pocket Camera). כאשר הגדרה זו כבויה (או כשאין מצלמה מחוברת), העינית במשחק ריקה."
 
 #: qt/src/DisplayPanel.ui
 msgid "Filter used instead of the one above when the frame is high-resolution (512 pixels wide or interlaced), like the win32 \"Hi Res\" box. Also applies when the high-resolution mode above is set to \"Scale up\"."
-msgstr ""
+msgstr "מסנן שבו נעשה שימוש במקום זה שלמעלה כאשר הפריים הוא ברזולוציה גבוהה (ברוחב 512 פיקסלים או שזור), כמו תיבת ה-\"Hi Res\" ב-win32. חל גם כאשר מצב הרזולוציה הגבוהה שלמעלה מוגדר ל-\"Scale up\"."
 
 #: qt/src/DisplayPanel.ui
 msgid "Filter:"
-msgstr ""
+msgstr "פילטר:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Find:"
-msgstr ""
+msgstr "מצא:"
 
 #: qt/src/DisplayPanel.ui
 msgid "Frame blend:"
-msgstr ""
+msgstr "מיזוג פריים:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Gain (dB)"
-msgstr ""
+msgstr "הגבר (dB)"
 
 #: qt/src/SoundPanel.ui
 msgid "Gain:"
-msgstr ""
+msgstr "הגברה:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Game Boy"
-msgstr ""
+msgstr "גיים בוי"
 
 #: win32/rsrc/snes9x.rc
 msgid "Game Boy Color"
-msgstr ""
+msgstr "גיים בוי צבעוני"
 
 #: win32/wlanguage.h
 msgid "Game Boy Color:"
-msgstr ""
+msgstr "גיים בוי צבעוני:"
 
 #: qt/src/DisplayPanel.ui
 msgid "Game Boy frame-blend mode: Simple Blend = 50/50 of the last two frames (cancels flicker-transparency); LCD Blend = slow-decay LCD-style ghosting."
-msgstr ""
+msgstr "מצב מיזוג פריימים של Game Boy: מיזוג פשוט = 50/50 של שני הפריימים האחרונים (מבטל שקיפות מהבהבת); מיזוג LCD = מריחת תמונה (ghosting) בסגנון מסך LCD בעל דעיכה איטית."
 
 #: win32/rsrc/snes9x.rc
 msgid "Game Boy Model"
-msgstr ""
+msgstr "מודל גיים בוי"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Game Boy Model: Game Boy"
-msgstr ""
+msgstr "מודל גיים בוי גיים בוי"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Game Boy Model: Game Boy Color"
-msgstr ""
+msgstr "מודל גיים בוי: גיים בוי צבעוני"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Game Boy Model: Super Game Boy"
-msgstr ""
+msgstr "מודל גיים בוי: סופר גיים בוי"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Game Boy Model: Super Game Boy 2"
-msgstr ""
+msgstr "מודל גיים בוי: סופר גיים בוי 2"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Game Boy Model: Super Game Boy Color"
-msgstr ""
+msgstr "מודל גיים בוי: סופר גיים בוי צבעוני"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Game Boy ROM Files (*.gb *.gbc *.sgb)"
-msgstr ""
+msgstr "קבצי ROM של גיים בוי (*.gb *.gbc *.sgb)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Game Boy:"
-msgstr ""
+msgstr "גיים בוי:"
 
 #: qt/src/SoundPanel.ui
 msgid "GB gain:"
-msgstr ""
+msgstr "הגברת גיים בוי:"
 
 #: qt/src/DisplayPanel.ui
 msgid "Hi-res filter:"
-msgstr ""
+msgstr "מסנן רזולוציה גבוהה:"
 
 #: qt/src/DisplayPanel.ui
 msgid "Horizontally blend hi-res (512-wide) images, so games that alternate columns for a transparency effect look as intended with filters that do not account for this."
-msgstr ""
+msgstr "מזג אופקית תמונות ברזולוציה גבוהה (ברוחב 512), כך שמשחקים המחליפים עמודות ליצירת אפקט שקיפות ייראו כמתוכנן עם מסננים שאינם מתחשבים בכך."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Icon %1"
-msgstr ""
+msgstr "סמל %1"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Increase Current Save Bank"
-msgstr ""
+msgstr "הגדל בנק שמירה נוכחי"
 
 #: win32/rsrc/snes9x.rc
 msgid "Insert Coin"
-msgstr ""
+msgstr "הכנס מטבע"
 
 #: win32/wlanguage.h
 msgid "Insert Coin:"
-msgstr ""
+msgstr "הכנס מטבע:"
 
 #: qt/src/MovieDialogs.cpp
 msgid "Joypad %1"
-msgstr ""
+msgstr "שלט %1"
 
 #: win32/wlanguage.h
 msgid "Key Switch 1:"
-msgstr ""
+msgstr "מתג מפתח 1:"
 
 #: win32/wlanguage.h
 msgid "Key Switch 2:"
-msgstr ""
+msgstr "מתג מפתח 2:"
 
 #: win32/wlanguage.h
 msgid "Key Switch 3:"
-msgstr ""
+msgstr "מתג מפתח 3:"
 
 #: win32/wlanguage.h
 msgid "Key Switch OFF:"
-msgstr ""
+msgstr "מתג מפתח סגור:"
 
 #: win32/wlanguage.h
 msgid "Key Switch ON:"
-msgstr ""
+msgstr "מתג מפתח פתוח:"
 
 #: qt/src/ControllerPanel.ui
 msgid "Konami Justifier"
-msgstr ""
+msgstr "Konami Justifier"
 
 #: qt/src/DisplayPanel.ui
 msgid "LCD Blend"
-msgstr ""
+msgstr "מיזוג LCD"
 
 #: win32/rsrc/snes9x.rc
 msgid "Load #:"
-msgstr ""
+msgstr "טען #:"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Load State from File"
-msgstr ""
+msgstr "טען מצב מקובץ"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Load State with Preview"
-msgstr ""
+msgstr "טען מצב מקובץ עם תצוגה"
 
 #: qt/src/ControllerPanel.ui
 msgid "M.A.C.S. Rifle"
-msgstr ""
+msgstr "רובה M.A.C.S"
 
 #: win32/rsrc/snes9x.rc
 msgid "Models: all"
-msgstr ""
+msgstr "מודלים: הכל"
 
 #: qt/src/ControllerPanel.ui
 msgid "Mouse in alternate port"
-msgstr ""
+msgstr "עכבר ביציאה חלופית"
 
 #: qt/src/MovieDialogs.cpp
 msgid "Movie File:"
-msgstr ""
+msgstr "קובץ סרט:"
 
 #: qt/src/MovieDialogs.cpp
 msgid "Movie's ROM: %1"
-msgstr ""
+msgstr "ה-ROM של הסרט: %1"
 
 #: qt/src/MovieDialogs.cpp
 msgid "Movie's ROM: (not stored in movie file)"
-msgstr ""
+msgstr "ה-ROM של הסרט: (אינו שמור בקובץ הסרט)"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "MSU-1 Pack Detected"
-msgstr ""
+msgstr "זוהתה חבילת MSU-1"
 
 #: qt/src/ControllerPanel.ui
 msgid "Multitaps (8-player)"
-msgstr ""
+msgstr "Multitaps (8 שחקנים)"
 
 #: qt/src/AudioWaveformWindow.cpp
 msgid "muted"
-msgstr ""
+msgstr "מושקט"
 
 #: win32/rsrc/snes9x.rc
 msgid "No Sprite Limit (GameBoy)"
@@ -5791,7 +5774,9 @@ msgid "These options only apply to Game Boy games played through the Super Game 
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
-msgid "This audio CD was not accepted:\n%1"
+msgid ""
+"This audio CD was not accepted:\n"
+"%1"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -5839,7 +5824,6 @@ msgid "zoom"
 msgstr ""
 
 # === GTK strings (added by hand scan of gtk/src; xgettext unavailable) ===
-
 #: gtk/src/snes9x.ui
 msgid "6"
 msgstr ""
@@ -6141,7 +6125,11 @@ msgid "_View Profile"
 msgstr ""
 
 #: gtk/src/snes9x.ui
-msgid "\n                              </object>\n                              <packing>\n                                <property name=\"expand\">False"
+msgid ""
+"\n"
+"                              </object>\n"
+"                              <packing>\n"
+"                                <property name=\"expand\">False"
 msgstr ""
 
 #: gtk/src/snes9x.ui
@@ -6441,7 +6429,9 @@ msgid "_Login"
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
-msgid "Your password is only used to obtain a login token.\nIt is never saved."
+msgid ""
+"Your password is only used to obtain a login token.\n"
+"It is never saved."
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
@@ -6525,7 +6515,9 @@ msgid "RetroAchievements — Hardcore Mode"
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
-msgid "Disable Hardcore mode to proceed?\n(Achievement progress for this session will be lost.)"
+msgid ""
+"Disable Hardcore mode to proceed?\n"
+"(Achievement progress for this session will be lost.)"
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
@@ -6557,7 +6549,9 @@ msgid "Audio CD Images"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid "This audio CD was not accepted:\n{}"
+msgid ""
+"This audio CD was not accepted:\n"
+"{}"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
@@ -6585,7 +6579,10 @@ msgid " already exists, so it can't be renamed. Load that file instead, or unpac
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid " holds MSU-1 audio data. Snes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n\nRename it to "
+msgid ""
+" holds MSU-1 audio data. Snes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n"
+"\n"
+"Rename it to "
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
@@ -6633,7 +6630,6 @@ msgid "Slot #{}"
 msgstr ""
 
 # === Template entries added from snes9x.pot ===
-
 #: src/gtk_s9xwindow.cpp:839
 msgid "Open ROM Image"
 msgstr ""
@@ -6701,13 +6697,11 @@ msgid ""
 "  Snes9x is freeware for PERSONAL USE only. Commercial users should\n"
 "  seek permission of the copyright holders first. Commercial use includes,\n"
 "  but is not limited to, charging money for Snes9x or software derived from\n"
-"  Snes9x, including Snes9x or derivatives in commercial game bundles, and/"
-"or\n"
+"  Snes9x, including Snes9x or derivatives in commercial game bundles, and/or\n"
 "  using Snes9x as a promotion for your commercial product.\n"
 "\n"
 "  The copyright holders request that bug fixes and improvements to the code\n"
-"  should be forwarded to them so everyone can benefit from the "
-"modifications\n"
+"  should be forwarded to them so everyone can benefit from the modifications\n"
 "  in future versions.\n"
 "\n"
 "  Super NES and Super Nintendo Entertainment System are trademarks of\n"
@@ -6719,13 +6713,15 @@ msgid "None"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: qt/src/EmuMainWindow.cpp
 msgid "\"%1\" holds MSU-1 audio data, but \"%2\" already exists, so it can't be renamed. Load that file instead, or unpack the archive and load the ROM from the folder."
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
-msgid "\"%1\" holds MSU-1 audio data. SuperSnes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n\nRename it to \"%2\" and load it?"
+msgid ""
+"\"%1\" holds MSU-1 audio data. SuperSnes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n"
+"\n"
+"Rename it to \"%2\" and load it?"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
@@ -7005,11 +7001,15 @@ msgid "CD Images (*.cue *.iso *.bin)"
 msgstr ""
 
 #: qt/src/GBViewerWindows.cpp
-msgid "Cell %1,%2  map %3\nTile %4"
+msgid ""
+"Cell %1,%2  map %3\n"
+"Tile %4"
 msgstr ""
 
 #: qt/src/GBViewerWindows.cpp
-msgid "Cell %1,%2  map %3\nTile %4  attr %5 (pal %6 bank %7)"
+msgid ""
+"Cell %1,%2  map %3\n"
+"Tile %4  attr %5 (pal %6 bank %7)"
 msgstr ""
 
 #: common/video/gb_ppu_viewer.cpp
@@ -7409,7 +7409,10 @@ msgid "Handheld Systems"
 msgstr ""
 
 #: win32/wlua.cpp
-msgid "has changes that aren't saved.\n\nSave them before closing?"
+msgid ""
+"has changes that aren't saved.\n"
+"\n"
+"Save them before closing?"
 msgstr ""
 
 #: lua/lua_examples.cpp
@@ -7425,7 +7428,12 @@ msgid "Hit count:"
 msgstr ""
 
 #: win32/wlanguage.h
-msgid "Hold Stronger or Weaker to turn the dial; it stays where you leave it.\n\nBalls launch at the dial's strength unless Stop is held. Use Joypad #1 for the menus.\n\nConnect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
+msgid ""
+"Hold Stronger or Weaker to turn the dial; it stays where you leave it.\n"
+"\n"
+"Balls launch at the dial's strength unless Stop is held. Use Joypad #1 for the menus.\n"
+"\n"
+"Connect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
 msgstr ""
 
 #: qt/src/BarcodeBattlerDialog.cpp
@@ -7529,7 +7537,11 @@ msgid "Legacy (HLE): the old high-level code, some games glitch"
 msgstr ""
 
 #: qt/src/BiosManagerDialog.cpp
-msgid "Legacy (HLE): the old high-level code, some games glitch\nNative (LLE): the chip itself, exact, no file needed\nFirmware: the chip running the dump picked here, exact but slower\nTakes effect at the next load or hard reset"
+msgid ""
+"Legacy (HLE): the old high-level code, some games glitch\n"
+"Native (LLE): the chip itself, exact, no file needed\n"
+"Firmware: the chip running the dump picked here, exact but slower\n"
+"Takes effect at the next load or hard reset"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
@@ -7597,7 +7609,11 @@ msgid "Milliseconds the emulator takes per frame while each game plays a scripte
 msgstr ""
 
 #: qt/src/TilemapViewerWindow.cpp
-msgid "Mode %1  BG%2  %3bpp\n%4x%5 tiles  %6x%7 px\nMap @ %8\nTiles @ %9"
+msgid ""
+"Mode %1  BG%2  %3bpp\n"
+"%4x%5 tiles  %6x%7 px\n"
+"Map @ %8\n"
+"Tiles @ %9"
 msgstr ""
 
 #: qt/src/TilemapViewerWindow.cpp
@@ -8045,7 +8061,9 @@ msgid "Select Preset"
 msgstr ""
 
 #: qt/src/TileViewerWindow.cpp
-msgid "Selected tile #%1\nAddress %2"
+msgid ""
+"Selected tile #%1\n"
+"Address %2"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -8161,11 +8179,20 @@ msgid "Speedrun Timer"
 msgstr ""
 
 #: qt/src/SpriteViewerWindow.cpp
-msgid "Sprite #%1\nsize %2x%3\npos (%4,%5)\ntile %6\npal %7  pri %8\nflags %9"
+msgid ""
+"Sprite #%1\n"
+"size %2x%3\n"
+"pos (%4,%5)\n"
+"tile %6\n"
+"pal %7  pri %8\n"
+"flags %9"
 msgstr ""
 
 #: qt/src/GBViewerWindows.cpp
-msgid "Sprite %1\nX %2 Y %3 (screen %4,%5)\nTile %6  flags %7"
+msgid ""
+"Sprite %1\n"
+"X %2 Y %3 (screen %4,%5)\n"
+"Tile %6  flags %7"
 msgstr ""
 
 #: lua/lua_examples.cpp
@@ -8373,7 +8400,9 @@ msgid "This picture could not be opened."
 msgstr ""
 
 #: qt/src/GBViewerWindows.cpp
-msgid "Tile #%1  bank %2\nVRAM %3"
+msgid ""
+"Tile #%1  bank %2\n"
+"VRAM %3"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -8529,11 +8558,15 @@ msgid "— %1 scripts running"
 msgstr ""
 
 #: gtk/src/gtk_gb_viewer.cpp
-msgid "\nOBP%1  %2"
+msgid ""
+"\n"
+"OBP%1  %2"
 msgstr ""
 
 #: gtk/src/gtk_gb_viewer.cpp
-msgid "\npal %1 bank %2  %3"
+msgid ""
+"\n"
+"pal %1 bank %2  %3"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
@@ -8541,7 +8574,10 @@ msgid " (game not supported)"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid " holds MSU-1 audio data. SuperSnes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n\nRename it to "
+msgid ""
+" holds MSU-1 audio data. SuperSnes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n"
+"\n"
+"Rename it to "
 msgstr ""
 
 #: gtk/src/gtk_sprite_viewer.cpp
@@ -8549,7 +8585,24 @@ msgid "#"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid "<b>Information for %s</b>\n\n<i>Name:</i> %s\n<i>Speed:</i> %02X/%s\n<i>Map:</i> %s\n<i>Type:</i> %02x\n<i>Contents:</i> %s\n<i>ROM Size:</i> %s\n<i>Calculated Size:</i> %d\n<i>SRAM Size:</i> %s\n<i>Header Checksum:</i> %04X\n<i>Checksum Complement:</i> %04X\n<i>Actual Checksum:</i> %04X\n<i>Video:</i> %s\n<i>CRC32:</i> %08X\n<i>Revision:</i> %s\n<b><i>%s%s</i></b>"
+msgid ""
+"<b>Information for %s</b>\n"
+"\n"
+"<i>Name:</i> %s\n"
+"<i>Speed:</i> %02X/%s\n"
+"<i>Map:</i> %s\n"
+"<i>Type:</i> %02x\n"
+"<i>Contents:</i> %s\n"
+"<i>ROM Size:</i> %s\n"
+"<i>Calculated Size:</i> %d\n"
+"<i>SRAM Size:</i> %s\n"
+"<i>Header Checksum:</i> %04X\n"
+"<i>Checksum Complement:</i> %04X\n"
+"<i>Actual Checksum:</i> %04X\n"
+"<i>Video:</i> %s\n"
+"<i>CRC32:</i> %08X\n"
+"<i>Revision:</i> %s\n"
+"<b><i>%s%s</i></b>"
 msgstr ""
 
 #: gtk/src/snes9x.ui
@@ -8901,7 +8954,12 @@ msgid "Graphics Layer _4"
 msgstr ""
 
 #: gtk/src/gtk_preferences.cpp
-msgid "Hold Stronger or Weaker to turn the dial; it stays where you leave it.\n\nBalls launch at the dial's strength unless Stop is held. Use Joypad 1 for the menus.\n\nConnect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
+msgid ""
+"Hold Stronger or Weaker to turn the dial; it stays where you leave it.\n"
+"\n"
+"Balls launch at the dial's strength unless Stop is held. Use Joypad 1 for the menus.\n"
+"\n"
+"Connect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
@@ -9141,7 +9199,6 @@ msgid "{}, from {}."
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/rsrc/snes9x.rc
 msgid "Fast-forward (SNES):"
 msgstr ""
@@ -9151,13 +9208,11 @@ msgid "Unlimited"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/rsrc/snes9x.rc
 msgid "Fast-forward (Game Boy):"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/rsrc/snes9x.rc
 msgid "Above BG"
 msgstr ""
@@ -9227,11 +9282,16 @@ msgid "front"
 msgstr ""
 
 #: qt/src/TilemapViewerWindow.cpp
-msgid "Layer stack  Mode %1\nBG%2 map  %3x%4 px\nScroll %5,%6"
+msgid ""
+"Layer stack  Mode %1\n"
+"BG%2 map  %3x%4 px\n"
+"Scroll %5,%6"
 msgstr ""
 
 #: qt/src/TilemapViewerWindow.cpp
-msgid "Layer stack  Mode 7\n%1x%2 px"
+msgid ""
+"Layer stack  Mode 7\n"
+"%1x%2 px"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -9287,7 +9347,6 @@ msgid "Window priority tiles"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: qt/src/FoldersPanel.ui
 msgid "<html><head/><body><p>Determines where saved profiles go, such as the tilemap viewers' layer stack orders. They are not tied to a game.</p><p><span style=\" font-style:italic;\">ROM Folder</span> uses the folder of the loaded ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> uses a \"profiles\" subfolder of the config folder.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
 msgstr ""
@@ -9329,13 +9388,11 @@ msgid "Profiles:"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/rsrc/snes9x.rc
 msgid "Layer Stack Profile:"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/rsrc/snes9x.rc
 msgid "Backdrop"
 msgstr ""
@@ -9441,7 +9498,6 @@ msgid "Tilt Up:"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/wlanguage.h
 msgid "Analog stick"
 msgstr ""
@@ -9483,7 +9539,6 @@ msgid "Tilt Sensitivity -:"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/wlanguage.h
 msgid "Click the box, then hold tilt keys."
 msgstr ""
@@ -9509,7 +9564,6 @@ msgid "Tilt the controller."
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/wlanguage.h
 msgid "Cheat Editor:"
 msgstr ""
@@ -9831,7 +9885,6 @@ msgid "He_x Editor..."
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: qt/src/TilemapViewerWindow.cpp
 msgid "8x8 or 16x16 tiles."
 msgstr ""
@@ -10401,7 +10454,6 @@ msgid "Zoom: each pixel of the picture drawn this many times larger."
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/rsrc/snes9x.rc
 msgid "Rumble (Shake)"
 msgstr ""
@@ -10427,7 +10479,6 @@ msgid "Test Rumble"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/wbarcodebattler.cpp
 msgid "%d digits; a barcode has 8, 12 or 13."
 msgstr ""
@@ -10473,7 +10524,9 @@ msgid "Disconnected"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Failed to start server.\nPort may already be in use."
+msgid ""
+"Failed to start server.\n"
+"Port may already be in use."
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -10617,7 +10670,6 @@ msgid "wave"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/wlanguage.h
 msgid "Auto-Save S-RAM:"
 msgstr "שמירה אוטומטית של S-RAM:"
@@ -10655,7 +10707,6 @@ msgid "Skip Rendering:"
 msgstr "דילוג על עיבוד:"
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/wsnes9x.cpp
 msgid "%.0f ms"
 msgstr ""
@@ -10765,7 +10816,6 @@ msgid "V8"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/wsnes9x.cpp
 msgid "32040 Hz is the SPC's own rate: SNES audio is passed through unresampled and Windows converts it instead. Game Boy audio gains nothing from it."
 msgstr ""
@@ -10915,7 +10965,14 @@ msgid "Gambatte Tests - CPU CGB C / DMG-CPU-08"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Game Boy only. Real hardware draws at most 10 objects\nper scanline and drops the rest, so sprite-heavy lines shed\ntheir highest-index objects - Balloon Fight GB's title clouds\nbreak up where the balloons cross them. Checking this draws\nthem all. Not hardware-accurate, but mode-3 timing is left\nalone so per-scanline raster effects still render correctly.\nTakes effect on the next frame."
+msgid ""
+"Game Boy only. Real hardware draws at most 10 objects\n"
+"per scanline and drops the rest, so sprite-heavy lines shed\n"
+"their highest-index objects - Balloon Fight GB's title clouds\n"
+"break up where the balloons cross them. Checking this draws\n"
+"them all. Not hardware-accurate, but mode-3 timing is left\n"
+"alone so per-scanline raster effects still render correctly.\n"
+"Takes effect on the next frame."
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11015,11 +11072,17 @@ msgid "Select a ROM to create a game."
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Session length for the Campus Challenge '92 competition\ncart (the board's DIP switches, 3-18 minutes).\nTakes effect immediately, even mid-session."
+msgid ""
+"Session length for the Campus Challenge '92 competition\n"
+"cart (the board's DIP switches, 3-18 minutes).\n"
+"Takes effect immediately, even mid-session."
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Session length for the PowerFest '94 competition\ncart (the board's DIP switches, 3-18 minutes).\nTakes effect immediately, even mid-session."
+msgid ""
+"Session length for the PowerFest '94 competition\n"
+"cart (the board's DIP switches, 3-18 minutes).\n"
+"Takes effect immediately, even mid-session."
 msgstr ""
 
 #: win32/COpenGL.cpp
@@ -11083,11 +11146,22 @@ msgid "That file already exists. Overwrite it?"
 msgstr ""
 
 #: win32/CDirect3D.cpp
-msgid "The CG runtime is unavailable, CG shaders will not run.\nConsult the snes9x readme for information on how to obtain the runtime."
+msgid ""
+"The CG runtime is unavailable, CG shaders will not run.\n"
+"Consult the snes9x readme for information on how to obtain the runtime."
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "The folder where Snes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, Snes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set."
+msgid ""
+"The folder where Snes9x saves emulated save RAM files and\n"
+"game save positions (freeze files) is currently set to a\n"
+"read-only folder.\n"
+"\n"
+"If you do not change the game save folder, Snes9x will be\n"
+"unable to save your progress in this game. Change the folder\n"
+"from the Settings Dialog available from the Options menu.\n"
+"\n"
+"The default save folder is called Saves, if no value is set."
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11147,7 +11221,12 @@ msgid "WaveOut"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "When checked, choosing a logo also overwrites\nthe icon embedded in the SuperSnes9x .exe on disk,\nso it shows in Explorer, on shortcuts and the\ntaskbar. SuperSnes9x will restart to apply.\nWhen unchecked, only the in-app icon changes."
+msgid ""
+"When checked, choosing a logo also overwrites\n"
+"the icon embedded in the SuperSnes9x .exe on disk,\n"
+"so it shows in Explorer, on shortcuts and the\n"
+"taskbar. SuperSnes9x will restart to apply.\n"
+"When unchecked, only the in-app icon changes."
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11159,11 +11238,12 @@ msgid "XAudio2"
 msgstr ""
 
 #: win32/CGLCG.cpp
-msgid "Your OpenGL graphics driver does not support framebuffer objects.\nYou will not be able to use CG shaders in OpenGL mode."
+msgid ""
+"Your OpenGL graphics driver does not support framebuffer objects.\n"
+"You will not be able to use CG shaders in OpenGL mode."
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: win32/wsnes9x.cpp
 msgid "%d minutes"
 msgstr ""
@@ -11193,11 +11273,15 @@ msgid "BG%d not valid in mode %d"
 msgstr ""
 
 #: win32/CGBTilemapViewerDlg.cpp
-msgid "Cell %d,%d  map 0x%04X\nTile %d"
+msgid ""
+"Cell %d,%d  map 0x%04X\n"
+"Tile %d"
 msgstr ""
 
 #: win32/CGBTilemapViewerDlg.cpp
-msgid "Cell %d,%d  map 0x%04X\nTile %d  attr 0x%02X (pal %d bank %d)"
+msgid ""
+"Cell %d,%d  map 0x%04X\n"
+"Tile %d  attr 0x%02X (pal %d bank %d)"
 msgstr ""
 
 #: win32/win32_display.cpp
@@ -11209,11 +11293,20 @@ msgid "Couldn't rename \"%s\". Check that the folder is writable."
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Couldn't update the program icon on disk.\n\nstage: %s\nerror: %lu"
+msgid ""
+"Couldn't update the program icon on disk.\n"
+"\n"
+"stage: %s\n"
+"error: %lu"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Couldn't update the program icon on disk.\n\nSuperSnes9x may be in a write-protected folder (such as Program Files), or another program (e.g. antivirus) is holding the file. Move it to a writable location or run it as administrator, then try again.\n\n(stage: %s, error %lu)"
+msgid ""
+"Couldn't update the program icon on disk.\n"
+"\n"
+"SuperSnes9x may be in a write-protected folder (such as Program Files), or another program (e.g. antivirus) is holding the file. Move it to a writable location or run it as administrator, then try again.\n"
+"\n"
+"(stage: %s, error %lu)"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11221,15 +11314,21 @@ msgid "Curr. Value"
 msgstr ""
 
 #: win32/COpenGL.cpp
-msgid "Error loading GLSL shader file:\n%s"
+msgid ""
+"Error loading GLSL shader file:\n"
+"%s"
 msgstr ""
 
 #: win32/COpenGL.cpp
-msgid "Error loading root element from file:\n%s"
+msgid ""
+"Error loading root element from file:\n"
+"%s"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "File: %s\r\n%s"
+msgid ""
+"File: %s\r\n"
+"%s"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11245,11 +11344,16 @@ msgid "Hosting '%s' at %s:%d"
 msgstr ""
 
 #: win32/CTilemapViewerDlg.cpp
-msgid "Layer stack  Mode %d\nBG%d map  %dx%d px\nScroll %d,%d"
+msgid ""
+"Layer stack  Mode %d\n"
+"BG%d map  %dx%d px\n"
+"Scroll %d,%d"
 msgstr ""
 
 #: win32/CTilemapViewerDlg.cpp
-msgid "Layer stack  Mode 7\n%dx%d px"
+msgid ""
+"Layer stack  Mode 7\n"
+"%dx%d px"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11261,11 +11365,19 @@ msgid "Masked Addresses - %s"
 msgstr ""
 
 #: win32/CTilemapViewerDlg.cpp
-msgid "Mode %d  BG%d  %dbpp\n%dx%d tiles  %dx%d px\nMap @ 0x%04X\nTiles @ 0x%04X"
+msgid ""
+"Mode %d  BG%d  %dbpp\n"
+"%dx%d tiles  %dx%d px\n"
+"Map @ 0x%04X\n"
+"Tiles @ 0x%04X"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Movie's ROM: crc32=%08X, name=%s\nCurrent ROM: crc32=%08X\n\nstill want to play the movie?"
+msgid ""
+"Movie's ROM: crc32=%08X, name=%s\n"
+"Current ROM: crc32=%08X\n"
+"\n"
+"still want to play the movie?"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11273,7 +11385,9 @@ msgid "Nintendo Super System - cartridge for slot %d"
 msgstr ""
 
 #: win32/COpenGL.cpp
-msgid "No vertex or fragment program in file:\n%s"
+msgid ""
+"No vertex or fragment program in file:\n"
+"%s"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11281,15 +11395,21 @@ msgid "Prev. Value"
 msgstr ""
 
 #: win32/CVRAMViewerDlg.cpp
-msgid "Selected tile #%d\nAddress 0x%04X"
+msgid ""
+"Selected tile #%d\n"
+"Address 0x%04X"
 msgstr ""
 
 #: win32/CVRAMViewerDlg.cpp
-msgid "Selected tile #%d\nAddress 0x%06X"
+msgid ""
+"Selected tile #%d\n"
+"Address 0x%06X"
 msgstr ""
 
 #: win32/COpenGL.cpp
-msgid "Shader language is <%s>, expected <GLSL> in file:\n%s"
+msgid ""
+"Shader language is <%s>, expected <GLSL> in file:\n"
+"%s"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11301,15 +11421,29 @@ msgid "Slot %d: Mount"
 msgstr ""
 
 #: win32/CSpriteViewerDlg.cpp
-msgid "Sprite #%d\nsize %dx%d\npos (%d,%d)\ntile 0x%03X\npal %d  pri %d\nflags %s%s"
+msgid ""
+"Sprite #%d\n"
+"size %dx%d\n"
+"pos (%d,%d)\n"
+"tile 0x%03X\n"
+"pal %d  pri %d\n"
+"flags %s%s"
 msgstr ""
 
 #: win32/CGBSpriteViewerDlg.cpp
-msgid "Sprite %d\nX %d Y %d (screen %d,%d)\nTile %d  flags 0x%02X\nOBP%d  %s%s%s"
+msgid ""
+"Sprite %d\n"
+"X %d Y %d (screen %d,%d)\n"
+"Tile %d  flags 0x%02X\n"
+"OBP%d  %s%s%s"
 msgstr ""
 
 #: win32/CGBSpriteViewerDlg.cpp
-msgid "Sprite %d\nX %d Y %d (screen %d,%d)\nTile %d  flags 0x%02X\npal %d bank %d  %s%s%s"
+msgid ""
+"Sprite %d\n"
+"X %d Y %d (screen %d,%d)\n"
+"Tile %d  flags 0x%02X\n"
+"pal %d bank %d  %s%s%s"
 msgstr ""
 
 #: win32/CSpriteViewerDlg.cpp
@@ -11325,19 +11459,30 @@ msgid "Switch %d - %hs"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "The NetPlay server is requesting you load the following game:\n '%s'"
+msgid ""
+"The NetPlay server is requesting you load the following game:\n"
+" '%s'"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "This audio CD was not accepted:\n%hs"
+msgid ""
+"This audio CD was not accepted:\n"
+"%hs"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "This Game Genie code doesn't match the loaded ROM:\nit expects byte %02X at %04X, but this ROM has %02X.\n\nThe code was made for a different revision of the game and\nwill have no effect here. It may work on another dump."
+msgid ""
+"This Game Genie code doesn't match the loaded ROM:\n"
+"it expects byte %02X at %04X, but this ROM has %02X.\n"
+"\n"
+"The code was made for a different revision of the game and\n"
+"will have no effect here. It may work on another dump."
 msgstr ""
 
 #: win32/CGBTileViewerDlg.cpp
-msgid "Tile #%d  bank %d\nVRAM 0x%04X"
+msgid ""
+"Tile #%d  bank %d\n"
+"VRAM 0x%04X"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11345,5 +11490,7 @@ msgid "Unsupported mode selected"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Your host name is: %s\nYour port number is: %d"
+msgid ""
+"Your host name is: %s\n"
+"Your port number is: %d"
 msgstr ""

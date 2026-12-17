@@ -9,6 +9,7 @@
 
 #include "gb_infrared.h"
 #include "gb_cart.h"
+#include "gb_irpet.h"
 #include "gb_kisslink.h"
 #include "gb_memory.h"
 #include "gb_ppu.h"
@@ -181,7 +182,7 @@ uint8_t IrReadRP(const Memory &m)
 	if ((m.rp & 0xC0) != 0xC0) return v;
 	const int s = SeatOf(m);
 	if ((g_port_on && s >= 0 && PortSeen(g_seat[1 - s].port, Now(s, m), g_ir[1 - s]->rp & 0x01)) ||
-	    TvRemoteSeen(m))
+	    TvRemoteSeen(m) || IrPetSeen(m))
 		v = static_cast<uint8_t>(v & ~0x02);
 	return v;
 }
@@ -193,6 +194,7 @@ void IrWriteRP(Memory &m, uint8_t value)
 	const int s = SeatOf(m);
 	if (s >= 0) Record(g_seat[s].port, Now(s, m), value & 0x01);
 	TvRemoteLed(m, value & 0x01);
+	IrPetLed(m, value & 0x01);
 	m.rp = static_cast<uint8_t>(value & 0xC1);
 }
 

@@ -2456,7 +2456,7 @@ msgstr "תמונת גיים בוי"
 
 #: win32/rsrc/snes9x.rc
 msgid "Cheat Editor"
-msgstr ""
+msgstr "עורך צ'יטים"
 
 #: win32/rsrc/snes9x.rc
 msgid "GB"
@@ -2792,7 +2792,7 @@ msgstr "דילוג פריימים מקסימלי"
 
 #: win32/rsrc/snes9x.rc
 msgid "MB (set to 0 to disable rewind support)"
-msgstr "MB (הגדר ל-0 כדי לבטל תמיכה בהרצה לאחור)"
+msgstr "מגה-בייט (הגדר ל-0 כדי לבטל תמיכה בהרצה לאחור)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Memory Type:"
@@ -3156,7 +3156,7 @@ msgstr "ROM:"
 
 #: win32/wlanguage.h
 msgid "Roms"
-msgstr "Roms"
+msgstr "קבצי ROM"
 
 #: win32/rsrc/snes9x.rc
 msgid "Run Ahead"
@@ -6854,7 +6854,7 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Always on Top"
-msgstr ""
+msgstr "תמיד עליון"
 
 #: win32/rsrc/snes9x.rc
 msgid "Any of these loads here. Each emulator reads only its own: BGB and mGBA then keep just the RAM, and VBA-M won't load the save."
@@ -6898,19 +6898,19 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Barcodes"
-msgstr ""
+msgstr "ברקודים"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Barcodes: Connect"
-msgstr ""
+msgstr "ברקודים: חבר"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Barcodes: Scan Barcode"
-msgstr ""
+msgstr "ברקודים: סרוק ברקוד"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Barcodes: Use Last Barcode Again"
-msgstr ""
+msgstr "ברקודים: השתמש שוב בברקוד האחרון"
 
 #: lua/lua_examples.cpp
 msgid "Basics"
@@ -7070,7 +7070,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Connect:"
-msgstr ""
+msgstr "חבר:"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Console"
@@ -7126,7 +7126,7 @@ msgstr ""
 
 #: common/video/ppu_viewer.cpp
 msgid "Cyan"
-msgstr ""
+msgstr "ציאן"
 
 #: win32/rsrc/snes9x.rc
 msgid "Date"
@@ -7218,7 +7218,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Eject Disc:"
-msgstr ""
+msgstr "הוצא דיסק:"
 
 #: win32/wlua.cpp
 msgid "Enable Breakpoint"
@@ -7366,7 +7366,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "GAME/TV Switch:"
-msgstr ""
+msgstr "מתג GAME/TV:"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Globals"
@@ -7462,7 +7462,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Insert Coin (slot 2):"
-msgstr ""
+msgstr "הכנס מטבע (חריץ 2):"
 
 #: win32/rsrc/snes9x.rc
 msgid "Insert Disc"
@@ -7470,7 +7470,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Insert Disc:"
-msgstr ""
+msgstr "הכנס דיסק:"
 
 #: lua/lua_examples.cpp
 msgid "Instant Rewind"
@@ -7482,7 +7482,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Instructions:"
-msgstr ""
+msgstr "הוראות:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Japanese"
@@ -7498,19 +7498,19 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Key Switch Check Play:"
-msgstr ""
+msgstr "מתג מפתח – בדיקת משחק:"
 
 #: win32/wlanguage.h
 msgid "Key Switch Options:"
-msgstr ""
+msgstr "מתג מפתח – אפשרויות:"
 
 #: win32/wlanguage.h
 msgid "Key Switch Power OFF:"
-msgstr ""
+msgstr "מתג מפתח – כיבוי:"
 
 #: win32/wlanguage.h
 msgid "Key Switch Self Test:"
-msgstr ""
+msgstr "מתג מפתח – בדיקה עצמית:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Keyswitch"
@@ -7558,7 +7558,7 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Lock Screen Resize"
-msgstr ""
+msgstr "נעילת שינוי גודל המסך"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Log Message"
@@ -7574,7 +7574,7 @@ msgstr ""
 
 #: win32/wlua.cpp
 msgid "Lua Scripting"
-msgstr ""
+msgstr "סקריפטים ב-Lua"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Lua scripts (*.lua);;All files (*)"
@@ -7582,7 +7582,7 @@ msgstr ""
 
 #: common/video/ppu_viewer.cpp
 msgid "Magenta"
-msgstr ""
+msgstr "מג'נטה"
 
 #: lua/lua_examples.cpp
 msgid "Memory"
@@ -7622,15 +7622,15 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Mount/Eject Slot 1:"
-msgstr ""
+msgstr "הכנס/הוצא בחריץ 1:"
 
 #: win32/wlanguage.h
 msgid "Mount/Eject Slot 2:"
-msgstr ""
+msgstr "הכנס/הוצא בחריץ 2:"
 
 #: win32/wlanguage.h
 msgid "Mount/Eject Slot 3:"
-msgstr ""
+msgstr "הכנס/הוצא בחריץ 3:"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "Name, set or barcode"
@@ -7794,7 +7794,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Page Down:"
-msgstr ""
+msgstr "עמוד למטה:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Page Up"
@@ -7802,7 +7802,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Page Up:"
-msgstr ""
+msgstr "עמוד למעלה:"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "Pal"
@@ -7922,7 +7922,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Reset Switch:"
-msgstr ""
+msgstr "מתג איפוס:"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Reset Zoom"
@@ -7938,7 +7938,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Restart Game:"
-msgstr ""
+msgstr "הפעל מחדש את המשחק:"
 
 #: win32/wlua.cpp
 msgid "Resume"
@@ -8022,11 +8022,11 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Scan Barcode"
-msgstr ""
+msgstr "סרוק ברקוד"
 
 #: win32/wlanguage.h
 msgid "Scan Barcode:"
-msgstr ""
+msgstr "סרוק ברקוד:"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "Scanned %1."
@@ -8068,7 +8068,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Service Credit:"
-msgstr ""
+msgstr "קרדיט שירות:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Session length, set on the board's DIP switches. Takes effect immediately, even mid-session."
@@ -8237,7 +8237,7 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Stop All Scripts"
-msgstr ""
+msgstr "עצור את כל הסקריפטים"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "Stop Camera"
@@ -8273,11 +8273,11 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Sunsoft Pachinko"
-msgstr ""
+msgstr "בקר הפאצ'ינקו של Sunsoft"
 
 #: win32/rsrc/snes9x.rc
 msgid "Super Disc"
-msgstr ""
+msgstr "סופר דיסק"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Super Disc - insert disc"
@@ -8463,15 +8463,15 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Use Last Barcode Again"
-msgstr ""
+msgstr "השתמש שוב בברקוד האחרון"
 
 #: win32/wlanguage.h
 msgid "Use Last Barcode Again:"
-msgstr ""
+msgstr "השתמש שוב בברקוד האחרון:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Use Sunsoft Pachinko"
-msgstr ""
+msgstr "שימוש בבקר הפאצ'ינקו של Sunsoft"
 
 #: win32/rsrc/snes9x.rc
 msgid "v1.00"
@@ -8699,7 +8699,7 @@ msgstr ""
 
 #: gtk/src/snes9x.ui
 msgid "_Lock Screen Resize"
-msgstr ""
+msgstr "נעילת שינוי גודל המסך"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_New Script"
@@ -8771,7 +8771,7 @@ msgstr ""
 
 #: gtk/src/snes9x.ui
 msgid "_Scan Barcode…"
-msgstr ""
+msgstr "סרוק ברקוד…"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "_Script"
@@ -8811,7 +8811,7 @@ msgstr ""
 
 #: gtk/src/snes9x.ui
 msgid "Always on _Top"
-msgstr ""
+msgstr "תמיד עליון"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "API _Reference"
@@ -9104,7 +9104,7 @@ msgstr ""
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "Stop _All Scripts"
-msgstr ""
+msgstr "עצור את כל הסקריפטים"
 
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "Stop _Camera"
@@ -9148,11 +9148,11 @@ msgstr ""
 
 #: gtk/src/snes9x.ui
 msgid "Use _Last Barcode Again"
-msgstr ""
+msgstr "השתמש שוב בברקוד האחרון"
 
 #: gtk/src/snes9x.ui
 msgid "Use Sunsoft _Pachinko"
-msgstr ""
+msgstr "שימוש בבקר הפאצ'ינקו של Sunsoft"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "v_1.00"
@@ -9193,16 +9193,16 @@ msgstr ""
 # === Added by i18n/extract_strings.py ===
 #: win32/rsrc/snes9x.rc
 msgid "Fast-forward (SNES):"
-msgstr ""
+msgstr "הרצה מהירה (SNES):"
 
 #: win32/wsnes9x.cpp
 msgid "Unlimited"
-msgstr ""
+msgstr "ללא הגבלה"
 
 # === Added by i18n/extract_strings.py ===
 #: win32/rsrc/snes9x.rc
 msgid "Fast-forward (Game Boy):"
-msgstr ""
+msgstr "הרצה מהירה (גיים בוי):"
 
 # === Added by i18n/extract_strings.py ===
 #: win32/rsrc/snes9x.rc
@@ -9365,7 +9365,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Profiles"
-msgstr ""
+msgstr "פרופילים"
 
 #: win32/CLayerStackList.cpp
 msgid "Type a name for the profile first."
@@ -9391,7 +9391,7 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Checkerboard"
-msgstr ""
+msgstr "לוח משבצות"
 
 #: win32/rsrc/snes9x.rc
 msgid "Chip Revision"
@@ -9411,7 +9411,7 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Gambatte Tests"
-msgstr ""
+msgstr "בדיקות Gambatte"
 
 #: win32/rsrc/snes9x.rc
 msgid "Game Boy Color: CPU CGB A"
@@ -9443,11 +9443,11 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Game's Own"
-msgstr ""
+msgstr "המקורי של המשחק"
 
 #: win32/rsrc/snes9x.rc
 msgid "Green"
-msgstr ""
+msgstr "ירוק"
 
 #: win32/debug_viewer_marquee.cpp
 msgid "Hand (H)"
@@ -9471,15 +9471,15 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Tilt Down:"
-msgstr ""
+msgstr "הטיה למטה:"
 
 #: win32/wlanguage.h
 msgid "Tilt Left:"
-msgstr ""
+msgstr "הטיה שמאלה:"
 
 #: win32/wlanguage.h
 msgid "Tilt Right:"
-msgstr ""
+msgstr "הטיה ימינה:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tilt Sensitivity:"
@@ -9487,98 +9487,98 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Tilt Up:"
-msgstr ""
+msgstr "הטיה למעלה:"
 
 # === Added by i18n/extract_strings.py ===
 #: win32/wlanguage.h
 msgid "Analog stick"
-msgstr ""
+msgstr "סטיק אנלוגי"
 
 #: win32/wlanguage.h
 msgid "Keys only"
-msgstr ""
+msgstr "מקשים בלבד"
 
 #: win32/wlanguage.h
 msgid "Motion controls"
-msgstr ""
+msgstr "חיישני תנועה"
 
 #: win32/rsrc/snes9x.rc
 msgid "The hotkey steps through the ticked colors in this order. Drag or use Up/Down to reorder."
-msgstr ""
+msgstr "מקש הקיצור עובר בין הצבעים המסומנים לפי הסדר הזה. גרור או השתמש בלמעלה/למטה כדי לשנות את הסדר."
 
 #: win32/wlanguage.h
 msgid "Tilt Flip:"
-msgstr ""
+msgstr "היפוך הטיה:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tilt mode (GBC):"
-msgstr ""
+msgstr "מצב הטיה (GBC):"
 
 #: win32/wlanguage.h
 msgid "Tilt Mode:"
-msgstr ""
+msgstr "מצב הטיה:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tilt sensitivity (GBC):"
-msgstr ""
+msgstr "רגישות הטיה (GBC):"
 
 #: win32/wlanguage.h
 msgid "Tilt Sensitivity +:"
-msgstr ""
+msgstr "רגישות הטיה +:"
 
 #: win32/wlanguage.h
 msgid "Tilt Sensitivity -:"
-msgstr ""
+msgstr "רגישות הטיה -:"
 
 # === Added by i18n/extract_strings.py ===
 #: win32/wlanguage.h
 msgid "Click the box, then hold tilt keys."
-msgstr ""
+msgstr "לחץ על התיבה ואז החזק את מקשי ההטיה."
 
 #: win32/wlanguage.h
 msgid "No gamepad found."
-msgstr ""
+msgstr "לא נמצא בקר משחק."
 
 #: win32/wlanguage.h
 msgid "No motion sensor found."
-msgstr ""
+msgstr "לא נמצא חיישן תנועה."
 
 #: win32/wlanguage.h
 msgid "Push the left stick."
-msgstr ""
+msgstr "הזז את הסטיק השמאלי."
 
 #: win32/rsrc/snes9x.rc
 msgid "Tilt test (GBC):"
-msgstr ""
+msgstr "בדיקת הטיה (GBC):"
 
 #: win32/wlanguage.h
 msgid "Tilt the controller."
-msgstr ""
+msgstr "הטה את הבקר."
 
 # === Added by i18n/extract_strings.py ===
 #: win32/wlanguage.h
 msgid "Cheat Editor:"
-msgstr ""
+msgstr "עורך צ'יטים:"
 
 #: win32/wlanguage.h
 msgid "Cheat Search:"
-msgstr ""
+msgstr "חיפוש צ'יטים:"
 
 #: win32/wlanguage.h
 msgid "GB Sprite Viewer:"
-msgstr ""
+msgstr "מציג ספרייטים של גיים בוי:"
 
 #: win32/wlanguage.h
 msgid "GB Tile Viewer:"
-msgstr ""
+msgstr "מציג אריחים של גיים בוי:"
 
 #: win32/wlanguage.h
 msgid "GB Tilemap Viewer:"
-msgstr ""
+msgstr "מציג מפות אריחים של גיים בוי:"
 
 #: win32/wlanguage.h
 msgid "Lua Scripting:"
-msgstr ""
+msgstr "סקריפטים ב-Lua:"
 
 #: win32/wlanguage.h
 msgid "Move Out of Tool Window"
@@ -9590,7 +9590,7 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Tool Window"
-msgstr ""
+msgstr "חלון כלים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tool Window Tabs"
@@ -9598,43 +9598,43 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Tool Window:"
-msgstr ""
+msgstr "חלון כלים:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tools"
-msgstr ""
+msgstr "כלים"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES Sprite Viewer"
-msgstr ""
+msgstr "מציג ספרייטים של SNES"
 
 #: win32/wlanguage.h
 msgid "SNES Sprite Viewer:"
-msgstr ""
+msgstr "מציג ספרייטים של SNES:"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES Tile Viewer"
-msgstr ""
+msgstr "מציג אריחים של SNES"
 
 #: win32/wlanguage.h
 msgid "SNES Tile Viewer:"
-msgstr ""
+msgstr "מציג אריחים של SNES:"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES Tilemap Viewer"
-msgstr ""
+msgstr "מציג מפות אריחים של SNES"
 
 #: win32/wlanguage.h
 msgid "SNES Tilemap Viewer:"
-msgstr ""
+msgstr "מציג מפות אריחים של SNES:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Reopen Tool Window at Game Load"
-msgstr ""
+msgstr "פתח מחדש את חלון הכלים בטעינת משחק"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tool Window Always on Top"
-msgstr ""
+msgstr "חלון כלים תמיד עליון"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Tools: Cheat Editor"
@@ -9674,11 +9674,11 @@ msgstr ""
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "_Cheat Editor..."
-msgstr ""
+msgstr "עורך צ'יטים..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "_Lua Scripting..."
-msgstr ""
+msgstr "סקריפטים ב-Lua..."
 
 #: gtk/src/snes9x.ui
 msgid "_Netplay"
@@ -9686,19 +9686,19 @@ msgstr ""
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "_Tools"
-msgstr ""
+msgstr "כלים"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "GB Sp_rite Viewer..."
-msgstr ""
+msgstr "מציג ספרייטים של גיים בוי..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "GB T_ile Viewer..."
-msgstr ""
+msgstr "מציג אריחים של גיים בוי..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "GB Tilem_ap Viewer..."
-msgstr ""
+msgstr "מציג מפות אריחים של גיים בוי..."
 
 #: gtk/src/snes9x.ui
 msgid "Re_troAchievements"
@@ -9706,31 +9706,31 @@ msgstr ""
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Reopen Tool Window at _Game Load"
-msgstr ""
+msgstr "פתח מחדש את חלון הכלים בטעינת משחק"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "SNES _Sprite Viewer..."
-msgstr ""
+msgstr "מציג ספרייטים של SNES..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "SNES _Tile Viewer..."
-msgstr ""
+msgstr "מציג אריחים של SNES..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "SNES Tile_map Viewer..."
-msgstr ""
+msgstr "מציג מפות אריחים של SNES..."
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Stop All Scri_pts"
-msgstr ""
+msgstr "עצור את כל הסקריפטים"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Tool _Window"
-msgstr ""
+msgstr "חלון כלים"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Always _on Top"
-msgstr ""
+msgstr "חלון כלים תמיד עליון"
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Ta_bs"
@@ -9774,11 +9774,11 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Hex Editor"
-msgstr ""
+msgstr "עורך הקסדצימלי"
 
 #: win32/wlanguage.h
 msgid "Hex Editor:"
-msgstr ""
+msgstr "עורך הקסדצימלי:"
 
 #: memdomains.cpp
 msgid "High RAM"
@@ -9874,7 +9874,7 @@ msgstr ""
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "He_x Editor..."
-msgstr ""
+msgstr "עורך הקסדצימלי..."
 
 # === Added by i18n/extract_strings.py ===
 #: qt/src/TilemapViewerWindow.cpp
@@ -10243,7 +10243,7 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Tooltips"
-msgstr ""
+msgstr "הצג תיאורי כלים"
 
 #: win32/debug_viewer_marquee.cpp
 msgid "Snap to Grid (G): Rectangle Select and moves follow the tile grid"
@@ -10347,7 +10347,7 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Tool Window Manager"
-msgstr ""
+msgstr "מנהל חלונות כלים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tool Windows"
@@ -10435,7 +10435,7 @@ msgstr ""
 
 #: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Ma_nager..."
-msgstr ""
+msgstr "מנהל חלונות כלים..."
 
 #: gtk/src/gtk_cheat.cpp
 msgid "Turn every cheat off."
@@ -10493,7 +10493,7 @@ msgstr "התאמה אוטומטית"
 
 #: win32/wsnes9x.cpp
 msgid "Bank #%d"
-msgstr ""
+msgstr "בנק #%d"
 
 #: win32/wsnes9x.cpp
 msgid "Cheat Search - %s Results"
@@ -10505,7 +10505,7 @@ msgstr ""
 
 #: win32/wlanguage.h
 msgid "Copy screenshot:"
-msgstr ""
+msgstr "העתק צילום מסך:"
 
 #: win32/wsnes9x.cpp
 msgid "Current:"
@@ -10611,7 +10611,7 @@ msgstr "שם שרת"
 
 #: win32/wsnes9x.cpp
 msgid "SFC Box"
-msgstr ""
+msgstr "SFC Box"
 
 #: win32/wsnes9x.cpp
 msgid "Single"
@@ -10619,7 +10619,7 @@ msgstr "יחיד"
 
 #: win32/wsnes9x.cpp
 msgid "Slot #%d"
-msgstr ""
+msgstr "חריץ #%d"
 
 #: win32/wsnes9x.cpp
 msgid "sqrt"
@@ -10640,10 +10640,6 @@ msgstr "סופר סיסטם"
 #: win32/wbarcodebattler.cpp
 msgid "Turn on Enable Video Camera and pick a camera in Video > Display Configuration."
 msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "User Agent:"
-msgstr "סוכן משתמש:"
 
 #: win32/wsnes9x.cpp
 msgid "Users"
@@ -11486,3 +11482,9 @@ msgid ""
 "Your host name is: %s\n"
 "Your port number is: %d"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wsnes9x.cpp
+msgid "User Agent: %s"
+msgstr "סוכן משתמש: %s"

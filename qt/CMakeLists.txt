@@ -643,6 +643,12 @@ if(APPLE)
     set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/../data/cheats.bml"
         PROPERTIES MACOSX_PACKAGE_LOCATION "Resources" HEADER_FILE_ONLY ON)
     list(APPEND PLATFORM_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../data/cheats.bml")
+
+    # And the translations: File > Language reads Contents/Resources/i18n.
+    file(GLOB MACOS_PO_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../i18n/*.po")
+    set_source_files_properties(${MACOS_PO_FILES}
+        PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/i18n" HEADER_FILE_ONLY ON)
+    list(APPEND PLATFORM_SOURCES ${MACOS_PO_FILES})
 endif()
 
 add_executable(snes9x-qt ${QT_GUI_SOURCES} ${SOURCES} ${PLATFORM_SOURCES} src/resources/snes9x.qrc)

@@ -155,6 +155,8 @@ std::string ToUtf8(const std::wstring &w);
 std::wstring FromUtf8(const std::string &s);
 // Drops the spaces Windows OCR puts between CJK characters.
 std::string TidyOcrText(const std::string &s, bool cjk);
+// Japanese in kana through Windows's Japanese IME, kanji put in; "" when there is none.
+std::string KanaToKanji(const std::string &utf8);
 bool HasLetters(const std::string &utf8);
 
 // ---- Network, process and files (wtranslate_net.cpp) ----

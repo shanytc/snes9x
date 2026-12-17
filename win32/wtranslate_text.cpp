@@ -7,6 +7,11 @@
 #include <png.h>
 #include <string.h>
 #include <wctype.h>
+#include <objbase.h>
+#include <msime.h>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 
 namespace WinTr
 {
@@ -138,6 +143,15 @@ std::string TidyOcrText(const std::string &s, bool cjk)
 		wchar_t c = w[i];
 		if (c == L'\t' || c == L'\r')
 			c = L' ';
+		if (c == 0x3000)
+		{
+			// A word gap: kept wide next to CJK text, a plain space elsewhere.
+			const wchar_t next = (i + 1 < w.size()) ? w[i + 1] : 0;
+			if (out.empty() || out.back() == L' ' || out.back() == L'\n' || out.back() == 0x3000)
+				continue;
+			if (!cjk || (!IsCjk(out.back()) && !(IsCjk(next) && next != 0x3000)))
+				c = L' ';
+		}
 		if (c == L' ')
 		{
 			if (out.empty() || out.back() == L' ' || out.back() == L'\n')
@@ -148,7 +162,7 @@ std::string TidyOcrText(const std::string &s, bool cjk)
 		}
 		out.push_back(c);
 	}
-	while (!out.empty() && (out.back() == L' ' || out.back() == L'\n'))
+	while (!out.empty() && (out.back() == L' ' || out.back() == L'\n' || out.back() == 0x3000))
 		out.pop_back();
 	return ToUtf8(out);
 }
@@ -448,6 +462,123 @@ std::string PngBase64(const std::vector<uint8> &rgb, int w, int h)
 		out += '=';
 	}
 	return out;
+}
+
+// ---- Kana to kanji (Windows's Japanese IME, IFELanguage) ----
+
+// msime.h only declares the interface's id; this is it.
+static const IID kIID_IFELanguage = { 0x019f7152, 0xe6db, 0x11d0, { 0x83, 0xc3, 0x00, 0xc0, 0x4f, 0xdd, 0xb8, 0x2e } };
+
+// The IME only works in a single-threaded apartment, and the worker's is Windows
+// OCR's multithreaded one: it lives on a thread of its own, a line at a time.
+namespace
+{
+struct ImeThread
+{
+	std::mutex lock;
+	std::condition_variable cv;
+	bool started = false, ready = false, busy = false, asked = false, answered = false;
+	IFELanguage *fe = NULL;
+	std::wstring in, out;
+
+	void Run()
+	{
+		CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+		CLSID clsid;
+		IFELanguage *f = NULL;
+		if (SUCCEEDED(CLSIDFromProgID(L"MSIME.Japan", &clsid)) &&
+		    SUCCEEDED(CoCreateInstance(clsid, NULL, CLSCTX_SERVER, kIID_IFELanguage, (void **)&f)) && f)
+		{
+			if (SUCCEEDED(f->Open()))
+				fe = f;
+			else
+				f->Release();
+		}
+		{
+			std::lock_guard<std::mutex> l(lock);
+			ready = true;
+		}
+		cv.notify_all();
+		while (fe)
+		{
+			std::unique_lock<std::mutex> l(lock);
+			cv.wait(l, [this] { return asked; });
+			const std::wstring line = in;
+			l.unlock();
+			std::wstring res = line;
+			BSTR b = SysAllocStringLen(line.data(), (UINT)line.size()), r = NULL;
+			if (b && SUCCEEDED(fe->GetConversion(b, 1, -1, &r)) && r && SysStringLen(r))
+				res.assign(r, SysStringLen(r));
+			SysFreeString(b);
+			SysFreeString(r);
+			l.lock();
+			out = res;
+			asked = false;
+			answered = true;
+			l.unlock();
+			cv.notify_all();
+		}
+	}
+
+	// false when Windows has no Japanese IME.
+	bool Convert(const std::wstring &line, std::wstring &result)
+	{
+		std::unique_lock<std::mutex> l(lock);
+		if (!started)
+		{
+			started = true;
+			std::thread([this] { Run(); }).detach();
+		}
+		cv.wait(l, [this] { return ready; });
+		if (!fe)
+			return false;
+		cv.wait(l, [this] { return !busy; });
+		busy = true;
+		in = line;
+		answered = false;
+		asked = true;
+		cv.notify_all();
+		cv.wait(l, [this] { return answered; });
+		result = out;
+		busy = false;
+		cv.notify_all();
+		return true;
+	}
+};
+
+ImeThread &Ime()
+{
+	static ImeThread *ime = new ImeThread;   // never destroyed: its thread outlives static teardown
+	return *ime;
+}
+}
+
+std::string KanaToKanji(const std::string &utf8)
+{
+	const std::wstring w = FromUtf8(utf8);
+	std::wstring out;
+	for (size_t from = 0; from <= w.size();)
+	{
+		size_t nl = w.find(L'\n', from);
+		if (nl == std::wstring::npos)
+			nl = w.size();
+		// The game's spaces between kana words go: the IME finds the words itself.
+		std::wstring line;
+		for (size_t i = from; i < nl; i++)
+		{
+			const wchar_t c = w[i];
+			if ((c == L' ' || c == 0x3000) && !line.empty() && i + 1 < nl && IsCjk(line.back()) && IsCjk(w[i + 1]))
+				continue;
+			line += c;
+		}
+		if (!line.empty() && !Ime().Convert(line, line))
+			return std::string();
+		out += line;
+		if (nl < w.size())
+			out += L'\n';
+		from = nl + 1;
+	}
+	return ToUtf8(out);
 }
 
 }

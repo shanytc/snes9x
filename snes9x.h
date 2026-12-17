@@ -448,7 +448,8 @@ enum
 	PAUSE_FREEZE_FILE			= (1 << 7),
 	PAUSE_SOUND_DIALOG			= (1 << 8),
 	PAUSE_LUA_DEBUGGER			= (1 << 9),	// a Lua script is stopped at a breakpoint
-	PAUSE_TRANSLATE				= (1 << 10)	// Video > Translate waits for the model
+	PAUSE_TRANSLATE				= (1 << 10),	// Video > Translate waits for the model
+	PAUSE_SCAN					= (1 << 11)	// Video > Translate > Scan Game reads the game's text
 };
 
 void S9xSetPause(uint32);

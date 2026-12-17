@@ -55,6 +55,10 @@ struct Snapshot
 	std::vector<Rect> busy;   // still changing (frame coords): a box there is still being drawn
 	bool forced = false;      // "translate now"
 	uint32 serial = 0;
+	int64 scan_pos = -1;      // Scan Game: the script offset the game's reader is at
+	int scan_idle = 0;        // frames since that reader last read
+	Rect scan_drawn;          // where the screen changed as it read, still showing (frame coords)
+	std::vector<std::vector<uint32>> scan_values;   // glyph keys of names, numbers printed on that page
 
 	uint16 At(int fx, int fy) const
 	{
@@ -99,6 +103,7 @@ struct Replacement
 	int page_frames = 180;
 	std::string source, translation;
 	uint32 serial = 0;           // the snapshot it was read from
+	bool again = false;          // nothing to paint: the text at probe is still being printed, look again
 };
 
 // Same shapes hash the same whatever their colours (palette animation).
@@ -199,6 +204,8 @@ public:
 	// Hands the reader a snapshot; it moves from it and returns true, or
 	// leaves it and returns false.
 	std::function<bool(Snapshot &)> submit;
+	// Called first thing every frame the hook sees (Scan Game's watcher).
+	std::function<void()> frame_end;
 
 	void SetAuto(bool on)              { auto_scan = on; }
 	void SetMinInterval(int frames)    { min_interval = frames < 1 ? 1 : frames; }
@@ -206,6 +213,12 @@ public:
 	void SetPeek(bool on)              { peek = on; }
 	bool Peeking() const               { return peek; }
 	size_t ActiveCount() const         { return active.size(); }
+
+	// Scan Game's reader read (fresh: a new string, not on from the last): the cells that
+	// change while it reads, and a moment after, are where it drew.
+	void MarkRead(bool fresh);
+	// Those cells still showing what was drawn (frame coords; empty: none).
+	Rect Drawn() const;
 
 	// Drops every block and the change history (game, language, settings).
 	void Clear();
@@ -256,6 +269,8 @@ private:
 	int cols = 0, rows = 0, cw = 16, ch = 16;
 	std::vector<uint64> cell_now, cell_prev, cell_scanned;
 	std::vector<uint64> cell_history;   // bit n: changed n frames ago
+	std::vector<uint8> cell_drawn;      // 1 = Scan Game's reader drew it (MarkRead)
+	uint64 read_mark = 0;               // frame the reader last read, 0 none
 	std::vector<uint16> scanned_px;     // each cell's pixels when it was last read
 	std::vector<uint8> cell_px_read;    // 1 = scanned_px holds them
 	std::vector<uint16> grid_px;        // the last frame

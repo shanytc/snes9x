@@ -72,6 +72,7 @@ uint32 S9xMovieGetFrameCounter (void);
 
 uint16 MovieGetJoypad (int);
 void MovieSetJoypad (int, uint16);
+extern bool8 S9xPadOverride;   // controls.cpp: true while MovieSetJoypad alone drives the pads
 bool MovieGetMouse (int, uint8 d[MOUSE_DATA_SIZE]);
 void MovieSetMouse (int, uint8 d[MOUSE_DATA_SIZE], bool);
 bool MovieGetScope (int, uint8 d[SCOPE_DATA_SIZE]);

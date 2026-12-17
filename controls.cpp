@@ -2824,11 +2824,14 @@ void S9xApplyCommand (s9xcommand_t cmd, int16 data1, int16 data2)
 	}
 }
 
+// Set while a front end feeds the pads itself (MovieSetJoypad): devices aren't read.
+bool8	S9xPadOverride = FALSE;
+
 static void do_polling (int mp)
 {
 	set<uint32>::iterator	itr;
 
-	if (S9xMoviePlaying())
+	if (S9xMoviePlaying() || S9xPadOverride)
 		return;
 
 	if (pollmap[mp].empty())

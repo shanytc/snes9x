@@ -34,6 +34,10 @@
 	}
 
 extern uint8	OpenBus;
+// Video > Translate's Scan Game (textscan.h) sees the CPU read memory, and while it
+// learns, write it (after the write). NULL = off.
+extern void (*S9xTextScanHook) (const uint8 *ptr, int bytes);
+extern void (*S9xTextScanWriteHook) (const uint8 *ptr, int bytes);
 
 static inline int32 memory_speed (uint32 address)
 {
@@ -63,6 +67,8 @@ inline uint8 S9xGetByte (uint32 Address)
 	if (GetAddress >= (uint8 *) CMemory::MAP_LAST)
 	{
 		byte = *(GetAddress + (Address & 0xffff));
+		if (S9xTextScanHook)
+			S9xTextScanHook(GetAddress + (Address & 0xffff), 1);
 		addCyclesInMemoryAccess;
 		return (byte);
 	}
@@ -227,6 +233,8 @@ inline uint16 S9xGetWord (uint32 Address, enum s9xwrap_t w = WRAP_NONE)
 	if (GetAddress >= (uint8 *) CMemory::MAP_LAST)
 	{
 		word = READ_WORD(GetAddress + (Address & 0xffff));
+		if (S9xTextScanHook)
+			S9xTextScanHook(GetAddress + (Address & 0xffff), 2);
 		addCyclesInMemoryAccess_x2;
 		return (word);
 	}
@@ -400,6 +408,8 @@ inline void S9xSetByte (uint8 Byte, uint32 Address)
 	if (SetAddress >= (uint8 *) CMemory::MAP_LAST)
 	{
 		*(SetAddress + (Address & 0xffff)) = Byte;
+		if (S9xTextScanWriteHook)
+			S9xTextScanWriteHook(SetAddress + (Address & 0xffff), 1);
 		addCyclesInMemoryAccess;
 		return;
 	}
@@ -568,6 +578,8 @@ inline void S9xSetWord (uint16 Word, uint32 Address, enum s9xwrap_t w = WRAP_NON
 	if (SetAddress >= (uint8 *) CMemory::MAP_LAST)
 	{
 		WRITE_WORD(SetAddress + (Address & 0xffff), Word);
+		if (S9xTextScanWriteHook)
+			S9xTextScanWriteHook(SetAddress + (Address & 0xffff), 2);
 		addCyclesInMemoryAccess_x2;
 		return;
 	}

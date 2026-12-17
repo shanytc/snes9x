@@ -27,6 +27,11 @@ std::wstring Report();
 void ClearGameCache();
 bool ServerBusyWith(const char *runtime, const char *model);
 bool PacksReady(const WinTranslateConfig &cfg);
+void ScanGame();
+bool ScanBusy();
+int ScanProgress();
+void ScanCancel();
+std::wstring ScanStatus();
 }
 
 namespace
@@ -898,6 +903,53 @@ void FinishDownload(HWND dlg, bool ok)
 		ApplySoon(0);   // now it can be used
 }
 
+// Scan Game's button and line: off and "Scanning..." until the scan is done.
+void ShowScan(HWND dlg, bool force)
+{
+	static bool busy_shown = false;
+	static std::wstring status_shown;
+	const bool busy = ScanBusy();
+	if (force || busy != busy_shown)
+	{
+		busy_shown = busy;
+		HWND b = GetDlgItem(dlg, IDC_TR_SCAN);
+		if (busy && GetFocus() == b)
+			SendMessage(dlg, WM_NEXTDLGCTL, 0, FALSE);   // a disabled button can't keep the focus
+		SetWindowText(b, busy ? _L(TEXT("Scanning...")) : _L(TEXT("Scan &Game")));
+		EnableWindow(b, !busy);
+	}
+	const std::wstring status = ScanStatus();
+	const bool changed = force || status != status_shown;
+	if (changed)
+	{
+		status_shown = status;
+		SetDlgItemText(dlg, IDC_TR_SCAN_STATUS, status.c_str());
+	}
+	// The progress row (bar, line, Stop) is the scan's while no download needs it.
+	static bool row_shown = false;
+	if (Downloading())
+		row_shown = false;
+	else if (busy)
+	{
+		const int progress = ScanProgress();
+		ShowWindow(GetDlgItem(dlg, IDC_TR_PROGRESS), progress >= 0 ? SW_SHOW : SW_HIDE);
+		ShowWindow(GetDlgItem(dlg, IDC_TR_CANCEL_DL), SW_SHOW);
+		if (progress >= 0)
+			SendDlgItemMessage(dlg, IDC_TR_PROGRESS, PBM_SETPOS, progress, 0);
+		if (changed || !row_shown)
+			SetDlgItemText(dlg, IDC_TR_PROGRESS_TEXT, status.c_str());
+		row_shown = true;
+	}
+	else if (row_shown || force)
+	{
+		ShowWindow(GetDlgItem(dlg, IDC_TR_PROGRESS), SW_HIDE);
+		ShowWindow(GetDlgItem(dlg, IDC_TR_CANCEL_DL), SW_HIDE);
+		if (row_shown)
+			SetDlgItemText(dlg, IDC_TR_PROGRESS_TEXT, status.c_str());   // "Scan complete" stays in view
+		row_shown = false;
+	}
+}
+
 void ShowProgress(HWND dlg)
 {
 	if (!g_dl)
@@ -1091,6 +1143,7 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		FillFonts(dlg);
 		LoadControls(dlg);
 		UpdateStatus(dlg);
+		ShowScan(dlg, true);
 		g_seen_report = ReportSerial();
 		SetTimer(dlg, kTimer, 150, NULL);
 		g_apply_at = 0;
@@ -1108,6 +1161,7 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				UpdateStatus(dlg);
 			}
 			ShowProgress(dlg);
+			ShowScan(dlg, false);
 			if (g_ocr_install && WaitForSingleObject(g_ocr_install, 0) == WAIT_OBJECT_0)
 			{
 				CloseHandle(g_ocr_install);
@@ -1221,11 +1275,36 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			DeleteSelected(dlg, false);
 			return TRUE;
 		case IDC_TR_CANCEL_DL:
-			g_dl_cancel = true;
+			if (!Downloading() && ScanBusy())
+				ScanCancel();
+			else
+				g_dl_cancel = true;
+			return TRUE;
+		case IDC_TR_SCAN:
+			CheckDlgButton(dlg, IDC_TR_ENABLE, BST_CHECKED);
+			Apply(dlg);
+			if (TranslateCfg.Enabled)
+			{
+				// Shown at once: the look at the game holds this thread a while.
+				HWND b = GetDlgItem(dlg, IDC_TR_SCAN);
+				SendMessage(dlg, WM_NEXTDLGCTL, 0, FALSE);
+				SetWindowText(b, _L(TEXT("Scanning...")));
+				EnableWindow(b, FALSE);
+				UpdateWindow(b);
+				if (!Downloading())
+				{
+					SendDlgItemMessage(dlg, IDC_TR_PROGRESS, PBM_SETRANGE32, 0, 1000);
+					SendDlgItemMessage(dlg, IDC_TR_PROGRESS, PBM_SETPOS, 0, 0);
+					ShowWindow(GetDlgItem(dlg, IDC_TR_PROGRESS), SW_SHOW);
+					UpdateWindow(GetDlgItem(dlg, IDC_TR_PROGRESS));
+				}
+				ScanGame();
+				ShowScan(dlg, true);
+			}
 			return TRUE;
 		case IDC_TR_CLEAR_CACHE:
 			ClearGameCache();
-			SetDlgItemText(dlg, IDC_TR_TEST_OUT, _L(TEXT("This game's saved translations are gone.")));
+			SetDlgItemText(dlg, IDC_TR_TEST_OUT, _L(TEXT("This game's saved translations and text map are gone.")));
 			return TRUE;
 		case IDC_TR_FOLDER:
 		{

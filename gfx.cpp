@@ -37,6 +37,8 @@ bool8 S9xInterlacedBGRows (void)
 
 void (*S9xCustomDisplayString) (const char *, int, int, bool, int) = NULL;
 void (*S9xTranslateHook) (uint16 *, int, int, int) = NULL;
+void (*S9xTextScanHook) (const uint8 *, int) = NULL;
+void (*S9xTextScanWriteHook) (const uint8 *, int) = NULL;
 
 static void SetupOBJ (void);
 static void DrawOBJS (int);

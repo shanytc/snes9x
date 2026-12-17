@@ -38,6 +38,11 @@ constexpr int kRecurFrames = 120;
 // Changes in a row back to pictures it showed before that make a cell a
 // blinking mark: a text cell back to empty once (the box cleared) is not one.
 constexpr int kBlinkRepeats = 3;
+// A mark goes round within this; a cell back to a picture after longer (the same
+// glyph there on the next page, the box cleared between) doesn't count.
+constexpr int kBlinkGapFrames = 90;
+// Scan Game: what changes within this of the reader reading is what it drew.
+constexpr int kDrawnFrames = 30;
 
 int PopCount(uint64 v)
 {
@@ -2075,9 +2080,28 @@ bool BuildReplacement(const Snapshot &snap, const Rect &text_in, int line_h,
 	{
 		const uint16 c = area_bg[y - area.y];
 		if (y < text.y || y >= text.Bottom())
+		{
 			keep(y, paint.x, paint.Right(), c);
-		else if (paint.Right() > text.Right())
-			keep(y, text.Right(), paint.Right(), c);
+			continue;
+		}
+		// In the text's rows too, what no line covers (past a short line, between lines):
+		// the rest of a page printed there after the read is no text of ours.
+		std::vector<std::pair<int, int>> spans;
+		for (const Rect &p : out.probes)
+			if (y >= p.y && y < p.Bottom())
+				spans.push_back({ p.x, p.Right() });
+		if (out.probes.empty())
+			spans.push_back({ text.x, text.Right() });
+		std::sort(spans.begin(), spans.end());
+		int x = paint.x;
+		for (const auto &sp : spans)
+		{
+			if (sp.first > x)
+				keep(y, x, sp.first, c);
+			x = std::max(x, sp.second);
+		}
+		if (x < paint.Right())
+			keep(y, x, paint.Right(), c);
 	}
 
 	// Where each colour comes from every frame: the original glyphs' own pixels
@@ -2586,6 +2610,8 @@ void Overlay::ResetGrid(const Geometry &g)
 	cell_prev.assign(n, 0);
 	cell_scanned.assign(n, 0);
 	cell_history.assign(n, 0);
+	cell_drawn.assign(n, 0);
+	read_mark = 0;
 	cell_px_read.assign(n, 0);
 	motion.assign(n, Motion());
 	grid_px.clear();
@@ -2623,6 +2649,9 @@ void Overlay::UpdateGrid(const uint16 *screen, int pitch)
 			cell_history[i] = (cell_history[i] << 1) | (cell_now[i] != cell_prev[i] ? 1u : 0u);
 			if (cell_now[i] == cell_prev[i])
 				continue;
+			// Changed as Scan Game's reader read: drawn by it; long after: not that any more.
+			if (read_mark)
+				cell_drawn[i] = frame_no - read_mark <= (uint64)kDrawnFrames;
 			// Fast again after a pause: stop-and-go drift (one burst is a fade or a
 			// wipe, done when it stops).
 			if (PopCount(cell_history[i] & 0xFFFFFFFFull) >= kAnimatedChanges)
@@ -2632,6 +2661,7 @@ void Overlay::UpdateGrid(const uint16 *screen, int pitch)
 					m.moving_until = frame_no + kRecurFrames;
 				m.fast_last = frame_no;
 			}
+			const uint64 since = frame_no - m.last_change;
 			m.last_change = frame_no;
 			// What changed, was it all one colour (ink landing on empty fill),
 			// and is the cell back to a picture it showed lately?
@@ -2678,9 +2708,13 @@ void Overlay::UpdateGrid(const uint16 *screen, int pitch)
 			}
 			if (now_at >= 0)
 			{
-				m.loop |= (uint8)((1 << now_at) | (prev_at >= 0 ? 1 << prev_at : 0));
-				m.repeats = (uint8)std::min(255, m.repeats + 1);
-				m.flip = m.flip.Union(d);
+				// Back only after long (the same glyph there on the next page): no blink.
+				if (since <= (uint64)kBlinkGapFrames)
+				{
+					m.loop |= (uint8)((1 << now_at) | (prev_at >= 0 ? 1 << prev_at : 0));
+					m.repeats = (uint8)std::min(255, m.repeats + 1);
+					m.flip = m.flip.Union(d);
+				}
 			}
 			else
 			{
@@ -2725,6 +2759,22 @@ std::vector<Rect> Overlay::Blinks() const
 		return r.w > 32 * geo.dx || r.h > 32 * geo.dy;
 	}), out.end());
 	return out;
+}
+
+void Overlay::MarkRead(bool fresh)
+{
+	if (fresh)
+		std::fill(cell_drawn.begin(), cell_drawn.end(), (uint8)0);
+	read_mark = frame_no + 1;   // the grid is next looked at on frame_no + 1
+}
+
+Rect Overlay::Drawn() const
+{
+	Rect r;
+	for (size_t i = 0; i < cell_drawn.size() && cols > 0; i++)
+		if (cell_drawn[i])
+			r = r.Union(Rect{ geo.crop.x + (int)(i % cols) * cw, geo.crop.y + (int)(i / cols) * ch, cw, ch }.Intersect(geo.crop));
+	return r;
 }
 
 bool Overlay::TrySubmit(const uint16 *screen, int pitch, bool forced)
@@ -3033,6 +3083,8 @@ void Overlay::TakePending(const uint16 *screen, int pitch)
 	for (auto &r : in)
 	{
 		grew_by_text |= grew_pause && r.serial == grew_serial && NextTo(r.probe, grew_cell);
+		if (r.again && r.geo == geo)
+			Unread(r.probe);
 		if (r.geo != geo || r.pages.empty())
 			continue;
 		if (!StillThere(r, screen, pitch) && !OnlyBlinked(r))
@@ -3155,6 +3207,8 @@ void Overlay::Restore()
 
 void Overlay::OnFrame(uint16 *screen, int pitch, int w, int h)
 {
+	if (frame_end)
+		frame_end();
 	const Geometry g = CurrentGeometry(w, h);
 	if (g != geo)
 	{

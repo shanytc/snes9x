@@ -540,6 +540,9 @@
     <ClInclude Include="..\translate.h">
       <Filter>Emu</Filter>
     </ClInclude>
+    <ClInclude Include="..\textscan.h">
+      <Filter>Emu</Filter>
+    </ClInclude>
     <ClInclude Include="gb_viewer_common.h">
       <Filter>GUI</Filter>
     </ClInclude>
@@ -1188,6 +1191,9 @@
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="..\translate.cpp">
+      <Filter>Emu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\textscan.cpp">
       <Filter>Emu</Filter>
     </ClCompile>
     <ClCompile Include="AcidTestsDlg.cpp">

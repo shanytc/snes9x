@@ -13,6 +13,16 @@
 #include "../gfx.h"
 #include "../sgb/sgb.h"
 #include "../sgb/gb_crc32.h"
+#include "../textscan.h"
+#include "../apu/apu.h"
+#include "../movie.h"
+#include "../snapshot.h"
+#include "../cpuexec.h"
+#include "win32_sound.h"
+#include <commctrl.h>
+#ifdef LUA_SUPPORT
+#include "../lua/lua_hooks.h"
+#endif
 
 #include <condition_variable>
 #include <deque>
@@ -38,6 +48,11 @@ std::wstring Report();
 void ClearGameCache();
 bool ServerBusyWith(const char *runtime, const char *model);
 bool PacksReady(const WinTranslateConfig &cfg);
+void ScanGame();
+bool ScanBusy();
+int ScanProgress();
+void ScanCancel();
+std::wstring ScanStatus();
 }
 
 namespace
@@ -49,7 +64,8 @@ enum
 	TRN_RESULTS = 1,
 	TRN_PAUSE,
 	TRN_STATUS,
-	TRN_DISABLE
+	TRN_DISABLE,
+	TRN_SCAN_DONE   // Scan Game finished: the game goes on
 };
 
 enum
@@ -61,7 +77,8 @@ enum
 	ST_NO_OCR,
 	ST_ERROR,
 	ST_TRANSLATING,
-	ST_VERTICAL_NEEDS_VISION
+	ST_VERTICAL_NEEDS_VISION,
+	ST_SCAN   // Scan Game's progress, worded already
 };
 
 // ---- A little JSON: enough for llama-server's replies. ----
@@ -798,6 +815,10 @@ struct Block
 	bool list = false;         // a menu: source/translation are its items, a line each
 	bool vertical = false;     // written top to bottom
 	bool from_glyphs = false;  // read from the game's learned font
+	bool from_scan = false;    // Scan Game's page: the text came from the ROM
+	bool new_page = false;     // the reader's page going up the first time (unchanged since the last look or not)
+	int scan_page = -1;        // which one
+	std::vector<std::string> scan_values;   // names, numbers the game printed into its {1}, {2}
 	std::vector<S9xTr::Rect> line_rects;   // what OCR saw, line by line
 	std::vector<std::string> line_texts;
 };
@@ -938,6 +959,14 @@ std::vector<std::string> SplitLines(const std::string &s)
 	return out;
 }
 
+// Text with no spaces between words (Japanese, Chinese). Auto counts too: TidyOcrText
+// only drops spaces next to such characters, so English and Korean keep theirs.
+bool SourceIsCjk(const WorkerConfig &wc)
+{
+	const LangInfo *l = wc.source_code.empty() ? NULL : FindLanguage(wc.source_code.c_str());
+	return l ? l->cjk : true;
+}
+
 // Windows OCR over the whole picture; lines split at wide gaps (menu columns).
 bool ReadWithOcr(const S9xTr::Snapshot &s, const WorkerConfig &wc, std::vector<Block> &blocks, double &ms)
 {
@@ -963,8 +992,7 @@ bool ReadWithOcr(const S9xTr::Snapshot &s, const WorkerConfig &wc, std::vector<B
 	}
 	ms = (double)(GetTickCount64() - t0);
 
-	const bool cjk = FindLanguage(wc.source_code.c_str()) ? FindLanguage(wc.source_code.c_str())->cjk
-	                                                      : (wcscmp(tag, L"en") != 0 && wcscmp(tag, L"ko") != 0);
+	const bool cjk = SourceIsCjk(wc);
 	auto to_frame = [&](const S9xTr::Rect &r) {
 		S9xTr::Rect f;
 		f.x = crop.x + r.x * s.geo.dx / scale;
@@ -979,6 +1007,9 @@ bool ReadWithOcr(const S9xTr::Snapshot &s, const WorkerConfig &wc, std::vector<B
 	std::vector<LineInfo> found;
 	for (const OcrLine &ol : lines)
 	{
+		// A gap of 3/4 of the line's height is the game's own space (・ or 、 leave less);
+		// it goes in as a wide space, which TidyOcrText keeps next to CJK text.
+		const int line_h = std::max(1, to_frame(ol.box).h / std::max(1, s.geo.dy));
 		LineInfo cur;
 		int last_right = -1;
 		auto flush = [&]() {
@@ -995,8 +1026,9 @@ bool ReadWithOcr(const S9xTr::Snapshot &s, const WorkerConfig &wc, std::vector<B
 			const S9xTr::Rect wr = to_frame(ol.words[i]);
 			if (last_right >= 0 && wr.x - last_right > std::max(wr.h, 4) * 2)
 				flush();
+			const bool gap = last_right >= 0 && 4 * (wr.x - last_right) / std::max(1, s.geo.dx) >= 3 * line_h;
 			cur.r = cur.r.Union(wr);
-			cur.text += (cur.text.empty() ? "" : " ") + ol.word_text[i];
+			cur.text += (cur.text.empty() ? "" : gap ? "\xE3\x80\x80" : " ") + ol.word_text[i];
 			last_right = wr.Right();
 		}
 		flush();
@@ -1203,6 +1235,32 @@ bool MustChange(const WorkerConfig &wc, const std::string &source)
 	return HasCjk(source) && code.compare(0, 2, "ja") != 0 && code.compare(0, 2, "zh") != 0;
 }
 
+// Japanese in kana alone (old games write so) with its kanji put in by the IME:
+// translators read it far better. "" for anything else.
+std::string KanjiFor(const WorkerConfig &wc, const std::string &text)
+{
+	if (!wc.source_code.empty() && wc.source_code != "ja")
+		return std::string();
+	int kana = 0, hiragana = 0, kanji = 0;
+	for (wchar_t c : FromUtf8(text))
+	{
+		if (c >= 0x3041 && c <= 0x30FA)
+		{
+			kana++;
+			hiragana += c <= 0x309F;
+		}
+		else if (c >= 0x4E00 && c <= 0x9FFF)
+			kanji++;
+		else if (c >= 0xAC00 && c <= 0xD7AF)
+			return std::string();   // Korean
+	}
+	// Katakana alone (names, menus) is written right already.
+	if (hiragana < 4 || kanji * 8 > kana)
+		return std::string();
+	const std::string k = KanaToKanji(text);
+	return k == text ? std::string() : k;
+}
+
 bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &items, std::wstring &err)
 {
 	if (items.empty())
@@ -1223,9 +1281,13 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 	std::string context;
 	if (!g_context.empty())
 	{
-		context += "Earlier lines and their translations:\n";
+		context += "The story so far (earlier text and its translation):\n";
+		auto one_line = [](std::string t) {
+			std::replace(t.begin(), t.end(), '\n', ' ');
+			return t;
+		};
 		for (auto &c : g_context)
-			context += "- " + c.first + " => " + c.second + "\n";
+			context += "- " + one_line(c.first) + (c.second.empty() ? std::string() : " => " + one_line(c.second)) + "\n";
 		context += "\n";
 	}
 	// A menu's choices go one by one; their answers come back in order.
@@ -1234,6 +1296,7 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 		Block *b;
 		size_t line;
 		std::string text;
+		std::string kanji;   // kana text with the IME's kanji, a reading aid
 	};
 	std::vector<Item> flat;
 	for (Block *b : items)
@@ -1242,11 +1305,20 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 		{
 			const std::vector<std::string> lines = SplitLines(b->source);
 			for (size_t k = 0; k < lines.size(); k++)
-				flat.push_back({ b, k, lines[k] });
+				flat.push_back({ b, k, lines[k], KanjiFor(wc, lines[k]) });
 		}
 		else
-			flat.push_back({ b, 0, b->source });
+			flat.push_back({ b, 0, b->source, KanjiFor(wc, b->source) });
 	}
+	if (std::any_of(flat.begin(), flat.end(), [](const Item &it) { return !it.kanji.empty(); }))
+		sys += " An item written in kana alone may come with \"kanji\": the same text with kanji put in by an input method,"
+		       " to help reading it. It can be wrong, above all about names: the \"text\" is what the game says.";
+	if (std::any_of(flat.begin(), flat.end(), [](const Item &it) { return it.text.find("{1}") != std::string::npos; }))
+		sys += " {1}, {2} in an item stand for a name or number the game puts there: keep them as they are.";
+	// The text handed back, as written or with the IME's kanji, is no answer.
+	auto handed_back = [&](size_t k, const std::string &answer) {
+		return MustChange(wc, flat[k].text) && (SameText(answer, flat[k].text) || (!flat[k].kanji.empty() && SameText(answer, flat[k].kanji)));
+	};
 
 	const std::string schema =
 		"{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\","
@@ -1265,7 +1337,7 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 		{
 			const Item &it = flat[ids[n]];
 			user += (n ? "," : "") + std::string("{\"id\":") + std::to_string(ids[n]) + ",\"text\":" + JQuote(it.text) +
-			        (it.b->list ? ",\"choice\":true}" : "}");
+			        (it.kanji.empty() ? std::string() : ",\"kanji\":" + JQuote(it.kanji)) + (it.b->list ? ",\"choice\":true}" : "}");
 			chars += it.text.size();
 		}
 		user += "]}";
@@ -1291,7 +1363,7 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 			if (k < 0 || std::find(ids.begin(), ids.end(), (size_t)k) == ids.end())
 				continue;
 			any_id = true;
-			if ((text->s.empty() && !flat[(size_t)k].text.empty()) || (MustChange(wc, flat[(size_t)k].text) && SameText(text->s, flat[(size_t)k].text)))
+			if ((text->s.empty() && !flat[(size_t)k].text.empty()) || handed_back((size_t)k, text->s))
 				continue;   // an empty answer, or the text handed back, is no answer
 			got[(size_t)k] = text->s;
 			have[(size_t)k] = true;
@@ -1301,8 +1373,7 @@ bool TranslateTexts(Server &srv, const WorkerConfig &wc, std::vector<Block *> &i
 			for (size_t n = 0; n < ids.size(); n++)
 			{
 				const JValue *text = arr->a[n].Get("text");
-				if (text && text->t == JValue::Str && (!text->s.empty() || flat[ids[n]].text.empty()) &&
-				    !(MustChange(wc, flat[ids[n]].text) && SameText(text->s, flat[ids[n]].text)))
+				if (text && text->t == JValue::Str && (!text->s.empty() || flat[ids[n]].text.empty()) && !handed_back(ids[n], text->s))
 				{
 					got[ids[n]] = text->s;
 					have[ids[n]] = true;
@@ -1401,7 +1472,9 @@ bool TranslateWithPacks(const WorkerConfig &wc, std::vector<Block *> &items, std
 				return false;
 			}
 			std::vector<std::string> out;
-			if (!PackTranslate(route, threads, std::vector<std::string>(1, part), out, err))
+			// A pack reads one text: kana alone goes with the IME's kanji.
+			const std::string kanji = KanjiFor(wc, part);
+			if (!PackTranslate(route, threads, std::vector<std::string>(1, kanji.empty() ? part : kanji), out, err))
 				return false;
 			part = out.empty() ? std::string() : out[0];
 		}
@@ -2191,6 +2264,1274 @@ bool ReadScreen(const S9xTr::Snapshot &s, const WorkerConfig &wc, std::vector<S9
 	return true;
 }
 
+// ---- Scan Game: the game's whole text, decoded from the ROM; translated live ----
+
+struct ScanState
+{
+	enum { NONE, FONT, READY };
+	std::string game;                                  // the game key it belongs to
+	S9xTr::ScanRules rules;
+	std::vector<uint8> rom;
+	std::vector<S9xTr::ScanPage> pages;
+	std::vector<uint8> cells;                          // code -> 8 px cells it takes across (picture fonts)
+	std::vector<std::string> texts;                    // per page; {1}, {2} where names and numbers go
+	std::unordered_map<uint32, std::string> chars;     // glyph key -> what it is ("" = not a letter)
+	std::unordered_map<uint32, std::string> sheet;     // glyph key -> as read alone, while the font is read
+	std::unordered_map<uint32, std::map<wchar_t, int>> votes;   // glyph key -> as read in lines of the script
+	int step = NONE;
+	size_t ahead = 0;   // pages gone through by translating ahead
+};
+ScanState g_scan;   // the worker's own
+// Handed over from the emulation thread, under g_lock.
+bool g_scan_found = false;
+S9xTr::ScanRules g_scan_rules;
+std::vector<uint8> g_scan_rom;
+std::string g_scan_game;
+std::wstring g_scan_status;   // for the settings dialog, under g_lock
+std::atomic<bool> g_scan_more{ false };   // the worker has scan work left
+std::atomic<bool> g_scan_busy{ false };   // Scan Game clicked and not finished (the dialog's button waits)
+std::atomic<int> g_scan_progress{ -1 };   // 0..1000 while it works, -1 when there's nothing to show
+std::atomic<bool> g_scan_cancel{ false }; // Stop pressed
+
+// translate\tmap\<CRC>.tmap: how the game stores its text and what each glyph is.
+// No text of the game's own: that comes from the player's ROM.
+std::wstring TmapPath(const std::string &game)
+{
+	return TranslateDir() + L"\\tmap\\" + FromUtf8(game) + L".tmap";
+}
+
+void SetScanStatus(const std::wstring &text, bool osd)
+{
+	{
+		std::lock_guard<std::mutex> lock(g_lock);
+		g_scan_status = text;
+	}
+	if (osd)
+		PostStatus(ST_SCAN, text);
+}
+
+// A dakuten or handakuten drawn as a glyph of its own joins the kana before it.
+std::wstring JoinMarks(const std::wstring &in)
+{
+	static const wchar_t kVoiced[] = { 0x304B, 0x304D, 0x304F, 0x3051, 0x3053, 0x3055, 0x3057, 0x3059, 0x305B, 0x305D,
+	                                   0x305F, 0x3061, 0x3064, 0x3066, 0x3068, 0x306F, 0x3072, 0x3075, 0x3078, 0x307B, 0 };
+	static const wchar_t kSemi[] = { 0x306F, 0x3072, 0x3075, 0x3078, 0x307B, 0 };
+	std::wstring out;
+	for (wchar_t c : in)
+	{
+		const bool voiced = c == 0x309B || c == 0x3099 || c == 0xFF9E, semi = c == 0x309C || c == 0x309A || c == 0xFF9F;
+		if ((voiced || semi) && !out.empty())
+		{
+			wchar_t &b = out.back();
+			const wchar_t hira = b >= 0x30A1 && b <= 0x30F6 ? (wchar_t)(b - 0x60) : b;   // katakana sits 0x60 above
+			if (hira && voiced && wcschr(kVoiced, hira))
+			{
+				b++;
+				continue;
+			}
+			if (hira && semi && wcschr(kSemi, hira))
+			{
+				b += 2;
+				continue;
+			}
+			if (voiced && (b == 0x3046 || b == 0x30A6))   // u: vu
+			{
+				b = b == 0x3046 ? 0x3094 : 0x30F4;
+				continue;
+			}
+		}
+		out.push_back(c);
+	}
+	return out;
+}
+
+std::string ScanText(const S9xTr::ScanPage &p)
+{
+	std::wstring w;
+	int value = 0;
+	for (uint32 c : p.codes)
+	{
+		if (c == S9xTr::kScanLine)
+		{
+			if (!w.empty() && w.back() != L'\n')
+				w += L'\n';
+		}
+		else if (c == S9xTr::kScanValue)
+			w += L"{" + std::to_wstring(++value) + L"}";
+		else
+		{
+			auto it = g_scan.chars.find(g_scan.rules.Key(c));
+			w += it == g_scan.chars.end() ? std::wstring(1, (wchar_t)0x3013) : FromUtf8(it->second);   // 〓: not read
+		}
+	}
+	w = JoinMarks(w);
+	// Lines padded with blanks to their width: the padding goes.
+	for (size_t at; (at = w.find(L" \n")) != std::wstring::npos;)
+		w.erase(at, 1);
+	while (!w.empty() && iswspace(w.back()))
+		w.pop_back();
+	size_t lead = 0;
+	while (lead < w.size() && iswspace(w[lead]))
+		lead++;
+	w.erase(0, lead);
+	int letters = 0;
+	for (wchar_t c : w)
+		letters += !iswspace(c) && !iswpunct(c) && c != 0x3013;
+	return letters >= 2 ? ToUtf8(w) : std::string();
+}
+
+// The text map, and the text it gives (for a look at what was read; not shared).
+void ScanSave(const std::string &title)
+{
+	if (g_scan.game.empty())
+		return;
+	std::string text = "# " + title + " (" + g_scan.game + ")\n" + g_scan.rules.Save();
+	for (const auto &c : g_scan.chars)
+	{
+		char key[16];
+		snprintf(key, sizeof(key), "%x", c.first);
+		text += std::string("char\t") + key + "\t" + Escape(c.second) + "\n";
+	}
+	CreateDirectoryW(TranslateDir().c_str(), NULL);
+	CreateDirectoryW((TranslateDir() + L"\\tmap").c_str(), NULL);
+	if (FILE *f = _wfopen(TmapPath(g_scan.game).c_str(), L"wb"))
+	{
+		fwrite(text.data(), 1, text.size(), f);
+		fclose(f);
+	}
+	CreateDirectoryW((TranslateDir() + L"\\cache").c_str(), NULL);
+	if (FILE *f = _wfopen((TranslateDir() + L"\\cache\\" + FromUtf8(g_scan.game) + L"_script.txt").c_str(), L"wb"))
+	{
+		for (size_t i = 0; i < g_scan.pages.size(); i++)
+			if (!g_scan.texts[i].empty())
+				fprintf(f, "## %06x\n%s\n\n", g_scan.pages[i].start, g_scan.texts[i].c_str());
+		fclose(f);
+	}
+}
+
+// Pages from the ROM, their text from the glyphs read so far.
+void ScanDecode()
+{
+	g_scan.pages = S9xTr::ScanRom(g_scan.rules, g_scan.rom.data(), g_scan.rom.size());
+	g_scan.cells.clear();
+	if (g_scan.rules.font == S9xTr::ScanRules::FONT_PICS)
+		g_scan.rules.CellWidths(g_scan.cells, 0x10000);
+	g_scan.texts.clear();
+	bool unread = false;
+	for (const S9xTr::ScanPage &p : g_scan.pages)
+	{
+		for (uint32 c : p.codes)
+			unread |= c != S9xTr::kScanLine && c != S9xTr::kScanValue && !g_scan.chars.count(g_scan.rules.Key(c));
+		g_scan.texts.push_back(ScanText(p));
+	}
+	g_scan.step = g_scan.pages.empty() ? ScanState::NONE : unread ? ScanState::FONT : ScanState::READY;
+}
+
+// The game's text map, when the game changes.
+void ScanLoad(const WorkerConfig &wc)
+{
+	if (g_scan.game == wc.game_key)
+		return;
+	g_scan = ScanState();
+	g_scan.game = wc.game_key;
+	S9xTr::TheScanner().Track(NULL);
+	SetScanStatus(std::wstring(), false);
+	PostNotify(TRN_SCAN_DONE);   // a scan of the game before is over: never left paused
+	char crc[16];
+	snprintf(crc, sizeof(crc), "%08X", Memory.ROMCRC32);
+	if (wc.game_key.empty() || wc.game_key != crc || Settings.SuperGameBoy || Settings.SGB_BIOSModeActive)
+		return;
+	std::string text;
+	if (FILE *f = _wfopen(TmapPath(wc.game_key).c_str(), L"rb"))
+	{
+		char buf[4096];
+		for (size_t n; (n = fread(buf, 1, sizeof(buf), f)) > 0;)
+			text.append(buf, n);
+		fclose(f);
+	}
+	if (text.empty() || !g_scan.rules.Load(text))
+		return;
+	size_t from = 0;
+	while (from < text.size())
+	{
+		size_t nl = text.find('\n', from);
+		if (nl == std::string::npos)
+			nl = text.size();
+		const std::vector<std::string> fl = SplitTabs(text.substr(from, nl - from));
+		if (fl.size() == 3 && fl[0] == "char")
+			g_scan.chars[(uint32)strtoul(fl[1].c_str(), NULL, 16)] = Unescape(fl[2]);
+		from = nl + 1;
+	}
+	g_scan.rom.assign(Memory.ROM, Memory.ROM + Memory.CalculatedSize);
+	ScanDecode();
+	if (g_scan.step == ScanState::NONE)
+		return;
+	g_scan.step = ScanState::READY;   // glyphs never read stay 〓
+	S9xTr::TheScanner().Track(&g_scan.rules);
+	wchar_t buf[160];
+	swprintf(buf, 160, _L(TEXT("Translate: this game's text map is loaded (%d pages).")), (int)g_scan.pages.size());
+	SetScanStatus(buf, true);
+}
+
+// A sheet of glyphs, black on white, for reading the font. Numbered: each glyph has
+// its number above it (a model answers by number, so one it skips costs nothing else).
+// Not numbered: rows of glyphs, for Windows OCR.
+struct Sheet
+{
+	std::vector<uint8> rgb;
+	int w = 0, h = 0;
+	std::vector<std::vector<uint32>> rows;   // the codes drawn, row by row
+	std::vector<uint32> codes;               // the same, in number order (1 first)
+};
+
+Sheet MakeSheet(const std::vector<uint32> &codes, size_t from, size_t count, int per_row, bool numbered)
+{
+	Sheet sh;
+	std::vector<uint8> ink;
+	int gw = 8, gh = 8;   // the largest glyph (a font of pictures has kana and kanji sizes)
+	for (size_t i = from; i < codes.size() && i < from + count; i++)
+	{
+		int w, h;
+		if (g_scan.rules.Draw(g_scan.rom.data(), g_scan.rom.size(), codes[i], ink, w, h))
+		{
+			gw = std::max(gw, w);
+			gh = std::max(gh, h);
+		}
+	}
+	const int scale = std::max(2, 48 / std::max(gw, gh)), label = numbered ? 22 : 0;
+	const int cw = gw * scale + (numbered ? 24 : 16), ch = gh * scale + label + (numbered ? 20 : 16);
+	for (size_t i = from; i < codes.size() && i < from + count; i++)
+	{
+		if ((i - from) % per_row == 0)
+			sh.rows.emplace_back();
+		sh.rows.back().push_back(codes[i]);
+		sh.codes.push_back(codes[i]);
+	}
+	sh.w = per_row * cw + 16;
+	sh.h = (int)sh.rows.size() * ch + 8;
+	sh.rgb.assign((size_t)sh.w * sh.h * 3, 0xFF);
+	int n = 0;
+	for (size_t r = 0; r < sh.rows.size(); r++)
+		for (size_t k = 0; k < sh.rows[r].size(); k++)
+		{
+			n++;
+			const int ox = (int)k * cw + 12, oy = (int)r * ch + 8;
+			S9xTr::TextMask m;
+			if (numbered && Rasterize(std::to_string(n), 16, cw - 4, 1, 1, false, 0, L"Arial", m))
+				for (int y = 0; y < m.h; y++)
+					for (int x = 0; x < m.w; x++)
+					{
+						const int sx = ox + x, sy = oy + y;
+						if (m.ink[(size_t)y * m.w + x] && sx < sh.w && sy < sh.h)
+						{
+							uint8 *p = &sh.rgb[((size_t)sy * sh.w + sx) * 3];
+							p[0] = 0xC0;   // red: not part of the glyph
+							p[1] = p[2] = 0;
+						}
+					}
+			int w, h;
+			if (!g_scan.rules.Draw(g_scan.rom.data(), g_scan.rom.size(), sh.rows[r][k], ink, w, h))
+				continue;
+			for (int y = 0; y < h * scale; y++)
+				for (int x = 0; x < w * scale; x++)
+					if (ink[(size_t)(y / scale) * w + x / scale] && ox + x < sh.w && oy + label + y < sh.h)
+						memset(&sh.rgb[((size_t)(oy + label + y) * sh.w + ox + x) * 3], 0, 3);
+		}
+	return sh;
+}
+
+// A glyph is one character: a reading of more (a neighbour taken in) is no reading.
+// A kana with its mark counts as one.
+bool OneChar(const std::string &read, std::string &out)
+{
+	std::wstring t;
+	for (wchar_t c : FromUtf8(read))
+		if (!iswspace(c))
+			t += c;
+	t = JoinMarks(t);
+	if (t.size() > 1 && !(t.size() == 2 && t[0] >= 0xD800 && t[0] <= 0xDBFF))
+		return false;
+	out = ToUtf8(t);
+	return true;
+}
+
+void TakeChar(uint32 code, const std::string &read)
+{
+	std::string c;
+	if (OneChar(read, c))
+		g_scan.sheet[g_scan.rules.Key(code)] = c;
+}
+
+// The characters of a row as read (Windows OCR): one per glyph, or false.
+bool TakeRow(const Sheet &sh, size_t row, const std::vector<std::string> &read)
+{
+	if (row >= sh.rows.size() || read.size() != sh.rows[row].size())
+		return false;
+	for (size_t k = 0; k < read.size(); k++)
+		TakeChar(sh.rows[row][k], read[k]);
+	return true;
+}
+
+bool ReadSheetWithVision(const WorkerConfig &wc, const Sheet &sh, std::wstring &err)
+{
+	const std::string src = LanguageClause(wc);
+	const std::string prompt = "This picture shows " + std::to_string(sh.codes.size()) +
+	                           " characters from a video game's font, black on white" +
+	                           (src.empty() ? std::string() : ", from a game in " + src) +
+	                           ", each with its number in red above it. For every number give the character drawn under it "
+	                           "(a kana, kanji, letter, digit or punctuation mark), exactly as drawn. Write \"\" for one that "
+	                           "is empty or isn't a character.";
+	const std::string schema =
+		"{\"type\":\"object\",\"properties\":{\"cells\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":"
+		"{\"n\":{\"type\":\"integer\"},\"c\":{\"type\":\"string\"}},\"required\":[\"n\",\"c\"]}}},\"required\":[\"cells\"]}";
+	const std::string content = "[" + ImagePart(sh.rgb, sh.w, sh.h) + ",{\"type\":\"text\",\"text\":" + JQuote(prompt) + "}]";
+	JValue reply;
+	if (!Chat(g_server, ChatBody(std::string(), content, schema, (int)std::min<size_t>(2048, 64 + sh.codes.size() * 16)), 120000, reply, err))
+		return false;
+	const JValue *cells = reply.Get("cells");
+	if (!cells || cells->t != JValue::Arr)
+		return true;   // out of form: those glyphs stay unread
+	for (const JValue &cell : cells->a)
+	{
+		const JValue *n = cell.Get("n"), *c = cell.Get("c");
+		if (n && n->t == JValue::Num && c && c->t == JValue::Str && n->n >= 1 && n->n <= (double)sh.codes.size())
+			TakeChar(sh.codes[(size_t)n->n - 1], c->s);
+	}
+	return true;
+}
+
+void ToBgra(const Sheet &sh, std::vector<uint8> &bgra)
+{
+	bgra.resize((size_t)sh.w * sh.h * 4);
+	for (size_t i = 0; i < (size_t)sh.w * sh.h; i++)
+	{
+		bgra[i * 4] = sh.rgb[i * 3 + 2];
+		bgra[i * 4 + 1] = sh.rgb[i * 3 + 1];
+		bgra[i * 4 + 2] = sh.rgb[i * 3];
+		bgra[i * 4 + 3] = 255;
+	}
+}
+
+// Windows OCR, a row at a time: kept only when it reads one character per glyph.
+void ReadSheetWithOcr(const WorkerConfig &wc, const std::vector<uint32> &codes)
+{
+	const wchar_t *tag = OcrTagFor(wc.source_code.c_str());
+	if (!tag || !OcrHasLanguage(tag))
+		return;
+	for (size_t from = 0; from < codes.size(); from += 10)
+	{
+		const Sheet sh = MakeSheet(codes, from, 10, 10, false);
+		std::vector<uint8> bgra;
+		ToBgra(sh, bgra);
+		std::vector<OcrLine> lines;
+		std::wstring err;
+		if (!OcrRecognize(bgra.data(), sh.w, sh.h, tag, lines, err))
+			continue;
+		std::vector<std::string> read;
+		for (const OcrLine &l : lines)
+			for (const std::string &word : l.word_text)
+				for (wchar_t c : FromUtf8(word))
+					if (!iswspace(c))
+						read.push_back(ToUtf8(std::wstring(1, c)));
+		TakeRow(sh, 0, read);
+	}
+}
+
+// Readings compared: full-width letters, digits and signs as their narrow forms.
+wchar_t NarrowChar(wchar_t c)
+{
+	return c >= 0xFF01 && c <= 0xFF5E ? (wchar_t)(c - 0xFEE0) : c == 0x3000 ? L' ' : c;
+}
+
+// A voiced kana as its kana and mark: for games that draw the marks as glyphs of their own.
+std::wstring SplitMarks(const std::wstring &in)
+{
+	static const wchar_t kBase[] = { 0x304B, 0x304D, 0x304F, 0x3051, 0x3053, 0x3055, 0x3057, 0x3059, 0x305B, 0x305D,
+	                                 0x305F, 0x3061, 0x3064, 0x3066, 0x3068, 0x306F, 0x3072, 0x3075, 0x3078, 0x307B };
+	std::wstring out;
+	for (wchar_t c : in)
+	{
+		const int hira = c >= 0x30A1 && c <= 0x30F6 ? c - 0x60 : c;
+		int step = 0;
+		for (wchar_t b : kBase)
+			if (hira == b + 1)
+				step = 1;
+			else if (b >= 0x306F && hira == b + 2)
+				step = 2;
+		if (c == 0x30F4)
+			out += std::wstring{ (wchar_t)0x30A6, (wchar_t)0x309B };
+		else if (step)
+			out += std::wstring{ (wchar_t)(c - step), (wchar_t)(step == 1 ? 0x309B : 0x309C) };
+		else
+			out += c;
+	}
+	return out;
+}
+
+// Lines of the script drawn in the game's font, black on white: numbered in red down
+// the left for the vision model, or one alone for Windows OCR.
+Sheet MakeLineSheet(const std::vector<const std::vector<uint32> *> &lines, bool numbered)
+{
+	Sheet sh;
+	std::vector<uint8> ink;
+	// Glyphs may differ in size (kana and kanji): each takes its own width, lines the tallest.
+	int gw = 8, gh = 8;
+	std::vector<int> widths(lines.size(), 0);
+	for (size_t i = 0; i < lines.size(); i++)
+		for (uint32 c : *lines[i])
+		{
+			int w = 8, h = 8;
+			g_scan.rules.Draw(g_scan.rom.data(), g_scan.rom.size(), c, ink, w, h);
+			gw = std::max(gw, w);
+			gh = std::max(gh, h);
+			widths[i] += w;
+		}
+	const int scale = std::max(1, 32 / std::max(gw, gh)), margin = numbered ? 48 : 16;
+	const int lh = gh * scale + 12;
+	int longest = 8;
+	for (size_t i = 0; i < lines.size(); i++)
+		longest = std::max(longest, widths[i] * scale + (int)lines[i]->size() * 2);
+	sh.w = margin + longest + 16;
+	sh.h = (int)lines.size() * lh + 8;
+	sh.rgb.assign((size_t)sh.w * sh.h * 3, 0xFF);
+	for (size_t i = 0; i < lines.size(); i++)
+	{
+		const int y0 = 4 + (int)i * lh;
+		S9xTr::TextMask m;
+		if (numbered && Rasterize(std::to_string(i + 1), 16, margin - 8, 1, 1, false, 0, L"Arial", m))
+			for (int y = 0; y < m.h; y++)
+				for (int x = 0; x < m.w; x++)
+				{
+					const int sx = 6 + x, sy = y0 + (lh - m.h) / 2 + y;
+					if (m.ink[(size_t)y * m.w + x] && sx < sh.w && sy >= 0 && sy < sh.h)
+					{
+						uint8 *p = &sh.rgb[((size_t)sy * sh.w + sx) * 3];
+						p[0] = 0xC0;   // red: not part of the text
+						p[1] = p[2] = 0;
+					}
+				}
+		int ox = margin;
+		for (size_t k = 0; k < lines[i]->size(); k++)
+		{
+			int w = 8, h;
+			const bool drawn = g_scan.rules.Draw(g_scan.rom.data(), g_scan.rom.size(), (*lines[i])[k], ink, w, h);
+			const int at = ox, oy = y0 + 6;
+			ox += w * scale + 2;
+			if (!drawn)
+				continue;
+			for (int y = 0; y < h * scale; y++)
+				for (int x = 0; x < w * scale; x++)
+					if (ink[(size_t)(y / scale) * w + x / scale] && at + x < sh.w && oy + y < sh.h)
+						memset(&sh.rgb[((size_t)(oy + y) * sh.w + at + x) * 3], 0, 3);
+		}
+	}
+	return sh;
+}
+
+// A line's glyphs (keys) against a reading of it: the pairs to vote with, and in agree
+// how many match the glyphs' lone readings. The same count goes glyph for glyph; else an
+// edit-distance alignment, a pair kept only inside a gap-free stretch whose two ends match
+// (or are the line's ends): a slip between those would pair the wrong glyphs.
+std::vector<std::pair<uint32, wchar_t>> AlignLine(const std::vector<uint32> &keys, const std::wstring &text, int &agree)
+{
+	std::wstring b;
+	for (wchar_t c : text)
+		if (!iswspace(c))
+			b += NarrowChar(c);
+	if (b.size() < keys.size())
+	{
+		const std::wstring split = SplitMarks(b);
+		if (split.size() == keys.size())
+			b = split;
+	}
+	const size_t n = keys.size(), m = b.size();
+	std::vector<wchar_t> g(n, 0);
+	for (size_t i = 0; i < n; i++)
+	{
+		auto it = g_scan.sheet.find(keys[i]);
+		const std::wstring w = it != g_scan.sheet.end() ? FromUtf8(it->second) : std::wstring();
+		g[i] = w.size() == 1 ? NarrowChar(w[0]) : 0;
+	}
+	auto same = [&](size_t i, size_t j) { return g[i] && g[i] == b[j]; };
+	std::vector<std::pair<uint32, wchar_t>> out;
+	agree = 0;
+	if (n == m)
+	{
+		for (size_t i = 0; i < n; i++)
+		{
+			out.push_back({ keys[i], b[i] });
+			agree += same(i, i);
+		}
+		return out;
+	}
+	std::vector<int> D((n + 1) * (m + 1));
+	auto d = [&](size_t i, size_t j) -> int & { return D[i * (m + 1) + j]; };
+	for (size_t i = 0; i <= n; i++)
+		d(i, 0) = (int)i;
+	for (size_t j = 0; j <= m; j++)
+		d(0, j) = (int)j;
+	for (size_t i = 1; i <= n; i++)
+		for (size_t j = 1; j <= m; j++)
+			d(i, j) = std::min(d(i - 1, j - 1) + (same(i - 1, j - 1) ? 0 : 1), std::min(d(i - 1, j), d(i, j - 1)) + 1);
+	std::vector<std::pair<int, int>> path;   // glyph, character; -1 = a gap
+	for (size_t i = n, j = m; i > 0 || j > 0;)
+	{
+		if (i > 0 && j > 0 && d(i, j) == d(i - 1, j - 1) + (same(i - 1, j - 1) ? 0 : 1))
+		{
+			path.push_back({ (int)--i, (int)--j });
+		}
+		else if (i > 0 && d(i, j) == d(i - 1, j) + 1)
+			path.push_back({ (int)--i, -1 });
+		else
+			path.push_back({ -1, (int)--j });
+	}
+	std::reverse(path.begin(), path.end());
+	std::vector<std::pair<int, int>> run;
+	auto flush = [&] {
+		if (!run.empty())
+		{
+			const std::pair<int, int> &f = run.front(), &l = run.back();
+			const bool lo = (f.first == 0 && f.second == 0) || same(f.first, f.second);
+			const bool hi = (l.first == (int)n - 1 && l.second == (int)m - 1) || same(l.first, l.second);
+			if (lo && hi)
+				for (const std::pair<int, int> &p : run)
+					out.push_back({ keys[p.first], b[p.second] });
+		}
+		run.clear();
+	};
+	for (const std::pair<int, int> &p : path)
+		if (p.first < 0 || p.second < 0)
+			flush();
+		else
+		{
+			run.push_back(p);
+			agree += same(p.first, p.second);
+		}
+	flush();
+	return out;
+}
+
+// The script's own lines read as text: words in context are read better than lone glyphs
+// (っ/つ, ベ/ペ, 雰/雲). Lines bringing the least-voted glyphs go first. Each reading goes
+// to the line of its picture it agrees with most (a model's numbers slip) and votes for
+// what each of that line's glyphs is.
+void ReadScriptLines(const WorkerConfig &wc, bool vision, const std::unordered_set<uint32> &letters)
+{
+	const wchar_t *tag = OcrTagFor(wc.source_code.c_str());
+	const bool ocr = !vision && tag && OcrHasLanguage(tag);
+	if (!vision && !ocr)
+		return;
+	struct Line
+	{
+		std::vector<uint32> codes, keys, distinct;   // drawn; its letters; those once each
+	};
+	std::vector<Line> lines;
+	for (const S9xTr::ScanPage &p : g_scan.pages)
+	{
+		Line cur;
+		auto end_line = [&] {
+			if (cur.keys.size() >= 3)
+			{
+				cur.distinct = cur.keys;
+				std::sort(cur.distinct.begin(), cur.distinct.end());
+				cur.distinct.erase(std::unique(cur.distinct.begin(), cur.distinct.end()), cur.distinct.end());
+				lines.push_back(std::move(cur));
+			}
+			cur = Line();
+		};
+		for (uint32 c : p.codes)
+		{
+			if (c == S9xTr::kScanLine || cur.codes.size() >= 32)
+				end_line();
+			if (c == S9xTr::kScanLine || c == S9xTr::kScanValue)
+				continue;
+			cur.codes.push_back(c);
+			if (letters.count(g_scan.rules.Key(c)))
+				cur.keys.push_back(g_scan.rules.Key(c));
+		}
+		end_line();
+	}
+	const size_t kMaxLines = 160;
+	std::unordered_map<uint32, int> votes_for;
+	std::vector<const Line *> picked;
+	std::vector<uint8> used(lines.size(), 0);
+	while (picked.size() < kMaxLines)
+	{
+		int best = -1;
+		double best_v = 0;
+		for (size_t i = 0; i < lines.size(); i++)
+		{
+			if (used[i])
+				continue;
+			double v = 0;
+			bool needed = false;
+			for (uint32 k : lines[i].distinct)
+			{
+				const int n = votes_for[k];
+				v += 1.0 / (1 + n);
+				needed |= n < 3;
+			}
+			if (needed && v > best_v)
+			{
+				best_v = v;
+				best = (int)i;
+			}
+		}
+		if (best < 0)
+			break;
+		used[best] = 1;
+		picked.push_back(&lines[best]);
+		for (uint32 k : lines[best].keys)
+			votes_for[k]++;
+	}
+
+	const size_t per = vision ? 8 : 1;
+	const std::string src = LanguageClause(wc);
+	const std::string schema =
+		"{\"type\":\"object\",\"properties\":{\"lines\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":"
+		"{\"n\":{\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"n\",\"text\"]}}},\"required\":[\"lines\"]}";
+	for (size_t from = 0; from < picked.size() && !g_quit && !g_scan_cancel; from += per)
+	{
+		g_scan_progress = 850 + (int)(from * 120 / picked.size());
+		wchar_t buf[200];
+		swprintf(buf, 200, _L(TEXT("Scan Game: checking the font against the game's lines (%d%%)...")), g_scan_progress.load() / 10);
+		SetScanStatus(buf, true);
+		std::vector<const Line *> group(picked.begin() + from, picked.begin() + std::min(picked.size(), from + per));
+		std::vector<const std::vector<uint32> *> drawn;
+		size_t glyphs = 0;
+		for (const Line *l : group)
+		{
+			drawn.push_back(&l->codes);
+			glyphs += l->codes.size();
+		}
+		const Sheet sh = MakeLineSheet(drawn, vision);
+		std::vector<std::pair<int, std::wstring>> read;   // the number given (0: none), the text
+		if (vision)
+		{
+			const std::string prompt = "This picture shows " + std::to_string(group.size()) + " numbered lines of text from a video game" +
+			                           (src.empty() ? std::string() : " in " + src) +
+			                           ", black on white, each with its number in red on the left. For every number give the text of "
+			                           "that line exactly as written, character for character; don't correct or translate it.";
+			const std::string content = "[" + ImagePart(sh.rgb, sh.w, sh.h) + ",{\"type\":\"text\",\"text\":" + JQuote(prompt) + "}]";
+			JValue reply;
+			std::wstring err;
+			if (!Chat(g_server, ChatBody(std::string(), content, schema, (int)std::min<size_t>(2048, 64 + glyphs * 4)), 120000, reply, err))
+			{
+				if (!g_scan_cancel)
+					SetScanStatus(L"Scan Game: " + err, true);
+				return;
+			}
+			const JValue *ls = reply.Get("lines");
+			if (ls && ls->t == JValue::Arr)
+				for (const JValue &it : ls->a)
+				{
+					const JValue *n = it.Get("n"), *t = it.Get("text");
+					if (t && t->t == JValue::Str)
+						read.push_back({ n && n->t == JValue::Num ? (int)n->n : 0, FromUtf8(t->s) });
+				}
+		}
+		else
+		{
+			std::vector<uint8> bgra;
+			ToBgra(sh, bgra);
+			std::vector<OcrLine> ol;
+			std::wstring err, text;
+			if (OcrRecognize(bgra.data(), sh.w, sh.h, tag, ol, err))
+				for (const OcrLine &l : ol)
+					for (const std::string &word : l.word_text)
+						text += FromUtf8(word);
+			read.push_back({ 1, text });
+		}
+		struct Fit
+		{
+			double score;
+			size_t line, item;
+			std::vector<std::pair<uint32, wchar_t>> pairs;
+		};
+		std::vector<Fit> fits;
+		for (size_t t = 0; t < read.size(); t++)
+			for (size_t li = 0; li < group.size(); li++)
+			{
+				int agree = 0;
+				std::vector<std::pair<uint32, wchar_t>> pairs = AlignLine(group[li]->keys, read[t].second, agree);
+				const size_t n = group[li]->keys.size();
+				size_t known = 0;
+				for (uint32 k : group[li]->keys)
+				{
+					auto it = g_scan.sheet.find(k);
+					known += it != g_scan.sheet.end() && !it->second.empty();
+				}
+				// Agreeing with the lone readings is how a reading finds its line. With too few
+				// of those, its number (or a picture of one line) does, glyph for glyph only.
+				bool ok = agree * 2 >= (int)n;
+				if (!ok && known * 2 < n && (group.size() == 1 || read[t].first == (int)li + 1))
+					ok = pairs.size() == n;
+				if (ok)
+					fits.push_back({ (double)agree / std::max<size_t>(1, n), li, t, std::move(pairs) });
+			}
+		std::stable_sort(fits.begin(), fits.end(), [](const Fit &a, const Fit &b) { return a.score > b.score; });
+		std::vector<uint8> line_used(group.size(), 0), item_used(read.size(), 0);
+		for (const Fit &f : fits)
+		{
+			if (line_used[f.line] || item_used[f.item])
+				continue;
+			line_used[f.line] = item_used[f.item] = 1;
+			for (const std::pair<uint32, wchar_t> &p : f.pairs)
+				g_scan.votes[p.first][p.second]++;
+		}
+	}
+}
+
+// What each glyph is, from its lone reading and the line votes (a vote counts a little
+// more: words in context beat a lone glyph). Two glyphs are rarely one character: one whose
+// pick a better-backed glyph already has takes its next candidate; with none and little
+// behind it, it stays unread, and its pages are read off the screen instead.
+void DecideFont(const std::vector<uint32> &keys)
+{
+	struct Choice
+	{
+		uint32 key;
+		std::vector<std::pair<double, std::wstring>> cands;   // best first
+	};
+	std::vector<Choice> all;
+	for (uint32 k : keys)
+	{
+		std::map<std::wstring, double> s;
+		auto sh = g_scan.sheet.find(k);
+		if (sh != g_scan.sheet.end())
+		{
+			std::wstring w = FromUtf8(sh->second);
+			if (w.size() == 1)
+				w[0] = NarrowChar(w[0]);
+			s[w] += w.empty() ? 0.5 : 1.0;   // "not a character" gives way to any line vote
+		}
+		auto v = g_scan.votes.find(k);
+		if (v != g_scan.votes.end())
+			for (const auto &kv : v->second)
+				s[std::wstring(1, kv.first)] += 1.1 * kv.second;
+		if (s.empty())
+			continue;
+		Choice c;
+		c.key = k;
+		for (const auto &kv : s)
+			c.cands.push_back({ kv.second, kv.first });
+		std::stable_sort(c.cands.begin(), c.cands.end(), [](const std::pair<double, std::wstring> &a, const std::pair<double, std::wstring> &b) {
+			return a.first > b.first;
+		});
+		all.push_back(std::move(c));
+	}
+	// Best backed first; keys come most used first, so that breaks ties.
+	std::stable_sort(all.begin(), all.end(), [](const Choice &a, const Choice &b) { return a.cands[0].first > b.cands[0].first; });
+	std::set<std::wstring> owned;
+	for (const Choice &c : all)
+	{
+		std::wstring pick = c.cands[0].second;
+		const double score = c.cands[0].first;
+		if (pick.empty() && score < 1)
+			continue;   // "not a character" from the lone reading alone: unread, not dropped from the text
+		if (pick.size() == 1 && !iswspace(pick[0]) && owned.count(pick) && score < 2.5)
+		{
+			const std::wstring *alt = NULL;
+			for (const auto &cd : c.cands)
+				if (cd.second != pick && !cd.second.empty() && !owned.count(cd.second))
+				{
+					alt = &cd.second;
+					break;
+				}
+			if (alt)
+				pick = *alt;
+			else if (score < 2)
+				continue;   // unread
+		}
+		owned.insert(pick);
+		g_scan.chars[c.key] = ToUtf8(pick);
+	}
+}
+
+// Reads every glyph the script uses: alone on numbered sheets (the vision model, else
+// Windows OCR), then checked against whole lines of the script.
+void ScanReadFont(const WorkerConfig &wc)
+{
+	std::unordered_map<uint32, std::pair<int, uint32>> uses;   // key -> uses, a code
+	for (const S9xTr::ScanPage &p : g_scan.pages)
+		for (uint32 c : p.codes)
+			if (c != S9xTr::kScanLine && c != S9xTr::kScanValue && !g_scan.chars.count(g_scan.rules.Key(c)))
+			{
+				auto &u = uses[g_scan.rules.Key(c)];
+				u.first++;
+				u.second = c;
+			}
+	std::vector<std::pair<int, uint32>> order;
+	std::vector<uint8> ink;
+	for (const auto &u : uses)
+	{
+		int w, h;
+		if (!g_scan.rules.Draw(g_scan.rom.data(), g_scan.rom.size(), u.second.second, ink, w, h))
+			g_scan.chars[u.first] = std::string();
+		else if (std::find(ink.begin(), ink.end(), 1) == ink.end())
+			g_scan.chars[u.first] = " ";   // a blank glyph: a space
+		else
+			order.push_back(u.second);
+	}
+	std::sort(order.rbegin(), order.rend());
+	std::vector<uint32> codes, keys;
+	std::unordered_set<uint32> letters;
+	for (const auto &o : order)
+	{
+		codes.push_back(o.second);
+		keys.push_back(g_scan.rules.Key(o.second));
+		letters.insert(keys.back());
+	}
+	if (codes.empty())
+		return;
+
+	const ModelInfo *m = FindModel(wc.cfg.Model);
+	const RuntimeInfo *rt = FindRuntime(wc.cfg.Runtime);
+	bool vision = m && ModelInstalled(*m) && rt && RuntimeInstalled(*rt) && DetectHardware().os64;
+	if (vision)
+	{
+		WorkerConfig v = wc;
+		v.cfg.Reader = TR_READER_VISION_BOXES;
+		v.cfg.Translator[0] = 0;
+		vision = EnsureServer(v);
+	}
+	// 40% of the bar went to finding the text; the font is the rest. Sheets of 30
+	// numbered glyphs, then what's left on sheets of 8 (easier for a small model).
+	auto unread = [&] {
+		std::vector<uint32> left;
+		for (uint32 c : codes)
+			if (!g_scan.sheet.count(g_scan.rules.Key(c)))
+				left.push_back(c);
+		return left;
+	};
+	for (int pass = 0; pass < 2 && vision; pass++)
+	{
+		const std::vector<uint32> todo = pass ? unread() : codes;
+		const size_t per_sheet = pass ? 8 : 30;
+		const int cols = pass ? 4 : 6, lo = pass ? 800 : 400, span = pass ? 50 : 400;
+		for (size_t from = 0; vision && from < todo.size() && !g_quit && !g_scan_cancel; from += per_sheet)
+		{
+			g_scan_progress = lo + (int)(from * span / todo.size());
+			wchar_t buf[200];
+			swprintf(buf, 200, _L(TEXT("Scan Game: reading the game's font, %d of %d letters (%d%%)...")),
+			         (int)(codes.size() - unread().size()), (int)codes.size(), g_scan_progress.load() / 10);
+			SetScanStatus(buf, true);
+			const Sheet sh = MakeSheet(todo, from, per_sheet, cols, true);
+			std::wstring err;
+			if (!ReadSheetWithVision(wc, sh, err) && !g_scan_cancel)
+			{
+				SetScanStatus(L"Scan Game: " + err, true);
+				vision = false;
+			}
+		}
+	}
+	// What the model left, or no model at all: Windows OCR.
+	const std::vector<uint32> left = unread();
+	if (!left.empty() && !g_scan_cancel)
+	{
+		g_scan_progress = 850;
+		SetScanStatus(_L(TEXT("Scan Game: reading the rest of the font with Windows OCR...")), true);
+		ReadSheetWithOcr(wc, left);
+	}
+	if (!g_scan_cancel)
+		ReadScriptLines(wc, vision, letters);
+	DecideFont(keys);
+}
+
+// The story so far for translating page `page`: the pages before it in the script (its
+// order is mostly the story's) with their translations, in place of the last lines shown.
+void ScriptContext(size_t page)
+{
+	g_context.clear();
+	size_t chars = 0;
+	for (size_t i = std::min(page, g_scan.texts.size()); i-- > 0 && g_context.size() < 8 && chars < 1500;)
+	{
+		const std::string &t = g_scan.texts[i];
+		if (t.empty() || t.find("\xE3\x80\x93") != std::string::npos)
+			continue;
+		auto c = g_cache.text.find("s|" + t);
+		g_context.push_front({ t, c != g_cache.text.end() ? c->second : std::string() });
+		chars += t.size() + (c != g_cache.text.end() ? c->second.size() : 0);
+	}
+}
+
+// The script translated ahead in its own order, a few pages at a time between screens
+// (the game goes on): each with the pages before it as context, so names and the story
+// carry over. True while pages are left.
+bool ScanAhead(const WorkerConfig &wc)
+{
+	const Plan plan = MakePlan(wc.cfg);
+	std::vector<Block> blocks;
+	while (g_scan.ahead < g_scan.pages.size() && blocks.size() < 3)
+	{
+		const size_t i = g_scan.ahead++;
+		const std::string &t = i < g_scan.texts.size() ? g_scan.texts[i] : std::string();
+		if (t.empty() || t.find("\xE3\x80\x93") != std::string::npos || g_cache.text.count("s|" + t))
+			continue;
+		Block b;
+		b.source = t;
+		b.from_scan = true;
+		b.scan_page = (int)i;
+		blocks.push_back(std::move(b));
+	}
+	if (!blocks.empty())
+	{
+		std::vector<Block *> todo;
+		for (Block &b : blocks)
+			todo.push_back(&b);
+		const std::deque<std::pair<std::string, std::string>> shown = g_context;
+		ScriptContext((size_t)blocks[0].scan_page);
+		std::wstring err;
+		const bool ok = plan.packs ? TranslateWithPacks(wc, todo, err) : TranslateTexts(plan.split ? g_server2 : g_server, wc, todo, err);
+		g_context = shown;
+		if (!ok)
+		{
+			g_scan.ahead = g_scan.pages.size();   // pages are translated as they show instead
+			SetScanStatus(_L(TEXT("Scan complete; translating ahead stopped: ")) + err, false);
+			return false;
+		}
+		for (const Block &b : blocks)
+			if (b.done && !b.translation.empty() && !SameText(b.translation, b.source))
+				g_cache.AddText("s|" + b.source, b.translation);
+	}
+	wchar_t buf[200];
+	if (g_scan.ahead < g_scan.pages.size())
+		swprintf(buf, 200, _L(TEXT("Scan complete: %d pages of text; translating ahead, %d%%...")), (int)g_scan.pages.size(),
+		         (int)(g_scan.ahead * 100 / g_scan.pages.size()));
+	else
+		swprintf(buf, 200, _L(TEXT("Scan complete: %d pages of text, translated.")), (int)g_scan.pages.size());
+	SetScanStatus(buf, false);
+	return g_scan.ahead < g_scan.pages.size();
+}
+
+// One piece of Scan Game's work, the game paused meanwhile; true while some is left.
+bool ScanStep(const WorkerConfig &wc)
+{
+	bool fresh = false;
+	{
+		std::lock_guard<std::mutex> lock(g_lock);
+		if (g_scan_found)
+		{
+			g_scan_found = false;
+			if (g_scan_game == wc.game_key && !wc.game_key.empty())
+			{
+				g_scan = ScanState();
+				g_scan.game = g_scan_game;
+				g_scan.rules = std::move(g_scan_rules);
+				g_scan.rom = std::move(g_scan_rom);
+				fresh = true;
+			}
+			else
+				PostNotify(TRN_SCAN_DONE);   // another game by now
+		}
+	}
+	if (fresh)
+	{
+		ScanDecode();
+		if (g_scan.step == ScanState::NONE)
+		{
+			SetScanStatus(_L(TEXT("Scan failed: found how the game prints, but no text in its ROM.")), true);
+			PostNotify(TRN_SCAN_DONE);
+			return false;
+		}
+		g_scan_progress = 400;
+		wchar_t buf[160];
+		swprintf(buf, 160, _L(TEXT("Scan Game: found %d pages of text; reading the game's font...")), (int)g_scan.pages.size());
+		SetScanStatus(buf, true);
+		return true;
+	}
+	if (g_scan.game == wc.game_key && g_scan.step == ScanState::READY)
+		return ScanAhead(wc);
+	if (g_scan.game != wc.game_key || g_scan.step != ScanState::FONT)
+		return false;
+
+	// The glyphs once, then every page's text: cached, the game goes on.
+	ScanReadFont(wc);
+	g_scan.texts.clear();
+	for (const S9xTr::ScanPage &p : g_scan.pages)
+		g_scan.texts.push_back(ScanText(p));
+	g_scan.step = ScanState::READY;
+	g_scan.rules.vram.clear();   // the font is read: its pictures aren't kept
+	std::string title;
+	CurrentGameKey(title);
+	ScanSave(title);
+	S9xTr::TheScanner().Track(&g_scan.rules);
+	int pages = 0;
+	for (const std::string &t : g_scan.texts)
+		pages += !t.empty();
+	wchar_t buf[200];
+	if (g_scan_cancel)
+	{
+		swprintf(buf, 200, _L(TEXT("Scan stopped: %d pages of text, glyphs not read yet show as \x3013.")), pages);
+		g_scan.ahead = g_scan.pages.size();
+	}
+	else
+		swprintf(buf, 200, _L(TEXT("Scan complete: %d pages of text.")), pages);
+	SetScanStatus(buf, true);
+	PostNotify(TRN_SCAN_DONE);   // the game goes on; the script is translated ahead meanwhile
+	return g_scan.ahead < g_scan.pages.size();
+}
+
+// Names and numbers the game printed into a page, where its {1}, {2} are.
+std::string FillValues(std::string text, const std::vector<std::string> &values)
+{
+	for (size_t v = 0; v < 9; v++)
+	{
+		const std::string tag = "{" + std::to_string(v + 1) + "}";
+		for (size_t at; (at = text.find(tag)) != std::string::npos;)
+			text.replace(at, tag.size(), v < values.size() ? values[v] : std::string());
+	}
+	return text;
+}
+
+// The page the game's reader is on: its text as stored, the values printed into it, and
+// whether the game is still printing it (the reader inside it, and reading lately).
+bool ScanPageFor(const S9xTr::Snapshot &s, std::string &text, std::vector<std::string> &values, bool &printing, size_t &index,
+                 bool &after)
+{
+	if (s.scan_pos < 0 || g_scan.step != ScanState::READY || g_scan.texts.empty())
+		return false;
+	const uint32 pos = (uint32)s.scan_pos;
+	auto it = std::upper_bound(g_scan.pages.begin(), g_scan.pages.end(), pos,
+	                           [](uint32 v, const S9xTr::ScanPage &p) { return v < p.start; });
+	if (it == g_scan.pages.begin())
+		return false;
+	--it;
+	const size_t i = it - g_scan.pages.begin();
+	// Just past its end the reader has read on (the next page's opening commands)
+	// while the page waits for the player.
+	after = pos >= it->end;
+	if ((after && pos - it->end >= 32) || i >= g_scan.texts.size() || g_scan.texts[i].empty())
+		return false;
+	// A reader idle for a second inside a page is waiting there (a pause the scan
+	// didn't learn as a page end): what is on screen is all there will be for now.
+	printing = !after && pos < it->last && s.scan_idle < 60;
+	index = i;
+	text = g_scan.texts[i];
+	values.clear();
+	for (const std::vector<uint32> &keys : s.scan_values)
+	{
+		std::string value;
+		for (uint32 k : keys)
+		{
+			auto c = g_scan.chars.find(k);
+			if (c != g_scan.chars.end())
+				value += c->second;
+		}
+		values.push_back(ToUtf8(JoinMarks(FromUtf8(value))));
+	}
+	return true;
+}
+
+// The size of the game's glyph cell in game pixels, 0 unknown.
+void ScanGlyphCell(uint32 code, int &w, int &h)
+{
+	w = h = 0;
+	const S9xTr::ScanRules &r = g_scan.rules;
+	if (r.font == S9xTr::ScanRules::FONT_VRAM && !r.cells.empty())
+	{
+		int r0 = 99, r1 = -1, c0 = 99, c1 = -1;
+		for (const S9xTr::ScanCell &c : r.cells)
+		{
+			r0 = std::min(r0, c.row);
+			r1 = std::max(r1, c.row);
+			c0 = std::min(c0, c.col);
+			c1 = std::max(c1, c.col);
+		}
+		w = (c1 - c0 + 1) * 8;
+		h = (r1 - r0 + 1) * 8;
+		return;
+	}
+	std::vector<uint8> ink;
+	if (!r.Draw(g_scan.rom.data(), g_scan.rom.size(), code, ink, w, h))
+		w = h = 0;
+}
+
+// The page on screen knows what the pixels can't (two lines of square glyphs read as
+// columns too, a short page looks like a menu): the box its lines and their lengths
+// fit only one way round gets that direction, even lines (each one probed whole) and
+// the font's line height, the same for every page. Returns that box, or -1; source:
+// the page's text as a block of it is cached (empty when a glyph is unread).
+int ScanShape(const S9xTr::Snapshot &s, std::vector<S9xTr::TextBox> &boxes, std::string &source)
+{
+	std::string text;
+	std::vector<std::string> values;
+	bool printing = false, after = false;
+	size_t index = 0;
+	source.clear();
+	if (boxes.empty() || !ScanPageFor(s, text, values, printing, index, after) || printing)
+		return -1;
+	if (text.find("\xE3\x80\x93") == std::string::npos)
+		source = FillValues(text, values);
+	// Its lines in glyphs (a name or number taken as 4; a picture font's in 8 px cells), the
+	// blanks padding a line out not counted.
+	std::vector<int> lens(1, 0);
+	int pad = 0;
+	uint32 first = S9xTr::kScanLine;
+	for (uint32 c : g_scan.pages[index].codes)
+	{
+		if (c == S9xTr::kScanLine)
+		{
+			lens.back() -= pad;
+			pad = 0;
+			if (lens.back())
+				lens.push_back(0);
+			continue;
+		}
+		const int k = c == S9xTr::kScanValue ? 4 : c < g_scan.cells.size() ? g_scan.cells[c] : 1;
+		auto ch = c == S9xTr::kScanValue ? g_scan.chars.end() : g_scan.chars.find(g_scan.rules.Key(c));
+		const bool blank = ch != g_scan.chars.end() && ch->second == " ";
+		lens.back() += k;
+		pad = blank ? pad + k : 0;
+		if (first == S9xTr::kScanLine && c != S9xTr::kScanValue && !blank)
+			first = c;
+	}
+	lens.back() -= pad;
+	if (!lens.back())
+		lens.pop_back();
+	if (lens.empty())
+		return -1;
+	const int n = (int)lens.size();
+	int gw = 0, gh = 0;
+	if (first != S9xTr::kScanLine)
+		ScanGlyphCell(first, gw, gh);
+	// In cells, a glyph is as many as its height takes (its advance about the line pitch).
+	double longest = *std::max_element(lens.begin(), lens.end());
+	if (!g_scan.cells.empty() && gh > 0)
+		longest = longest * 8 / gh;
+	const int dx = s.geo.dx, dy = s.geo.dy;
+	// Rows: a glyph's advance about the line pitch (0.45..1.6 of it), each line but the
+	// last a whole glyph cell; columns the same, turned.
+	auto fits = [&](const S9xTr::Rect &t, bool vert) {
+		const double along = vert ? (double)t.h / dy : (double)t.w / dx, across = vert ? (double)t.w / dx : (double)t.h / dy;
+		const double ratio = (along / longest) / (across / n);
+		const int cell = vert ? gw : gh;
+		return ratio >= 0.45 && ratio <= 1.6 && (cell <= 0 || (across >= (n - 0.25) * cell && across <= n * cell * 3.0));
+	};
+	int pick = -1, area = 0;
+	bool vert = false;
+	for (size_t i = 0; i < boxes.size(); i++)
+	{
+		const S9xTr::Rect &t = boxes[i].text;
+		if (boxes[i].lines.empty() || t.w * t.h <= area || !t.Intersects(s.scan_drawn))
+			continue;   // only a box the reader drew in (two the same shape: the one it drew)
+		const bool rows = fits(t, false), cols = fits(t, true);
+		if (rows == cols)
+			continue;   // neither, or square (both): the pixels decide
+		pick = (int)i;
+		area = t.w * t.h;
+		vert = cols && !rows;
+	}
+	if (pick < 0)
+		return -1;
+	S9xTr::TextBox &b = boxes[pick];
+	const S9xTr::Rect t = b.text;
+	const int unit = vert ? dx : dy, across = vert ? t.w : t.h;
+	int thick = (vert ? gw : gh) * unit;   // a short last line's ink can be less
+	if (thick <= 0)
+		thick = across / n;
+	int pitch = n > 1 ? (across - std::min(thick, across) + (n - 1) / 2) / (n - 1) : thick;
+	if (abs(pitch - thick) <= 2 * unit)
+		pitch = thick;
+	if (pitch < thick * 3 / 4 || pitch > thick * 3)
+		pitch = thick = across / n;
+	b.vertical = vert;
+	b.list = false;
+	b.line_h = thick;
+	b.line_pitch = pitch;
+	b.lines.clear();
+	for (int k = 0; k < n; k++)
+	{
+		const int a0 = std::min(across - 1, k * pitch), a1 = k == n - 1 ? across : std::min(across, (k + 1) * pitch);
+		b.lines.push_back(vert ? S9xTr::Rect{ t.Right() - a1, t.y, a1 - a0, t.h } : S9xTr::Rect{ t.x, t.y + a0, t.w, a1 - a0 });
+	}
+	if (vert)
+		std::reverse(b.lines.begin(), b.lines.end());
+	return pick;
+}
+
+enum { SCAN_SCREEN, SCAN_WAIT, SCAN_PAGE };
+int64 g_scan_used_pos = -1;      // the reader's place when a page last went up (worker's)
+S9xTr::Rect g_scan_used_rect;    // and the box it went in
+
+// That page as the block of the box where the text changed (translated before, or not
+// yet): SCAN_PAGE. SCAN_WAIT while the game is still printing it (wait_at: the box);
+// SCAN_SCREEN when the screen is read as without a scan. shaped: ScanShape's box.
+int ScanBlock(const S9xTr::Snapshot &s, const std::vector<S9xTr::TextBox> &boxes, int shaped, std::vector<Block> &blocks,
+              S9xTr::Rect &wait_at)
+{
+	std::string text;
+	std::vector<std::string> values;
+	bool printing = false, after = false;
+	size_t index = 0;
+	if (boxes.empty() || !ScanPageFor(s, text, values, printing, index, after))
+		return SCAN_SCREEN;
+	// The page's box is one the reader drew in, its drawing still showing: nothing drawn
+	// shows (the screen moved on, or it drew nothing new), the screen is read instead. The
+	// one box its shape fits is it until the page has gone up (changed before this look).
+	int best = -1, area = 0;
+	const bool fits = shaped >= 0 && !boxes[shaped].list && s.scan_pos != g_scan_used_pos;
+	if (fits)
+		best = shaped;
+	for (size_t i = 0; i < boxes.size() && !fits; i++)
+	{
+		const S9xTr::Rect &t = boxes[i].text;
+		if (boxes[i].lines.empty() || boxes[i].list || !(s.forced || s.dirty.Empty() || t.Intersects(s.dirty)) || !t.Intersects(s.scan_drawn))
+			continue;
+		if (t.w * t.h > area)
+		{
+			area = t.w * t.h;
+			best = (int)i;
+		}
+	}
+	if (best < 0)
+		return SCAN_SCREEN;
+	// Half printed, it would be laid out over what is there yet (small, clipped, the
+	// rest left showing): looked at again once the printing stops.
+	if (printing && !s.forced)
+	{
+		wait_at = boxes[best].text;
+		return SCAN_WAIT;
+	}
+	// A glyph the font read missed (〓): the screen is read as before, never worse.
+	if (text.find("\xE3\x80\x93") != std::string::npos)
+		return SCAN_SCREEN;
+	// The reader hasn't moved since its page went up, and other text changed elsewhere
+	// (a counter, a menu another routine draws): not the script's.
+	if (!s.forced && s.scan_pos == g_scan_used_pos && !boxes[best].text.Intersects(g_scan_used_rect))
+		return SCAN_SCREEN;
+	// Read past its end, the page may be gone (the player went on): only a box it fits is it.
+	if (after && best != shaped)
+		return SCAN_SCREEN;
+	// A long page with no line breaks (text read whole, laid out by the box) is only the
+	// box it fits: of several drawn at once (a list beside it), the largest may not be it.
+	{
+		const std::vector<uint32> &codes = g_scan.pages[index].codes;
+		const bool broken = std::find(codes.begin(), codes.end(), S9xTr::kScanLine) != codes.end();
+		if (!broken && codes.size() >= 16 && best != shaped)
+			return SCAN_SCREEN;
+	}
+	Block b;
+	b.new_page = s.scan_pos != g_scan_used_pos;
+	g_scan_used_pos = s.scan_pos;
+	g_scan_used_rect = boxes[best].text;
+	b.rect = boxes[best].text;
+	b.line_h = boxes[best].line_h;
+	b.box = best;
+	b.source = text;
+	b.scan_values = values;
+	b.from_scan = true;
+	b.scan_page = (int)index;
+	auto t = g_cache.text.find("s|" + text);
+	if (t != g_cache.text.end() && !t->second.empty())
+	{
+		b.translation = t->second;
+		b.done = true;
+	}
+	blocks.push_back(std::move(b));
+	return SCAN_PAGE;
+}
+
 void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest)
 {
 	const ULONGLONG t_start = GetTickCount64();
@@ -2210,6 +3551,8 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 	// The boxes the pixels show: where text may be, and how to put a
 	// translation back (fill, lines, cursors). A box's text is one block.
 	std::vector<S9xTr::TextBox> boxes = S9xTr::FindTextBoxes(s);
+	std::string page_source;
+	const int shaped = ScanShape(s, boxes, page_source);   // before the pixel cache lays anything out in it
 	auto box_of = [&](const S9xTr::Rect &r) -> int {
 		for (size_t i = 0; i < boxes.size(); i++)
 		{
@@ -2234,6 +3577,9 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 			// Read before a mark there was seen blinking, it took the mark for text: read afresh.
 			if (std::any_of(s.blinks.begin(), s.blinks.end(), [&](const S9xTr::Rect &b) { return b.Intersects(r); }))
 				continue;
+			// In the box of the page Scan Game knows, only that page: not a screen read of it.
+			if (shaped >= 0 && !page_source.empty() && r.Intersects(boxes[shaped].text) && e.source != page_source)
+				continue;
 			const std::string rk = std::to_string(r.x) + "," + std::to_string(r.y) + "," + std::to_string(r.w) + "," + std::to_string(r.h);
 			auto it = hashes.find(rk);
 			const uint64 h = it != hashes.end() ? it->second : (hashes[rk] = S9xTr::HashPixels(s.Ptr(r.x, r.y), s.geo.crop.w, r.w, r.h));
@@ -2256,8 +3602,48 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 	std::wstring err;
 	double read_ms = 0, model_ms = 0;
 	bool ok = true;
+	// Scan Game knows the page the game is printing: nothing to read. Its text
+	// translated before comes from the cache; else it is translated now.
+	S9xTr::Rect wait_at;
+	const int scan = ScanBlock(s, boxes, shaped, blocks, wait_at);
+	if (scan == SCAN_WAIT)
+	{
+		// Nothing read: the overlay looks again when the game stops printing.
+		S9xTr::Replacement again;
+		again.geo = s.geo;
+		again.probe = wait_at;
+		again.serial = s.serial;
+		again.again = true;
+		results.push_back(std::move(again));
+		if (gen == g_generation.load())
+			S9xTr::TheOverlay().AddResults(std::move(results));
+		PostNotify(TRN_RESULTS, gen);
+		return;
+	}
+	const bool from_scan = scan == SCAN_PAGE;
+	if (from_scan && !blocks[0].done)
+	{
+		if (wc.cfg.PauseWhileTranslating && newest)
+			PostNotify(TRN_PAUSE, gen);
+		PostStatus(ST_TRANSLATING);
+		const Plan plan = MakePlan(wc.cfg);
+		std::vector<Block *> todo(1, &blocks[0]);
+		const ULONGLONG t0 = GetTickCount64();
+		const std::deque<std::pair<std::string, std::string>> shown = g_context;
+		ScriptContext((size_t)blocks[0].scan_page);   // the story before it, not the last lines shown
+		ok = plan.packs ? TranslateWithPacks(wc, todo, err) : TranslateTexts(plan.split ? g_server2 : g_server, wc, todo, err);
+		g_context = shown;
+		model_ms = (double)(GetTickCount64() - t0);
+		if (ok && blocks[0].done && !blocks[0].translation.empty() && !SameText(blocks[0].translation, blocks[0].source))
+			g_cache.AddText("s|" + blocks[0].source, blocks[0].translation);
+		else if (!ok && !err.empty())
+		{
+			PostStatus(ST_ERROR, err);
+			report.error = err;
+		}
+	}
 	const bool needs_ocr = wc.cfg.Reader != TR_READER_VISION_SCREEN;
-	if (needs_ocr)
+	if (needs_ocr && !from_scan)
 	{
 		ok = ReadWithOcr(s, wc, blocks, read_ms);
 		// All the lines in one box are one passage, translated and put back whole.
@@ -2286,8 +3672,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 				m.line_h = boxes[m.box].line_h;
 			}
 		// A menu: each OCR line goes to the item it sits on.
-		const LangInfo *src_lang = FindLanguage(wc.source_code.c_str());
-		const bool cjk = src_lang ? src_lang->cjk : true;
+		const bool cjk = SourceIsCjk(wc);
 		for (Block &m : merged)
 		{
 			if (m.box < 0 || !boxes[m.box].list)
@@ -2349,7 +3734,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 			}
 		}
 	}
-	else
+	else if (!from_scan)
 	{
 		// Each box is a place the vision model is shown (ReadScreen).
 		for (size_t i = 0; i < boxes.size(); i++)
@@ -2371,13 +3756,16 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 		for (const S9xTr::Rect &c : s.busy)
 			if (!s.forced && c.Intersects(b.rect))
 				return false;
-		return s.forced || s.dirty.Empty() || s.dirty.Intersects(b.rect);
+		// The reader's new page: drawn whether or not it changed since the last look.
+		return s.forced || b.new_page || s.dirty.Empty() || s.dirty.Intersects(b.rect);
 	};
 	blocks.erase(std::remove_if(blocks.begin(), blocks.end(), [&](const Block &b) { return !wanted(b); }), blocks.end());
 
 	// Text seen before, wherever it is now.
 	for (Block &b : blocks)
 	{
+		if (b.from_scan)
+			continue;
 		if (b.ocr_text.empty())
 		{
 			// A box the model found no text in, the same pixels again.
@@ -2399,7 +3787,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 	if (wc.cfg.Reader != TR_READER_OCR)
 		for (Block &b : blocks)
 		{
-			if (b.done || b.box < 0 || boxes[b.box].lines.empty())
+			if (b.done || b.from_scan || b.box < 0 || boxes[b.box].lines.empty())
 				continue;
 			std::vector<std::string> texts;
 			for (const S9xTr::Rect &row : boxes[b.box].lines)
@@ -2426,7 +3814,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 	Server &text_server = plan.split ? g_server2 : g_server;
 	// A changed area no box explains is searched whole by the vision model.
 	std::vector<S9xTr::Rect> search;
-	if (wc.cfg.Reader == TR_READER_VISION_SCREEN)
+	if (wc.cfg.Reader == TR_READER_VISION_SCREEN && !from_scan)
 	{
 		const S9xTr::Rect &crop = s.geo.crop;
 		const int dx = s.geo.dx, dy = s.geo.dy;
@@ -2437,7 +3825,8 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 		if (!boxed && (covered.empty() || s.forced))
 			search.push_back(changed);
 	}
-	const bool need_model = !search.empty() || std::any_of(blocks.begin(), blocks.end(), [](const Block &b) { return !b.done; });
+	// A Scan Game page was translated above, or failed to be: no reading for it.
+	const bool need_model = !search.empty() || std::any_of(blocks.begin(), blocks.end(), [](const Block &b) { return !b.done && !b.from_scan; });
 	if (ok && need_model)
 	{
 		if (wc.cfg.PauseWhileTranslating && newest)   // not for text already gone
@@ -2448,7 +3837,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 		{
 			std::vector<Block *> todo;
 			for (Block &b : blocks)
-				if (!b.done)
+				if (!b.done && !b.from_scan)
 					todo.push_back(&b);
 			ok = plan.packs ? TranslateWithPacks(wc, todo, err) : TranslateTexts(g_server, wc, todo, err);
 		}
@@ -2460,7 +3849,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 			// skip a line it is never shown whole); translating is text work.
 			for (Block &b : blocks)
 			{
-				if (b.done || b.from_glyphs)
+				if (b.done || b.from_glyphs || b.from_scan)
 					continue;
 				if (b.box >= 0 && !boxes[b.box].lines.empty())
 				{
@@ -2539,7 +3928,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 			std::vector<Block *> todo;
 			for (Block &b : blocks)
 			{
-				if (b.done || b.source.empty())
+				if (b.done || b.from_scan || b.source.empty())
 					continue;
 				auto it = g_cache.text.find("r|" + b.source);
 				if (it != g_cache.text.end() && !(it->second.empty() && MustChange(wc, b.source)))
@@ -2562,6 +3951,11 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 
 	for (Block &b : blocks)
 	{
+		if (b.from_scan)
+		{
+			b.source = FillValues(b.source, b.scan_values);
+			b.translation = FillValues(b.translation, b.scan_values);
+		}
 		if (!b.done)
 		{
 			if (!b.source.empty())
@@ -2577,7 +3971,7 @@ void Process(S9xTr::Snapshot &s, const WorkerConfig &wc, uint32 gen, bool newest
 		if (!b.ocr_text.empty())
 			g_cache.AddText(wc.cfg.Reader == TR_READER_VISION_BOXES ? "v|" + b.ocr_text : b.ocr_text,
 			                unchanged ? std::string() : b.translation);
-		if (wc.cfg.Reader != TR_READER_OCR && !b.source.empty())
+		if (wc.cfg.Reader != TR_READER_OCR && !b.source.empty() && !b.from_scan)
 			g_cache.AddText("r|" + b.source, unchanged ? std::string() : b.translation);
 		report.lines.push_back({ b.source, b.translation, unchanged });
 		if (unchanged)
@@ -2622,7 +4016,10 @@ void WorkerMain()
 		uint32 gen;
 		{
 			std::unique_lock<std::mutex> lock(g_lock);
-			g_cv.wait(lock, [] { return g_quit.load() || !g_jobs.empty() || g_wake_server || g_wipe_cache; });
+			g_cv.wait(lock, [] {
+				return g_quit.load() || !g_jobs.empty() || g_wake_server || g_wipe_cache || g_scan_found ||
+				       (g_scan_more.load() && g_want_server.load());
+			});
 			if (g_quit)
 				break;
 			wc = g_wcfg;
@@ -2660,15 +4057,45 @@ void WorkerMain()
 			g_cache.Wipe();
 			g_glyphs.Wipe();
 			g_nothing_here.clear();
+			// Scan Game's text map and script go too (and older builds' files); a scan
+			// under way stops, the game goes on.
+			const std::wstring cache = TranslateDir() + L"\\cache\\" + FromUtf8(wc.game_key);
+			DeleteFileW(TmapPath(wc.game_key).c_str());
+			DeleteFileW((cache + L"_script.txt").c_str());
+			DeleteFileW((cache + L".scan").c_str());
+			DeleteFileW((cache + L".scanvram").c_str());
+			{
+				std::lock_guard<std::mutex> lock(g_lock);
+				g_scan_found = false;
+			}
+			g_scan = ScanState();
+			g_scan.game = wc.game_key;
+			g_scan_more = false;
+			S9xTr::TheScanner().Learn(false);
+			S9xTr::TheScanner().Track(NULL);
+			SetScanStatus(std::wstring(), false);
+			PostNotify(TRN_SCAN_DONE);
 		}
+		ScanLoad(wc);
+		if (g_scan.step == ScanState::FONT || (g_scan.step == ScanState::READY && g_scan.ahead < g_scan.pages.size()))
+			g_scan_more = true;
+		// Translation back on: follow the game's reader again.
+		if (g_scan.step == ScanState::READY && g_want_server && !S9xTr::TheScanner().Tracking() &&
+		    S9xTr::TheScanner().Phase() == S9xTr::Scanner::IDLE)
+			S9xTr::TheScanner().Track(&g_scan.rules);
 
 		if (!g_want_server)
 		{
 			g_server.Stop();
 			g_server2.Stop();
 		}
-		else if (EnsureServer(wc) && have_job)
-			Process(job, wc, gen, newest);
+		else if (EnsureServer(wc))
+		{
+			if (have_job)
+				Process(job, wc, gen, newest);
+			else
+				g_scan_more = ScanStep(wc);   // between screens, the rest of the script
+		}
 		g_busy = false;
 	}
 	g_server.Stop();
@@ -2761,10 +4188,14 @@ void ShowStatus(const Status &st)
 	case ST_NEED_64BIT: text = _L(TEXT("Translate: llama.cpp needs 64-bit Windows")); break;
 	case ST_NO_OCR: text = _L(TEXT("Translate: Windows OCR for the game's language is not installed (see Settings)")); break;
 	case ST_VERTICAL_NEEDS_VISION: text = _L(TEXT("Translate: vertical text needs a vision model (Settings > Read with)")); break;
+	case ST_SCAN: text = st.detail; break;
 	default: text = std::wstring(_L(TEXT("Translate:"))) + L" " + st.detail; break;
 	}
 	const std::string utf8 = ToUtf8(text);
 	S9xSetInfoString(utf8.c_str());
+	// Scan Game pauses the game: no frame would come to show its progress.
+	if (st.id == ST_SCAN && PausedNow())
+		WinRefreshDisplay();
 	g_busy_osd.clear();
 	if ((st.id == ST_STARTING || st.id == ST_TRANSLATING) && GFX.InfoString == utf8)
 	{
@@ -2793,7 +4224,43 @@ void WinTranslateInit()
 {
 	S9xTr::Overlay &o = S9xTr::TheOverlay();
 	o.ready = [] { return true; };
+	// Scan Game watches the game read its text every frame; the snapshot
+	// carries where in the script it is.
+	o.frame_end = [] {
+		S9xTr::Scanner &sc = S9xTr::TheScanner();
+		sc.EndFrame();
+		// The reader read: what the screen does next is its page being drawn (a jump: a new one).
+		static int64 last_pos = -1;
+		const int64 pos = sc.Position();
+		if (pos != last_pos && pos >= 0)
+			S9xTr::TheOverlay().MarkRead(last_pos < 0 || pos < last_pos || pos > last_pos + 64);
+		last_pos = pos;
+		static int last_phase = S9xTr::Scanner::IDLE;
+		const int phase = sc.Phase();
+		if (phase != last_phase && phase == S9xTr::Scanner::CHECKING)
+			PostStatus(ST_SCAN, _L(TEXT("Scan Game: text seen; learning how the game prints it. Keep turning pages.")));
+		last_phase = phase;
+		S9xTr::ScanRules rules;
+		std::vector<uint8> rom;
+		if (sc.TakeRules(rules, rom))
+		{
+			// Learned while playing: the game waits while its text is read.
+			S9xSetPause(PAUSE_SCAN);
+			std::string title;
+			const std::string game = CurrentGameKey(title);
+			std::lock_guard<std::mutex> lock(g_lock);
+			g_scan_rules = std::move(rules);
+			g_scan_rom = std::move(rom);
+			g_scan_game = game;
+			g_scan_found = true;
+			g_cv.notify_all();
+		}
+	};
 	o.submit = [](S9xTr::Snapshot &s) {
+		s.scan_pos = S9xTr::TheScanner().Position();
+		s.scan_idle = S9xTr::TheScanner().IdleFrames();
+		s.scan_values = S9xTr::TheScanner().Values();
+		s.scan_drawn = S9xTr::TheOverlay().Drawn();
 		std::lock_guard<std::mutex> lock(g_lock);
 		g_jobs.push_back({ std::move(s), g_generation.load(), ++g_job_seq });
 		while (g_jobs.size() > kMaxJobs)
@@ -2815,6 +4282,7 @@ void WinTranslateInit()
 void WinTranslateShutdown()
 {
 	S9xTr::Install(false);
+	S9xTr::TheScanner().Stop();
 	g_want_server = false;
 	g_quit = true;
 	g_server.Abort();
@@ -2856,9 +4324,11 @@ void WinTranslateSetEnabled(bool on)
 	{
 		TranslateCfg.Enabled = false;
 		S9xTr::Install(false);
+		S9xTr::TheScanner().Stop();
 		g_want_server = false;
 		ClearOverlay();
-		S9xClearPause(PAUSE_TRANSLATE);
+		S9xClearPause(PAUSE_TRANSLATE | PAUSE_SCAN);
+		g_scan_busy = false;
 		PushConfig(true);
 		PackUnload();
 	}
@@ -2957,6 +4427,11 @@ void WinTranslateOnNotify(WPARAM what, LPARAM arg)
 		if (TranslateCfg.Enabled)
 			WinTranslateSetEnabled(false);
 		break;
+	case TRN_SCAN_DONE:
+		S9xClearPause(PAUSE_SCAN);
+		g_scan_busy = false;
+		g_scan_progress = -1;
+		break;
 	}
 }
 
@@ -3028,6 +4503,11 @@ std::wstring Report()
 
 void ClearGameCache()
 {
+	if (g_scan_busy)
+	{
+		g_scan_cancel = true;   // the font being read stops now; the wipe follows
+		g_server.Abort();
+	}
 	StartWorker();
 	ClearOverlay();
 	PushConfig(false);
@@ -3042,5 +4522,164 @@ bool ServerBusyWith(const char *runtime, const char *model)
 		return false;
 	return (runtime && !strcmp(runtime, TranslateCfg.Runtime)) ||
 	       (model && (!strcmp(model, TranslateCfg.Model) || !strcmp(model, TranslateCfg.Translator)));
+}
+
+// Scan Game's look at the game, unseen: from where it is, then from power-on, it
+// runs flat out with Start, A and B pressed now and then until the scanner has
+// learned how its text is stored. Everything then goes back as it was.
+static bool LearnHidden(S9xTr::ScanRules &rules, std::vector<uint8> &rom)
+{
+	const bool8 shots = Settings.SnapshotScreenshots;
+	Settings.SnapshotScreenshots = FALSE;
+	std::vector<uint8> saved(S9xFreezeSize());
+	if (saved.empty() || !S9xFreezeGameMem(saved.data(), (uint32)saved.size()))
+	{
+		Settings.SnapshotScreenshots = shots;
+		return false;
+	}
+	// No sound, no SRAM written to disk, no overlay, the pads ours alone.
+	void (*translate_hook)(uint16 *, int, int, int) = S9xTranslateHook;
+	const auto autosave = Settings.AutoSaveDelay;
+	const auto sram_modified = CPU.SRAMModified;
+	const auto autosave_timer = CPU.AutoSaveTimer;
+	const uint16 pad = MovieGetJoypad(0);
+	S9xTranslateHook = NULL;
+	S9xSetSamplesAvailableCallback(NULL, NULL);
+	S9xRunAheadSaveAudio();
+	Settings.AutoSaveDelay = 0;
+	Settings.InRunAhead = TRUE;
+	S9xPadOverride = TRUE;
+
+	S9xTr::Scanner &sc = S9xTr::TheScanner();
+	HWND dlg = WinTranslateDialog();
+	HWND label = dlg ? GetDlgItem(dlg, IDC_TR_SCAN_STATUS) : NULL, line = dlg ? GetDlgItem(dlg, IDC_TR_PROGRESS_TEXT) : NULL,
+	     bar = dlg ? GetDlgItem(dlg, IDC_TR_PROGRESS) : NULL;
+	// It plays (textscan.cpp): from here, then from power-on, presses that bring up new
+	// text are followed up, until the reader is learned.
+	const bool found = S9xTr::ScanExplore(36000, [&](int percent) {
+		// This thread is busy here: the dialog is drawn from it, now.
+		g_scan_progress = percent * 4;
+		wchar_t buf[200];
+		swprintf(buf, 200, _L(TEXT("Scan Game: playing the game to find its text (%d%%)...")), percent);
+		SetScanStatus(buf, false);
+		for (HWND h : { label, line })
+			if (h)
+			{
+				SetWindowTextW(h, buf);
+				UpdateWindow(h);
+			}
+		if (bar)
+		{
+			SendMessage(bar, PBM_SETPOS, g_scan_progress.load(), 0);
+			UpdateWindow(bar);
+		}
+		MSG m;
+		PeekMessage(&m, NULL, 0, 0, PM_NOREMOVE);   // Windows sees we're alive; nothing is handled
+		return !g_scan_cancel.load();
+	}, rules, rom);
+	sc.Learn(false);
+	sc.EndFrame();
+
+	S9xPadOverride = FALSE;
+	Settings.InRunAhead = FALSE;
+	S9xUnfreezeGameMem(saved.data(), (uint32)saved.size());
+	Settings.SnapshotScreenshots = shots;
+	Settings.AutoSaveDelay = autosave;
+	CPU.SRAMModified = sram_modified;
+	CPU.AutoSaveTimer = autosave_timer;
+	MovieSetJoypad(0, pad);
+	S9xRunAheadLoadAudio();
+	S9xSetSamplesAvailableCallback(S9xSoundCallback, NULL);
+	S9xTranslateHook = translate_hook;
+	IPPU.RenderThisFrame = TRUE;
+	return found;
+}
+
+// Scan Game: the game pauses, its whole text is found and read once into the
+// game's text map, then it goes on; pages are translated as they come up.
+void ScanGame()
+{
+	if (Settings.StopEmulation)
+		SetScanStatus(_L(TEXT("Scan Game: load a game first.")), true);
+	else if (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive)
+		SetScanStatus(_L(TEXT("Scan Game: Game Boy games aren't supported yet.")), true);
+	else if (S9xMovieActive()
+#ifdef NETPLAY_SUPPORT
+	         || Settings.NetPlay
+#endif
+#ifdef LUA_SUPPORT
+	         || S9xLuaActive
+#endif
+	)
+		SetScanStatus(_L(TEXT("Scan Game: stop the movie, netplay or Lua script first.")), true);
+	else
+	{
+		g_scan_busy = true;
+		g_scan_cancel = false;
+		g_scan_progress = 0;
+		S9xSetPause(PAUSE_SCAN);
+		S9xTr::ScanRules rules;
+		std::vector<uint8> rom;
+		if (LearnHidden(rules, rom))
+		{
+			std::string title;
+			const std::string game = CurrentGameKey(title);
+			SetScanStatus(_L(TEXT("Scan Game: found how the game stores its text; reading it...")), true);
+			std::lock_guard<std::mutex> lock(g_lock);
+			g_scan_rules = std::move(rules);
+			g_scan_rom = std::move(rom);
+			g_scan_game = game;
+			g_scan_found = true;
+			g_cv.notify_all();
+		}
+		else
+		{
+			// Couldn't get there on its own: it learns when the player shows it some text.
+			g_scan_progress = -1;
+			S9xClearPause(PAUSE_SCAN);
+			S9xTr::TheScanner().Learn(true);
+			SetScanStatus(_L(TEXT("Scan Game: couldn't reach any text on its own. Play until some shows; it is read then.")), true);
+		}
+	}
+}
+
+bool ScanBusy()
+{
+	return g_scan_busy.load();
+}
+
+int ScanProgress()
+{
+	return g_scan_progress.load();
+}
+
+// Stop: the font read so far is kept, the game goes on.
+void ScanCancel()
+{
+	if (!g_scan_busy)
+		return;
+	g_scan_cancel = true;
+	g_server.Abort();
+	if (g_scan_progress < 0)   // waiting for the player to show some text: nothing runs
+	{
+		S9xTr::TheScanner().Learn(false);
+		g_scan_busy = false;
+		SetScanStatus(_L(TEXT("Scan stopped.")), true);
+	}
+}
+
+std::wstring ScanStatus()
+{
+	const S9xTr::Scanner &sc = S9xTr::TheScanner();
+	if (sc.Phase() == S9xTr::Scanner::FINDING)
+		return _L(TEXT("Watching: play until the game shows some text."));
+	if (sc.Phase() == S9xTr::Scanner::CHECKING)
+	{
+		wchar_t buf[200];
+		swprintf(buf, 200, _L(TEXT("Learning how the game prints: %d letters so far. Keep turning pages.")), sc.Letters());
+		return buf;
+	}
+	std::lock_guard<std::mutex> lock(g_lock);
+	return g_scan_status;
 }
 }

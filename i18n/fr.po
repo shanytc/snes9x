@@ -10458,3 +10458,105 @@ msgstr ""
 #: win32/wbarcodes.cpp
 msgid "The running game doesn't read the Barcode Taisen Bardigun."
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/rsrc/snes9x.rc
+msgid "1-99 W: Eon Mail"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "100-199 W: Berry"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "200-299 W: Bitter Berry"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "300-399 W: Great Ball"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "400-499 W: Max Repel"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "500-599 W: Ether"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "600-699 W: Miracle Berry"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "700-799 W: Gold Berry"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "800-899 W: Elixir"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "900-998 W: Revive"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "999 W: Rare Candy"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Pikachu 2:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Pocket Sakura"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Points (Pocket Sakura)"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Points +:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Points -:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Pokemon Pikachu 2"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Steps +:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Steps -:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Total Steps (Pocket Sakura)"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Under 200,000"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Virtual Pet"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Watts (Pikachu 2)"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Watts +:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Watts -:"
+msgstr ""

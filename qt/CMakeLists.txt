@@ -676,6 +676,9 @@ if(APPLE)
 else()
     install(TARGETS snes9x-qt)
     install(FILES ../data/cheats.bml DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/snes9x)
+    # File > Language reads the catalogs from <prefix>/share/snes9x/i18n.
+    install(DIRECTORY ../i18n/ DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/snes9x/i18n
+            FILES_MATCHING PATTERN "*.po")
 endif()
 if(UNIX AND NOT APPLE)
     install(FILES src/resources/super-snes9x-qt.desktop DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)

@@ -48,6 +48,8 @@
 #include "gtk_lua_window.h"
 #include "lua/lua_engine.h"
 #include "memdomains.h"
+#include "gtk_language.h"
+#include "common/language_names.hpp"
 #include "acidsgb.h"
 #include "sgb/acid.h"
 #include "sgb/sgb.h"
@@ -74,16 +76,8 @@ Background::Particles particles(Background::Particles::Snow);
 // language (its header), so it holds where GTK's own catalog is missing (AppImage).
 static void apply_text_direction()
 {
-    const char *header = dgettext(GETTEXT_PACKAGE, "");
-    const char *language = header ? strstr(header, "Language:") : nullptr;
-    if (!language)
-        return;
-    language += strlen("Language:");
-    while (*language == ' ')
-        language++;
-    for (const char *rtl : { "he", "ar", "fa" })
-        if (!strncmp(language, rtl, 2) && !isalpha((unsigned char) language[2]))
-            Gtk::Widget::set_default_direction(Gtk::TEXT_DIR_RTL);
+    if (S9xLanguageIsRightToLeft(S9xCurrentLanguage().c_str()))
+        Gtk::Widget::set_default_direction(Gtk::TEXT_DIR_RTL);
 }
 
 int main(int argc, char *argv[])
@@ -99,10 +93,7 @@ int main(int argc, char *argv[])
     auto app = Gtk::Application::create("com.snes9x.gtk", Gio::APPLICATION_NON_UNIQUE);
 
     std::locale::global(std::locale(""));
-    bindtextdomain(GETTEXT_PACKAGE, SNES9XLOCALEDIR);
-    bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
-    textdomain(GETTEXT_PACKAGE);
-    apply_text_direction();   // before any widget is built
+    S9xBindTranslations();
 
     install_quit_signal_handlers();
 
@@ -114,6 +105,8 @@ int main(int argc, char *argv[])
     S9xInitInputDevices();
 
     gui_config->load_config_file();
+    S9xApplyLanguage(gui_config->language);   // File > Language, before any widget is built
+    apply_text_direction();
 
     char *rom_filename = S9xParseArgs(argv, argc);
 

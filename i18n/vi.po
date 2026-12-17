@@ -12015,3 +12015,7 @@ msgstr ""
 #: gtk/src/gtk_preferences.cpp
 msgid "What tilts carts with a tilt sensor besides the tilt hotkeys: a gamepad's left stick or its motion sensor"
 msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "_Language"
+msgstr ""

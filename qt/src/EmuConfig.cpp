@@ -881,7 +881,7 @@ void EmuConfig::config(const std::string &filename, bool write)
     Bool("ShowIndicators", show_indicators, "Show on-screen indicators for turbo, pause, rewind, etc.");
     Bool("ShowPressedKeys", show_pressed_keys, "Show the controller buttons being pressed on screen");
     Bool("ShowTime", show_time, "Show the current wall-clock time on screen");
-    String("Language", language, "UI language code (e.g. en, es); empty follows the system locale");
+    String("Language", language, "UI language: a catalog code from i18n/<code>.po (e.g. de, pt_BR), chosen in File > Language; empty = English");
     EndSection();
 
     BeginSection("Window");

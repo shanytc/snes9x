@@ -49,15 +49,25 @@ include(CheckIncludeFile)
 
 include(FindGettext)
 
-# Add any new language to this foreach loop
-foreach(lang de es fr ja pl pt_BR ru sr@latin uk zh_CN
+# Add any new language to this foreach loop. Each catalog is built into
+# locale/<lang>/LC_MESSAGES beside the binary, so File > Language works from the
+# build folder, and installed from there.
+set(LOCALE_FILES)
+foreach(lang de es fr ja pl pt_BR ru sr@latin sv uk zh_CN
               en_GB pt_PT zh_TW vi tr id nl cs hu ro el fi da nb ar he fa hi bn ko it)
-    GETTEXT_PROCESS_PO_FILES(${lang} ALL PO_FILES ${CMAKE_CURRENT_SOURCE_DIR}/../i18n/${lang}.po)
-    install(FILES ${CMAKE_BINARY_DIR}/${lang}.gmo
+    set(mo_dir ${CMAKE_BINARY_DIR}/locale/${lang}/LC_MESSAGES)
+    set(mo_file ${mo_dir}/${CMAKE_PROJECT_NAME}.mo)
+    add_custom_command(OUTPUT ${mo_file}
+                       COMMAND ${CMAKE_COMMAND} -E make_directory ${mo_dir}
+                       COMMAND ${GETTEXT_MSGFMT_EXECUTABLE} -o ${mo_file} ${CMAKE_CURRENT_SOURCE_DIR}/../i18n/${lang}.po
+                       DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../i18n/${lang}.po
+                       VERBATIM)
+    list(APPEND LOCALE_FILES ${mo_file})
+    install(FILES ${mo_file}
             DESTINATION ${LOCALEDIR}/${lang}/LC_MESSAGES
-            RENAME ${CMAKE_PROJECT_NAME}.mo
             COMPONENT translations)
 endforeach()
+add_custom_target(translations ALL DEPENDS ${LOCALE_FILES})
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
@@ -337,6 +347,8 @@ list(APPEND SOURCES
     src/gtk_tool_windows.cpp
     src/gtk_hex_editor.cpp
     src/gtk_hex_editor.h
+    src/gtk_language.cpp
+    src/gtk_language.h
     src/gtk_tool_windows.h
     ../lua/lua_core.cpp
     ../lua/lua_engine.cpp

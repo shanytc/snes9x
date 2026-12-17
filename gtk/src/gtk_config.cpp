@@ -159,6 +159,7 @@ int Snes9xConfig::load_defaults()
     shader_parameters_height = -1;
     enable_icons = true;
     window_icon = 1;
+    language.clear();
     write_icon_to_launcher = true;
     always_on_top = false;
     lock_screen_resize = false;
@@ -462,6 +463,7 @@ int Snes9xConfig::save_config_file()
     outbool("UIVisible", ui_visible, "Show the menu bar");
     outbool("EnableIcons", enable_icons, "Show icons next to menu items");
     outint("Icon", window_icon, "Which of the four bundled logos (1-4) the window shows, chosen via File > Choose Icon");
+    outstring("Language", language, "UI language, chosen via File > Language: a catalog code (e.g. de, pt_BR), en for English, or empty to follow the system locale");
     outbool("WriteIconToLauncher", write_icon_to_launcher, "Also write the chosen logo into ~/.local/share/icons so the launcher, dock and task bar show it (turn off to put the original icon back)");
     outbool("AlwaysOnTop", always_on_top, "Keep the window above all other windows");
     outbool("DisableResize", lock_screen_resize, "Lock the window size, so the frame cannot be dragged with the mouse (avoids accidental resizes in Super Scope games)");
@@ -822,6 +824,7 @@ int Snes9xConfig::load_config_file()
     inbool("Fullscreen", fullscreen);
     inbool("EnableIcons", enable_icons);
     inint("Icon", window_icon);
+    instr("Language", language);
     inbool("WriteIconToLauncher", write_icon_to_launcher);
     inbool("AlwaysOnTop", always_on_top);
     inbool("DisableResize", lock_screen_resize);

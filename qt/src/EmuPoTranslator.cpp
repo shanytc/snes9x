@@ -5,64 +5,26 @@
 #include <QFile>
 #include <cstring>
 
-static const struct
-{
-    const char16_t *code;
-    const char16_t *name;
-} kAutonyms[] = {
-    {u"de", u"Deutsch"},
-    {u"es", u"Espa\u00F1ol"},
-    {u"fr", u"Fran\u00E7ais"},
-    {u"it", u"Italiano"},
-    {u"ja", u"\u65E5\u672C\u8A9E"},
-    {u"ko", u"\uD55C\uAD6D\uC5B4"},
-    {u"nl", u"Nederlands"},
-    {u"pl", u"Polski"},
-    {u"pt", u"Portugu\u00EAs"},
-    {u"pt_BR", u"Portugu\u00EAs (Brasil)"},
-    {u"ru", u"\u0420\u0443\u0441\u0441\u043A\u0438\u0439"},
-    {u"sr@latin", u"Srpski"},
-    {u"sv", u"Svenska"},
-    {u"uk", u"\u0423\u043A\u0440\u0430\u0457\u043D\u0441\u044C\u043A\u0430"},
-    {u"zh", u"\u4E2D\u6587"},
-    {u"zh_CN", u"\u4E2D\u6587 (\u7B80\u4F53)"},
-    {u"en_GB", u"English (UK)"},
-    {u"pt_PT", u"Portugu\u00EAs (Portugal)"},
-    {u"zh_TW", u"\u4E2D\u6587 (\u7E41\u9AD4)"},
-    {u"vi", u"Ti\u1EBFng Vi\u1EC7t"},
-    {u"tr", u"T\u00FCrk\u00E7e"},
-    {u"id", u"Bahasa Indonesia"},
-    {u"cs", u"\u010Ce\u0161tina"},
-    {u"hu", u"Magyar"},
-    {u"ro", u"Rom\u00E2n\u0103"},
-    {u"el", u"\u0395\u03BB\u03BB\u03B7\u03BD\u03B9\u03BA\u03AC"},
-    {u"fi", u"Suomi"},
-    {u"da", u"Dansk"},
-    {u"nb", u"Norsk bokm\u00E5l"},
-    {u"ar", u"\u0627\u0644\u0639\u0631\u0628\u064A\u0629"},
-    {u"he", u"\u05E2\u05D1\u05E8\u05D9\u05EA"},
-    {u"fa", u"\u0641\u0627\u0631\u0633\u06CC"},
-    {u"hi", u"\u0939\u093F\u0928\u094D\u0926\u0940"},
-    {u"bn", u"\u09AC\u09BE\u0982\u09B2\u09BE"},
-};
+#include "common/language_names.hpp"
 
 QString EmuPoTranslator::autonymFor(const QString &code)
 {
-    for (const auto &a : kAutonyms)
-        if (code == QString::fromUtf16(a.code))
-            return QString::fromUtf16(a.name);
+    if (const char *name = S9xLanguageAutonym(code.toUtf8().constData()))
+        return QString::fromUtf8(name);
     return code;
 }
 
+// The catalogs: beside the exe, in the repo's i18n/ from a build folder
+// (qt/build), or where make install puts them (<prefix>/share/snes9x/i18n).
 QString EmuPoTranslator::i18nDir()
 {
     QString base = QCoreApplication::applicationDirPath();
-    const char *cands[] = {"/i18n", "/../i18n"};
+    const char *cands[] = {"/i18n", "/../i18n", "/../../i18n", "/../share/snes9x/i18n", "/../Resources/i18n"};
     for (const char *c : cands)
     {
-        QString p = base + QString::fromLatin1(c);
-        if (QDir(p).exists())
-            return QDir(p).absolutePath();
+        QDir dir(base + QString::fromLatin1(c));
+        if (dir.exists() && !dir.entryList(QStringList() << QStringLiteral("*.po"), QDir::Files).isEmpty())
+            return dir.absolutePath();
     }
     return base + QStringLiteral("/i18n");
 }
@@ -162,8 +124,7 @@ static QString poUnescape(const QString &line)
 
 bool EmuPoTranslator::isRightToLeftLanguage(const QString &code)
 {
-    const QString base = code.section(QLatin1Char('_'), 0, 0).section(QLatin1Char('@'), 0, 0);
-    return base == QLatin1String("he") || base == QLatin1String("ar") || base == QLatin1String("fa");
+    return S9xLanguageIsRightToLeft(code.toUtf8().constData());
 }
 
 bool EmuPoTranslator::loadLanguage(const QString &code)

@@ -203,6 +203,10 @@ class Snes9xConfig
     int window_icon;
     bool write_icon_to_launcher;
 
+    /* File->Language: a catalog code (de, pt_BR, ...), "en" for English, or
+     * "" to follow the system locale. Applied at the next start. */
+    std::string language;
+
     /* View->Always on Top / Lock Screen Resize, as on win32's Video menu.
      * Keeping the window above others helps when following a FAQ on the same
      * screen, and locking the frame stops an accidental drag from resizing the

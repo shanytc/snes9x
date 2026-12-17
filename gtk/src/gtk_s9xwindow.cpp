@@ -21,6 +21,7 @@
 #include "gtk_state_preview_dialog.h"
 
 #include "gtk_s9x.h"
+#include "gtk_language.h"
 #include "gtk_bios_manager.h"
 #include "gtk_preferences.h"
 #include "gtk_display.h"
@@ -501,6 +502,42 @@ void Snes9xWindow::connect_signals()
         update_icon_menu();
     });
     update_icon_menu();
+
+    // File->Language, after Choose Icon as on win32 and Qt; it applies at the next start.
+    const auto languages = S9xAvailableLanguages();
+    auto icon_item = get_object<Gtk::MenuItem>("choose_icon_item");
+    auto file_menu = dynamic_cast<Gtk::Menu *>(icon_item->get_parent());
+    if (languages.size() > 1 && file_menu)
+    {
+        const std::string running = S9xCurrentLanguage().empty() ? "en" : S9xCurrentLanguage();
+        auto language_item = Gtk::manage(new Gtk::MenuItem(_("_Language"), true));
+        auto language_menu = Gtk::manage(new Gtk::Menu);
+        language_item->set_submenu(*language_menu);
+        Gtk::RadioMenuItem::Group group;
+        for (const auto &lang : languages)
+        {
+            auto item = Gtk::manage(new Gtk::RadioMenuItem(group, lang.second));
+            item->set_active(lang.first == running);
+            const std::string code = lang.first;
+            item->signal_toggled().connect([this, item, code, running] {
+                if (!item->get_active() || code == config->language)
+                    return;
+                config->language = code;
+                config->save_config_file();
+                if (code == running)
+                    return;
+                Gtk::MessageDialog msg(*window.get(), _("The language change will take effect after you restart SuperSnes9x."),
+                                       false, Gtk::MESSAGE_INFO, Gtk::BUTTONS_OK, true);
+                msg.set_title(_("Language"));
+                msg.run();
+            });
+            language_menu->append(*item);
+        }
+        const auto children = file_menu->get_children();
+        const int at = (int) (std::find(children.begin(), children.end(), icon_item.get()) - children.begin());
+        file_menu->insert(*language_item, at + 1);
+        language_item->show_all();
+    }
 
     get_object<Gtk::MenuItem>("shader_parameters_item")->signal_activate().connect([&] {
         gtk_shader_parameters_dialog(get_window());

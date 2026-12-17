@@ -36,7 +36,7 @@ ColorCorrectionDialog::ColorCorrectionDialog(EmuApplication *app, QWidget *paren
     color_correction_checkbox = new QCheckBox(
         !system ? tr("Enable color correction")
         : !qstrcmp(system, "GBC") ? tr("Enable color correction (GBC LCD colors)")
-        : tr("Enable color correction (accurate %1 colors)").arg(QString::fromUtf8(system)));
+        : tr("Enable color correction (accurate SNES colors)"));
     color_correction_checkbox->setEnabled(system != nullptr);
     layout->addWidget(color_correction_checkbox);
 

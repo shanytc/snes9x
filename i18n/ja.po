@@ -2603,9 +2603,9 @@ msgstr "すべて有効"
 msgid "Enable Background Input"
 msgstr "バックグラウンド入力を有効にする"
 
-#: win32/rsrc/snes9x.rc
+#: win32/wsnes9x.cpp
 msgid "Enable Color Correction (accurate SNES colors)"
-msgstr "色補正を有効にする（正確な色）"
+msgstr "色補正を有効にする（正確なSNESの色）"
 
 #: win32/rsrc/snes9x.rc
 msgid "Enable Triple Buffering"
@@ -5860,9 +5860,10 @@ msgstr "リーサルエンフォーサーズ（2P）"
 msgid "Empty"
 msgstr "空き"
 
+#: gtk/src/gtk_s9xwindow.cpp
 #: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable color correction (accurate SNES colors)"
-msgstr "色補正を有効にする（正確な色）"
+msgstr "色補正を有効にする（正確なSNESの色）"
 
 #: win32/rsrc/snes9x.rc
 msgid "Export"
@@ -7995,10 +7996,6 @@ msgstr "色補正を有効にする"
 msgid "Enable color correction"
 msgstr "色補正を有効にする"
 
-#: qt/src/ColorCorrectionDialog.cpp
-msgid "Enable color correction (accurate %1 colors)"
-msgstr "色補正を有効にする（正確な%1の色）"
-
 #: win32/rsrc/snes9x.rc
 msgid "English"
 msgstr "英語"
@@ -9610,10 +9607,6 @@ msgstr "ディスク挿入"
 #: gtk/src/gtk_lua_window.cpp
 msgid "Edit Breakpoint..."
 msgstr "ブレークポイントを編集..."
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Enable color correction (accurate {0} colors)"
-msgstr "色補正を有効にする（正確な {0} の色）"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "error: "
@@ -11234,10 +11227,6 @@ msgstr "現在:"
 #: win32/kaillera_client.cpp
 msgid "Disconnected"
 msgstr "切断されました"
-
-#: win32/wsnes9x.cpp
-msgid "Enable Color Correction (accurate %s Colors)"
-msgstr "色補正を有効にする（正確な%sの色）"
 
 #: win32/wsnes9x.cpp
 msgid "Failed to start server.\nPort may already be in use."

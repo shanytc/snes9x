@@ -2260,7 +2260,7 @@ msgstr "一鍵啟用全部"
 msgid "Enable Background Input"
 msgstr "啟用模擬器執行於背景時的手把控制響應"
 
-#: win32/rsrc/snes9x.rc
+#: win32/wsnes9x.cpp
 msgid "Enable Color Correction (accurate SNES colors)"
 msgstr "啟用實機精準色彩校正效果 (還原實機色彩感)"
 
@@ -4864,6 +4864,7 @@ msgstr ""
 msgid "Empty"
 msgstr ""
 
+#: gtk/src/gtk_s9xwindow.cpp
 #: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable color correction (accurate SNES colors)"
 msgstr ""
@@ -7197,10 +7198,6 @@ msgstr ""
 msgid "Enable color correction"
 msgstr ""
 
-#: qt/src/ColorCorrectionDialog.cpp
-msgid "Enable color correction (accurate %1 colors)"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
 msgid "English"
 msgstr ""
@@ -8811,10 +8808,6 @@ msgstr ""
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "Edit Breakpoint..."
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Enable color correction (accurate {0} colors)"
 msgstr ""
 
 #: gtk/src/gtk_lua_window.cpp
@@ -10435,10 +10428,6 @@ msgstr "目前："
 
 #: win32/kaillera_client.cpp
 msgid "Disconnected"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Enable Color Correction (accurate %s Colors)"
 msgstr ""
 
 #: win32/wsnes9x.cpp

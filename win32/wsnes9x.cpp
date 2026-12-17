@@ -10141,20 +10141,16 @@ INT_PTR CALLBACK DlgColorCorrectionProc(HWND hDlg, UINT msg, WPARAM wParam, LPAR
 			CheckDlgButton(hDlg, IDC_COLOR_CORRECTION_ENABLE,
 			               (flag && *flag) ? BST_CHECKED : BST_UNCHECKED);
 
-			const TCHAR *name = (system == COLOR_SYSTEM_SNES) ? TEXT("SNES")
-			                  : (system == COLOR_SYSTEM_GBC)  ? TEXT("GBC") : NULL;
 			TCHAR label[128];
 			if (system == COLOR_SYSTEM_GBC)   // models the GBC's LCD panel, not "true" colors
 				lstrcpyn(label, _L(TEXT("Enable Color Correction (GBC LCD Colors)")), 128);
-			else if (name)
-			{
-				_sntprintf(label, 128, _L(TEXT("Enable Color Correction (accurate %s Colors)")), name);
-				label[127] = 0;
-			}
+			else if (system == COLOR_SYSTEM_SNES)
+				lstrcpyn(label, _L(TEXT("Enable Color Correction (accurate SNES colors)")), 128);
 			else
 				lstrcpyn(label, _L(TEXT("Enable Color Correction")), 128);
 			SetDlgItemText(hDlg, IDC_COLOR_CORRECTION_ENABLE, label);
-			EnableWindow(GetDlgItem(hDlg, IDC_COLOR_CORRECTION_ENABLE), name != NULL);
+			EnableWindow(GetDlgItem(hDlg, IDC_COLOR_CORRECTION_ENABLE),
+			             system == COLOR_SYSTEM_SNES || system == COLOR_SYSTEM_GBC);
 
 			// A mono Game Boy has shades to pick but no curve to model; every
 			// other screen is the other way round.

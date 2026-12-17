@@ -2297,7 +2297,7 @@ msgstr "Aktifkan Semua"
 msgid "Enable Background Input"
 msgstr "Aktifkan Input Latar Belakang"
 
-#: win32/rsrc/snes9x.rc
+#: win32/wsnes9x.cpp
 msgid "Enable Color Correction (accurate SNES colors)"
 msgstr "Aktifkan Koreksi Warna (warna SNES akurat)"
 
@@ -5301,6 +5301,7 @@ msgstr ""
 msgid "Empty"
 msgstr ""
 
+#: gtk/src/gtk_s9xwindow.cpp
 #: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable color correction (accurate SNES colors)"
 msgstr ""
@@ -7195,10 +7196,6 @@ msgstr ""
 msgid "Enable color correction"
 msgstr ""
 
-#: qt/src/ColorCorrectionDialog.cpp
-msgid "Enable color correction (accurate %1 colors)"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
 msgid "English"
 msgstr ""
@@ -8809,10 +8806,6 @@ msgstr ""
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "Edit Breakpoint..."
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Enable color correction (accurate {0} colors)"
 msgstr ""
 
 #: gtk/src/gtk_lua_window.cpp
@@ -10433,10 +10426,6 @@ msgstr "Saat ini:"
 
 #: win32/kaillera_client.cpp
 msgid "Disconnected"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Enable Color Correction (accurate %s Colors)"
 msgstr ""
 
 #: win32/wsnes9x.cpp

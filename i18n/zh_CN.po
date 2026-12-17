@@ -1960,7 +1960,7 @@ msgstr "启用全部"
 msgid "Enable Background Input"
 msgstr "启用后台输入"
 
-#: win32/rsrc/snes9x.rc
+#: win32/wsnes9x.cpp
 msgid "Enable Color Correction (accurate SNES colors)"
 msgstr "启用颜色校正 (准确的 SNES 色彩)"
 
@@ -4964,6 +4964,7 @@ msgstr "弹出音频 CD"
 msgid "Empty"
 msgstr "空"
 
+#: gtk/src/gtk_s9xwindow.cpp
 #: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable color correction (accurate SNES colors)"
 msgstr "启用颜色校正 (准确的 SNES 色彩)"
@@ -6801,10 +6802,6 @@ msgstr "启用颜色校正"
 #: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable color correction"
 msgstr "启用颜色校正"
-
-#: qt/src/ColorCorrectionDialog.cpp
-msgid "Enable color correction (accurate %1 colors)"
-msgstr "启用颜色校正 (准确的 %1 色彩)"
 
 #: win32/rsrc/snes9x.rc
 msgid "English"
@@ -8832,10 +8829,6 @@ msgstr ""
 msgid "Edit Breakpoint..."
 msgstr ""
 
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Enable color correction (accurate {0} colors)"
-msgstr ""
-
 #: gtk/src/gtk_lua_window.cpp
 msgid "error: "
 msgstr ""
@@ -10454,10 +10447,6 @@ msgstr "当前:"
 
 #: win32/kaillera_client.cpp
 msgid "Disconnected"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Enable Color Correction (accurate %s Colors)"
 msgstr ""
 
 #: win32/wsnes9x.cpp

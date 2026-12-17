@@ -2687,7 +2687,7 @@ void Snes9xWindow::show_color_correction_dialog()
     std::string correction_label =
         !system ? std::string(_("Enable color correction"))
         : !strcmp(system, "GBC") ? std::string(_("Enable color correction (GBC LCD colors)"))
-        : fmt::format(fmt::runtime(_("Enable color correction (accurate {0} colors)")), system);
+        : std::string(_("Enable color correction (accurate SNES colors)"));
     auto correction_check = Gtk::manage(new Gtk::CheckButton(correction_label));
     correction_check->set_active(Settings.ColorCorrection);
     correction_check->set_sensitive(system != nullptr);

@@ -2486,7 +2486,7 @@ void S9xApplyCommand (s9xcommand_t cmd, int16 data1, int16 data2)
 						break;
 
 					case ToggleBackdrop:
-						S9xSetBackdropStep((S9xGetBackdropStep() + 1) % S9X_BACKDROP_STEPS);
+						S9xSetBackdropStep(S9xNextBackdropStep(S9xGetBackdropStep()));
 						break;
 
 					case ToggleBG0:

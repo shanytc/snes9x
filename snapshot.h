@@ -35,5 +35,7 @@ void S9xFreezeToStream (STREAM);
 int	 S9xUnfreezeFromStream (STREAM);
 bool8 S9xUnfreezeScreenshot(const char *filename, uint16 **image_buffer, int &width, int &height);
 int S9xUnfreezeScreenshotFromStream(STREAM stream, uint16 **image_buffer, int &width, int &height);
+// One frame drawn from the current state, then the state put back (paused layer/backdrop changes).
+bool8 S9xRedrawFrameInPlace (void);
 
 #endif

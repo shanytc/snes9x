@@ -7,6 +7,7 @@
 #include "gb_ppu_viewer.hpp"
 
 #include "sgb/sgb.h"
+#include "viewer_source.hpp"
 
 #include <algorithm>
 
@@ -44,11 +45,11 @@ void cgb_palettes(const uint8_t *palram, Pixel out[8][4])
 void build_palette(int mode, int index, Pixel pal[4])
 {
     if (mode == kPalAuto)
-        mode = S9xSGBIsCgb() ? kPalCgbBG : kPalBGP;
+        mode = S9xViewGBIsCgb() ? kPalCgbBG : kPalBGP;
 
     if (mode == kPalCgbBG || mode == kPalCgbOBJ)
     {
-        const uint8_t *pr = mode == kPalCgbBG ? S9xSGBGetCgbBgPal() : S9xSGBGetCgbObjPal();
+        const uint8_t *pr = mode == kPalCgbBG ? S9xViewGBCgbBgPal() : S9xViewGBCgbObjPal();
         if (pr)
         {
             const int p = index & 7;
@@ -59,7 +60,7 @@ void build_palette(int mode, int index, Pixel pal[4])
     }
     else if (mode == kPalSGB)
     {
-        const uint16_t *ap = S9xSGBGetActivePalettes();
+        const uint16_t *ap = S9xViewGBSgbPalettes();
         if (ap)
         {
             const int p = index & 3;
@@ -71,7 +72,7 @@ void build_palette(int mode, int index, Pixel pal[4])
     else
     {
         SgbPpuRegs r;
-        S9xSGBGetPpuRegs(&r);
+        S9xViewGBPpuRegs(&r);
         gray_palette(mode == kPalOBP0 ? r.obp0 : mode == kPalOBP1 ? r.obp1 : r.bgp, pal);
         return;
     }
@@ -190,7 +191,7 @@ void render_tiles(const TileViewerState &state, Image &out)
     build_palette(state.palette_mode, state.palette_index, pal);
     out.fill(pal[0]);
 
-    if (const uint8_t *vram = S9xSGBGetVRAM())
+    if (const uint8_t *vram = S9xViewGBVRAM())
     {
         const uint32_t bank = (state.bank & 1) * 0x2000;
         for (int t = 0; t < kTileCount; t++)
@@ -247,10 +248,10 @@ void render_tilemap(const TilemapViewerState &state, Image &out, bool for_export
 {
     out.resize(256, 256);
 
-    const uint8_t *vram = S9xSGBGetVRAM();
+    const uint8_t *vram = S9xViewGBVRAM();
     SgbPpuRegs r;
-    S9xSGBGetPpuRegs(&r);
-    const bool cgb = S9xSGBIsCgb();
+    S9xViewGBPpuRegs(&r);
+    const bool cgb = S9xViewGBIsCgb();
 
     const uint16_t base = map_base(state.map, r.lcdc);
     const bool unsigned_tiles = state.tile_data == kTileData8000   ? true
@@ -261,7 +262,7 @@ void render_tilemap(const TilemapViewerState &state, Image &out, bool for_export
     Pixel cgb_pal[8][4];
     if (cgb)
     {
-        if (const uint8_t *bp = S9xSGBGetCgbBgPal())
+        if (const uint8_t *bp = S9xViewGBCgbBgPal())
             cgb_palettes(bp, cgb_pal);
         else
             for (auto &p : cgb_pal)
@@ -313,11 +314,11 @@ TilemapCell tilemap_cell(const TilemapViewerState &state, int x, int y)
     cell.y = std::clamp(y, 0, 255) / 8;
 
     SgbPpuRegs r;
-    S9xSGBGetPpuRegs(&r);
+    S9xViewGBPpuRegs(&r);
     const uint16_t index = (uint16_t)(map_base(state.map, r.lcdc) + cell.y * 32 + cell.x);
     cell.map_address = (uint16_t)(0x8000 + index);
-    cell.cgb = S9xSGBIsCgb();
-    if (const uint8_t *vram = S9xSGBGetVRAM())
+    cell.cgb = S9xViewGBIsCgb();
+    if (const uint8_t *vram = S9xViewGBVRAM())
     {
         cell.tile = vram[index];
         cell.attr = cell.cgb ? vram[0x2000 + index] : 0;
@@ -332,18 +333,18 @@ void render_sprites(const SpriteViewerState &state, Image &out, bool for_export)
     out.resize(256, 256);
     out.fill(ppuviewer::viewer_bg_color(state.background, for_export));
 
-    const uint8_t *vram = S9xSGBGetVRAM();
-    const uint8_t *oam = S9xSGBGetOAM();
+    const uint8_t *vram = S9xViewGBVRAM();
+    const uint8_t *oam = S9xViewGBOAM();
     SgbPpuRegs r;
-    S9xSGBGetPpuRegs(&r);
-    const bool cgb = S9xSGBIsCgb();
+    S9xViewGBPpuRegs(&r);
+    const bool cgb = S9xViewGBIsCgb();
     const int height = (r.lcdc & 0x04) ? 16 : 8;
 
     Pixel cgb_pal[8][4];
     Pixel obp0[4], obp1[4];
     if (cgb)
     {
-        if (const uint8_t *op = S9xSGBGetCgbObjPal())
+        if (const uint8_t *op = S9xViewGBCgbObjPal())
             cgb_palettes(op, cgb_pal);
         else
             for (auto &p : cgb_pal)
@@ -403,7 +404,7 @@ void render_sprites(const SpriteViewerState &state, Image &out, bool for_export)
 SpriteInfo sprite_info(int index)
 {
     SpriteInfo info;
-    const uint8_t *oam = S9xSGBGetOAM();
+    const uint8_t *oam = S9xViewGBOAM();
     if (!oam)
         return info;
     const int s = std::clamp(index, 0, kSpriteCount - 1);
@@ -411,7 +412,7 @@ SpriteInfo sprite_info(int index)
     info.x = oam[s * 4 + 1];
     info.tile = oam[s * 4 + 2];
     info.flags = oam[s * 4 + 3];
-    info.cgb = S9xSGBIsCgb();
+    info.cgb = S9xViewGBIsCgb();
     info.valid = true;
     return info;
 }

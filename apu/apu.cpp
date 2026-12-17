@@ -879,6 +879,12 @@ void S9xSetSamplesAvailableCallback(apu_callback callback, void *data)
     spc::callback_data = data;
 }
 
+void S9xGetSamplesAvailableCallback(apu_callback *callback, void **data)
+{
+    *callback = spc::callback;
+    *data = spc::callback_data;
+}
+
 void S9xUpdateDynamicRate(int avail, int buffer_size)
 {
     spc::dynamic_rate_multiplier = 1.0 + (Settings.DynamicRateLimit * (buffer_size - 2 * avail)) /

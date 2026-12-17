@@ -209,6 +209,15 @@ void S9xGetLineRenderState (int line, uint8 &brightness, uint16 &backdrop);
 enum { S9X_BACKDROP_STEPS = 5 };
 int  S9xGetBackdropStep (void);
 void S9xSetBackdropStep (int step, bool announce = true);
+// Toggle Backdrop's cycle: row 0 is Game's Own (always on), then the user's order.
+// As text, "1,-2,3,4": the steps after Game's Own, '-' = skipped. Bad text gives the default.
+struct S9xBackdropCycle { int step[S9X_BACKDROP_STEPS]; bool on[S9X_BACKDROP_STEPS]; };
+S9xBackdropCycle S9xDefaultBackdropCycle (void);
+bool S9xParseBackdropCycle (const char *text, S9xBackdropCycle &c);
+void S9xFormatBackdropCycle (const S9xBackdropCycle &c, char *out, size_t size);
+// The cycle the ToggleBackdrop command and S9xNextBackdropStep use.
+void S9xSetBackdropCycle (const char *text);
+int  S9xNextBackdropStep (int step);
 // Toggle Backdrop's checker in the last frame: GFX.Screen pixels a screenshot makes transparent.
 bool S9xScreenHasTransparency (void);
 bool S9xScreenTransparentAt (int x, int y);

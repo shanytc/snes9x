@@ -1238,27 +1238,9 @@ static void WinRequestScreenshot()
 // so resuming re-runs that frame identically. Not under a movie, netplay or rewind.
 static void WinRedrawPausedFrame()
 {
-	if (Settings.StopEmulation || !(Settings.ForcedPause || Settings.Paused) ||
-	    S9xMovieActive() || Settings.NetPlay || Settings.Rewinding)
+	if (!(Settings.ForcedPause || Settings.Paused))
 		return;
-
-	const bool8 savedShots = Settings.SnapshotScreenshots, savedFast = Settings.FastSavestates;
-	Settings.SnapshotScreenshots = FALSE;   // the restore keeps the new picture on screen
-	Settings.FastSavestates = TRUE;
-	const uint32 size = S9xFreezeSize();
-	std::vector<uint8> state(size);
-	if (S9xFreezeGameMem(state.data(), size))
-	{
-		S9xSetSamplesAvailableCallback(NULL, NULL);
-		S9xRunAheadSaveAudio();
-		IPPU.RenderThisFrame = TRUE;
-		S9xMainLoop();
-		S9xUnfreezeGameMem(state.data(), size);
-		S9xRunAheadLoadAudio();
-		S9xSetSamplesAvailableCallback(S9xSoundCallback, NULL);
-	}
-	Settings.SnapshotScreenshots = savedShots;
-	Settings.FastSavestates = savedFast;
+	S9xRedrawFrameInPlace();
 }
 
 // The screenshot as a 24-bit DIB on the clipboard, at the size Save Screenshot writes.
@@ -10667,51 +10649,22 @@ static void PaintBackdropChip(HDC dc, RECT r, int step)
 	PaintBackdropSwatch(dc, r, step);
 }
 
-// Toggle backdrop's cycle: row 0 is Game's Own (pinned, always on), then the user's order.
-struct BackdropCycleList { int step[S9X_BACKDROP_STEPS]; bool on[S9X_BACKDROP_STEPS]; };
+// Toggle backdrop's cycle (gfx.h): row 0 is Game's Own (pinned, always on), then the user's order.
+typedef S9xBackdropCycle BackdropCycleList;
 
 static BackdropCycleList DefaultBackdropCycle()
 {
-	BackdropCycleList c;
-	for (int i = 0; i < S9X_BACKDROP_STEPS; i++)
-	{
-		c.step[i] = i;
-		c.on[i] = true;
-	}
-	return c;
+	return S9xDefaultBackdropCycle();
 }
 
-// GUI.BackdropCycle's "1,-2,3,4": each step after Game's Own once, '-' = skipped. Bad text gives the default.
 static bool ParseBackdropCycle(const char *p, BackdropCycleList &c)
 {
-	c = DefaultBackdropCycle();
-	BackdropCycleList t = c;
-	int seen = 1;
-	for (int i = 1; i < S9X_BACKDROP_STEPS; i++)
-	{
-		while (*p == ' ') p++;
-		t.on[i] = *p != '-';
-		if (*p == '-') p++;
-		const int step = *p++ - '0';
-		if (step < 1 || step >= S9X_BACKDROP_STEPS || (seen & (1 << step)))
-			return false;
-		seen |= 1 << step;
-		t.step[i] = step;
-		while (*p == ' ') p++;
-		if (*p != (i + 1 < S9X_BACKDROP_STEPS ? ',' : '\0'))
-			return false;
-		if (*p) p++;
-	}
-	c = t;
-	return true;
+	return S9xParseBackdropCycle(p, c);
 }
 
 static void FormatBackdropCycle(const BackdropCycleList &c, char *out, size_t size)
 {
-	size_t n = 0;
-	out[0] = 0;
-	for (int i = 1; i < S9X_BACKDROP_STEPS && n < size; i++)
-		n += snprintf(out + n, size - n, "%s%s%d", i > 1 ? "," : "", c.on[i] ? "" : "-", c.step[i]);
+	S9xFormatBackdropCycle(c, out, size);
 }
 
 void WinCheckBackdropCycle()
@@ -10724,19 +10677,8 @@ void WinCheckBackdropCycle()
 // The next ticked step; a step outside the cycle (picked from the menu) goes on from its row.
 int WinNextBackdropStep(int step)
 {
-	BackdropCycleList c;
-	ParseBackdropCycle(GUI.BackdropCycle, c);
-	int at = 0;
-	for (int i = 0; i < S9X_BACKDROP_STEPS; i++)
-		if (c.step[i] == step)
-			at = i;
-	for (int k = 1; k <= S9X_BACKDROP_STEPS; k++)
-	{
-		const int i = (at + k) % S9X_BACKDROP_STEPS;
-		if (c.on[i])
-			return c.step[i];
-	}
-	return 0;
+	S9xSetBackdropCycle(GUI.BackdropCycle);
+	return S9xNextBackdropStep(step);
 }
 
 // Emulation Settings' Toggle backdrop list until OK.

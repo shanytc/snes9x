@@ -1420,6 +1420,74 @@ void S9xSetBackdropStep (int step, bool announce)
 	S9xSetInfoString(buf);
 }
 
+S9xBackdropCycle S9xDefaultBackdropCycle (void)
+{
+	S9xBackdropCycle	c;
+	for (int i = 0; i < S9X_BACKDROP_STEPS; i++)
+	{
+		c.step[i] = i;
+		c.on[i] = true;
+	}
+	return c;
+}
+
+bool S9xParseBackdropCycle (const char *p, S9xBackdropCycle &c)
+{
+	c = S9xDefaultBackdropCycle();
+	if (!p)
+		return false;
+	S9xBackdropCycle	t = c;
+	int	seen = 1;
+	for (int i = 1; i < S9X_BACKDROP_STEPS; i++)
+	{
+		while (*p == ' ') p++;
+		t.on[i] = *p != '-';
+		if (*p == '-') p++;
+		const int	step = *p++ - '0';
+		if (step < 1 || step >= S9X_BACKDROP_STEPS || (seen & (1 << step)))
+			return false;
+		seen |= 1 << step;
+		t.step[i] = step;
+		while (*p == ' ') p++;
+		if (*p != (i + 1 < S9X_BACKDROP_STEPS ? ',' : '\0'))
+			return false;
+		if (*p) p++;
+	}
+	c = t;
+	return true;
+}
+
+void S9xFormatBackdropCycle (const S9xBackdropCycle &c, char *out, size_t size)
+{
+	size_t	n = 0;
+	out[0] = 0;
+	for (int i = 1; i < S9X_BACKDROP_STEPS && n < size; i++)
+		n += snprintf(out + n, size - n, "%s%s%d", i > 1 ? "," : "", c.on[i] ? "" : "-", c.step[i]);
+}
+
+static S9xBackdropCycle	backdrop_cycle = S9xDefaultBackdropCycle();
+
+void S9xSetBackdropCycle (const char *text)
+{
+	S9xParseBackdropCycle(text, backdrop_cycle);
+}
+
+// A step outside the cycle (picked from a menu) goes on from its row.
+int S9xNextBackdropStep (int step)
+{
+	int	at = 0;
+	for (int i = 0; i < S9X_BACKDROP_STEPS; i++)
+		if (backdrop_cycle.step[i] == step)
+			at = i;
+	for (int k = 1; k <= S9X_BACKDROP_STEPS; k++)
+	{
+		const int	i = (at + k) % S9X_BACKDROP_STEPS;
+		if (backdrop_cycle.on[i])
+			return backdrop_cycle.step[i];
+	}
+	return 0;
+}
+
 bool S9xScreenHasTransparency (void)
 {
 	if (!Settings.ForcedBackdropChecker || !GFX.Screen)

@@ -2677,7 +2677,7 @@ msgstr "ファイルが見つかりません。"
 
 #: win32/rsrc/snes9x.rc
 msgid "First Sprite:"
-msgstr "First Sprite:"
+msgstr "先頭:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Fixed, always skip:"
@@ -3873,7 +3873,7 @@ msgstr "スロット -:"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES Image"
-msgstr "スーパーファミコンイメージ"
+msgstr "画面"
 
 #: win32/rsrc/snes9x.rc
 msgid "SuperSnes9x - Unable to Initialize XAudio2"
@@ -4089,7 +4089,7 @@ msgstr "ﾀｲﾙﾃﾞｰﾀ:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tile Size:"
-msgstr "タイルサイズ:"
+msgstr "ﾀｲﾙｻｲｽﾞ:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tilemap"
@@ -4844,7 +4844,7 @@ msgstr "現在のスロットからステートをロード"
 
 #: qt/src/EmulationPanel.ui
 msgid "Low"
-msgstr "Low"
+msgstr "低"
 
 #: qt/src/DisplayPanel.ui
 msgid "Maintain aspect ratio"
@@ -5678,7 +5678,7 @@ msgstr "エミュレーションを停止"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES:"
-msgstr "SNES:"
+msgstr "SFC:"
 
 #: qt/src/SoundPanel.ui
 msgid "SPC gain:"
@@ -7529,7 +7529,7 @@ msgstr "%d スクリプトを実行中"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "%n digit(s); a barcode has 8, 12 or 13."
-msgstr "%n桁。バーコードは8桁、12桁、または13桁。"
+msgstr "%n桁。バーコードは8桁、12桁、13桁。"
 
 #: win32/wlanguage.h
 msgid "(game not supported)"
@@ -8897,7 +8897,7 @@ msgstr "低速（チップに忠実な再現）"
 
 #: qt/src/DisplayPanel.ui
 msgid "Smooth the rotated and scaled Mode 7 backgrounds (F-Zero, Super Mario Kart, Pilotwings) by blending neighbouring pixels. A real SNES draws them blocky."
-msgstr "回転や拡大縮小されたMode 7の背景（F-ZERO、スーパーマリオカート、パイロットウイングス）を隣のピクセルをブレンドして滑らかにする。本物のスーパーファミコンはブロックっぽく描く。"
+msgstr "Mode 7の背景（F-ZERO、スーパーマリオカート、パイロットウイングス）の回転・拡大縮小時に、隣接するピクセルを混合して滑らかに表示します。実機ではドットが粗く表示されます。"
 
 #: lua/lua_examples.cpp
 msgid "SMW Info"
@@ -8961,15 +8961,15 @@ msgstr "ステップ"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Step Into"
-msgstr "ｽﾃｯﾌﾟｲﾝ"
+msgstr "ステップイン"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Step Out"
-msgstr "ｽﾃｯﾌﾟｱｳﾄ"
+msgstr "ステップアウト"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Step Over"
-msgstr "ｽﾃｯﾌﾟｵｰﾊﾞｰ"
+msgstr "ステップオーバ"
 
 #: win32/wlanguage.h
 msgid "Stop"
@@ -10165,7 +10165,7 @@ msgstr "緑"
 
 #: win32/debug_viewer_marquee.cpp
 msgid "Hand (H)"
-msgstr "手 (H)"
+msgstr "手のひら (H)"
 
 #: win32/debug_viewer_marquee.cpp
 msgid "Lasso Select (L): Ctrl+drag adds, Alt+drag removes"
@@ -10227,7 +10227,7 @@ msgstr "傾き反転:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tilt mode (GBC):"
-msgstr "傾きモード（ゲームボーイカラー）"
+msgstr "傾きモード（ゲームボーイカラー）:"
 
 #: win32/wlanguage.h
 msgid "Tilt Mode:"
@@ -10235,7 +10235,7 @@ msgstr "傾きモード:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tilt sensitivity (GBC):"
-msgstr "傾き感度（ゲームボーイカラー）"
+msgstr "傾き感度（ゲームボーイカラー）:"
 
 #: win32/wlanguage.h
 msgid "Tilt Sensitivity +:"
@@ -10249,7 +10249,7 @@ msgstr "傾き感度 -:"
 
 #: win32/wlanguage.h
 msgid "Click the box, then hold tilt keys."
-msgstr "ボックスをクリックしてから、傾き操作キーを押し続けてください。"
+msgstr "ボックスをクリックしてから傾き操作キーを押し続けてください。"
 
 #: win32/wlanguage.h
 msgid "No gamepad found."
@@ -10283,15 +10283,15 @@ msgstr "チート検索:"
 
 #: win32/wlanguage.h
 msgid "GB Sprite Viewer:"
-msgstr "ゲームボーイ スプライトビューア:"
+msgstr "GB ｽﾌﾟﾗｲﾄﾋﾞｭｰｱ:"
 
 #: win32/wlanguage.h
 msgid "GB Tile Viewer:"
-msgstr "ゲームボーイ タイルビューア:"
+msgstr "GB ﾀｲﾙﾋﾞｭｰｱ:"
 
 #: win32/wlanguage.h
 msgid "GB Tilemap Viewer:"
-msgstr "ゲームボーイ タイルマップビューア:"
+msgstr "GB ﾀｲﾙﾏｯﾌﾟﾋﾞｭｰｱ:"
 
 #: win32/wlanguage.h
 msgid "Lua Scripting:"
@@ -10327,7 +10327,7 @@ msgstr "スーパーファミコン スプライトビューア"
 
 #: win32/wlanguage.h
 msgid "SNES Sprite Viewer:"
-msgstr "スーパーファミコン スプライトビューア:"
+msgstr "SFC ｽﾌﾟﾗｲﾄﾋﾞｭｰｱ:"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES Tile Viewer"
@@ -10335,7 +10335,7 @@ msgstr "スーパーファミコン タイルビューア"
 
 #: win32/wlanguage.h
 msgid "SNES Tile Viewer:"
-msgstr "スーパーファミコン タイルビューア:"
+msgstr "SFC ﾀｲﾙﾋﾞｭｰｱ:"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES Tilemap Viewer"
@@ -10343,7 +10343,7 @@ msgstr "スーパーファミコン タイルマップビューア"
 
 #: win32/wlanguage.h
 msgid "SNES Tilemap Viewer:"
-msgstr "スーパーファミコン タイルマップビューア:"
+msgstr "SFC ﾀｲﾙﾏｯﾌﾟﾋﾞｭｰｱ:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Reopen Tool Window at Game Load"
@@ -10829,7 +10829,7 @@ msgstr "パレット：ゲーム内で表示される色0を使用します。�
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Read the map from settings of your own instead of the layer's registers: depth, map size and address, tile size and address."
-msgstr "レイヤーのレジスタ設定ではなく、独自に指定した設定からマップを読み込みます。色深度、マップのサイズとアドレス、タイルのサイズとアドレスを指定します。"
+msgstr "レイヤーのレジスタ設定ではなく、独自に指定した設定からマップを読み込みます。ビット深度、マップのサイズとアドレス、タイルのサイズとアドレスを指定します。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Read the memory again now."
@@ -10965,7 +10965,7 @@ msgstr "ツールチップを表示"
 
 #: win32/debug_viewer_marquee.cpp
 msgid "Snap to Grid (G): Rectangle Select and moves follow the tile grid"
-msgstr "グリッドにスナップ（G）：範囲選択と移動をタイルのグリッドに合わせます。"
+msgstr "グリッドにスナップ (G)：範囲選択と移動をタイルのグリッドに合わす"
 
 #: win32/control_tips.cpp
 msgid "Start a new search: every address matches again."
@@ -11193,7 +11193,7 @@ msgstr "振動テスト"
 
 #: win32/wbarcodebattler.cpp
 msgid "%d digits; a barcode has 8, 12 or 13."
-msgstr "%d桁。バーコードは8桁、12桁、または13桁です。"
+msgstr "%d桁。バーコードは8桁、12桁、13桁です。"
 
 #: win32/wbarcodebattler.cpp
 msgid "%ls, from %ls."
@@ -11271,7 +11271,7 @@ msgstr "ゲームルームから退出しました"
 
 #: win32/wsnes9x.cpp
 msgid "linear"
-msgstr "リニア"
+msgstr "linear"
 
 #: win32/wsnes9x.cpp
 msgid "log dB"
@@ -11479,7 +11479,7 @@ msgstr "GB %d Hz"
 
 #: win32/wsnes9x.cpp
 msgid "GB %d Hz  |  in %.1fk out %.1fk drop %.0f/s  |  snes %.2fM  gb %.2fM  ln %.1fk"
-msgstr "GB %d Hz  |  入力 %.1fk 出力 %.1fk 欠落 %.0f/s  |  snes %.2fM  gb %.2fM  ln %.1fk"
+msgstr "GB %d Hz  |  入力 %.1fk 出力 %.1fk 欠落 %.0f/s  |  sfc %.2fM  gb %.2fM  ln %.1fk"
 
 #: win32/wsnes9x.cpp
 msgid "gbPad %ld  spcShort %ld  spcDrop %ld  |  gbFill %d  spcFill %d/%d  xS %.3f"
@@ -11537,7 +11537,7 @@ msgstr "V8"
 
 #: win32/wsnes9x.cpp
 msgid "32040 Hz is the SPC's own rate: SNES audio is passed through unresampled and Windows converts it instead. Game Boy audio gains nothing from it."
-msgstr "32040 HzはSPC本来の周波数です。SNESの音声はリサンプリングされずにそのまま出力され、代わりにWindowsが変換します。ゲームボーイの音声には効果がありません。"
+msgstr "32040 HzはSPC本来の周波数です。スーパーファミコンの音声はリサンプリングされずにそのまま出力され、代わりにWindowsが変換します。ゲームボーイの音声には効果がありません。"
 
 #: win32/wsnes9x.cpp
 msgid "Add Cheats"
@@ -11637,7 +11637,7 @@ msgstr "画面下部に、一部のゲームだけが使用する15ピクセル�
 
 #: win32/wsnes9x.cpp
 msgid "Draw text inside the SNES image (will get into AVIs, screenshots, and filters)"
-msgstr "SNESの映像内にテキストを描画します（AVI、スクリーンショット、フィルターにも反映されます）"
+msgstr "画面内にテキストを描画します（AVI、スクリーンショット、フィルターにも反映されます）"
 
 #: win32/wsnes9x.cpp
 msgid "Emulate fullscreen by creating a window that spans the entire screen when going fullscreen"
@@ -11677,7 +11677,7 @@ msgstr "接続されたUSBウェブカメラの映像を、ゲームボーイカ
 
 #: win32/wsnes9x.cpp
 msgid "For each 'Input rate' samples generated by the SNES, 'Playback rate' samples will produced. If you experience crackling you can try to lower this setting."
-msgstr "SNESが生成する「入力周波数」分のサンプルごとに、「再生周波数」分のサンプルが出力されます。ノイズが発生する場合は、この値を下げてみてください。"
+msgstr "スーパーファミコンが生成する「入力周波数」分のサンプルごとに、「再生周波数」分のサンプルが出力されます。ノイズが発生する場合は、この値を下げてみてください。"
 
 #: win32/AcidTestsDlg.cpp
 msgid "Gambatte Tests - CPU CGB C / DMG-CPU-08"
@@ -11701,7 +11701,7 @@ msgstr "ゲームボーイ：チャンネルが有効な状態でゲームがNRx
 
 #: win32/wsnes9x.cpp
 msgid "Gaussian (SNES Hardware)"
-msgstr "Gaussian（SNES実機）"
+msgstr "Gaussian（実機）"
 
 #: win32/wsnes9x.cpp
 msgid "Hermite (legacy)"
@@ -11773,7 +11773,7 @@ msgstr "選択項目を削除"
 
 #: win32/wsnes9x.cpp
 msgid "Resampler for SNES audio. Windowed-Sinc is cleaner on treble."
-msgstr "SNES音声のリサンプラーです。Windowed-Sincは高音域がよりクリアになります。"
+msgstr "音声のリサンプラーです。Windowed-Sincは高音域がよりクリアになります。"
 
 #: win32/wsnes9x.cpp
 msgid "ROM"
@@ -11811,7 +11811,7 @@ msgstr "シェーダー読み込みエラー"
 
 #: win32/wsnes9x.cpp
 msgid "Smooth the rotated and scaled Mode 7 backgrounds (F-Zero, Super Mario Kart, Pilotwings) by blending neighbouring pixels. A real SNES draws them blocky"
-msgstr "回転や拡大縮小されたMode 7の背景（F-ZERO、スーパーマリオカート、パイロットウイングス）を、隣接するピクセルをブレンドして滑らかにします。実機のスーパーファミコンでは粗いドットで描画されます"
+msgstr "Mode 7の背景（F-ZERO、スーパーマリオカート、パイロットウイングス）の回転・拡大縮小時に、隣接するピクセルを混合して滑らかに表示します。実機ではドットが粗く表示されます"
 
 #: win32/win32_display.cpp
 msgid "Snes9x - DirectDraw(1)"

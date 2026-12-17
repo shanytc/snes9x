@@ -2605,7 +2605,7 @@ msgstr "バックグラウンド入力を有効にする"
 
 #: win32/wsnes9x.cpp
 msgid "Enable Color Correction (accurate SNES colors)"
-msgstr "色補正を有効にする（正確なSNESの色）"
+msgstr "色補正を有効にする（正確なスーパーファミコンの色）"
 
 #: win32/rsrc/snes9x.rc
 msgid "Enable Triple Buffering"
@@ -3469,7 +3469,7 @@ msgstr "巻き戻しバッファサイズ:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Rewind granularity:"
-msgstr "巻き戻しの粒度:"
+msgstr "巻き戻し間隔:"
 
 #: win32/wlanguage.h
 msgid "Rewind:"
@@ -5851,7 +5851,7 @@ msgstr "空き"
 #: gtk/src/gtk_s9xwindow.cpp
 #: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable color correction (accurate SNES colors)"
-msgstr "色補正を有効にする（正確なSNESの色）"
+msgstr "色補正を有効にする（正確なスーパーファミコンの色）"
 
 #: win32/rsrc/snes9x.rc
 msgid "Export"
@@ -8166,7 +8166,7 @@ msgstr "ヒット数:"
 
 #: win32/wlanguage.h
 msgid "Hold Stronger or Weaker to turn the dial; it stays where you leave it.\n\nBalls launch at the dial's strength unless Stop is held. Use Joypad #1 for the menus.\n\nConnect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
-msgstr "ダイヤルを回すには強くまたは弱く保持します；指を離した場所に止まります。\n\nボールはダイヤルの強さで発射されますが、ストップが押されている間は発射されません。メニューにはジョイパッド #1 を使用してください。\n\n入力 > 必殺パチンココントローラーを使用。ゲームは開始時にそれを探すので、接続後にリセットしてください。"
+msgstr "ダイヤルを回すにはStrongerまたはWeaker保持します；指を離した場所に止まります。\n\nボールはダイヤルの強さで発射されますが、Stopが押されている間は発射されません。メニューにはジョイパッド #1 を使用してください。\n\n入力 > 必殺パチンココントローラーを使用。ゲームは開始時にそれを探すので、接続後にリセットしてください。"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "Hold the barcode up to the camera, straight and in focus."
@@ -8986,7 +8986,7 @@ msgstr "スクリプトの次の行で停止します"
 
 #: win32/wlanguage.h
 msgid "Stronger"
-msgstr "強く"
+msgstr "Stronger"
 
 #: biosmanager.cpp
 msgid "Sufami Turbo"
@@ -9230,7 +9230,7 @@ msgstr "カメラの起動を待っています"
 
 #: win32/wlanguage.h
 msgid "Weaker"
-msgstr "弱く"
+msgstr "Weaker"
 
 #: common/video/ppu_viewer.cpp
 msgid "White"
@@ -9642,7 +9642,7 @@ msgstr "グラフィックスレイヤー4(_4)"
 
 #: gtk/src/gtk_preferences.cpp
 msgid "Hold Stronger or Weaker to turn the dial; it stays where you leave it.\n\nBalls launch at the dial's strength unless Stop is held. Use Joypad 1 for the menus.\n\nConnect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
-msgstr "ダイヤルを回すには強くまたは弱く保持します；指を離した場所に止まります。\n\nボールはダイヤルの強さで発射されますが、ストップが押されている間は発射されません。メニューにはジョイパッド #1 を使用してください。\n\n入力 > 必殺パチンココントローラーを使用。ゲームは開始時にそれを探すので、接続後にリセットしてください。"
+msgstr "ダイヤルを回すにはStrongerまたはWeaker保持します；指を離した場所に止まります。\n\nボールはダイヤルの強さで発射されますが、Stopが押されている間は発射されません。メニューにはジョイパッド #1 を使用してください。\n\n入力 > 必殺パチンココントローラーを使用。ゲームは開始時にそれを探すので、接続後にリセットしてください。"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "I_nstructions"
@@ -12191,12 +12191,12 @@ msgstr "ユーザーエージェント: %s"
 
 #: win32/wsnes9x.cpp
 msgid "Brown"
-msgstr ""
+msgstr "茶色"
 
 #: win32/wsnes9x.cpp
 msgid "Grayscale"
-msgstr ""
+msgstr "グレースケール"
 
 #: win32/wsnes9x.cpp
 msgid "Grayscale (high contrast)"
-msgstr ""
+msgstr "グレースケール（高コントラスト）"

@@ -340,7 +340,7 @@ void Snes9xCheats::search_database()
     {
         title = _("Couldn't Find Cheats Database");
         details = _("The database file <b>cheats.bml</b> was not found. It is normally installed with "
-            "Snes9x, but you may also place a custom copy in your configuration or cheats directory.");
+            "SuperSnes9x, but you may also place a custom copy in your configuration or cheats directory.");
     }
     else if (error_code == -2)
     {

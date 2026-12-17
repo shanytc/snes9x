@@ -75,7 +75,7 @@ msgstr "Eşleşen oyun bulunamadı"
 #: src/gtk_cheat.cpp:307
 msgid ""
 "The database file <b>cheats.bml</b> was not found. It is normally installed "
-"with Snes9x, but you may also place a custom copy in your configuration or "
+"with SuperSnes9x, but you may also place a custom copy in your configuration or "
 "cheats directory."
 msgstr "<b>cheats.bml</b> veritabanı dosyası bulunamadı. Normalde SuperSnes9x ile birlikte yüklenir, ancak yapılandırma veya hileler dizininize özel bir kopyasını da yerleştirebilirsiniz."
 
@@ -5023,10 +5023,6 @@ msgid "\"%1\" holds MSU-1 audio data, but \"%2\" already exists, so it"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
-msgid "\"%1\" holds MSU-1 audio data. Snes9x can only stream MSU-1 tracks"
-msgstr ""
-
-#: qt/src/EmuMainWindow.cpp
 msgid "%1 frames"
 msgstr ""
 
@@ -5075,8 +5071,8 @@ msgid "32040Hz (SNES native)"
 msgstr ""
 
 #: qt/src/FoldersPanel.ui
-msgid "<html><head/><body><p>Determines where to save these files.</p><p><span style=\" font-style:italic;\">ROM Folder</span> will always save to the same folder as the ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> will save to a subfolder of the config folder that is shown. If there is a snes9x.conf file next to your executable, Snes9x will operate in portable mode and the config folder will be the folder the executable is in.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
-msgstr "<html><head/><body><p>Oyun sırasında üretilen kullanıcı verilerinin (hızlı kayıt anlık görüntüleri, hile konfigürasyonları, oyun içi dahili pil kayıt verileri olan SRAM vb.) kaydedileceği fiziksel dizin konumunu belirler.</p><p><span style=\" font-style:italic;\">ROM Klasörü</span> seçilirse, tüm türetilen dosyalar oyun ROM dosyasının bulunduğu klasöre kaydedilir.</p><p><span style=\" font-style:italic;\">Yapılandırma Klasörü</span> seçilirse, veriler altta gösterilen ana konfigürasyon dizininin alt klasörlerine yazılır. Unutmayın: Emülatörün ana yürütülebilir (.exe) dosyasının bulunduğu klasöre boş bir \"snes9x.conf\" dosyası yerleştirirseniz, Snes9x kayıt defterini kullanmayan bağımsız 'Taşınabilir (Portable) modda' çalışmaya başlar ve yapılandırma klasörü de doğrudan o klasörün kendisi olur.</p><p><span style=\" font-style:italic;\">Özel</span> seçeneği ise, bilgisayarınızda tamamen bağımsız başka bir klasörü (örneğin bulut senkronizasyon klasörünüzü) kayıt yeri olarak atamanıza imkan tanır.</p></body></html>"
+msgid "<html><head/><body><p>Determines where to save these files.</p><p><span style=\" font-style:italic;\">ROM Folder</span> will always save to the same folder as the ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> will save to a subfolder of the config folder that is shown. If there is a super-snes9x-qt.conf file next to your executable, SuperSnes9x will operate in portable mode and the config folder will be the folder the executable is in.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
+msgstr "<html><head/><body><p>Oyun sırasında üretilen kullanıcı verilerinin (hızlı kayıt anlık görüntüleri, hile konfigürasyonları, oyun içi dahili pil kayıt verileri olan SRAM vb.) kaydedileceği fiziksel dizin konumunu belirler.</p><p><span style=\" font-style:italic;\">ROM Klasörü</span> seçilirse, tüm türetilen dosyalar oyun ROM dosyasının bulunduğu klasöre kaydedilir.</p><p><span style=\" font-style:italic;\">Yapılandırma Klasörü</span> seçilirse, veriler altta gösterilen ana konfigürasyon dizininin alt klasörlerine yazılır. Unutmayın: Emülatörün ana yürütülebilir (.exe) dosyasının bulunduğu klasöre boş bir \"super-snes9x-qt.conf\" dosyası yerleştirirseniz, SuperSnes9x kayıt defterini kullanmayan bağımsız 'Taşınabilir (Portable) modda' çalışmaya başlar ve yapılandırma klasörü de doğrudan o klasörün kendisi olur.</p><p><span style=\" font-style:italic;\">Özel</span> seçeneği ise, bilgisayarınızda tamamen bağımsız başka bir klasörü (örneğin bulut senkronizasyon klasörünüzü) kayıt yeri olarak atamanıza imkan tanır.</p></body></html>"
 
 #: qt/src/EmulationPanel.ui
 msgid "<html><head/><body><p>Emulates the selected number of frames ahead of the displayed frame, so your input appears to take effect sooner. Reduces input latency at the cost of extra processing every frame.</p><p>One frame is safe for most games; higher values can cause glitches in games that poll input mid-frame.</p></body></html>"
@@ -5115,8 +5111,8 @@ msgid "<html><head/><body><p>Record File → AVI Recording at twice the SNES res
 msgstr ""
 
 #: qt/src/FoldersPanel.ui
-msgid "<html><head/><body><p>Setting this to anything other than 0 will save the SRAM (internal game saves) file regularly. If it is set to to 0, it will only save when exiting Snes9x or changing games, and you will lose any progress since the last save if your device crashes.</p></body></html>"
-msgstr "<html><head/><body><p>Bu değeri 0 dışında saniye cinsinden bir zaman aralığına ayarlamak, oyunların kendi menülerinden yaptığınız SRAM kayıt verilerini emülatörün düzenli olarak sabit diske yazmasını sağlar. Değeri 0 yaparsanız, oyun içi kayıt verileriniz diske sadece Snes9x programını tamamen kapattığınızda veya başka bir oyuna geçtiğinizde tek seferde yazılır; bu durumda program aniden çökerse veya bilgisayarınız kilitlenirse son açılıştan beri kaydettiğiniz ilerlemeleri kaybetme riski doğar.</p></body></html>"
+msgid "<html><head/><body><p>Setting this to anything other than 0 will save the SRAM (internal game saves) file regularly. If it is set to to 0, it will only save when exiting SuperSnes9x or changing games, and you will lose any progress since the last save if your device crashes.</p></body></html>"
+msgstr "<html><head/><body><p>Bu değeri 0 dışında saniye cinsinden bir zaman aralığına ayarlamak, oyunların kendi menülerinden yaptığınız SRAM kayıt verilerini emülatörün düzenli olarak sabit diske yazmasını sağlar. Değeri 0 yaparsanız, oyun içi kayıt verileriniz diske sadece SuperSnes9x programını tamamen kapattığınızda veya başka bir oyuna geçtiğinizde tek seferde yazılır; bu durumda program aniden çökerse veya bilgisayarınız kilitlenirse son açılıştan beri kaydettiğiniz ilerlemeleri kaybetme riski doğar.</p></body></html>"
 
 #: qt/src/EmulationPanel.ui
 msgid "<html><head/><body><p>Skips rendering the specified amount of frames when using the fast-forward function. The higher this amount, the faster it goes.</p></body></html>"
@@ -6559,10 +6555,6 @@ msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid " already exists, so it can't be renamed. Load that file instead, or unpack the archive and load the ROM from the folder."
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid " holds MSU-1 audio data. Snes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n\nRename it to "
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
@@ -11008,35 +11000,35 @@ msgid "Smooth the rotated and scaled Mode 7 backgrounds (F-Zero, Super Mario Kar
 msgstr ""
 
 #: win32/win32_display.cpp
-msgid "Snes9x - DirectDraw(1)"
+msgid "SuperSnes9x - DirectDraw(1)"
 msgstr ""
 
 #: win32/CDirectDraw.cpp
-msgid "Snes9x - DirectDraw(2)"
+msgid "SuperSnes9x - DirectDraw(2)"
 msgstr ""
 
 #: win32/win32_display.cpp
-msgid "Snes9x - DirectDraw(4)"
+msgid "SuperSnes9x - DirectDraw(4)"
 msgstr ""
 
 #: win32/CDirectDraw.cpp
-msgid "Snes9x - DirectDraw(7)"
+msgid "SuperSnes9x - DirectDraw(7)"
 msgstr ""
 
 #: win32/win32_display.cpp
-msgid "Snes9x - Display Failure"
+msgid "SuperSnes9x - Display Failure"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Snes9x command line options have been written to stdout.txt in the same folder as snes9x.exe"
+msgid "SuperSnes9x command line options have been written to stdout.txt in the same folder as super-snes9x-x64.exe"
 msgstr ""
 
 #: win32/win32_display.cpp
-msgid "Snes9x Display Driver"
+msgid "SuperSnes9x Display Driver"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Snes9x: Unable to save file warning"
+msgid "SuperSnes9x: Unable to save file warning"
 msgstr ""
 
 #: win32/AcidTestsDlg.cpp
@@ -11060,11 +11052,11 @@ msgid "That file already exists. Overwrite it?"
 msgstr ""
 
 #: win32/CDirect3D.cpp
-msgid "The CG runtime is unavailable, CG shaders will not run.\nConsult the snes9x readme for information on how to obtain the runtime."
+msgid "The CG runtime is unavailable, CG shaders will not run.\nConsult the SuperSnes9x readme for information on how to obtain the runtime."
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "The folder where Snes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, Snes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set."
+msgid "The folder where SuperSnes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, SuperSnes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set."
 msgstr ""
 
 #: win32/wsnes9x.cpp

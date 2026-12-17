@@ -4524,10 +4524,6 @@ msgid "\"%1\" holds MSU-1 audio data, but \"%2\" already exists, so it"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
-msgid "\"%1\" holds MSU-1 audio data. Snes9x can only stream MSU-1 tracks"
-msgstr ""
-
-#: qt/src/EmuMainWindow.cpp
 msgid "%1 frames"
 msgstr ""
 
@@ -4576,7 +4572,7 @@ msgid "32040Hz (SNES native)"
 msgstr ""
 
 #: qt/src/FoldersPanel.ui
-msgid "<html><head/><body><p>Determines where to save these files.</p><p><span style=\" font-style:italic;\">ROM Folder</span> will always save to the same folder as the ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> will save to a subfolder of the config folder that is shown. If there is a snes9x.conf file next to your executable, Snes9x will operate in portable mode and the config folder will be the folder the executable is in.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
+msgid "<html><head/><body><p>Determines where to save these files.</p><p><span style=\" font-style:italic;\">ROM Folder</span> will always save to the same folder as the ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> will save to a subfolder of the config folder that is shown. If there is a super-snes9x-qt.conf file next to your executable, SuperSnes9x will operate in portable mode and the config folder will be the folder the executable is in.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
 msgstr ""
 
 #: qt/src/EmulationPanel.ui
@@ -4604,8 +4600,8 @@ msgid "<html><head/><body><p>Record File → AVI Recording at twice the SNES res
 msgstr ""
 
 #: qt/src/FoldersPanel.ui
-msgid "<html><head/><body><p>Setting this to anything other than 0 will save the SRAM (internal game saves) file regularly. If it is set to to 0, it will only save when exiting Snes9x or changing games, and you will lose any progress since the last save if your device crashes.</p></body></html>"
-msgstr "<html><head/><body><p>이 타이머 주기 설정 수치 값을 완전 공백 0이 아닌 다른 특정 양수 초 단위 시간 수치로 세팅 박아 고정해 두면, giả lập 프로그램 엔진은 게임 플레이어가 플레이 도중 게임 내부 인게임 세이브 메뉴를 통해 진행한 SRAM 저장 데이터 내용 결과물을 유저가 지정 지정한 해당 주기 시간(초 단위) 타이머 루프 마다 호스트 PC 하드 디스크의 실제 물리 물리 SRAM 파일 파일(.srm) 저장소 내부 내부 공간 공간으로 강제 자동 물리 동기화 플러시(Flush) 백업 저장을 실시간 자동 수행합니다. 만약 이 수치 세팅 값을 아예 완전 공백 '0' 수치로 고정 비활성화 상태로 잠가 둘 경우, 인게임 메뉴 세이브 데이터는 오직 유저가 구동 중이던 Snes9x 에뮬레이터 프로그램 창을 완전 상단 X 버튼을 눌러 안전 안전 종료 하거나 혹은 다른 게임 롬 파일 파일로 교체 교체하여 가상 가상 기기 가동 인스턴스가 완전히 닫히며 플러시를 날리는 그 최종 마감 타이밍 순간에만 딱 한 번 단독으로 실제 하드 디스크 물리 파일 파일로 변환 저장 백업 플러시가 수행됩니다. 따라서 만약 이 타이머 백업 백업 설정 수치를 0으로 방치한 세팅 환경 하에서 게임을 플레이하다가, 갑작스러운 호스트 PC 본체 낙뢰 정전 사고나 운영체제 블루스크린 크래시 에러 혹은 giả lập 프로그램 강제 비정상 예외 다운 크래시 먹통 다운 다운 현상 등의 돌발 돌발 악재 재앙 상황이 닥쳐서 가상 인스턴스가 플러시 마감을 치지 못하고 프로세스가 비정상 강제 공중 소멸 폭파되어 버리는 경우, 직전 인게임 상에서 백날 열심히 세이브 메뉴를 누르고 플레이했던 모든 인게임 저장 기록 진행도 진행도 결과물이 실제 하드 드라이브 파일 파일로 미처 써지지 못하고 공중 분해 소멸 유실되어 버리는 치명적 예외 반동 치명적 낭패를 겪게 됩니다.</p></body></html>"
+msgid "<html><head/><body><p>Setting this to anything other than 0 will save the SRAM (internal game saves) file regularly. If it is set to to 0, it will only save when exiting SuperSnes9x or changing games, and you will lose any progress since the last save if your device crashes.</p></body></html>"
+msgstr "<html><head/><body><p>이 타이머 주기 설정 수치 값을 완전 공백 0이 아닌 다른 특정 양수 초 단위 시간 수치로 세팅 박아 고정해 두면, giả lập 프로그램 엔진은 게임 플레이어가 플레이 도중 게임 내부 인게임 세이브 메뉴를 통해 진행한 SRAM 저장 데이터 내용 결과물을 유저가 지정 지정한 해당 주기 시간(초 단위) 타이머 루프 마다 호스트 PC 하드 디스크의 실제 물리 물리 SRAM 파일 파일(.srm) 저장소 내부 내부 공간 공간으로 강제 자동 물리 동기화 플러시(Flush) 백업 저장을 실시간 자동 수행합니다. 만약 이 수치 세팅 값을 아예 완전 공백 '0' 수치로 고정 비활성화 상태로 잠가 둘 경우, 인게임 메뉴 세이브 데이터는 오직 유저가 구동 중이던 SuperSnes9x 에뮬레이터 프로그램 창을 완전 상단 X 버튼을 눌러 안전 안전 종료 하거나 혹은 다른 게임 롬 파일 파일로 교체 교체하여 가상 가상 기기 가동 인스턴스가 완전히 닫히며 플러시를 날리는 그 최종 마감 타이밍 순간에만 딱 한 번 단독으로 실제 하드 디스크 물리 파일 파일로 변환 저장 백업 플러시가 수행됩니다. 따라서 만약 이 타이머 백업 백업 설정 수치를 0으로 방치한 세팅 환경 하에서 게임을 플레이하다가, 갑작스러운 호스트 PC 본체 낙뢰 정전 사고나 운영체제 블루스크린 크래시 에러 혹은 giả lập 프로그램 강제 비정상 예외 다운 크래시 먹통 다운 다운 현상 등의 돌발 돌발 악재 재앙 상황이 닥쳐서 가상 인스턴스가 플러시 마감을 치지 못하고 프로세스가 비정상 강제 공중 소멸 폭파되어 버리는 경우, 직전 인게임 상에서 백날 열심히 세이브 메뉴를 누르고 플레이했던 모든 인게임 저장 기록 진행도 진행도 결과물이 실제 하드 드라이브 파일 파일로 미처 써지지 못하고 공중 분해 소멸 유실되어 버리는 치명적 예외 반동 치명적 낭패를 겪게 됩니다.</p></body></html>"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "A Super Game Boy 2 with a Game Boy Color inside: real Color graphics in the"
@@ -6539,10 +6535,6 @@ msgid " already exists, so it can't be renamed. Load that file instead, or unpac
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid " holds MSU-1 audio data. Snes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n\nRename it to "
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
 msgid " and load it?"
 msgstr ""
 
@@ -6591,7 +6583,7 @@ msgstr ""
 #: src/gtk_cheat.cpp:307
 msgid ""
 "The database file <b>cheats.bml</b> was not found. It is normally installed "
-"with Snes9x, but you may also place a custom copy in your configuration or "
+"with SuperSnes9x, but you may also place a custom copy in your configuration or "
 "cheats directory."
 msgstr ""
 
@@ -10992,35 +10984,35 @@ msgid "Smooth the rotated and scaled Mode 7 backgrounds (F-Zero, Super Mario Kar
 msgstr ""
 
 #: win32/win32_display.cpp
-msgid "Snes9x - DirectDraw(1)"
+msgid "SuperSnes9x - DirectDraw(1)"
 msgstr ""
 
 #: win32/CDirectDraw.cpp
-msgid "Snes9x - DirectDraw(2)"
+msgid "SuperSnes9x - DirectDraw(2)"
 msgstr ""
 
 #: win32/win32_display.cpp
-msgid "Snes9x - DirectDraw(4)"
+msgid "SuperSnes9x - DirectDraw(4)"
 msgstr ""
 
 #: win32/CDirectDraw.cpp
-msgid "Snes9x - DirectDraw(7)"
+msgid "SuperSnes9x - DirectDraw(7)"
 msgstr ""
 
 #: win32/win32_display.cpp
-msgid "Snes9x - Display Failure"
+msgid "SuperSnes9x - Display Failure"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Snes9x command line options have been written to stdout.txt in the same folder as snes9x.exe"
+msgid "SuperSnes9x command line options have been written to stdout.txt in the same folder as super-snes9x-x64.exe"
 msgstr ""
 
 #: win32/win32_display.cpp
-msgid "Snes9x Display Driver"
+msgid "SuperSnes9x Display Driver"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Snes9x: Unable to save file warning"
+msgid "SuperSnes9x: Unable to save file warning"
 msgstr ""
 
 #: win32/AcidTestsDlg.cpp
@@ -11044,11 +11036,11 @@ msgid "That file already exists. Overwrite it?"
 msgstr ""
 
 #: win32/CDirect3D.cpp
-msgid "The CG runtime is unavailable, CG shaders will not run.\nConsult the snes9x readme for information on how to obtain the runtime."
+msgid "The CG runtime is unavailable, CG shaders will not run.\nConsult the SuperSnes9x readme for information on how to obtain the runtime."
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "The folder where Snes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, Snes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set."
+msgid "The folder where SuperSnes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, SuperSnes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set."
 msgstr ""
 
 #: win32/wsnes9x.cpp

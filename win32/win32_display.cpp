@@ -227,7 +227,7 @@ bool WinDisplayReset(void)
 		auto newDriverName = driverNames[GUI.outputMethod];
 		TCHAR msg[512];
 		_sntprintf_s(msg, _countof(msg), _TRUNCATE, _L(TEXT("Couldn't load selected driver: %s. Trying %s.")), oldDriverName, newDriverName);
-		MessageBox(GUI.hWnd, msg, _L(TEXT("Snes9x Display Driver")), MB_OK | MB_ICONERROR);
+		MessageBox(GUI.hWnd, msg, _L(TEXT("SuperSnes9x Display Driver")), MB_OK | MB_ICONERROR);
 
 		initialized = S9xDisplayOutput->Initialize(hWndRender);
 	}
@@ -254,7 +254,7 @@ bool WinDisplayReset(void)
 
 		return true;
 	} else {
-		MessageBox (GUI.hWnd, Languages[ GUI.Language].errInitDD, _L(TEXT("Snes9x - Display Failure")), MB_OK | MB_ICONSTOP);
+		MessageBox (GUI.hWnd, Languages[ GUI.Language].errInitDD, _L(TEXT("SuperSnes9x - Display Failure")), MB_OK | MB_ICONSTOP);
 		return false;
 	}
 }
@@ -622,7 +622,7 @@ void RestoreGUIDisplay ()
         (GUI.FullscreenMode.width < 640 || GUI.FullscreenMode.height < 400) &&
         !DirectDraw.SetDisplayMode (640, 480, 1, 0, 60, !GUI.FullScreen, false))
     {
-        MessageBox (GUI.hWnd, Languages[ GUI.Language].errModeDD, _L(TEXT("Snes9x - DirectDraw(1)")), MB_OK | MB_ICONSTOP);
+        MessageBox (GUI.hWnd, Languages[ GUI.Language].errModeDD, _L(TEXT("SuperSnes9x - DirectDraw(1)")), MB_OK | MB_ICONSTOP);
         S9xClearPause (PAUSE_RESTORE_GUI);
         return;
     }
@@ -639,7 +639,7 @@ void RestoreSNESDisplay ()
 
 	if (!DirectDraw.SetFullscreen(GUI.FullScreen))
     {
-        MessageBox (GUI.hWnd, Languages[ GUI.Language].errModeDD, _L(TEXT("Snes9x - DirectDraw(4)")), MB_OK | MB_ICONSTOP);
+        MessageBox (GUI.hWnd, Languages[ GUI.Language].errModeDD, _L(TEXT("SuperSnes9x - DirectDraw(4)")), MB_OK | MB_ICONSTOP);
         return;
     }
 

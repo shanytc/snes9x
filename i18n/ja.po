@@ -78,7 +78,7 @@ msgid "No Matching Game Found"
 msgstr "一致するゲームが見つかりません"
 
 #: src/gtk_cheat.cpp:476
-msgid "The database file <b>cheats.bml</b> was not found. It is normally installed with Snes9x, but you may also place a custom copy in your configuration or cheats directory."
+msgid "The database file <b>cheats.bml</b> was not found. It is normally installed with SuperSnes9x, but you may also place a custom copy in your configuration or cheats directory."
 msgstr "データベースファイル <b>cheats.bml</b> が見つかりませんでした。通常はSuperSnes9xと一緒にインストールされますが、設定フォルダやチートフォルダにカスタムコピーを置くこともできます。"
 
 #: src/gtk_cheat.cpp:478
@@ -4434,10 +4434,6 @@ msgstr "<html><head/><body><p>音声を最初にどの程度引き伸ばすか�
 msgid "<html><head/><body><p>Determines where to look for optional BIOS / boot ROM files (Super Game Boy boot ROM, BS-X.bin, etc).</p><p><span style=\" font-style:italic;\">ROM Folder</span> looks next to the loaded ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> uses a \"bios\" subfolder of the config folder.</p><p><span style=\" font-style:italic;\">Custom</span> uses an explicit path (default: \"Bios\" relative to the working directory).</p></body></html>"
 msgstr "<html><head/><body><p>オプションのBIOS / 起動ROMファイル（スーパーゲームボーイ起動ROM、BS-X.binなど）を探す場所を指定します。</p><p><span style=\" font-style:italic;\">ROMフォルダ</span>は、ロードしたROMと同じ場所を参照します。</p><p><span style=\" font-style:italic;\">設定フォルダ</span>は、設定フォルダ内の「bios」サブフォルダを使用します。</p><p><span style=\" font-style:italic;\">カスタム</span>は、明示的に指定したパスを使用します（既定：作業ディレクトリからの相対パス「Bios」）。</p></body></html>"
 
-#: qt/src/FoldersPanel.ui
-msgid "<html><head/><body><p>Determines where to save these files.</p><p><span style=\" font-style:italic;\">ROM Folder</span> will always save to the same folder as the ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> will save to a subfolder of the config folder that is shown. If there is a snes9x.conf file next to your executable, SuperSnes9x will operate in portable mode and the config folder will be the folder the executable is in.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
-msgstr "<html><head/><body><p>これらのファイルの保存先を指定します。</p><p><span style=\" font-style:italic;\">ROMフォルダ</span>は、常にROMと同じフォルダに保存します。</p><p><span style=\" font-style:italic;\">設定フォルダ</span>は、表示されている設定フォルダのサブフォルダに保存します。実行ファイルの隣にsnes9x.confファイルがある場合、Snes9xはポータブルモードで動作し、設定フォルダは実行ファイルのあるフォルダになります。</p><p><span style=\" font-style:italic;\">カスタム</span>では、これらのファイルの保存先を正確に指定できます。</p></body></html>"
-
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>Erases all emulated sound output and just sends out silence.</p></body></html>"
 msgstr "<html><head/><body><p>エミュレートされた音声出力をすべて消去し、無音だけを出力します。</p></body></html>"
@@ -4473,10 +4469,6 @@ msgstr "<html><head/><body><p>エミュレートするシステムのフレー�
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>Selects the driver to output sound with.</p><p><span style=\" font-style:italic;\">Cubeb: </span>The recommended option.</p><p><span style=\" font-style:italic;\">SDL</span>: If Cubeb doesn't work.</p><p><span style=\" font-style:italic;\">PulseAudio:</span> Unix only. May have less latency.</p></body></html>"
 msgstr "<html><head/><body><p>サウンドを出力するドライバを選択します。</p><p><span style=\" font-style:italic;\">Cubeb: </span>推奨オプションです。</p><p><span style=\" font-style:italic;\">SDL</span>: Cubebが動作しない場合に使用します。</p><p><span style=\" font-style:italic;\">PulseAudio:</span> Unixのみ。レイテンシが少ない場合があります。</p></body></html>"
-
-#: qt/src/FoldersPanel.ui
-msgid "<html><head/><body><p>Setting this to anything other than 0 will save the SRAM (internal game saves) file regularly. If it is set to to 0, it will only save when exiting SuperSnes9x or changing games, and you will lose any progress since the last save if your device crashes.</p></body></html>"
-msgstr "<html><head/><body><p>これを0以外に設定すると、SRAM（ゲーム内部のセーブ）ファイルを定期的に保存します。0に設定した場合は、Snes9xの終了時またはゲームの変更時にのみ保存され、デバイスがクラッシュすると前回の保存以降の進行状況が失われます。</p></body></html>"
 
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>SGB BIOS mix: GB channel volume. Active in SGB1/SGB2 BIOS mode; in BIOS-less mode this mirrors the Regular master, which is what actually scales GB output.</p></body></html>"
@@ -5462,12 +5454,12 @@ msgstr "拡大時に、元の高さの整数倍のみを使用します。"
 
 # === Win32 strings (added by i18n/extract_strings.py) ===
 #: qt/src/FoldersPanel.ui
-msgid "<html><head/><body><p>Determines where to save these files.</p><p><span style=\" font-style:italic;\">ROM Folder</span> will always save to the same folder as the ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> will save to a subfolder of the config folder that is shown. If there is a snes9x.conf file next to your executable, Snes9x will operate in portable mode and the config folder will be the folder the executable is in.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
-msgstr "<html><head/><body><p>これらのファイルの保存場所を指定します。</p><p><span style=\" font-style:italic;\">ROMフォルダ</span>を選択すると、常にROMファイルと同じフォルダに保存されます。</p><p><span style=\" font-style:italic;\">Config フォルダ</span>を選択すると、表示されている設定フォルダ内のサブフォルダに保存されます。実行ファイルと同じ場所にsnes9x.confファイルが存在する場合、Snes9xはポータブルモードで動作し、設定フォルダは実行ファイルのあるフォルダに設定されます。</p><p><span style=\" font-style:italic;\">カスタム</span>を使用すると、これらのファイルを保存する場所を正確に指定できます。</p></body></html>"
+msgid "<html><head/><body><p>Determines where to save these files.</p><p><span style=\" font-style:italic;\">ROM Folder</span> will always save to the same folder as the ROM.</p><p><span style=\" font-style:italic;\">Config Folder</span> will save to a subfolder of the config folder that is shown. If there is a super-snes9x-qt.conf file next to your executable, SuperSnes9x will operate in portable mode and the config folder will be the folder the executable is in.</p><p><span style=\" font-style:italic;\">Custom</span> allows you to specify exactly where to save these files.</p></body></html>"
+msgstr "<html><head/><body><p>これらのファイルの保存場所を指定します。</p><p><span style=\" font-style:italic;\">ROMフォルダ</span>を選択すると、常にROMファイルと同じフォルダに保存されます。</p><p><span style=\" font-style:italic;\">Config フォルダ</span>を選択すると、表示されている設定フォルダ内のサブフォルダに保存されます。実行ファイルと同じ場所にsuper-snes9x-qt.confファイルが存在する場合、SuperSnes9xはポータブルモードで動作し、設定フォルダは実行ファイルのあるフォルダに設定されます。</p><p><span style=\" font-style:italic;\">カスタム</span>を使用すると、これらのファイルを保存する場所を正確に指定できます。</p></body></html>"
 
 #: qt/src/FoldersPanel.ui
-msgid "<html><head/><body><p>Setting this to anything other than 0 will save the SRAM (internal game saves) file regularly. If it is set to to 0, it will only save when exiting Snes9x or changing games, and you will lose any progress since the last save if your device crashes.</p></body></html>"
-msgstr "<html><head/><body><p>この設定を0以外にすると、SRAMが定期的に保存されるようになります。0に設定した場合、Snes9xの終了時やゲームの切り替え時にのみ保存が行われるため、デバイスがクラッシュすると、前回の保存以降の進行状況が失われてしまいます。</p></body></html>"
+msgid "<html><head/><body><p>Setting this to anything other than 0 will save the SRAM (internal game saves) file regularly. If it is set to to 0, it will only save when exiting SuperSnes9x or changing games, and you will lose any progress since the last save if your device crashes.</p></body></html>"
+msgstr "<html><head/><body><p>この設定を0以外にすると、SRAMが定期的に保存されるようになります。0に設定した場合、SuperSnes9xの終了時やゲームの切り替え時にのみ保存が行われるため、デバイスがクラッシュすると、前回の保存以降の進行状況が失われてしまいます。</p></body></html>"
 
 #: qt/src/DisplayPanel.ui
 msgid "All"
@@ -5717,10 +5709,6 @@ msgstr "音質:"
 #: qt/src/EmuMainWindow.cpp
 msgid "\"%1\" holds MSU-1 audio data, but \"%2\" already exists, so it"
 msgstr "「%1」にはMSU-1オーディオデータが格納されていますが、「%2」は既に存在します。"
-
-#: qt/src/EmuMainWindow.cpp
-msgid "\"%1\" holds MSU-1 audio data. Snes9x can only stream MSU-1 tracks"
-msgstr "「%1」にはMSU-1オーディオデータが格納されています。Snes9xはMSU-1トラックのストリーミング再生のみに対応しています。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "%1 frames"
@@ -7427,10 +7415,6 @@ msgstr "このアーカイブにはMSU-1オーディオデータが含まれて�
 #: gtk/src/gtk_s9xwindow.cpp
 msgid " already exists, so it can't be renamed. Load that file instead, or unpack the archive and load the ROM from the folder."
 msgstr "既に存在するため、名前を変更できません。そのファイルを直接読み込むか、アーカイブを解凍してフォルダーからROMを読み込んでください。"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid " holds MSU-1 audio data. Snes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n\nRename it to "
-msgstr "MSU-1オーディオデータが含まれています。Snes9xは拡張子が「.msu1」のアーカイブからのみMSU-1トラックのストリーミング再生ができます。\n\n名前を変更して"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid " and load it?"
@@ -11803,36 +11787,36 @@ msgid "Smooth the rotated and scaled Mode 7 backgrounds (F-Zero, Super Mario Kar
 msgstr "Mode 7の背景（F-ZERO、スーパーマリオカート、パイロットウイングス）の回転・拡大縮小時に、隣接するピクセルを混合して滑らかに表示します。実機ではドットが粗く表示されます"
 
 #: win32/win32_display.cpp
-msgid "Snes9x - DirectDraw(1)"
-msgstr "Snes9x - DirectDraw(1)"
+msgid "SuperSnes9x - DirectDraw(1)"
+msgstr "SuperSnes9x - DirectDraw(1)"
 
 #: win32/CDirectDraw.cpp
-msgid "Snes9x - DirectDraw(2)"
-msgstr "Snes9x - DirectDraw(2)"
+msgid "SuperSnes9x - DirectDraw(2)"
+msgstr "SuperSnes9x - DirectDraw(2)"
 
 #: win32/win32_display.cpp
-msgid "Snes9x - DirectDraw(4)"
-msgstr "Snes9x - DirectDraw(4)"
+msgid "SuperSnes9x - DirectDraw(4)"
+msgstr "SuperSnes9x - DirectDraw(4)"
 
 #: win32/CDirectDraw.cpp
-msgid "Snes9x - DirectDraw(7)"
-msgstr "Snes9x - DirectDraw(7)"
+msgid "SuperSnes9x - DirectDraw(7)"
+msgstr "SuperSnes9x - DirectDraw(7)"
 
 #: win32/win32_display.cpp
-msgid "Snes9x - Display Failure"
-msgstr "Snes9x - ディスプレイエラー"
+msgid "SuperSnes9x - Display Failure"
+msgstr "SuperSnes9x - ディスプレイエラー"
 
 #: win32/wsnes9x.cpp
-msgid "Snes9x command line options have been written to stdout.txt in the same folder as snes9x.exe"
-msgstr "Snes9xのコマンドラインオプションを、snes9x.exeと同じフォルダのstdout.txtに書き出しました"
+msgid "SuperSnes9x command line options have been written to stdout.txt in the same folder as super-snes9x-x64.exe"
+msgstr "SuperSnes9xのコマンドラインオプションを、super-snes9x-x64.exeと同じフォルダのstdout.txtに書き出しました"
 
 #: win32/win32_display.cpp
-msgid "Snes9x Display Driver"
-msgstr "Snes9x ディスプレイドライバ"
+msgid "SuperSnes9x Display Driver"
+msgstr "SuperSnes9x ディスプレイドライバ"
 
 #: win32/wsnes9x.cpp
-msgid "Snes9x: Unable to save file warning"
-msgstr "Snes9x: ファイルを保存できない場合の警告"
+msgid "SuperSnes9x: Unable to save file warning"
+msgstr "SuperSnes9x: ファイルを保存できない場合の警告"
 
 #: win32/AcidTestsDlg.cpp
 msgid "Stopping"
@@ -11855,19 +11839,19 @@ msgid "That file already exists. Overwrite it?"
 msgstr "そのファイルはすでに存在します。上書きしますか？"
 
 #: win32/CDirect3D.cpp
-msgid "The CG runtime is unavailable, CG shaders will not run.\nConsult the snes9x readme for information on how to obtain the runtime."
+msgid "The CG runtime is unavailable, CG shaders will not run.\nConsult the SuperSnes9x readme for information on how to obtain the runtime."
 msgstr ""
 "CGランタイムが利用できないため、CGシェーダーは動作しません。\n"
-"ランタイムの入手方法については、snes9xのreadmeを参照してください。"
+"ランタイムの入手方法については、SuperSnes9xのreadmeを参照してください。"
 
 #: win32/wsnes9x.cpp
-msgid "The folder where Snes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, Snes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set."
+msgid "The folder where SuperSnes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, SuperSnes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set."
 msgstr ""
-"Snes9xがセーブRAMファイルとゲームの保存位置\n"
+"SuperSnes9xがセーブRAMファイルとゲームの保存位置\n"
 "（フリーズファイル）を保存するフォルダが、現在\n"
 "読み取り専用フォルダに設定されています。\n"
 "\n"
-"セーブフォルダを変更しないと、Snes9xはこのゲームの\n"
+"セーブフォルダを変更しないと、SuperSnes9xはこのゲームの\n"
 "進行状況を保存できません。「オプション」メニューの\n"
 "設定ダイアログからフォルダを変更してください。\n"
 "\n"

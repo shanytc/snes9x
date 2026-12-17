@@ -5434,7 +5434,7 @@ void S9xExtraUsage ()
 	S9xMessage(S9X_INFO, S9X_USAGE, "-restore                        Reset all settings to default");
 	S9xMessage(S9X_INFO, S9X_USAGE, "-removeregistrykeys             Remove registry keys");
 	S9xMessage(S9X_INFO, S9X_USAGE, "-cartb <filename>               Specify the second cart for multicart, also triggers multicart");
-	MessageBox(NULL, _L(_T("Snes9x command line options have been written to stdout.txt in the same folder as snes9x.exe")), _L(_T("Command line options")), MB_OK | MB_ICONINFORMATION);
+	MessageBox(NULL, _L(_T("SuperSnes9x command line options have been written to stdout.txt in the same folder as super-snes9x-x64.exe")), _L(_T("Command line options")), MB_OK | MB_ICONINFORMATION);
 }
 
 // handles joystick hotkey presses
@@ -6703,8 +6703,8 @@ void CheckDirectoryIsWritable (const char *filename)
     FILE *fs = fopen (filename, "w+");
 
     if (fs == NULL)
-	MessageBox (GUI.hWnd, _L(TEXT("The folder where Snes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, Snes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set.\n")),
-							 _L(TEXT("Snes9x: Unable to save file warning")),
+	MessageBox (GUI.hWnd, _L(TEXT("The folder where SuperSnes9x saves emulated save RAM files and\ngame save positions (freeze files) is currently set to a\nread-only folder.\n\nIf you do not change the game save folder, SuperSnes9x will be\nunable to save your progress in this game. Change the folder\nfrom the Settings Dialog available from the Options menu.\n\nThe default save folder is called Saves, if no value is set.\n")),
+							 _L(TEXT("SuperSnes9x: Unable to save file warning")),
 							 MB_OK | MB_ICONINFORMATION);
     else
     {
@@ -20238,7 +20238,7 @@ int WinSearchCheatDatabase()
 	MessageBox(GUI.hWnd,
 		reason == -1 ?
 			TEXT("The database file cheats.bml was not found. It is normally installed with "
-				"Snes9x, but you may also place a custom copy in your configuration or cheats directory.") :
+				"SuperSnes9x, but you may also place a custom copy in your configuration or cheats directory.") :
 			TEXT("No matching game was found in the databases. If you are using a non-official "
 				"translation or modified copy, you may be able to find and manually enter the codes."),
 		reason == -1 ? _L(TEXT("Couldn't Find Cheats Database")) : _L(TEXT("No Matching Game Found")),

@@ -5158,7 +5158,7 @@ msgstr "הכל"
 
 #: qt/src/ColorCorrectionDialog.cpp
 msgid "Apply adjustments"
-msgstr "החל שינויים"
+msgstr "החלת התאמות"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Apply to Launcher Icon"
@@ -5292,7 +5292,7 @@ msgstr "ריק"
 
 #: gtk/src/gtk_s9xwindow.cpp qt/src/ColorCorrectionDialog.cpp
 msgid "Enable color correction (accurate SNES colors)"
-msgstr "החל תיקון צבעים (צבעי SNES מדויקים)"
+msgstr "הפעלת תיקון צבע (צבעי SNES מדויקים)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Enable Rumble (Shake)"
@@ -6349,7 +6349,7 @@ msgstr ""
 
 #: gtk/src/gtk_audio_waveform.cpp
 msgid "_Cancel"
-msgstr ""
+msgstr "_ביטול"
 
 #: gtk/src/gtk_audio_waveform.cpp
 msgid "_Save"
@@ -6369,7 +6369,7 @@ msgstr ""
 
 #: gtk/src/gtk_bios_manager.cpp
 msgid "_OK"
-msgstr ""
+msgstr "_אישור"
 
 #: gtk/src/gtk_bios_manager.cpp
 msgid "Select…"
@@ -6794,7 +6794,7 @@ msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
 msgid "136 bytes (mGBA compatible)"
-msgstr ""
+msgstr "136 בתים (תואם mGBA)"
 
 #: common/video/ppu_viewer.cpp
 msgid "16x16 (same line)"
@@ -6802,7 +6802,7 @@ msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
 msgid "17 bytes (BGB, SameBoy compatible)"
-msgstr ""
+msgstr "17 בתים (תואם BGB ו-SameBoy)"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "1s"
@@ -6810,7 +6810,7 @@ msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
 msgid "24 bytes (VBA-M compatible)"
-msgstr ""
+msgstr "24 בתים (תואם VBA-M)"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "2bpp"
@@ -7226,11 +7226,11 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Enable Color Correction"
-msgstr ""
+msgstr "הפעלת תיקון צבע"
 
 #: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable color correction"
-msgstr ""
+msgstr "הפעלת תיקון צבע"
 
 #: win32/rsrc/snes9x.rc
 msgid "English"
@@ -7354,7 +7354,7 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Game Boy (DMG) Palette"
-msgstr ""
+msgstr "פלטת גיים בוי (DMG)"
 
 #: lua/lua_examples.cpp
 msgid "Game-specific"
@@ -8050,7 +8050,7 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Select Preset"
-msgstr ""
+msgstr "בחר פלטה מוכנה"
 
 #: qt/src/TileViewerWindow.cpp
 msgid ""
@@ -8197,11 +8197,11 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Sprites #1:"
-msgstr ""
+msgstr "ספרייטים #1:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Sprites #2:"
-msgstr ""
+msgstr "ספרייטים #2:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Sprites Layer"
@@ -9403,11 +9403,11 @@ msgstr ""
 
 #: win32/wsnes9x.cpp
 msgid "Enable Color Correction (GBC LCD Colors)"
-msgstr ""
+msgstr "הפעלת תיקון צבע (צבעי מסך ה-LCD של GBC)"
 
 #: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable color correction (GBC LCD colors)"
-msgstr ""
+msgstr "הפעלת תיקון צבע (צבעי מסך ה-LCD של GBC)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Gambatte Tests"
@@ -11488,3 +11488,17 @@ msgstr ""
 #: win32/wsnes9x.cpp
 msgid "User Agent: %s"
 msgstr "סוכן משתמש: %s"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wsnes9x.cpp
+msgid "Brown"
+msgstr "חום"
+
+#: win32/wsnes9x.cpp
+msgid "Grayscale"
+msgstr "גווני אפור"
+
+#: win32/wsnes9x.cpp
+msgid "Grayscale (high contrast)"
+msgstr "גווני אפור (ניגודיות גבוהה)"

@@ -11365,3 +11365,721 @@ msgstr ""
 #: win32/wsnes9x.cpp
 msgid "Grayscale (high contrast)"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "%1 baseline: %2%3"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "%1 baselines: %2%3"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "%1 of %2 tests shown (%3)"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "%1 of %2 tests, against %3 baseline."
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "%1 of %2 tests, against %3 baselines."
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "%1 tests loaded from %2"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "%1/%2 done, %3 running on %4 thread — %5s"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "%1/%2 done, %3 running on %4 threads — %5s"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "%1: all"
+msgstr ""
+
+#: qt/src/ControllerPanel.cpp
+msgid "(left motor)"
+msgstr ""
+
+#: qt/src/ControllerPanel.cpp
+msgid "(right motor)"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "All files (*)"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "All models"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "All results"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "All suites"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "and %1 more"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Baseline"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Baseline already exists, override?"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "BIOS-less"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "boot ROMs"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Cancelled: %1/%2 passed so far (%3 failed, %4 info, %5 errors)"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Cannot load manifest: %1"
+msgstr ""
+
+#: qt/src/CheatSearchWindow.cpp
+msgid "Cheat Search - %1 Results"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Detail"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Differ"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Differs from baseline"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Done in %1s on %2 thread, %3, %4, NRx2 suppression %5: %6/%7 passed (%8 failed, %9 info, %10 errors)"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Done in %1s on %2 threads, %3, %4, NRx2 suppression %5: %6/%7 passed (%8 failed, %9 info, %10 errors)"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Emulator"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Errors"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Exported %1 test to %2"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Exported %1 tests to %2"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Failed"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "frame %1/%2"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Frames"
+msgstr ""
+
+#: qt/src/EmulationPanel.cpp
+msgid "Game Boy Tilt"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Game Boy: automatic (default)"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "HTML report (*.html)"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Informational"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "JSON (*.json)"
+msgstr ""
+
+#: qt/src/CheatSearchWindow.cpp
+msgid "Masked Addresses - %1"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Missing"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Missing from baseline"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Model"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Models"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "n/a"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "No baselines in %1"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Not run"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "not run yet"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "NRx2 glitch suppression: disabled"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "NRx2 glitch suppression: enabled"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "NRx2 glitches: as hardware"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "off"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "on"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Passed"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Pick one to show its frame in the preview."
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Replaces %1 frame."
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Replaces %1 frames."
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Replaces the existing index (%1)."
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Replaces the existing index."
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Result"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Revision: %1%2"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Revision: %1. Run to test it."
+msgstr ""
+
+#: qt/src/ControllerPanel.cpp
+msgid "rumble sent"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Run Shown"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "running"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Same"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Save the captured frames as a baseline in a new folder under acid/baseline:"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Saved %1 frame to %2"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Saved %1 frames to %2"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Scanning baselines"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Scanning baselines... %1/%2"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Show"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Suites"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Test"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "Text (*.txt)"
+msgstr ""
+
+#: qt/src/CheatSearchWindow.cpp
+msgid "Text file (*.txt);;All files (*)"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tilt Down"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tilt Flip"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tilt Left"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tilt Mode"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tilt Right"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tilt Sensitivity +"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tilt Sensitivity -"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tilt Up"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Tools: Cheat Search"
+msgstr ""
+
+#: qt/src/CheatSearchWindow.cpp
+msgid "You have entered an out of range or invalid value for\nthe current value. This value is used when a cheat is unapplied.\n(If left blank, no value is restored when the cheat is unapplied)"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "— PAUSED"
+msgstr ""
+
+#: qt/src/AcidTestsWindow.cpp
+msgid "— results.txt written"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid " and %d more"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "%d baseline(s): %s"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "%d frames"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "%d of %d tests shown (%s)"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "%d of %d tests, against %d baseline(s).\nPick one to show its frame in the preview."
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "%d tests loaded from %s"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "%d/%d done, %d running on %d thread(s) — %.1fs"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "_Acid Tests..."
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "_Add"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "_Add Cheat"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "_Add Cheats"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "_Backdrop"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "_Clear"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "_Clear All"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "_Clear Watches"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "_Copy Address"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "_Cyan"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "_Diagnosis"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "_Down"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "_Export..."
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "_Find:"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "_Gambatte Tests..."
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "_Game's Own"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "_Load Watches"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "_Magenta"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "_Mask..."
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "_Models: all"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "_Remove Selected"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "_Resume"
+msgstr ""
+
+#: gtk/src/snes9x.ui
+msgid "_Rumble (Shake)"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "_Run All"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "_Run Shown"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "_Search"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "_Select"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "_Suites: all"
+msgstr ""
+
+#: gtk/src/snes9x.ui
+msgid "_Swap R/L Motors"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "_Threads:"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "_Up"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "_Watch"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "Add C_heat"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "Add C_heats"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "Add to _Watch"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "all"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "All files (*.*)"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "Appl_y Cheats"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Boot _ROMs"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "C_heckerboard"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Cancelled: %d/%d passed so far (%d failed, %d info, %d errors)"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Cannot load manifest: %s"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "Cheat Searc_h..."
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "Chip _Revision"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Done in %.1fs on %d thread(s), %s, %s, NRx2 suppression %s: %d/%d passed (%d failed, %d info, %d errors)"
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "Enabling cheats"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Exported %d test(s) to %s"
+msgstr ""
+
+#: gtk/src/snes9x.ui
+msgid "For gamepads wired the other way round: swaps the left and right motors for in-game rumble and the rumble tests."
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "frame %d/%d"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "G_reen"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "Game Boy Color: CPU CGB _C"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "Game Boy Color: CPU CGB _D"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "Game Boy Color: CPU CGB _E (default)"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "Game Boy: _Automatic (default)"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "Game Boy: DMG-CPU-_08"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "How far the listed mode tilts the console, in percent of 1 g"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "How fast fast-forward runs, at most. Unlimited runs as fast as the computer can."
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "No baselines in %s"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "ours"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "PAUSED"
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "Re_move Selected"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Re_scan"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Re_vision: %s%s"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Re_vision: E"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Replaces %d frame(s). "
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Replaces the existing index (%s)."
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "results.txt written"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Revision: %s. Run to test it."
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "running..."
+msgstr ""
+
+#: gtk/src/gtk_cheat_search.cpp
+msgid "Sa_ve Watches"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Save _Baseline..."
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Saved %d frame(s) to %s"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Scanning baselines..."
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Scanning baselines... %d/%d"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Sho_w: all"
+msgstr ""
+
+#: gtk/src/gtk_acid_tests.cpp
+msgid "Stopping..."
+msgstr ""
+
+#: gtk/src/gtk_tool_windows.cpp
+msgid "T_ests"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "The left motor alone"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "The right motor alone"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "Tilt"
+msgstr ""
+
+#: gtk/src/snes9x.ui
+msgid "Tilt keys for carts with a tilt sensor (Kirby Tilt 'n' Tumble, Command Master). They work only while such a cart runs."
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "Toggle backdrop"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "What tilts carts with a tilt sensor besides the tilt hotkeys: a gamepad's left stick or its motion sensor"
+msgstr ""

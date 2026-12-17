@@ -17,6 +17,8 @@ void WinLuaInit();
 void WinShowLuaWindow();
 HWND WinLuaCreateWindow();   // made hidden if it isn't yet: Tools opens it
 HWND WinLuaWindow();   // the editor window, NULL before it is first opened
+// After a language change: the editor only hides on close, so it keeps its text.
+void WinLuaRelocalize();
 // -lua <script>: remembered while parsing, started once the game is loaded.
 void WinLuaAddCommandLineScript(const char *utf8_path);
 void WinLuaRunCommandLineScripts();

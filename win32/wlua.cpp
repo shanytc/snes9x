@@ -467,6 +467,15 @@ void UpdateActions()
 	SetStatus(text);
 }
 
+void ShowCaretPosition(Document *doc)
+{
+	CHARRANGE selection = Selection(doc->edit);
+	LONG line = LineOf(doc->edit, selection.cpMax);
+	wchar_t text[64];
+	swprintf(text, 64, _L(L"Line %ld, Col %ld"), line + 1, selection.cpMax - LineStart(doc->edit, line) + 1);
+	SendMessageW(ed.status, SB_SETTEXTW, 1, (LPARAM)text);
+}
+
 void UpdateTab(Document *doc)
 {
 	int index = IndexOf(doc);
@@ -2371,9 +2380,10 @@ void FillRecentMenu()
 	AppendMenuW(ed.recent_menu, MF_STRING, CMD_RECENT_CLEAR, _L(L"Clear Recent Scripts"));
 }
 
-HMENU BuildMenu()
+// Fills an empty menu bar; a language change empties and refills the same one,
+// which a Tool Window may be showing.
+void FillMenu(HMENU bar)
 {
-	HMENU bar = CreateMenu();
 	auto popup = [bar](const wchar_t *label) {
 		HMENU menu = CreatePopupMenu();
 		AppendMenuW(bar, MF_POPUP, (UINT_PTR)menu, _L(label));
@@ -2458,7 +2468,6 @@ HMENU BuildMenu()
 	item(help, CMD_GUIDE, L"Snes9x &Scripting Guide");
 	item(help, CMD_MANUAL, L"Lua 5.4 &Manual");
 	item(help, CMD_PIL, L"&Programming in Lua");
-	return bar;
 }
 
 void OpenDialog()
@@ -3103,11 +3112,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 			{
 				if (Document *doc = Active(); doc && header->hwndFrom == doc->edit)
 				{
-					CHARRANGE selection = Selection(doc->edit);
-					LONG line = LineOf(doc->edit, selection.cpMax);
-					wchar_t text[64];
-					swprintf(text, 64, _L(L"Line %ld, Col %ld"), line + 1, selection.cpMax - LineStart(doc->edit, line) + 1);
-					SendMessageW(ed.status, SB_SETTEXTW, 1, (LPARAM)text);
+					ShowCaretPosition(doc);
 					InvalidateRect(ed.gutter, nullptr, TRUE);
 				}
 				return 0;
@@ -3220,6 +3225,63 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 	return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
+// The editor's fixed text in the current language. Closing only hides the
+// editor, so a language change puts it on again (WinLuaRelocalize).
+void ApplyEditorText()
+{
+	SetText(ed.wnd, _L(L"Lua Scripting"));
+
+	const wchar_t *labels[kButtons] = { L"New", L"Open", L"Save", L"Run", L"Pause", L"Stop",
+	                                    L"Continue", L"Step Over", L"Step Into", L"Step Out" };
+	for (int i = 0; i < kButtons; i++)
+		SetText(ed.buttons[i], _L(labels[i]));
+	SendMessageW(ed.find, EM_SETCUEBANNER, TRUE, (LPARAM)_L(L"Find (or :line)"));
+
+	// Panel tabs and list columns are added the first time, renamed after.
+	const wchar_t *panels[PANEL_COUNT] = { L"Console", L"Variables", L"Watch", L"Call Stack", L"Breakpoints" };
+	for (int i = 0; i < PANEL_COUNT; i++)
+	{
+		std::wstring label = _L(panels[i]);
+		TCITEMW item = {};
+		item.mask = TCIF_TEXT;
+		item.pszText = &label[0];
+		if (i < TabCtrl_GetItemCount(ed.panel_tabs))
+			TabCtrl_SetItem(ed.panel_tabs, i, &item);
+		else
+			TabCtrl_InsertItem(ed.panel_tabs, i, &item);
+	}
+	SetText(ed.clear, _L(L"Clear"));
+	SendMessageW(ed.watch_edit, EM_SETCUEBANNER, TRUE, (LPARAM)_L(L"Add a watch: type an expression and press Enter"));
+
+	auto columns = [](HWND list, std::initializer_list<std::pair<const wchar_t *, int>> list_columns) {
+		const int existing = Header_GetItemCount(ListView_GetHeader(list));
+		int index = 0;
+		for (auto &column : list_columns)
+		{
+			std::wstring label = _L(column.first);
+			LVCOLUMNW lv = {};
+			lv.mask = LVCF_TEXT;
+			lv.pszText = &label[0];
+			if (index < existing)
+				ListView_SetColumn(list, index, &lv);
+			else
+			{
+				lv.mask |= LVCF_WIDTH;
+				lv.cx = Scaled(column.second);
+				ListView_InsertColumn(list, index, &lv);
+			}
+			index++;
+		}
+	};
+	columns(ed.callstack, { { L"Function", 260 }, { L"Location", 260 } });
+	columns(ed.breakpoint_list, { { L"Location", 170 }, { L"Condition", 170 }, { L"Hit Count", 80 }, { L"Log Message", 230 } });
+
+	const wchar_t *field_labels[3] = { L"Condition:", L"Hit count:", L"Log message:" };
+	for (int i = 0; i < 3; i++)
+		SetText(ed.bp_labels[i], _L(field_labels[i]));
+	SendMessageW(ed.search, EM_SETCUEBANNER, TRUE, (LPARAM)_L(L"Search functions"));
+}
+
 void CreateEditorWindow()
 {
 	static bool registered = false;
@@ -3260,8 +3322,9 @@ void CreateEditorWindow()
 	int h = GUI.LuaWindowHeight > 0 ? GUI.LuaWindowHeight : Scaled(680);
 	int x = GUI.LuaWindowWidth > 0 ? GUI.LuaWindowX : CW_USEDEFAULT;
 	int y = GUI.LuaWindowWidth > 0 ? GUI.LuaWindowY : CW_USEDEFAULT;
-	ed.menu = BuildMenu();
-	ed.wnd = CreateWindowExW(WS_EX_ACCEPTFILES, kWindowClass, _L(L"Lua Scripting"),
+	ed.menu = CreateMenu();
+	FillMenu(ed.menu);
+	ed.wnd = CreateWindowExW(WS_EX_ACCEPTFILES, kWindowClass, L"",
 	                         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x, y, w, h, ToolWindows_Owner(), ed.menu, g_hInst, nullptr);
 
 	NONCLIENTMETRICSW metrics = { sizeof(metrics) };
@@ -3286,12 +3349,9 @@ void CreateEditorWindow()
 		return h;
 	};
 
-	const wchar_t *labels[kButtons] = { L"New", L"Open", L"Save", L"Run", L"Pause", L"Stop",
-	                                    L"Continue", L"Step Over", L"Step Into", L"Step Out" };
 	for (int i = 0; i < kButtons; i++)
-		ed.buttons[i] = child(L"BUTTON", _L(labels[i]), BS_PUSHBUTTON | WS_TABSTOP, IDC_BUTTON_NEW + i);
+		ed.buttons[i] = child(L"BUTTON", L"", BS_PUSHBUTTON | WS_TABSTOP, IDC_BUTTON_NEW + i);
 	ed.find = child(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, IDC_FIND, WS_EX_CLIENTEDGE);
-	SendMessageW(ed.find, EM_SETCUEBANNER, TRUE, (LPARAM)_L(L"Find (or :line)"));
 	SetWindowSubclass(ed.find, FindProc, 1, 0);
 
 	ed.tabs = child(WC_TABCONTROLW, L"", WS_CLIPSIBLINGS | TCS_FOCUSNEVER, IDC_TABS);
@@ -3299,16 +3359,7 @@ void CreateEditorWindow()
 	ed.gutter = child(kGutterClass, L"", 0, 0);
 	SetWindowPos(ed.tabs, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 	ed.panel_tabs = child(WC_TABCONTROLW, L"", WS_CLIPSIBLINGS | TCS_FOCUSNEVER, IDC_PANEL_TABS);
-	const wchar_t *panels[PANEL_COUNT] = { L"Console", L"Variables", L"Watch", L"Call Stack", L"Breakpoints" };
-	for (int i = 0; i < PANEL_COUNT; i++)
-	{
-		std::wstring label = _L(panels[i]);
-		TCITEMW item = {};
-		item.mask = TCIF_TEXT;
-		item.pszText = &label[0];
-		TabCtrl_InsertItem(ed.panel_tabs, i, &item);
-	}
-	ed.clear = child(L"BUTTON", _L(L"Clear"), BS_PUSHBUTTON, IDC_CLEAR);
+	ed.clear = child(L"BUTTON", L"", BS_PUSHBUTTON, IDC_CLEAR);
 	ed.console = child(kRichEditClass, L"", WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, IDC_CONSOLE,
 	                   WS_EX_CLIENTEDGE);
 	SendMessageW(ed.console, EM_SETEVENTMASK, 0, ENM_MOUSEEVENTS);
@@ -3318,35 +3369,19 @@ void CreateEditorWindow()
 	DWORD tree_style = TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS | WS_TABSTOP;
 	ed.variables = child(WC_TREEVIEWW, L"", tree_style, IDC_VARIABLES, WS_EX_CLIENTEDGE);
 	ed.watch_edit = child(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, IDC_WATCH_EDIT, WS_EX_CLIENTEDGE);
-	SendMessageW(ed.watch_edit, EM_SETCUEBANNER, TRUE, (LPARAM)_L(L"Add a watch: type an expression and press Enter"));
 	SetWindowSubclass(ed.watch_edit, DebugFieldProc, 2, 0);
 	ed.watch = child(WC_TREEVIEWW, L"", tree_style, IDC_WATCH, WS_EX_CLIENTEDGE);
 
-	auto columns = [](HWND list, std::initializer_list<std::pair<const wchar_t *, int>> list_columns) {
-		int index = 0;
-		for (auto &column : list_columns)
-		{
-			std::wstring label = _L(column.first);
-			LVCOLUMNW lv = {};
-			lv.mask = LVCF_TEXT | LVCF_WIDTH;
-			lv.cx = Scaled(column.second);
-			lv.pszText = &label[0];
-			ListView_InsertColumn(list, index++, &lv);
-		}
-	};
 	DWORD list_style = LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | WS_TABSTOP;
 	ed.callstack = child(WC_LISTVIEWW, L"", list_style, IDC_CALLSTACK, WS_EX_CLIENTEDGE);
 	ListView_SetExtendedListViewStyle(ed.callstack, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
-	columns(ed.callstack, { { L"Function", 260 }, { L"Location", 260 } });
 	ed.breakpoint_list = child(WC_LISTVIEWW, L"", list_style, IDC_BREAKPOINTS, WS_EX_CLIENTEDGE);
 	ListView_SetExtendedListViewStyle(ed.breakpoint_list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_CHECKBOXES);
-	columns(ed.breakpoint_list, { { L"Location", 170 }, { L"Condition", 170 }, { L"Hit Count", 80 }, { L"Log Message", 230 } });
 
-	const wchar_t *field_labels[3] = { L"Condition:", L"Hit count:", L"Log message:" };
 	const wchar_t *field_cues[3] = { L"lives < 3", L"5, >= 5 or % 5", L"x is {x}" };
 	for (int i = 0; i < 3; i++)
 	{
-		ed.bp_labels[i] = child(L"STATIC", _L(field_labels[i]), SS_RIGHT, 0);
+		ed.bp_labels[i] = child(L"STATIC", L"", SS_RIGHT, 0);
 		ed.bp_fields[i] = child(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, IDC_BP_CONDITION + i, WS_EX_CLIENTEDGE);
 		SendMessageW(ed.bp_fields[i], EM_SETCUEBANNER, TRUE, (LPARAM)field_cues[i]);
 		SetWindowSubclass(ed.bp_fields[i], DebugFieldProc, 3, 0);
@@ -3354,10 +3389,10 @@ void CreateEditorWindow()
 	}
 
 	ed.search = child(L"EDIT", L"", ES_AUTOHSCROLL, IDC_SEARCH, WS_EX_CLIENTEDGE);
-	SendMessageW(ed.search, EM_SETCUEBANNER, TRUE, (LPARAM)_L(L"Search functions"));
 	ed.tree = child(WC_TREEVIEWW, L"", TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_INFOTIP | WS_TABSTOP,
 	                IDC_TREE, WS_EX_CLIENTEDGE);
 	ed.status = child(STATUSCLASSNAMEW, L"", SBARS_SIZEGRIP, IDC_STATUS);
+	ApplyEditorText();
 
 	ed.completion = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, L"LISTBOX", L"",
 	                                WS_POPUP | WS_BORDER | WS_VSCROLL | LBS_NOTIFY | LBS_HASSTRINGS,
@@ -3468,6 +3503,21 @@ void WinLuaInit()
 HWND WinLuaWindow()
 {
 	return ed.wnd;
+}
+
+void WinLuaRelocalize()
+{
+	if (!ed.wnd)
+		return;
+	// Same menu handle: a Tool Window holds it while the editor is its tab.
+	while (GetMenuItemCount(ed.menu) > 0)
+		DeleteMenu(ed.menu, 0, MF_BYPOSITION);
+	FillMenu(ed.menu);
+	DrawMenuBar(GetAncestor(ed.wnd, GA_ROOT));
+	ApplyEditorText();
+	UpdateActions();
+	if (Document *doc = Active())
+		ShowCaretPosition(doc);
 }
 
 HWND WinLuaCreateWindow()

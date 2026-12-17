@@ -2934,6 +2934,7 @@ LRESULT CALLBACK WinProc(
 		{
 			std::wstring code = g_translationCodes[cmd_id - ID_TRANSLATIONS_BASE];
 			LocaleSetLanguage(code, GUI.hMenu);
+			WinLuaRelocalize();
 			RefreshSaveSlotMenuText();
 			lstrcpyn(GUI.UILanguage, code.c_str(), 64);
 			GUI.UILanguage[63] = TEXT('\0');

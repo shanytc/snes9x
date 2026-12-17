@@ -10949,10 +10949,6 @@ msgid "Start a new search: every address matches again."
 msgstr "新しい検索を開始します。すべてのアドレスが再び検索対象になります。"
 
 #: win32/control_tips.cpp
-msgid "SuperSnes9xControlTips"
-msgstr "SuperSnes9xの操作ヒント"
-
-#: win32/control_tips.cpp
 msgid "Take every watch off the game screen."
 msgstr "ゲーム画面からすべてのウォッチ表示を削除します。"
 

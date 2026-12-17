@@ -10166,10 +10166,6 @@ msgid "Start a new search: every address matches again."
 msgstr ""
 
 #: win32/control_tips.cpp
-msgid "SuperSnes9xControlTips"
-msgstr ""
-
-#: win32/control_tips.cpp
 msgid "Take every watch off the game screen."
 msgstr ""
 

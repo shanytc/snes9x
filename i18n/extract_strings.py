@@ -62,8 +62,8 @@ TABLES = [
     # Kaillera client status lines with no arguments; the dialog passes them to _L().
     ("w", "win32/kaillera_client.cpp", None, r'sprintf\(KClient\.statusMsg,\s*' + C_STR + r'\s*\)'),
     ("w", "win32/debug_viewer_marquee.cpp", r'\bkTips\[[^\]]*\]\s*=\s*\{.*?\};', r'_T\(\s*' + C_STR + r'\s*\)'),
-    # The tools' hover help, and the viewers' Rate combo.
-    ("w", "win32/control_tips.cpp", None, r'_T\(\s*' + C_STR + r'\s*\)'),
+    # The tools' hover help (not kTipProp, a SetProp key), and the viewers' Rate combo.
+    ("w", "win32/control_tips.cpp", None, r'(?<!kTipProp\[\] = )_T\(\s*' + C_STR + r'\s*\)'),
     ("w", "win32/debug_viewer_common.cpp", r'\bkRateNames\[\]\s*=\s*\{.*?\};', r'_T\(\s*' + C_STR + r'\s*\)'),
     ("wqg", "biosmanager.cpp", r'\bkFamilies\[[^\]]*\]\s*=\s*\{.*?\n\};', r'\{\s*' + C_STR),
     ("w", "biosmanager.cpp", r'\bkSlots\[[^\]]*\]\s*=\s*\{.*?\n\};', r'\{\s*"[^"]*",\s*' + C_STR),

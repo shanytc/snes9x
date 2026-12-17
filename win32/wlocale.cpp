@@ -302,6 +302,40 @@ bool LocaleIsTranslated()
 	return g_translated;
 }
 
+static bool HasRtl(const std::wstring &s, size_t b, size_t e)
+{
+	for (size_t i = b; i < e; ++i)
+	{
+		wchar_t c = s[i];
+		if ((c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFDFF) ||
+			(c >= 0xFE70 && c <= 0xFEFF))
+			return true;
+	}
+	return false;
+}
+
+// Controls lay text out left to right, which scrambles Hebrew/Arabic mixed with
+// Latin words (ROM, SNES) and misplaces punctuation; embed each such line as RTL.
+static std::wstring EmbedRtlLines(const std::wstring &s)
+{
+	std::wstring out;
+	size_t b = 0;
+	for (;;)
+	{
+		size_t e = s.find_first_of(L"\r\n", b);
+		if (e == std::wstring::npos)
+			e = s.size();
+		if (HasRtl(s, b, e))
+			out += L'\u202B' + s.substr(b, e - b) + L'\u202C';
+		else
+			out += s.substr(b, e - b);
+		if (e == s.size())
+			return out;
+		out += s[e];   // a line break ends an embedding, so each line gets its own
+		b = e + 1;
+	}
+}
+
 const TCHAR *_L(const TCHAR *english)
 {
 	if (!g_translated || english == NULL || english[0] == L'\0')
@@ -357,7 +391,7 @@ const TCHAR *_L(const TCHAR *english)
 		return english;
 	}
 
-	std::wstring disp = it->second + ell + tail;
+	std::wstring disp = EmbedRtlLines(it->second + ell) + tail;
 	auto res = g_cache.emplace(std::wstring(english), std::move(disp));
 	return res.first->second.c_str();
 }

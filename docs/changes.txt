@@ -1,3 +1,123 @@
+SuperSnes9x 1.63.33
+-------------------
+
+General
+- Added a Tools menu with the viewers, the cheat tools, Lua and a new
+  Hex Editor, each with a hotkey. Tools > Tool Window Manager docks
+  tools as tabs of one or more Tabbed Windows, tabs drag to reorder, and
+  the open tools come back at the next launch. Tools no longer stay above
+  the game unless Tool Window Always on Top is on. File > Script, the
+  Cheat menu and the Tests menu moved into Tools, and RetroAchievements
+  moved into Netplay.
+- Added a Hex Editor: any memory type as hex bytes and characters,
+  edited in place, searched for bytes or text, gone to by address,
+  copied and frozen. Frozen bytes are written back every frame until
+  unfrozen or another game loads.
+- Tilemap and sprite viewers: a layer stack reorders and hides the BG
+  priority layers and sprites for map ripping, with named profiles per
+  system (SNES, GB, GBC, SGB). Every viewer has a Rate setting and keeps
+  its zoom, grid, background and overlays between sessions, Export to
+  PNG offers numbered names, and Tools > Show Tooltips turns the new
+  tooltips on or off.
+- Toggle Backdrop gains a Checkerboard step that scrolls with the hidden
+  layer and is saved as transparent pixels in screenshots. It now works
+  with Game Boy games too.
+- Lua: emu.screenshot(path), and emu.set_layer, emu.is_layer_on and
+  emu.layers for the layer switches. Help > Examples is grouped into
+  submenus, with a new Layer Visibility example.
+- SA-1: the aim arrow in Pebble Beach no Hatou New and Masters New no
+  longer splits into pieces.
+- Fixed out-of-bounds reads and writes on malformed BPS patches
+  (kta1kri) and on save states with a malformed screenshot (Rafael Ieda).
+- Save states restore the FastROM memory speed, so an overclocked game
+  keeps its speed after a load. (BearOso)
+- Fixed a crash loading a SNES game after a Game Boy game had run for
+  more than 5 minutes.
+- In-image on-screen messages scale correctly at large sizes and dim the
+  picture behind them, so they can be read over a white screen.
+- Translations: Hebrew is complete, Japanese is updated (ut-commits-ut),
+  and win32, Qt and GTK text that stayed in English can now be
+  translated. (#41)
+- The UI says SuperSnes9x instead of Snes9x.
+- GB: CPU, PPU, timer and APU timing re-implemented from Gambatte's
+  behaviour and on by default; Gambatte's hardware tests pass in full.
+  The core is also faster than before this work.
+- GB: rumble for MBC5 rumble carts (Pokemon Pinball, Perfect Dark, Top
+  Gear Pocket, ...) on the port-1 pad, under Enable Rumble.
+- GB/GBC: the screen goes blank while the LCD is off, as on hardware,
+  and the first picture after the LCD turns on is no longer a frame
+  early. Fixes Hamster Paradise's frozen half-faded screens.
+- GBC: Bust-A-Move Millennium's title screen is no longer garbled, and
+  F1 Championship Season 2000's track tiles land in place.
+- GB: fixed F-1 Pole Position (the mode-2 STAT interrupt is a short
+  pulse, as on hardware).
+- GB: Game Boy Camera's viewfinder and saved photos are no longer black,
+  and photo transfer no longer reports a full album.
+- GB: Command Master keeps its save, and Tyrannosaurus Tex (Proto) runs.
+- GB: the joypad interrupt fires when a row is selected with a button
+  already held (Double Dragon 3 on a Super Game Boy 2), and EI with
+  interrupts already on no longer lets the next handler be interrupted.
+- GB: a DMG game on a Game Boy Color with LCDC bit 0 clear blanks the
+  background and window, as on a DMG.
+- GB mappers: Wisdom Tree carts, Mani 4 in 1 (MMM01), "ROM only"
+  headers over 32 KiB (loaded as MBC3), decrypted Sintax dumps (Emo Cheng
+  DX, Luke Yingxiong Chuan 3) and the Taiwanese pirates Koudai Guaishou -
+  Da Jihe, Pokemon Jade, Koudai Guaishou - Dongzuo Pian and Guaishou Go!
+  Go! II (HK0701/HK0819 protection).
+- SGB: boot and the ICD2 run as on hardware, matching bsnes and Mesen on
+  772 of 774 SGB carts. Olympic Summer Games, NBA Live 96 and Poyon no
+  Dungeon Room (with a save) boot, Game & Watch Gallery 2 and Game Boy
+  Gallery 2/3 swap their borders on time, and Killer Instinct's
+  fight-screen colours are right.
+
+win32 GUI
+- Emulator Settings has fast-forward speed sliders for SNES and for Game
+  Boy games: 1.5x to 10x, or Unlimited as before. The default is 4x.
+- Viewers: Rectangle, Lasso and Magic Wand selection tools (Ctrl adds,
+  Alt cuts, Snap to Grid) whose selection Copy and Export take,
+  scrollbars and Ctrl+wheel zoom on zoomed canvases, and with Auto update
+  off a viewer keeps the frame it shows. With a viewer in front, the Save
+  screenshot hotkey saves its selection.
+- S-PPU and GB-PPU have a Backdrop submenu, layer switches toggle without
+  closing the menu, and changes show while paused. Emulation Settings
+  picks which backdrops Toggle Backdrop steps through.
+- Tilt for Kirby Tilt 'n' Tumble and Command Master: tilt keys, Tilt
+  Flip, sensitivity and Tilt Mode hotkeys, and tilt from a gamepad's left
+  stick or motion sensor, set in Emulator Settings with a live tilt test.
+- Rumble: Test Rumble (both motors, or L or R alone) in Joypad config,
+  Input > Rumble (Shake) > Swap R/L Motors, and in-game rumble reaches
+  every pad bound to Joypad 1. Fixed DirectInput rumble; the Sanwa
+  400-JYP62U rumbles in the x64 build without its driver, and the Switch
+  Pro Controller rumbles per side.
+- GB: Emulation > Game Boy Model > Chip Revision picks CPU CGB C, D or E
+  (the default) and DMG-CPU-08.
+- GB: Tools > Tests > Gambatte Tests runs Gambatte's hardware tests
+  (distributed separately).
+- Cheat > "Game Genie, Pro-Action Replay Codes" is now Tools > Cheat
+  Editor, and Cheat Search opened mid-game compares against the current
+  RAM.
+- A modifier still held from the last hotkey field no longer binds as
+  the next hotkey.
+- The netplay server sends heartbeats again, so clients no longer freeze
+  after joining.
+- Hebrew, Arabic and Persian translations lay out right to left.
+- The SFC-Box hotkeys tab is no longer clipped.
+
+GTK
+- Joining netplay with no ROM loaded no longer crashes; a join where the
+  server sends no ROM is refused with a message.
+- The AppImage bundles freetype and fontconfig. (BearOso)
+
+Qt
+- Added Overclock scanlines in the Emulation panel: extra scanlines each
+  frame where only the CPU runs, so sound timing is unchanged. (BearOso)
+
+libretro
+- MSU-1 data and audio load from Android saf:// paths. (#318)
+- Game Boy rumble carts drive the pad's rumble.
+- Added a GitLab CI recipe for libretro's buildbot. (#321)
+
+
 SuperSnes9x 1.63.32
 -------------------
 

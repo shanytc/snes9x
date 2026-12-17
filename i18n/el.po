@@ -10582,10 +10582,6 @@ msgid "Turn on Enable Video Camera and pick a camera in Video > Display Config
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "User Agent:"
-msgstr ""
-
-#: win32/wsnes9x.cpp
 msgid "Users"
 msgstr ""
 
@@ -11331,4 +11327,10 @@ msgstr ""
 
 #: win32/wsnes9x.cpp
 msgid "Your host name is: %s\nYour port number is: %d"
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wsnes9x.cpp
+msgid "User Agent: %s"
 msgstr ""

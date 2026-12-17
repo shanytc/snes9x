@@ -7521,7 +7521,8 @@ static void CheckMenuStates ()
     mii.fMask = MIIM_STATE | MIIM_STRING;
     mii.fState = MFS_CHECKED;
     TCHAR raUserAgentText[160];
-    _sntprintf(raUserAgentText, 160, TEXT("%s SuperSnes9x/") TEXT(VERSION) TEXT(".") TEXT(RA_MINOR_VERSION), _L(TEXT("User Agent:")));
+    // One translatable string, so an RTL language orders the label and the value together.
+    _sntprintf(raUserAgentText, 160, _L(TEXT("User Agent: %s")), TEXT("SuperSnes9x/") TEXT(VERSION) TEXT(".") TEXT(RA_MINOR_VERSION));
     raUserAgentText[159] = 0;
     mii.dwTypeData = raUserAgentText;
     SetMenuItemInfo(GUI.hMenu, ID_RA_UA_SUPERSNES9X, FALSE, &mii);
@@ -11010,7 +11011,7 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 			SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETRANGE, TRUE, MAKELONG(2, 40));
 			SendDlgItemMessage(hDlg, IDC_GB_TILT_SENS, TBM_SETTICFREQ, 4, 0);
 			for (const TCHAR *name : { GB_TILT_SOURCE_KEYS, GB_TILT_SOURCE_STICK, GB_TILT_SOURCE_MOTION })
-				SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_ADDSTRING, 0, (LPARAM)name);
+				SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_ADDSTRING, 0, (LPARAM)_L(name));
 			SendDlgItemMessage(hDlg, IDC_GB_TILT_SOURCE, CB_SETCURSEL, GUI.GBTiltSource, 0);
 			for (unsigned int m = 0; m < 3; m++)
 				s_tiltDlgSens[m] = TiltSensitivityOf(m);
@@ -11042,27 +11043,27 @@ INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
 			int inum = 0;
 			lstrcpy(paths[inum++],GUI.RomDir);
-			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)SETTINGS_OPTION_DIRECTORY_ROMS);
+			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)_L(SETTINGS_OPTION_DIRECTORY_ROMS));
 			lstrcpy(paths[inum++],GUI.ScreensDir);
-			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)SETTINGS_OPTION_DIRECTORY_SCREENS);
+			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)_L(SETTINGS_OPTION_DIRECTORY_SCREENS));
 			lstrcpy(paths[inum++],GUI.MovieDir);
-			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)SETTINGS_OPTION_DIRECTORY_MOVIES);
+			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)_L(SETTINGS_OPTION_DIRECTORY_MOVIES));
 			lstrcpy(paths[inum++],GUI.SPCDir);
-			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)SETTINGS_OPTION_DIRECTORY_SPCS);
+			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)_L(SETTINGS_OPTION_DIRECTORY_SPCS));
 			lstrcpy(paths[inum++],GUI.FreezeFileDir);
-			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)SETTINGS_OPTION_DIRECTORY_SAVES);
+			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)_L(SETTINGS_OPTION_DIRECTORY_SAVES));
 			lstrcpy(paths[inum++],GUI.SRAMFileDir);
-			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)SETTINGS_OPTION_DIRECTORY_SRAM);
+			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)_L(SETTINGS_OPTION_DIRECTORY_SRAM));
 			lstrcpy(paths[inum++],GUI.PatchDir);
-			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)SETTINGS_OPTION_DIRECTORY_PATCHES);
+			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)_L(SETTINGS_OPTION_DIRECTORY_PATCHES));
 			lstrcpy(paths[inum++], GUI.CheatDir);
-			SendDlgItemMessage(hDlg, IDC_DIRCOMBO, CB_ADDSTRING, 0, (LPARAM)(LPCTSTR)SETTINGS_OPTION_DIRECTORY_CHEATS);
+			SendDlgItemMessage(hDlg, IDC_DIRCOMBO, CB_ADDSTRING, 0, (LPARAM)_L(SETTINGS_OPTION_DIRECTORY_CHEATS));
 			lstrcpy(paths[inum++],GUI.BiosDir);
-			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)SETTINGS_OPTION_DIRECTORY_BIOS);
+			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)_L(SETTINGS_OPTION_DIRECTORY_BIOS));
 			lstrcpy(paths[inum++],GUI.SatDir);
-			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)SETTINGS_OPTION_DIRECTORY_SATDATA);
+			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)_L(SETTINGS_OPTION_DIRECTORY_SATDATA));
 			lstrcpy(paths[inum++],GUI.ProfileDir);
-			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)SETTINGS_OPTION_DIRECTORY_PROFILES);
+			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_ADDSTRING,0,(LPARAM)_L(SETTINGS_OPTION_DIRECTORY_PROFILES));
 
 			SendDlgItemMessage(hDlg,IDC_DIRCOMBO,CB_SETCURSEL,(WPARAM)0,0);
  			SetDlgItemText(hDlg, IDC_CUSTOM_FOLDER_FIELD, paths[0]);
@@ -19962,7 +19963,7 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 	case WM_INITDIALOG:
 		LocalizeDialog(hDlg);
 		WinRefreshDisplay();
-		SetWindowText(hDlg,HOTKEYS_TITLE);
+		SetWindowText(hDlg,_L(HOTKEYS_TITLE));
 
 		// Insert tabs.
 		{

@@ -383,8 +383,8 @@ void Snes9xAudioWaveform::draw_row(const Cairo::RefPtr<Cairo::Context> &cr, cons
     if (rec_this)
     {
         const int seconds = viewer.recorder.elapsed_seconds();
-        char text[32];
-        snprintf(text, sizeof(text), "REC %d:%02d", seconds / 60, seconds % 60);
+        char text[64];
+        snprintf(text, sizeof(text), _("REC %u:%02u"), (unsigned)seconds / 60, (unsigned)seconds % 60);
         draw_text(cr, layout, { lane.x + lane.w - 140, lane.y + 2, 86, 16 }, text, { 235, 80, 80 });
     }
 

@@ -260,7 +260,7 @@ void SoundPanel::showEvent(QShowEvent *event)
     }
 
     comboBox_device->clear();
-    comboBox_device->addItem("Default");
+    comboBox_device->addItem(tr("Default"));
 
     comboBox_playback_rate->clear();
     comboBox_playback_rate->addItem("96000Hz");

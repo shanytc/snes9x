@@ -243,8 +243,8 @@ Snes9xTileViewer::Snes9xTileViewer()
     base_grid->set_row_spacing(2);
     base_grid->set_column_spacing(4);
     base_grid->set_border_width(4);
-    static const char *base_labels[pv::kBaseAddressCount] = { "BG1:",  "BG2:",  "BG3:",
-                                                              "BG4:",  "OAM1:", "OAM2:" };
+    static const char *base_labels[pv::kBaseAddressCount] = { N_("BG1:"),  N_("BG2:"),  N_("BG3:"),
+                                                              N_("BG4:"),  N_("OAM1:"), N_("OAM2:") };
     static const char *const base_tips[pv::kBaseAddressCount] = {
         N_("Show BG1's tiles: jumps to its tile data and depth."),
         N_("Show BG2's tiles: jumps to its tile data and depth."),
@@ -255,7 +255,7 @@ Snes9xTileViewer::Snes9xTileViewer()
     };
     for (int i = 0; i < pv::kBaseAddressCount; i++)
     {
-        base_grid->attach(*Gtk::manage(new Gtk::Label(base_labels[i], Gtk::ALIGN_START)), 0, i, 1, 1);
+        base_grid->attach(*Gtk::manage(new Gtk::Label(_(base_labels[i]), Gtk::ALIGN_START)), 0, i, 1, 1);
         base_entries[i].set_width_chars(8);
         base_entries[i].set_editable(false);
         base_grid->attach(base_entries[i], 1, i, 1, 1);

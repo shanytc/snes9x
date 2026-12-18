@@ -220,7 +220,7 @@ void AudioWaveformWindow::TrackArea::drawRow(QPainter &p, const QRect &r, int sr
         const int seconds = viewer.recorder.elapsed_seconds();
         p.setPen(QColor(235, 80, 80));
         p.drawText(QRect(lane.right() - 140, lane.top() + 2, 86, 16), Qt::AlignLeft | Qt::AlignVCenter,
-                   QString("REC %1:%2").arg(seconds / 60).arg(seconds % 60, 2, 10, QChar('0')));
+                   tr("REC %1:%2").arg(seconds / 60).arg(seconds % 60, 2, 10, QChar('0')));
     }
 
     if (show_axis)

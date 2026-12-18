@@ -60,6 +60,30 @@ static void kaillera_qt_update_window_title()
         .arg(KailleraServerGetPort()));
 }
 
+// The client's English status line, rebuilt in the UI language (win32's KCStatusText).
+static QString kcStatusText(const char *msg)
+{
+    int a = 0, b = 0, c = 0, end = 0;
+    char host[128] = {};
+    const size_t n = strlen(msg);
+    static const char createdHead[] = "Created game '";
+    const size_t headLen = sizeof(createdHead) - 1;
+
+    if (sscanf(msg, "Connected to server (%d users, %d games)%n", &a, &b, &end) == 2 && (size_t)end == n)
+        return QObject::tr("Connected to server (%1 users, %2 games)").arg(a).arg(b);
+    if (sscanf(msg, "Game room: %d/%d players%n", &a, &b, &end) == 2 && (size_t)end == n)
+        return QObject::tr("Game room: %1/%2 players").arg(a).arg(b);
+    if (sscanf(msg, "Game starting! Player %d of %d (delay=%d)%n", &a, &b, &c, &end) == 3 && (size_t)end == n)
+        return QObject::tr("Game starting! Player %1 of %2 (delay=%3)").arg(a).arg(b).arg(c);
+    if (sscanf(msg, "Game started! Playing as Player %d%n", &a, &end) == 1 && (size_t)end == n)
+        return QObject::tr("Game started! Playing as Player %1").arg(a);
+    if (sscanf(msg, "Connecting to %127[^:]:%d...%n", host, &a, &end) == 2 && (size_t)end == n)
+        return QObject::tr("Connecting to %1:%2...").arg(QString::fromUtf8(host), QString::number(a));
+    if (n > headLen + 1 && strncmp(msg, createdHead, headLen) == 0 && msg[n - 1] == '\'')
+        return QObject::tr("Created game '%1'").arg(QString::fromUtf8(msg + headLen, (int)(n - headLen - 1)));
+    return QObject::tr(msg);
+}
+
 // ---------------------------------------------------------------------------
 // libcurl HTTP callbacks
 // ---------------------------------------------------------------------------
@@ -275,21 +299,22 @@ void Kaillera_Qt_ShowConnectDialog()
             : QString::fromStdString(g_lastUsername));
     usernameEdit->setMaximumWidth(150);
     auto updateTitle = [&]() {
-        dlg.setWindowTitle(QString("Kaillera Netplay - %1").arg(usernameEdit->text()));
+        dlg.setWindowTitle(QString("%1 - %2").arg(QObject::tr("Kaillera Netplay"), usernameEdit->text()));
     };
     updateTitle();
     QObject::connect(usernameEdit, &QLineEdit::textChanged, [&](const QString &) { updateTitle(); });
-    nameRow->addWidget(new QLabel("Player Name:"));
+    nameRow->addWidget(new QLabel(QObject::tr("Player Name:")));
     nameRow->addWidget(usernameEdit);
     nameRow->addStretch();
     layout->addLayout(nameRow);
 
     // === Online Servers group ===
-    auto *serversGroup = new QGroupBox("Online Servers");
+    auto *serversGroup = new QGroupBox(QObject::tr("Online Servers"));
     auto *serversLayout = new QVBoxLayout(serversGroup);
 
     auto *serverTable = new QTableWidget(0, 5);
-    serverTable->setHorizontalHeaderLabels({"Server Name", "Location", "Ping", "Version", "Users"});
+    serverTable->setHorizontalHeaderLabels({QObject::tr("Server Name"), QObject::tr("Location"), QObject::tr("Ping"),
+                                          QObject::tr("Version"), QObject::tr("Users")});
     serverTable->horizontalHeader()->setStretchLastSection(true);
     serverTable->horizontalHeader()->setSectionsClickable(true);
     serverTable->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -300,9 +325,9 @@ void Kaillera_Qt_ShowConnectDialog()
 
     // Refresh + Connect + Disconnect + IP + Timeout
     auto *connRow = new QHBoxLayout();
-    auto *refreshBtn = new QPushButton("Refresh List");
-    auto *connectBtn = new QPushButton("Connect");
-    auto *disconnectBtn = new QPushButton("Disconnect");
+    auto *refreshBtn = new QPushButton(QObject::tr("Refresh List"));
+    auto *connectBtn = new QPushButton(QObject::tr("Connect"));
+    auto *disconnectBtn = new QPushButton(QObject::tr("Disconnect"));
     disconnectBtn->setEnabled(false);
     auto *ipEdit = new QLineEdit("127.0.0.1:27888");
     ipEdit->setMaximumWidth(140);
@@ -313,17 +338,17 @@ void Kaillera_Qt_ShowConnectDialog()
     connRow->addWidget(refreshBtn);
     connRow->addWidget(connectBtn);
     connRow->addWidget(disconnectBtn);
-    connRow->addWidget(new QLabel("IP:"));
+    connRow->addWidget(new QLabel(QObject::tr("IP:")));
     connRow->addWidget(ipEdit);
-    connRow->addWidget(new QLabel("Timeout:"));
+    connRow->addWidget(new QLabel(QObject::tr("Timeout:")));
     connRow->addWidget(timeoutSpin);
-    connRow->addWidget(new QLabel("s"));
+    connRow->addWidget(new QLabel(QObject::tr("s")));
     serversLayout->addLayout(connRow);
 
     layout->addWidget(serversGroup);
 
     // === Server Lobby group ===
-    auto *lobbyGroup = new QGroupBox("Server Lobby");
+    auto *lobbyGroup = new QGroupBox(QObject::tr("Server Lobby"));
     auto *lobbyLayout = new QVBoxLayout(lobbyGroup);
 
     // ROM + Create + Disconnect row
@@ -334,7 +359,7 @@ void Kaillera_Qt_ShowConnectDialog()
     // Populate ROM list
     {
         if (!Settings.StopEmulation && Memory.ROMName[0])
-            romCombo->addItem(QString("%1 (loaded)").arg(Memory.ROMName));
+            romCombo->addItem(QObject::tr("%1 (loaded)").arg(Memory.ROMName), QString(Memory.ROMName));
 
         std::string romDir = g_app->config->last_rom_folder;
         if (!romDir.empty())
@@ -348,16 +373,16 @@ void Kaillera_Qt_ShowConnectDialog()
                 if (!Settings.StopEmulation && Memory.ROMName[0] &&
                     baseName == Memory.ROMName)
                     continue;
-                romCombo->addItem(baseName);
+                romCombo->addItem(baseName, baseName);
             }
         }
         if (romCombo->count() > 0)
             romCombo->setCurrentIndex(0);
     }
 
-    romRow->addWidget(new QLabel("ROM:"));
+    romRow->addWidget(new QLabel(QObject::tr("ROM:")));
     romRow->addWidget(romCombo, 1);
-    auto *createBtn = new QPushButton("Host Game");
+    auto *createBtn = new QPushButton(QObject::tr("Host Game"));
     createBtn->setEnabled(false);
     romRow->addWidget(createBtn);
     lobbyLayout->addLayout(romRow);
@@ -379,9 +404,9 @@ void Kaillera_Qt_ShowConnectDialog()
 
     // Join + Start + Leave buttons
     auto *gameBtns = new QHBoxLayout();
-    auto *joinBtn = new QPushButton("Join");
-    auto *startBtn = new QPushButton("Start Game");
-    auto *leaveBtn = new QPushButton("Leave Game");
+    auto *joinBtn = new QPushButton(QObject::tr("Join"));
+    auto *startBtn = new QPushButton(QObject::tr("Start Game"));
+    auto *leaveBtn = new QPushButton(QObject::tr("Leave Game"));
     joinBtn->setEnabled(false);
     startBtn->setEnabled(false);
     leaveBtn->setEnabled(false);
@@ -394,25 +419,25 @@ void Kaillera_Qt_ShowConnectDialog()
     layout->addWidget(lobbyGroup);
 
     // === Chat group ===
-    auto *chatGroup = new QGroupBox("Chat");
+    auto *chatGroup = new QGroupBox(QObject::tr("Chat"));
     auto *chatGroupLayout = new QVBoxLayout(chatGroup);
     auto *chatEdit = new QTextEdit();
     chatEdit->setReadOnly(true);
     chatGroupLayout->addWidget(chatEdit);
     auto *chatInputRow = new QHBoxLayout();
     auto *chatInput = new QLineEdit();
-    auto *chatSendBtn = new QPushButton("Send");
+    auto *chatSendBtn = new QPushButton(QObject::tr("Send"));
     chatInputRow->addWidget(chatInput);
     chatInputRow->addWidget(chatSendBtn);
     chatGroupLayout->addLayout(chatInputRow);
     layout->addWidget(chatGroup);
 
     // === Status + About + Close row ===
-    auto *statusLabel = new QLabel("Found 0 online servers.");
+    auto *statusLabel = new QLabel(QObject::tr("Not connected."));
     auto *bottomRow = new QHBoxLayout();
     bottomRow->addWidget(statusLabel, 1);
-    auto *aboutBtn = new QPushButton("About");
-    auto *closeBtn = new QPushButton("Close");
+    auto *aboutBtn = new QPushButton(QObject::tr("About"));
+    auto *closeBtn = new QPushButton(QObject::tr("Close"));
     bottomRow->addWidget(aboutBtn);
     bottomRow->addWidget(closeBtn);
     layout->addLayout(bottomRow);
@@ -474,7 +499,7 @@ void Kaillera_Qt_ShowConnectDialog()
                     if (KailleraServerIsRunning())
                     {
                         // In-process server — can query stats directly
-                        name = QString("* %1 (local)").arg(KailleraServerGetName());
+                        name = QObject::tr("%1 (Localhost)").arg(KailleraServerGetName());
                         int users, maxUsers, games;
                         KailleraServerGetStats(&users, &maxUsers, &games);
                         usersStr = QString("%1/%2").arg(users).arg(maxUsers);
@@ -484,9 +509,9 @@ void Kaillera_Qt_ShowConnectDialog()
                     {
                         // External process — use stats from extended PONG response
                         if (localhostEntry.name[0])
-                            name = QString("* %1 (local)").arg(localhostEntry.name);
+                            name = QObject::tr("%1 (Localhost)").arg(localhostEntry.name);
                         else
-                            name = "* Localhost";
+                            name = QObject::tr("Localhost");
                         usersStr = QString("%1/%2").arg(localhostEntry.users).arg(localhostEntry.maxUsers);
                         gamesStr = QString::number(localhostEntry.gameCount);
                     }
@@ -546,8 +571,8 @@ void Kaillera_Qt_ShowConnectDialog()
             QMetaObject::invokeMethod(QApplication::instance(), [&, dialogAlive, count]() {
                 if (!*dialogAlive) return;
                 refreshBtn->setEnabled(true);
-                refreshBtn->setText("Refresh List");
-                statusLabel->setText(QString("Found %1 online servers.").arg(count));
+                refreshBtn->setText(QObject::tr("Refresh List"));
+                statusLabel->setText(QObject::tr("Found %1 online servers.").arg(count));
             }, Qt::QueuedConnection);
         }).detach();
     };
@@ -610,13 +635,10 @@ void Kaillera_Qt_ShowConnectDialog()
     QObject::connect(createBtn, &QPushButton::clicked, [&]() {
         if (romCombo->currentIndex() < 0)
         {
-            QMessageBox::warning(&dlg, "Kaillera", "Select a ROM to create a game.");
+            QMessageBox::warning(&dlg, QObject::tr("Kaillera"), QObject::tr("Select a ROM to create a game."));
             return;
         }
-        QString romName = romCombo->currentText();
-        // Strip " (loaded)" suffix if present
-        if (romName.endsWith(" (loaded)"))
-            romName.chop(9);
+        QString romName = romCombo->currentData().toString();
         KailleraClientCreateGame(romName.toStdString().c_str());
     });
 
@@ -710,7 +732,7 @@ void Kaillera_Qt_ShowConnectDialog()
             }
 
             // Update status
-            statusLabel->setText(KClient.statusMsg);
+            statusLabel->setText(kcStatusText(KClient.statusMsg));
         }
 
         // Update chat
@@ -729,7 +751,7 @@ void Kaillera_Qt_ShowConnectDialog()
             strncpy(errCopy, KClient.errorMsg, sizeof(errCopy) - 1);
             errCopy[sizeof(errCopy) - 1] = '\0';
             KClient.errorMsg[0] = '\0';
-            QMessageBox::warning(&dlg, "Kaillera", errCopy);
+            QMessageBox::warning(&dlg, QObject::tr("Kaillera"), errCopy);
         }
 
         // Auto-close dialog when game starts (like Win32)
@@ -777,41 +799,41 @@ void Kaillera_Qt_ShowHostDialog()
         return;
 
     QDialog dlg(g_app->window.get());
-    dlg.setWindowTitle("Host Kaillera Server");
+    dlg.setWindowTitle(QObject::tr("Kaillera Server"));
     dlg.resize(450, 450);
 
     auto *layout = new QVBoxLayout(&dlg);
     auto *form = new QFormLayout();
 
     auto *nameEdit = new QLineEdit("SuperSnes9x Kaillera Server");
-    form->addRow("Server Name:", nameEdit);
+    form->addRow(QObject::tr("Server Name:"), nameEdit);
 
     auto *portSpin = new QSpinBox();
     portSpin->setRange(1024, 65535);
     portSpin->setValue(KAILLERA_SERVER_PORT);
-    form->addRow("Port:", portSpin);
+    form->addRow(QObject::tr("Port:"), portSpin);
 
     auto *maxClientsSpin = new QSpinBox();
     maxClientsSpin->setRange(2, 8);
     maxClientsSpin->setValue(8);
-    form->addRow("Max Clients:", maxClientsSpin);
+    form->addRow(QObject::tr("Max Clients:"), maxClientsSpin);
 
     auto *motdEdit = new QLineEdit("Welcome!\nPowered by SuperSnes9x Kaillera");
     form->addRow("MOTD:", motdEdit);
 
-    auto *publishCheck = new QCheckBox("Publish to master server list");
+    auto *publishCheck = new QCheckBox(QObject::tr("Publish to master server list"));
     form->addRow(publishCheck);
 
     auto *locationEdit = new QLineEdit();
     locationEdit->setPlaceholderText("e.g. US East");
-    form->addRow("Location:", locationEdit);
+    form->addRow(QObject::tr("Location:"), locationEdit);
 
     layout->addLayout(form);
 
-    auto *startStopBtn = new QPushButton("Start Server");
+    auto *startStopBtn = new QPushButton(QObject::tr("Start Server"));
     layout->addWidget(startStopBtn);
 
-    auto *statusLabel = new QLabel("Server is stopped.");
+    auto *statusLabel = new QLabel(QObject::tr("Server is stopped."));
     statusLabel->setStyleSheet("font-weight: bold;");
     layout->addWidget(statusLabel);
 
@@ -819,13 +841,13 @@ void Kaillera_Qt_ShowHostDialog()
     logEdit->setReadOnly(true);
     layout->addWidget(logEdit);
 
-    auto *closeBtn = new QPushButton("Close");
+    auto *closeBtn = new QPushButton(QObject::tr("Close"));
     layout->addWidget(closeBtn);
 
     // Update UI to reflect server state
     auto updateStatus = [&]() {
         bool running = KailleraServerIsRunning();
-        startStopBtn->setText(running ? "Stop Server" : "Start Server");
+        startStopBtn->setText(running ? QObject::tr("Stop Server") : QObject::tr("Start Server"));
         nameEdit->setEnabled(!running);
         portSpin->setEnabled(!running);
         maxClientsSpin->setEnabled(!running);
@@ -839,7 +861,7 @@ void Kaillera_Qt_ShowHostDialog()
         }
         else
         {
-            statusLabel->setText("Server is stopped.");
+            statusLabel->setText(QObject::tr("Server is stopped."));
         }
     };
 
@@ -848,7 +870,7 @@ void Kaillera_Qt_ShowHostDialog()
         FILE *f = fopen("kaillera_server.log", "r");
         if (!f)
         {
-            logEdit->setPlainText("(no log file)");
+            logEdit->setPlainText(QObject::tr("(no log file)"));
             return;
         }
 
@@ -906,8 +928,8 @@ void Kaillera_Qt_ShowHostDialog()
 
             if (!KailleraServerStart(port, name.c_str()))
             {
-                QMessageBox::warning(&dlg, "Kaillera Server",
-                    "Failed to start server.\nPort may already be in use.");
+                QMessageBox::warning(&dlg, QObject::tr("Kaillera Server"),
+                    QObject::tr("Failed to start server.\nPort may already be in use."));
             }
             else
             {

@@ -1344,8 +1344,8 @@ void EmuMainWindow::createWidgets()
     connect(open_item, &QAction::triggered, this, [&] {
         openFile();
     });
-    // File->Recent Files submenu
-    recent_menu = new QMenu("Recent Files");
+    // File->Recent Games submenu, named as on win32
+    recent_menu = new QMenu(tr("Recent &Games"));
     file_menu->addMenu(recent_menu);
     populateRecentlyUsed();
 

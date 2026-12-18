@@ -654,11 +654,20 @@ bool ChildProcess::Start(const std::vector<std::string> &args, std::string &err)
 	// Close-on-exec, so a parallel spawn never inherits this pipe; the dup2
 	// onto the child's stdout clears the flag for that one copy.
 	int fds[2];
+#ifdef __APPLE__
+	// macOS has no pipe2; POSIX_SPAWN_CLOEXEC_DEFAULT below covers the gap.
+	if (pipe(fds) != 0)
+#else
 	if (pipe2(fds, O_CLOEXEC) != 0)
+#endif
 	{
 		err = "cannot create a pipe";
 		return false;
 	}
+#ifdef __APPLE__
+	fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+	fcntl(fds[1], F_SETFD, FD_CLOEXEC);
+#endif
 	posix_spawn_file_actions_t fa;
 	posix_spawn_file_actions_init(&fa);
 	posix_spawn_file_actions_adddup2(&fa, fds[1], 1);
@@ -667,7 +676,14 @@ bool ChildProcess::Start(const std::vector<std::string> &args, std::string &err)
 	std::vector<char *> av;
 	for (const std::string &a : args) av.push_back(const_cast<char *>(a.c_str()));
 	av.push_back(nullptr);
-	const int rc = posix_spawn(&pid_, args[0].c_str(), &fa, nullptr, av.data(), ACID_ENVIRON);
+	posix_spawnattr_t attr;
+	posix_spawnattr_init(&attr);
+#ifdef __APPLE__
+	// The child gets only fds 0-2, never a pipe another worker just opened.
+	posix_spawnattr_setflags(&attr, POSIX_SPAWN_CLOEXEC_DEFAULT);
+#endif
+	const int rc = posix_spawn(&pid_, args[0].c_str(), &fa, &attr, av.data(), ACID_ENVIRON);
+	posix_spawnattr_destroy(&attr);
 	posix_spawn_file_actions_destroy(&fa);
 	close(fds[1]);
 	if (rc != 0)

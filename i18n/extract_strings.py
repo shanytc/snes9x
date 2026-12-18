@@ -464,6 +464,8 @@ def extract_gtk():
 
     for path in sorted(glob.glob(os.path.join(ROOT, "gtk", "src", "*.cpp")) +
                        glob.glob(os.path.join(ROOT, "gtk", "src", "*.h"))):
+        if path.endswith("gtk_i18n.h"):  # defines _() and friends
+            continue
         for ctx, msgid, plural in scan_calls(path, GTK_CALLS):
             add(ctx, msgid, plural, rel_of(path))
     for path in sorted(glob.glob(os.path.join(ROOT, "gtk", "src", "*.ui"))):

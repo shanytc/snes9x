@@ -628,7 +628,7 @@
      </row>
      <row>
       <property name="text">
-       <string>Tools: Cheat Search</string>
+       <string notr="true">Tools: Cheat Search</string>
       </property>
      </row>
      <row>

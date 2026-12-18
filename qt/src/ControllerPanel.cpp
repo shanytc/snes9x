@@ -204,8 +204,8 @@ void ControllerPanel::testRumble(bool left, bool right)
     const QString name = rumble_device_combo->currentText();
     if (error.empty())
     {
-        const QString which = !right ? tr(" (left motor)") : !left ? tr(" (right motor)") : QString();
-        rumble_status->setText(name + ": " + tr("rumble sent") + which);
+        const QString which = !right ? QStringLiteral(" (left motor)") : !left ? QStringLiteral(" (right motor)") : QString();
+        rumble_status->setText(name + ": " + QStringLiteral("rumble sent") + which);
         rumble_test_index = index;
         rumble_stop_timer.start();
     }

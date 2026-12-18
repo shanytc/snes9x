@@ -504,9 +504,9 @@ bool AddCheatDialog(Gtk::Window &parent, uint32 address, uint32 cur_val, uint32 
             if (sscanf(cur_text.c_str(), scan, &cur) != 1 || !TestRange(format, tmp, cur))
             {
                 ShowMessage(dialog, _("Range Error"),
-                            _("You have entered an out of range or invalid value for\n"
-                              "the current value. This value is used when a cheat is unapplied.\n"
-                              "(If left blank, no value is restored when the cheat is unapplied)"));
+                            "You have entered an out of range or invalid value for\n"
+                            "the current value. This value is used when a cheat is unapplied.\n"
+                            "(If left blank, no value is restored when the cheat is unapplied)");
                 continue;
             }
         }

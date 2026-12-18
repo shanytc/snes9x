@@ -55,9 +55,9 @@ const char *kModelNames[]  = { "DMG", "CGB", "SGB", "SGB2" };
 const char *kStatusNames[] = { "PASS", "FAIL", "INFO", "ERROR" };
 // Slots 0-3 line up with Status; the rest are the runner's own states. In
 // English in reports; translated where the window shows them.
-const char *kShowNames[]   = { N_("Passed"), N_("Failed"), N_("Informational"), N_("Errors"),
-                               N_("Not run"), N_("Differs from baseline"),
-                               N_("Missing from baseline") };
+const char *kShowNames[]   = { "Passed", "Failed", "Informational", "Errors",
+                               "Not run", "Differs from baseline",
+                               "Missing from baseline" };
 constexpr int kShowCount   = 7;
 constexpr int kShowPending = 4;
 constexpr int kShowDiffers = 5;
@@ -536,17 +536,17 @@ AcidWindow::AcidWindow(bool gambatte_)
         apply_filter();
     });
     suites_button.signal_clicked().connect([this] {
-        check_menu(suites_button, suites, suite_on, N_("All suites"));
+        check_menu(suites_button, suites, suite_on, "All suites");
     });
     models_button.signal_clicked().connect([this] {
         const std::vector<std::string> names(kModelNames, kModelNames + AcidTests::kModelCount);
-        check_menu(models_button, names, model_on, N_("All models"));
+        check_menu(models_button, names, model_on, "All models");
     });
     show_button.signal_clicked().connect([this] {
         std::vector<std::string> names;
         for (int i = 0; i < (have_baseline() ? kShowCount : kShowPending + 1); i++)
-            names.push_back(_(kShowNames[i]));
-        check_menu(show_button, names, show_on, N_("All results"));
+            names.push_back(kShowNames[i]);
+        check_menu(show_button, names, show_on, "All results");
     });
     clear_button.signal_clicked().connect([this] {
         if (running)
@@ -616,7 +616,7 @@ AcidWindow::AcidWindow(bool gambatte_)
         start_scan(false);
     else
     {
-        set_status(Format(_("Cannot load manifest: %s"), err.c_str()));
+        set_status(Format("Cannot load manifest: %s", err.c_str()));
         run_button.set_sensitive(false);
         enable_filter_bar(false);
     }
@@ -669,16 +669,16 @@ void AcidWindow::update_export_button()
 void AcidWindow::show_nrx_state()
 {
     if (gambatte)
-        nrx_label.set_text(_("NRx2 glitches: as hardware"));
+        nrx_label.set_text("NRx2 glitches: as hardware");
     else
-        nrx_label.set_text(Settings.GBSuppressNRxGlitches ? _("NRx2 glitch suppression: enabled")
-                                                          : _("NRx2 glitch suppression: disabled"));
+        nrx_label.set_text(Settings.GBSuppressNRxGlitches ? "NRx2 glitch suppression: enabled"
+                                                          : "NRx2 glitch suppression: disabled");
 }
 
 // "Revision: E", or "Revision: E/08" with the DMG-CPU-08 picked.
 void AcidWindow::update_revision_button()
 {
-    revision_button.set_label(Format(_("Re_vision: %s%s"), AcidTests::CgbRevisionName(cgb_rev),
+    revision_button.set_label(Format("Re_vision: %s%s", AcidTests::CgbRevisionName(cgb_rev),
                                      dmg_rev == 1 ? "/08" : ""));
 }
 
@@ -838,12 +838,12 @@ void AcidWindow::rebuild_columns()
         view.append_column(*column);
     };
     add_column("#", cols->num, 50);
-    add_column(_("Test"), cols->name, 420);
-    add_column(_("Model"), cols->model, 60);
-    add_column(_("Result"), cols->result, 70);
+    add_column("Test", cols->name, 420);
+    add_column("Model", cols->model, 60);
+    add_column("Result", cols->result, 70);
     for (size_t b = 0; b < baselines.size(); b++)
         add_column(baselines[b].name, *cols->base[b], 120);
-    add_column(_("Detail"), cols->detail, 280);
+    add_column("Detail", cols->detail, 280);
     view.set_fixed_height_mode(true);
     view.set_model(store);
 }
@@ -889,22 +889,22 @@ void AcidWindow::update_filter_buttons()
         const std::vector<char> *on;
         bool show_names;
     } bars[] = {
-        { &suites_button, N_("Suites"), &suite_on, false },
-        { &models_button, N_("Models"), &model_on, false },
-        { &show_button,   N_("Show"),   &show_on,  true  },
+        { &suites_button, "Suites", &suite_on, false },
+        { &models_button, "Models", &model_on, false },
+        { &show_button,   "Show",   &show_on,  true  },
     };
     for (const Bar &b : bars)
     {
         const int n = (int)std::count(b.on->begin(), b.on->end(), 1);
-        std::string text = std::string(_(b.base)) + ": ";
+        std::string text = std::string(b.base) + ": ";
         if (n == 0)
-            text += _("all");
+            text += "all";
         else if (n == 1)
         {
             const size_t k = std::find(b.on->begin(), b.on->end(), 1) - b.on->begin();
             text += b.button == &suites_button ? suites[k]
                   : b.button == &models_button ? std::string(kModelNames[k])
-                  : std::string(_(kShowNames[k]));
+                  : std::string(kShowNames[k]);
         }
         else
             text += std::to_string(n);
@@ -930,7 +930,7 @@ void AcidWindow::apply_filter()
     update_filter_buttons();
 
     const bool filtered = rows.size() != tests.size();
-    run_button.set_label(filtered ? _("_Run Shown") : _("_Run All"));
+    run_button.set_label(filtered ? "_Run Shown" : _("_Run All"));
     run_button.set_sensitive(!rows.empty() && !scanning);
     // Filtering can bring un-run tests into view, which takes Export away again.
     update_export_button();
@@ -938,10 +938,10 @@ void AcidWindow::apply_filter()
     if (!running)
     {
         if (filtered)
-            set_status(Format(_("%d of %d tests shown (%s)"), (int)rows.size(), (int)tests.size(),
+            set_status(Format("%d of %d tests shown (%s)", (int)rows.size(), (int)tests.size(),
                               filter_description().c_str()));
         else
-            set_status(Format(_("%d tests loaded from %s"), (int)tests.size(), acid_dir.c_str()));
+            set_status(Format("%d tests loaded from %s", (int)tests.size(), acid_dir.c_str()));
     }
 
     // Keep the preview on its test when it survived the filter.
@@ -955,7 +955,7 @@ void AcidWindow::check_menu(Gtk::Button &button, const std::vector<std::string> 
                             const char *all_text)
 {
     popup.reset(new Gtk::Menu);
-    auto all = Gtk::manage(new Gtk::CheckMenuItem(_(all_text)));
+    auto all = Gtk::manage(new Gtk::CheckMenuItem(all_text));
     all->set_active(!AnyOn(on));
     popup->append(*all);
     popup->append(*Gtk::manage(new Gtk::SeparatorMenuItem));
@@ -1049,7 +1049,7 @@ void AcidWindow::revision_menu()
             apply_filter();
             update_shot_caption();
             update_export_button();
-            set_status(Format(_("Revision: %s. Run to test it."),
+            set_status(Format("Revision: %s. Run to test it.",
                               AcidTests::RevisionDescription(cgb_rev, dmg_rev).c_str()));
             shot.queue_draw();
         });
@@ -1086,7 +1086,7 @@ std::vector<ShotSource> AcidWindow::shot_sources(int test) const
     if (test < 0 || test >= (int)tests.size())
         return out;
     if (!results[test].shot.empty())
-        out.push_back({ -1, _("ours") });
+        out.push_back({ -1, "ours" });
     for (size_t b : baselines_with_frame(test))
         out.push_back({ (int)b, baselines[b].name });
     return out;
@@ -1119,7 +1119,7 @@ void AcidWindow::update_shot_caption()
     {
         const int s = status[shown];
         cap = tests[shown].name + "\n" +
-              (s == kRunning ? std::string(_("running...")) : s == kPending ? std::string(_("not run yet")) : kStatusNames[s]);
+              (s == kRunning ? std::string("running...") : s == kPending ? std::string("not run yet") : kStatusNames[s]);
         for (size_t b = 0; b < baselines.size(); ++b)
             cap += "\n" + baselines[b].name + ": " + baseline_text(shown, b);
     }
@@ -1245,7 +1245,7 @@ void AcidWindow::handle(Event &e)
         if (!scanning)
             return;
         set_progress(e.index, (int)tests.size());
-        set_status(Format(_("Scanning baselines... %d/%d"), e.index, (int)tests.size()));
+        set_status(Format("Scanning baselines... %d/%d", e.index, (int)tests.size()));
         return;
     case Event::ScanDone:
         if (scanning)
@@ -1306,10 +1306,10 @@ int AcidWindow::test_of(int run_index) const
 void AcidWindow::on_progress(int done, int test_count)
 {
     const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
-    std::string text = Format(_("%d/%d done, %d running on %d thread(s) — %.1fs"), done, test_count,
-                              in_flight, threads, secs);
+    std::string text = Format("%d/%d done, %d running on %d thread%s — %.1fs", done, test_count,
+                              in_flight, threads, threads == 1 ? "" : "s", secs);
     if (paused.load())
-        text += std::string(" — ") + _("PAUSED");
+        text += " — PAUSED";
     set_status(text);
     set_progress(done, test_count);
 }
@@ -1344,7 +1344,7 @@ void AcidWindow::on_running(int run_index, int frames_done, int frames_total)
     const int i = test_of(run_index);
     if (i < 0 || status[i] != kRunning || row_of[i] < 0)
         return;
-    row_at(row_of[i])[cols->detail] = Format(_("frame %d/%d"), frames_done, frames_total);
+    row_at(row_of[i])[cols->detail] = Format("frame %d/%d", frames_done, frames_total);
 }
 
 void AcidWindow::on_result(int run_index, const AcidTests::Result &result)
@@ -1418,14 +1418,14 @@ bool AcidWindow::ask_export_path(std::string &path, AcidTests::Format &fmt)
     Gtk::FileChooserDialog dialog(*this, _("Export results"), Gtk::FILE_CHOOSER_ACTION_SAVE);
     dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
     dialog.add_button(_("_Save"), Gtk::RESPONSE_ACCEPT);
-    const char *names[] = { N_("HTML report (*.html)"), N_("JSON (*.json)"), N_("Text (*.txt)"), N_("All files (*.*)") };
+    const char *names[] = { "HTML report (*.html)", "JSON (*.json)", "Text (*.txt)", "All files (*.*)" };
     const char *patterns[] = { "*.html", "*.json", "*.txt", "*" };
     const char *exts[] = { ".html", ".json", ".txt", ".html" };
     Glib::RefPtr<Gtk::FileFilter> filters[4];
     for (int i = 0; i < 4; i++)
     {
         filters[i] = Gtk::FileFilter::create();
-        filters[i]->set_name(_(names[i]));
+        filters[i]->set_name(names[i]);
         filters[i]->add_pattern(patterns[i]);
         dialog.add_filter(filters[i]);
     }
@@ -1479,7 +1479,7 @@ void AcidWindow::export_results()
         fclose(f);
     }
     if (ok)
-        set_status(Format(_("Exported %d test(s) to %s"), (int)rows.size(), path.c_str()));
+        set_status(Format("Exported %d test%s to %s", (int)rows.size(), rows.size() == 1 ? "" : "s", path.c_str()));
     else
         message(_("Export results"), _("Could not write that file."), Gtk::MESSAGE_ERROR);
 }
@@ -1487,7 +1487,7 @@ void AcidWindow::export_results()
 void AcidWindow::save_baseline()
 {
     // A folder made under baseline/ is picked up as a column on the next scan.
-    Gtk::FileChooserDialog dialog(*this, _("Save the captured frames as a baseline in a new folder under acid/baseline:"),
+    Gtk::FileChooserDialog dialog(*this, "Save the captured frames as a baseline in a new folder under acid/baseline:",
                                   Gtk::FILE_CHOOSER_ACTION_SELECT_FOLDER);
     dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
     dialog.add_button(_("_Select"), Gtk::RESPONSE_ACCEPT);
@@ -1508,16 +1508,16 @@ void AcidWindow::save_baseline()
     const AcidTests::BaselineClash clash = AcidTests::CheckBaseline(dir.c_str(), report);
     if (clash.Any())
     {
-        std::string msg = std::string(_("Baseline already exists, override?")) + "\n\n" + dir + "\n";
+        std::string msg = std::string("Baseline already exists, override?") + "\n\n" + dir + "\n";
         if (clash.images)
-            msg += Format(_("Replaces %d frame(s). "), clash.images);
+            msg += Format("Replaces %d frame%s. ", clash.images, clash.images == 1 ? "" : "s");
         if (clash.index)
         {
             std::string who = clash.title;
             if (!clash.created.empty())
                 who += who.empty() ? clash.created : ", " + clash.created;
-            msg += who.empty() ? std::string(_("Replaces the existing index."))
-                               : Format(_("Replaces the existing index (%s)."), who.c_str());
+            msg += who.empty() ? std::string("Replaces the existing index.")
+                               : Format("Replaces the existing index (%s).", who.c_str());
         }
         if (!question(_("Save baseline"), msg, Gtk::MESSAGE_WARNING, true))
             return;
@@ -1530,7 +1530,7 @@ void AcidWindow::save_baseline()
         message(_("Save baseline"), err, Gtk::MESSAGE_ERROR);
         return;
     }
-    const std::string line = Format(_("Saved %d frame(s) to %s"), n, dir.c_str());
+    const std::string line = Format("Saved %d frame%s to %s", n, n == 1 ? "" : "s", dir.c_str());
     set_status(line);
     message(_("Save baseline"), _("Test baseline saved!"), Gtk::MESSAGE_INFO);
     // Saved under baseline/? Then it is a column now. The scan puts this line back when it lands.
@@ -1547,8 +1547,9 @@ void AcidWindow::show_diagnosis()
     auto area = dialog.get_content_area();
     area->set_spacing(6);
     area->set_border_width(6);
-    Gtk::Label head(Format(_("%d of %d tests, against %d baseline(s).\nPick one to show its frame in the preview."),
-                           (int)rows.size(), (int)tests.size(), (int)baselines.size()));
+    Gtk::Label head(Format("%d of %d tests, against %d baseline%s.\nPick one to show its frame in the preview.",
+                           (int)rows.size(), (int)tests.size(), (int)baselines.size(),
+                           baselines.size() == 1 ? "" : "s"));
     head.set_xalign(0.0f);
     area->pack_start(head, Gtk::PACK_SHRINK);
 
@@ -1570,14 +1571,14 @@ void AcidWindow::show_diagnosis()
     } dc;
     auto dstore = Gtk::ListStore::create(dc);
     Gtk::TreeView list(dstore);
-    list.append_column(_("Baseline"), dc.name);
-    list.append_column(_("Same"), dc.same);
-    list.append_column(_("Differ"), dc.differ);
-    list.append_column(_("Missing"), dc.missing);
+    list.append_column("Baseline", dc.name);
+    list.append_column("Same", dc.same);
+    list.append_column("Differ", dc.differ);
+    list.append_column("Missing", dc.missing);
     list.append_column("n/a", dc.na);
-    list.append_column(_("Not run"), dc.pending);
+    list.append_column("Not run", dc.pending);
     list.append_column(_("Frames"), dc.frames);
-    list.append_column(_("Emulator"), dc.emulator);
+    list.append_column("Emulator", dc.emulator);
     list.set_grid_lines(Gtk::TREE_VIEW_GRID_LINES_BOTH);
     for (size_t b = 0; b < baselines.size(); ++b)
     {
@@ -1685,7 +1686,7 @@ void AcidWindow::start_scan(bool announce)
         b->set_sensitive(false);
     update_export_button();
     set_progress(0, (int)tests.size());
-    set_status(_("Scanning baselines..."));
+    set_status("Scanning baselines...");
     scan_thread = std::thread(&AcidWindow::scan_thread_main, this, new ScanResult);
 }
 
@@ -1734,7 +1735,7 @@ void AcidWindow::scan_done(std::unique_ptr<ScanResult> res)
 
     if (!have_baseline())
     {
-        set_status(Format(_("No baselines in %s"), AcidTests::BaselinePath(acid_dir, "").c_str()));
+        set_status(Format("No baselines in %s", AcidTests::BaselinePath(acid_dir, "").c_str()));
         return;
     }
     std::string names;
@@ -1746,8 +1747,8 @@ void AcidWindow::scan_done(std::unique_ptr<ScanResult> res)
         names += baselines[b].name;
     }
     if (baselines.size() > show)
-        names += Format(_(" and %d more"), (int)(baselines.size() - show));
-    set_status(Format(_("%d baseline(s): %s"), (int)baselines.size(), names.c_str()));
+        names += Format(" and %d more", (int)(baselines.size() - show));
+    set_status(Format("%d baseline%s: %s", (int)baselines.size(), baselines.size() == 1 ? "" : "s", names.c_str()));
 }
 
 /* --------------------------------------------------------------- the run */
@@ -1873,16 +1874,16 @@ void AcidWindow::finish_run(const AcidTests::Summary &sum)
     const int ok = sum.passed + sum.info;
     std::string text;
     if (sum.cancelled)
-        text = Format(_("Cancelled: %d/%d passed so far (%d failed, %d info, %d errors)"),
+        text = Format("Cancelled: %d/%d passed so far (%d failed, %d info, %d errors)",
                       ok, sum.total, sum.failed, sum.info, sum.errors);
     else
     {
-        text = Format(_("Done in %.1fs on %d thread(s), %s, %s, NRx2 suppression %s: %d/%d passed (%d failed, %d info, %d errors)"),
-                      last_secs, threads, boot_on ? _("boot ROMs") : _("BIOS-less"),
+        text = Format("Done in %.1fs on %d thread%s, %s, %s, NRx2 suppression %s: %d/%d passed (%d failed, %d info, %d errors)",
+                      last_secs, threads, threads == 1 ? "" : "s", boot_on ? "boot ROMs" : "BIOS-less",
                       AcidTests::RevisionDescription(cgb_rev, dmg_rev).c_str(),
-                      nrx_on ? _("on") : _("off"), ok, sum.total, sum.failed, sum.info, sum.errors);
+                      nrx_on ? "on" : "off", ok, sum.total, sum.failed, sum.info, sum.errors);
         if (wrote)
-            text += std::string(" — ") + _("results.txt written");
+            text += " — results.txt written";
     }
     set_status(text);
     set_progress(1, 1);

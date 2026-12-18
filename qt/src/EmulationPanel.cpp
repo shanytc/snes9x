@@ -156,7 +156,7 @@ EmulationPanel::EmulationPanel(EmuApplication *app_)
     verticalLayout_2->addLayout(ff_grid);
 
     // Game Boy tilt (Kirby Tilt 'n' Tumble, Command Master).
-    auto tilt_group = new QGroupBox(tr("Game Boy Tilt"));
+    auto tilt_group = new QGroupBox(QStringLiteral("Game Boy Tilt"));
     auto tilt_grid = new QGridLayout(tilt_group);
     tilt_grid->addWidget(new QLabel(tr("Tilt mode (GBC):")), 0, 0);
     tilt_mode_combo = new QComboBox;

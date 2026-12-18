@@ -2181,7 +2181,7 @@
                                 <property name="visible">True</property>
                                 <property name="can_focus">False</property>
                                 <property name="label" translatable="yes">_Swap R/L Motors</property>
-                                <property name="tooltip_text" translatable="yes">For gamepads wired the other way round: swaps the left and right motors for in-game rumble and the rumble tests.</property>
+                                <property name="tooltip_text">For gamepads wired the other way round: swaps the left and right motors for in-game rumble and the rumble tests.</property>
                                 <property name="use_underline">True</property>
                               </object>
                             </child>
@@ -11841,7 +11841,7 @@
                           <object class="GtkLabel" id="label_gb_tilt_tab">
                             <property name="visible">True</property>
                             <property name="can_focus">False</property>
-                            <property name="tooltip_text" translatable="yes">Tilt keys for carts with a tilt sensor (Kirby Tilt 'n' Tumble, Command Master). They work only while such a cart runs.</property>
+                            <property name="tooltip_text">Tilt keys for carts with a tilt sensor (Kirby Tilt 'n' Tumble, Command Master). They work only while such a cart runs.</property>
                             <property name="label" translatable="yes">Game Boy</property>
                           </object>
                           <packing>

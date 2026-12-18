@@ -367,7 +367,7 @@ class CheatFromSearchDialog : public QDialog
             if (scanValue(current_edit->text(), current) != 1 || !TestRange(format, tmp, current))
             {
                 QMessageBox::warning(this, tr("Range Error"),
-                                     tr("You have entered an out of range or invalid value for\n"
+                                     QStringLiteral("You have entered an out of range or invalid value for\n"
                                         "the current value. This value is used when a cheat is unapplied.\n"
                                         "(If left blank, no value is restored when the cheat is unapplied)"));
                 return;
@@ -1222,7 +1222,7 @@ void CheatSearchWindow::loadWatches()
     const QString dir = QString::fromStdString(S9xGetDirectory(CHEAT_DIR));
     const QString filename = QFileDialog::getOpenFileName(this, tr("Load Watches"),
                                                           QDir(dir).filePath("watches.txt"),
-                                                          tr("Text file (*.txt);;All files (*)"));
+                                                          QStringLiteral("Text file (*.txt);;All files (*)"));
     if (filename.isEmpty())
         return;
     const std::string path = filename.toStdString();
@@ -1275,7 +1275,7 @@ void CheatSearchWindow::saveWatches()
     const QString dir = QString::fromStdString(S9xGetDirectory(CHEAT_DIR));
     const QString filename = QFileDialog::getSaveFileName(this, tr("Save Watches"),
                                                           QDir(dir).filePath("watches.txt"),
-                                                          tr("Text file (*.txt);;All files (*)"));
+                                                          QStringLiteral("Text file (*.txt);;All files (*)"));
     if (filename.isEmpty())
         return;
     const std::string path = filename.toStdString();

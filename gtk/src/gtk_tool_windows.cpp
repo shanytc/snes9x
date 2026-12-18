@@ -65,7 +65,7 @@ struct ToolDesc
 void ToggleApplyCheats()
 {
 #ifdef RETROACHIEVEMENTS_SUPPORT
-    if (!Settings.ApplyCheats && !RA_WarnDisableHardcore(_("Enabling cheats")))
+    if (!Settings.ApplyCheats && !RA_WarnDisableHardcore("Enabling cheats"))
         return;
 #endif
     Settings.ApplyCheats = !Settings.ApplyCheats;

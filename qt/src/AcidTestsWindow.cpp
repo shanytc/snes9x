@@ -68,9 +68,9 @@ namespace {
 const char *kModelNames[]  = { "DMG", "CGB", "SGB", "SGB2" };
 const char *kStatusNames[] = { "PASS", "FAIL", "INFO", "ERROR" };
 // Slots 0-3 line up with Status; the rest are the runner's own states.
-const char *kShowNames[]   = { QT_TR_NOOP("Passed"), QT_TR_NOOP("Failed"), QT_TR_NOOP("Informational"),
-                               QT_TR_NOOP("Errors"), QT_TR_NOOP("Not run"),
-                               QT_TR_NOOP("Differs from baseline"), QT_TR_NOOP("Missing from baseline") };
+const char *kShowNames[]   = { "Passed", "Failed", "Informational",
+                               "Errors", "Not run",
+                               "Differs from baseline", "Missing from baseline" };
 constexpr int kShowCount   = 7;
 constexpr int kShowPending = 4;
 constexpr int kShowDiffers = 5;
@@ -292,7 +292,7 @@ class AcidTestsWindow : public QWidget
     void updateFilterButtons();
     void applyFilter();
     void checkMenu(QPushButton *button, const std::vector<std::string> &items, std::vector<char> &on,
-                   const QString &all_text, bool translate);
+                   const QString &all_text);
 
     std::vector<size_t> baselinesWithFrame(int test) const;
     std::vector<ShotSource> shotSources(int test) const;
@@ -500,16 +500,16 @@ AcidTestsWindow::AcidTestsWindow(EmuMainWindow *main_window_, EmuApplication *ap
         applyFilter();
     });
     connect(suites_button, &QPushButton::clicked, this, [this] {
-        checkMenu(suites_button, suites, suite_on, tr("All suites"), false);
+        checkMenu(suites_button, suites, suite_on, QStringLiteral("All suites"));
     });
     connect(models_button, &QPushButton::clicked, this, [this] {
         const std::vector<std::string> names(kModelNames, kModelNames + AcidTests::kModelCount);
-        checkMenu(models_button, names, model_on, tr("All models"), false);
+        checkMenu(models_button, names, model_on, QStringLiteral("All models"));
     });
     connect(show_button, &QPushButton::clicked, this, [this] {
         const std::vector<std::string> names(kShowNames,
                                              kShowNames + (haveBaseline() ? kShowCount : kShowPending + 1));
-        checkMenu(show_button, names, show_on, tr("All results"), true);
+        checkMenu(show_button, names, show_on, QStringLiteral("All results"));
     });
     connect(savebase_button, &QPushButton::clicked, this, [this] {
         if (!running)
@@ -551,7 +551,7 @@ AcidTestsWindow::AcidTestsWindow(EmuMainWindow *main_window_, EmuApplication *ap
         startScan(false);
     else
     {
-        setStatus(tr("Cannot load manifest: %1").arg(U8(err)));
+        setStatus(QStringLiteral("Cannot load manifest: %1").arg(U8(err)));
         run_button->setEnabled(false);
         enableFilterBar(false);
     }
@@ -574,17 +574,17 @@ void AcidTestsWindow::showNrxState()
 {
     if (gambatte)
     {
-        nrx_label->setText(tr("NRx2 glitches: as hardware"));
+        nrx_label->setText(QStringLiteral("NRx2 glitches: as hardware"));
         return;
     }
-    nrx_label->setText(Settings.GBSuppressNRxGlitches ? tr("NRx2 glitch suppression: enabled")
-                                                      : tr("NRx2 glitch suppression: disabled"));
+    nrx_label->setText(Settings.GBSuppressNRxGlitches ? QStringLiteral("NRx2 glitch suppression: enabled")
+                                                      : QStringLiteral("NRx2 glitch suppression: disabled"));
 }
 
 // "Revision: E", or "Revision: E/08" with the DMG-CPU-08 picked.
 void AcidTestsWindow::updateRevisionButton()
 {
-    revision_button->setText(tr("Re&vision: %1%2")
+    revision_button->setText(QStringLiteral("Re&vision: %1%2")
                                  .arg(QString::fromLatin1(AcidTests::CgbRevisionName(cgb_rev)))
                                  .arg(dmg_rev == 1 ? QStringLiteral("/08") : QString()));
 }
@@ -729,11 +729,12 @@ bool AcidTestsWindow::showStatus(int test) const
 // baseline folder is rescanned.
 void AcidTestsWindow::rebuildColumns()
 {
-    QStringList headers = { tr("#"), tr("Test"), tr("Model"), tr("Result") };
+    QStringList headers = { QStringLiteral("#"), QStringLiteral("Test"), QStringLiteral("Model"),
+                             QStringLiteral("Result") };
     for (const AcidTests::Baseline &b : baselines)
         headers << U8(b.name);
     col_detail = (int)headers.size();
-    headers << tr("Detail");
+    headers << QStringLiteral("Detail");
     list->clear();
     list->setColumnCount((int)headers.size());
     list->setHeaderLabels(headers);
@@ -791,22 +792,20 @@ void AcidTestsWindow::updateFilterButtons()
         QString base;
         const std::vector<char> *on;
         const char *const *names;
-        bool translate;
     } bars[] = {
-        { suites_button, tr("&Suites"), &suite_on, nullptr, false },
-        { models_button, tr("&Models"), &model_on, kModelNames, false },
-        { show_button, tr("Sho&w"), &show_on, kShowNames, true },
+        { suites_button, QStringLiteral("&Suites"), &suite_on, nullptr },
+        { models_button, QStringLiteral("&Models"), &model_on, kModelNames },
+        { show_button, QStringLiteral("Sho&w"), &show_on, kShowNames },
     };
     for (const auto &b : bars)
     {
         const int n = (int)std::count(b.on->begin(), b.on->end(), 1);
         if (n == 0)
-            b.button->setText(tr("%1: all").arg(b.base));
+            b.button->setText(QStringLiteral("%1: all").arg(b.base));
         else if (n == 1)
         {
             const size_t k = std::find(b.on->begin(), b.on->end(), 1) - b.on->begin();
-            const QString name = b.names ? (b.translate ? tr(b.names[k]) : QString::fromLatin1(b.names[k]))
-                                         : U8(suites[k]);
+            const QString name = b.names ? QString::fromLatin1(b.names[k]) : U8(suites[k]);
             b.button->setText(QStringLiteral("%1: %2").arg(b.base, name));
         }
         else
@@ -831,7 +830,7 @@ void AcidTestsWindow::applyFilter()
     updateFilterButtons();
 
     const bool filtered = rows.size() != tests.size();
-    run_button->setText(filtered ? tr("&Run Shown") : tr("&Run All"));
+    run_button->setText(filtered ? QStringLiteral("&Run Shown") : tr("&Run All"));
     run_button->setEnabled(!rows.empty() && !scanning);
     // Filtering can bring un-run tests into view, which takes Export away again.
     updateExportButton();
@@ -839,12 +838,12 @@ void AcidTestsWindow::applyFilter()
     if (!running)
     {
         if (filtered)
-            setStatus(tr("%1 of %2 tests shown (%3)")
+            setStatus(QStringLiteral("%1 of %2 tests shown (%3)")
                           .arg((int)rows.size())
                           .arg((int)tests.size())
                           .arg(U8(filterDescription())));
         else
-            setStatus(tr("%1 tests loaded from %2").arg((int)tests.size()).arg(U8(acid_dir)));
+            setStatus(QStringLiteral("%1 tests loaded from %2").arg((int)tests.size()).arg(U8(acid_dir)));
     }
 
     // Keep the preview on its test when it survived the filter.
@@ -859,7 +858,7 @@ void AcidTestsWindow::applyFilter()
 // A check list under the button, reopening after each pick so several boxes
 // can be ticked in one go. The first item clears the lot.
 void AcidTestsWindow::checkMenu(QPushButton *button, const std::vector<std::string> &items,
-                                std::vector<char> &on, const QString &all_text, bool translate)
+                                std::vector<char> &on, const QString &all_text)
 {
     for (;;)
     {
@@ -871,7 +870,7 @@ void AcidTestsWindow::checkMenu(QPushButton *button, const std::vector<std::stri
         std::vector<QAction *> actions;
         for (size_t i = 0; i < items.size(); ++i)
         {
-            QAction *a = menu.addAction(translate ? tr(items[i].c_str()) : U8(items[i]));
+            QAction *a = menu.addAction(U8(items[i]));
             a->setCheckable(true);
             a->setChecked(on[i] != 0);
             actions.push_back(a);
@@ -951,7 +950,7 @@ void AcidTestsWindow::pickRevision()
     applyFilter();
     updateShotCaption();
     updateExportButton();
-    setStatus(tr("Revision: %1. Run to test it.")
+    setStatus(QStringLiteral("Revision: %1. Run to test it.")
                   .arg(U8(AcidTests::RevisionDescription(cgb_rev, dmg_rev))));
 }
 
@@ -1014,7 +1013,7 @@ void AcidTestsWindow::updateShotCaption()
     {
         const int s = status[shown];
         cap = U8(tests[shown].name) + "\n" +
-              (s == kRunning ? tr("running...") : s == kPending ? tr("not run yet")
+              (s == kRunning ? QStringLiteral("running...") : s == kPending ? QStringLiteral("not run yet")
                                                                  : QString::fromLatin1(kStatusNames[s]));
         // Every baseline's verdict, whether or not it has a frame to show.
         for (size_t b = 0; b < baselines.size(); ++b)
@@ -1140,14 +1139,14 @@ bool AcidTestsWindow::onProgress(int done, int test_count)
     if (close_when_done)
         return false;
     const double secs = started.elapsed() / 1000.0;
-    const QString text = (threads == 1 ? tr("%1/%2 done, %3 running on %4 thread — %5s")
-                                       : tr("%1/%2 done, %3 running on %4 threads — %5s"))
+    const QString text = (threads == 1 ? QStringLiteral("%1/%2 done, %3 running on %4 thread — %5s")
+                                       : QStringLiteral("%1/%2 done, %3 running on %4 threads — %5s"))
                              .arg(done)
                              .arg(test_count)
                              .arg(in_flight)
                              .arg(threads)
                              .arg(secs, 0, 'f', 1);
-    setStatus(paused.load() ? text + tr(" — PAUSED") : text);
+    setStatus(paused.load() ? text + QStringLiteral(" — PAUSED") : text);
     progress->setValue(done);
     return !cancelled;
 }
@@ -1186,7 +1185,7 @@ void AcidTestsWindow::onRunning(int run_index, int frames_done, int frames_total
     if (i < 0 || status[i] != kRunning || row_of[i] < 0)
         return;
     if (QTreeWidgetItem *item = list->topLevelItem(row_of[i]))
-        item->setText(col_detail, tr("frame %1/%2").arg(frames_done).arg(frames_total));
+        item->setText(col_detail, QStringLiteral("frame %1/%2").arg(frames_done).arg(frames_total));
 }
 
 void AcidTestsWindow::onResult(int run_index, const AcidTests::Result &result)
@@ -1262,7 +1261,8 @@ AcidTests::ReportInfo AcidTestsWindow::makeReportInfo()
 // The format comes from what the user typed, or from the filter they picked.
 void AcidTestsWindow::exportResults()
 {
-    const QStringList filters = { tr("HTML report (*.html)"), tr("JSON (*.json)"), tr("Text (*.txt)"),
+    const QStringList filters = { QStringLiteral("HTML report (*.html)"), QStringLiteral("JSON (*.json)"),
+                                  QStringLiteral("Text (*.txt)"),
                                   tr("All files (*)") };
     QString selected = filters[0];
     QString path = QFileDialog::getSaveFileName(this, tr("Export results"), "acid-results.html",
@@ -1297,7 +1297,7 @@ void AcidTestsWindow::exportResults()
         fclose(f);
     }
     if (ok)
-        setStatus((rows.size() == 1 ? tr("Exported %1 test to %2") : tr("Exported %1 tests to %2"))
+        setStatus((rows.size() == 1 ? QStringLiteral("Exported %1 test to %2") : QStringLiteral("Exported %1 tests to %2"))
                       .arg((int)rows.size())
                       .arg(QDir::toNativeSeparators(path)));
     else
@@ -1309,7 +1309,7 @@ void AcidTestsWindow::saveBaseline()
     // A folder dropped in here is picked up as a column on the next scan.
     const QString root = U8(AcidTests::BaselinePath(acid_dir, ""));
     const QString dir = QFileDialog::getExistingDirectory(
-        this, tr("Save the captured frames as a baseline in a new folder under acid/baseline:"), root);
+        this, QStringLiteral("Save the captured frames as a baseline in a new folder under acid/baseline:"), root);
     if (dir.isEmpty())
         return;
     const std::string udir = QDir::toNativeSeparators(dir).toStdString();
@@ -1320,16 +1320,16 @@ void AcidTestsWindow::saveBaseline()
     const AcidTests::BaselineClash clash = AcidTests::CheckBaseline(udir.c_str(), report);
     if (clash.Any())
     {
-        QString msg = tr("Baseline already exists, override?") + "\n\n" + U8(udir) + "\n";
+        QString msg = QStringLiteral("Baseline already exists, override?") + "\n\n" + U8(udir) + "\n";
         if (clash.images)
-            msg += (clash.images == 1 ? tr("Replaces %1 frame. ") : tr("Replaces %1 frames. ")).arg(clash.images);
+            msg += (clash.images == 1 ? QStringLiteral("Replaces %1 frame. ") : QStringLiteral("Replaces %1 frames. ")).arg(clash.images);
         if (clash.index)
         {
             std::string who = clash.title;
             if (!clash.created.empty())
                 who += who.empty() ? clash.created : ", " + clash.created;
-            msg += who.empty() ? tr("Replaces the existing index.")
-                               : tr("Replaces the existing index (%1).").arg(U8(who));
+            msg += who.empty() ? QStringLiteral("Replaces the existing index.")
+                               : QStringLiteral("Replaces the existing index (%1).").arg(U8(who));
         }
         if (QMessageBox::warning(this, tr("Save baseline"), msg, QMessageBox::Yes | QMessageBox::No,
                                  QMessageBox::No) != QMessageBox::Yes)
@@ -1343,7 +1343,7 @@ void AcidTestsWindow::saveBaseline()
         QMessageBox::critical(this, tr("Save baseline"), U8(err));
         return;
     }
-    const QString line = (n == 1 ? tr("Saved %1 frame to %2") : tr("Saved %1 frames to %2")).arg(n).arg(U8(udir));
+    const QString line = (n == 1 ? QStringLiteral("Saved %1 frame to %2") : QStringLiteral("Saved %1 frames to %2")).arg(n).arg(U8(udir));
     setStatus(line);
     QMessageBox::information(this, tr("Save baseline"), tr("Test baseline saved!"));
     // Saved under acid/baseline? Then it is a column now. The scan puts this
@@ -1371,7 +1371,7 @@ void AcidTestsWindow::startScan(bool announce)
     updateExportButton();
     progress->setRange(0, std::max(1, (int)tests.size()));
     progress->setValue(0);
-    setStatus(tr("Scanning baselines..."));
+    setStatus(QStringLiteral("Scanning baselines..."));
 
     // Diff every test against every folder under baseline/: thousands of
     // files, which is why this is not on the window's thread.
@@ -1403,7 +1403,7 @@ void AcidTestsWindow::startScan(bool announce)
                     if (!scanning)
                         return;
                     progress->setValue(done);
-                    setStatus(tr("Scanning baselines... %1/%2").arg(done).arg((int)tests.size()));
+                    setStatus(QStringLiteral("Scanning baselines... %1/%2").arg(done).arg((int)tests.size()));
                 }, Qt::QueuedConnection);
             }
         }
@@ -1464,7 +1464,7 @@ void AcidTestsWindow::scanDone(const std::shared_ptr<ScanResult> &res)
     // Just what was found; the Diagnosis window has the tallies.
     if (!haveBaseline())
     {
-        setStatus(tr("No baselines in %1").arg(U8(AcidTests::BaselinePath(acid_dir, ""))));
+        setStatus(QStringLiteral("No baselines in %1").arg(U8(AcidTests::BaselinePath(acid_dir, ""))));
         return;
     }
     QString names;
@@ -1477,8 +1477,8 @@ void AcidTestsWindow::scanDone(const std::shared_ptr<ScanResult> &res)
     }
     QString more;
     if (baselines.size() > show)
-        more = tr(" and %1 more").arg((int)(baselines.size() - show));
-    setStatus((baselines.size() == 1 ? tr("%1 baseline: %2%3") : tr("%1 baselines: %2%3"))
+        more = QStringLiteral(" and %1 more").arg((int)(baselines.size() - show));
+    setStatus((baselines.size() == 1 ? QStringLiteral("%1 baseline: %2%3") : QStringLiteral("%1 baselines: %2%3"))
                   .arg((int)baselines.size())
                   .arg(names, more));
 }
@@ -1492,20 +1492,21 @@ void AcidTestsWindow::showDiagnosis()
     QDialog dialog(this);
     dialog.setWindowTitle(tr("Test Diagnosis"));
     auto layout = new QVBoxLayout(&dialog);
-    auto head = new QLabel((baselines.size() == 1 ? tr("%1 of %2 tests, against %3 baseline.")
-                                                  : tr("%1 of %2 tests, against %3 baselines."))
+    auto head = new QLabel((baselines.size() == 1 ? QStringLiteral("%1 of %2 tests, against %3 baseline.")
+                                                  : QStringLiteral("%1 of %2 tests, against %3 baselines."))
                                .arg((int)rows.size())
                                .arg((int)tests.size())
                                .arg((int)baselines.size()) +
-                           "\n" + tr("Pick one to show its frame in the preview."));
+                           "\n" + QStringLiteral("Pick one to show its frame in the preview."));
     layout->addWidget(head);
     auto table = new QTreeWidget;
     table->setRootIsDecorated(false);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setAllColumnsShowFocus(true);
     table->header()->setSectionsClickable(false);
-    table->setHeaderLabels({ tr("Baseline"), tr("Same"), tr("Differ"), tr("Missing"), tr("n/a"), tr("Not run"),
-                             tr("Frames"), tr("Emulator") });
+    table->setHeaderLabels({ QStringLiteral("Baseline"), QStringLiteral("Same"), QStringLiteral("Differ"),
+                             QStringLiteral("Missing"), QStringLiteral("n/a"), QStringLiteral("Not run"),
+                             tr("Frames"), QStringLiteral("Emulator") });
     const int widths[] = { 180, 70, 70, 75, 55, 75, 70, 200 };
     for (int c = 0; c < 8; c++)
         table->setColumnWidth(c, widths[c]);
@@ -1720,7 +1721,7 @@ void AcidTestsWindow::finishRun(const AcidTests::Summary &sum)
     const int ok = sum.passed + sum.info;
     QString text;
     if (sum.cancelled)
-        text = tr("Cancelled: %1/%2 passed so far (%3 failed, %4 info, %5 errors)")
+        text = QStringLiteral("Cancelled: %1/%2 passed so far (%3 failed, %4 info, %5 errors)")
                    .arg(ok)
                    .arg(sum.total)
                    .arg(sum.failed)
@@ -1728,19 +1729,19 @@ void AcidTestsWindow::finishRun(const AcidTests::Summary &sum)
                    .arg(sum.errors);
     else
         text = (threads == 1
-                    ? tr("Done in %1s on %2 thread, %3, %4, NRx2 suppression %5: %6/%7 passed (%8 failed, %9 info, %10 errors)")
-                    : tr("Done in %1s on %2 threads, %3, %4, NRx2 suppression %5: %6/%7 passed (%8 failed, %9 info, %10 errors)"))
+                    ? QStringLiteral("Done in %1s on %2 thread, %3, %4, NRx2 suppression %5: %6/%7 passed (%8 failed, %9 info, %10 errors)")
+                    : QStringLiteral("Done in %1s on %2 threads, %3, %4, NRx2 suppression %5: %6/%7 passed (%8 failed, %9 info, %10 errors)"))
                    .arg(last_secs, 0, 'f', 1)
                    .arg(threads)
-                   .arg(boot_on ? tr("boot ROMs") : tr("BIOS-less"))
+                   .arg(boot_on ? QStringLiteral("boot ROMs") : QStringLiteral("BIOS-less"))
                    .arg(U8(AcidTests::RevisionDescription(cgb_rev, dmg_rev)))
-                   .arg(nrx_on ? tr("on") : tr("off"))
+                   .arg(nrx_on ? QStringLiteral("on") : QStringLiteral("off"))
                    .arg(ok)
                    .arg(sum.total)
                    .arg(sum.failed)
                    .arg(sum.info)
                    .arg(sum.errors) +
-               (wrote ? tr(" — results.txt written") : QString());
+               (wrote ? QStringLiteral(" — results.txt written") : QString());
     setStatus(text);
     progress->setValue((int)run_tests.size());
     threads_combo->setEnabled(true);

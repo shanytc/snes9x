@@ -385,6 +385,12 @@ int GetNumHotKeysAssignedTo (WORD Key, int modifiers)
 		if(MATCHES_KEY(SFCBoxPowerOff))    count++;
 		for(int i = 0 ; i < GB_MODEL_HOTKEYS ; i++)
 			if(MATCHES_KEY(GBModel[i]))         count++;
+		if(MATCHES_KEY(Link2P))            count++;
+		if(MATCHES_KEY(Link3P))            count++;
+		if(MATCHES_KEY(Link4P))            count++;
+		if(MATCHES_KEY(LinkOtherGame))     count++;
+		if(MATCHES_KEY(LinkSplitToggle))   count++;
+		if(MATCHES_KEY(LinkEnd))           count++;
 		if(MATCHES_KEY(BarcodeConnect))    count++;
 		if(MATCHES_KEY(BarcodeScan))       count++;
 		if(MATCHES_KEY(BarcodeRescan))     count++;
@@ -396,6 +402,17 @@ int GetNumHotKeysAssignedTo (WORD Key, int modifiers)
 		if(MATCHES_KEY(GBTiltMode))        count++;
 		for(int i = 0 ; i < TOOL_HOTKEY_SLOTS ; i++)
 			if(MATCHES_KEY(Tools[i]))       count++;
+		for(int i = 0 ; i < TVREMOTE_HOTKEYS ; i++)
+			if(MATCHES_KEY(TvRemote[i]))       count++;
+		if(MATCHES_KEY(IrPetSend))          count++;
+		for(int i = 0 ; i < 4 ; i++)
+			if(MATCHES_KEY(IrPet[i]))       count++;
+		for(int i = 0 ; i < 2 ; i++)
+		{
+			if(MATCHES_KEY(IrPetWatts[i]))  count++;
+			if(MATCHES_KEY(IrPetPoints[i])) count++;
+			if(MATCHES_KEY(IrPetSteps[i]))  count++;
+		}
 
 		#undef MATCHES_KEY
 	}

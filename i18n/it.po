@@ -9606,3 +9606,397 @@ msgstr ""
 #: win32/wsnes9x.cpp
 msgid "Grayscale (high contrast)"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: qt/src/BarcodeDialog.cpp
+msgid "%1 (Connected)"
+msgstr ""
+
+#: qt/src/BarcodeDialog.cpp
+msgid "%n digit(s); a Barcode Boy card has 13."
+msgstr ""
+
+#: qt/src/BarcodeDialog.cpp
+msgid "%n digit(s); a barcode has 13, or 8 for EAN-8."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "0.1 s Ahead"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "0.2 s Ahead"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "0.5 s Ahead"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "1 s Ahead"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "2 Players"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "3 Players"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "4 Players"
+msgstr ""
+
+#: qt/src/SoundPanel.ui
+msgid "<html><head/><body><p>The cartridge's own speaker (Pocket Family, Robopon, Tamagotchi carts), apart from the Game Boy's sound. Shown while such a cart is loaded.</p></body></html>"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "CH +:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "CH -:"
+msgstr ""
+
+#: qt/src/BarcodeDialog.cpp
+msgid "Enter a card's 13-digit (JAN/EAN-13) barcode, pick a known card, or read it with a camera or from a picture."
+msgstr ""
+
+#: qt/src/BarcodeDialog.cpp
+msgid "Enter a card's 13-digit (JAN/EAN-13) or 8-digit (EAN-8) barcode, pick a known card, or read it with a camera or from a picture. Shop barcodes work too."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Game Boy Link"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Hitachi"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "JVC"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "LG"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Link 2P / Player 2:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Link 3P / Player 3:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Link 4P / Player 4:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Link Current Game"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Link Other Game"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Load S-RAM"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Maker"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Master Ahead"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Mitsubishi"
+msgstr ""
+
+#: qt/src/BarcodeDialog.cpp
+msgid "Name, game or barcode"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Open Audio Waveform"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Panasonic"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Philips"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Pioneer"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Power On"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Power:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Reset on Link"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Reset on Unlink"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "S-RAM"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Same Time"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Samsung"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Sanyo"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Save S-RAM"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Seat(s) Ahead"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Sharp"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Sony"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Speaker"
+msgstr ""
+
+#: gtk/src/snes9x.ui
+msgid "Speaker volume:"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "SPKR"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Split Screen"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Switch to Game Boy Color Model:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Switch to Game Boy Model:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Switch to Super Game Boy 2 Model:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Switch to Super Game Boy Color Model:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Switch to Super Game Boy Model:"
+msgstr ""
+
+#: gtk/src/snes9x.ui
+msgid "The cartridge's own speaker (Pocket Family, Robopon, Tamagotchi carts), apart from the Game Boy's sound. Shown while such a cart is loaded."
+msgstr ""
+
+#: qt/src/BarcodeDialog.cpp
+msgid "The game reads the card the next time it asks for one."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "The running game doesn't read the %1."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Toggle Split Screen:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Toshiba"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "TV Remote"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Unlink"
+msgstr ""
+
+#: qt/src/BarcodeDialog.cpp
+msgid "Valid EAN-8 barcode. It reads, but it is too weak to hatch an egg."
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "VOL +:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "VOL -:"
+msgstr ""
+
+#: gtk/src/gtk_barcodes.cpp
+msgid "{} digits; a Barcode Boy card has 13."
+msgstr ""
+
+#: gtk/src/gtk_barcodes.cpp
+msgid "{} digits; a barcode has 13, or 8 for EAN-8."
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wbarcodes.cpp
+msgid "Barcode Boy"
+msgstr ""
+
+#: win32/wbarcodes.cpp
+msgid "Barcode Boy (Connected)"
+msgstr ""
+
+#: win32/wbarcodes.cpp
+msgid "Barcode Taisen Bardigun"
+msgstr ""
+
+#: win32/wbarcodes.cpp
+msgid "Barcode Taisen Bardigun (Connected)"
+msgstr ""
+
+#: win32/wbarcodes.cpp
+msgid "The running game doesn't read the Barcode Boy."
+msgstr ""
+
+#: win32/wbarcodes.cpp
+msgid "The running game doesn't read the Barcode Taisen Bardigun."
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/rsrc/snes9x.rc
+msgid "1-99 W: Eon Mail"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "100-199 W: Berry"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "200-299 W: Bitter Berry"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "300-399 W: Great Ball"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "400-499 W: Max Repel"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "500-599 W: Ether"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "600-699 W: Miracle Berry"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "700-799 W: Gold Berry"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "800-899 W: Elixir"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "900-998 W: Revive"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "999 W: Rare Candy"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Pikachu 2:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Pocket Sakura"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Points (Pocket Sakura)"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Points +:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Points -:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Pokemon Pikachu 2"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Steps +:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Steps -:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Total Steps (Pocket Sakura)"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Under 200,000"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Virtual Pet"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Watts (Pikachu 2)"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Watts +:"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "Watts -:"
+msgstr ""

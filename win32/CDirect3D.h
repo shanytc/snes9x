@@ -47,6 +47,7 @@ private:
 	unsigned int filterScale;							//the current maximum filter scale (at least 2)
 	unsigned int afterRenderWidth, afterRenderHeight;	//dimensions after filter has been applied
 	unsigned int quadTextureSize;						//size of the texture (only multiples of 2)
+	bool wideSurface;									//sized for a split-screen session's full stride
 	bool fullscreen;									//are we currently displaying in fullscreen mode
 	
 	VERTEX vertexStream[4];								//the 4 vertices that make up our display rectangle

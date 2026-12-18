@@ -638,7 +638,7 @@ void S9xI18nCatalog::clear()
 bool S9xI18nCatalog::load(const std::string &path)
 {
     clear();
-    std::ifstream f(path, std::ios::binary);
+    std::ifstream f(path.c_str(), std::ios::binary);   // win32 maps ifstream to a char*/wchar_t* one
     if (!f)
         return false;
     std::stringstream data;

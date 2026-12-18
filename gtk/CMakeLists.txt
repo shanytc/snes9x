@@ -25,7 +25,6 @@ if(NOT CMAKE_BUILD_TYPE)
 endif(NOT CMAKE_BUILD_TYPE)
 
 string(APPEND DATADIR ${CMAKE_INSTALL_PREFIX} "/" ${CMAKE_INSTALL_DATAROOTDIR} "/snes9x")
-string(APPEND LOCALEDIR ${CMAKE_INSTALL_PREFIX} "/" ${CMAKE_INSTALL_DATAROOTDIR} "/locale")
 add_compile_definitions(HAVE_LIBPNG
                         LUA_SUPPORT
                         ZLIB SNES9X_GTK
@@ -37,8 +36,7 @@ add_compile_definitions(HAVE_LIBPNG
                         HAVE_STDINT_H
                         RIGHTSHIFT_IS_SAR
                         "GETTEXT_PACKAGE=\"${CMAKE_PROJECT_NAME}\""
-                        DATADIR=\"${DATADIR}\"
-                        SNES9XLOCALEDIR=\"${LOCALEDIR}\")
+                        DATADIR=\"${DATADIR}\")
 set(INCLUDES ../apu/bapu ../ src ../external/lua/src)
 set(SOURCES)
 set(ARGS -Wall -Wno-unused-parameter -Wno-unused-variable)
@@ -47,17 +45,10 @@ set(DEFINES)
 
 include(CheckIncludeFile)
 
-include(FindGettext)
-
-# Add any new language to this foreach loop
-foreach(lang de es fr ja pl pt_BR ru sr@latin uk zh_CN
-              en_GB pt_PT zh_TW vi tr id nl cs hu ro el fi da nb ar he fa hi bn ko it)
-    GETTEXT_PROCESS_PO_FILES(${lang} ALL PO_FILES ${CMAKE_CURRENT_SOURCE_DIR}/../i18n/${lang}.po)
-    install(FILES ${CMAKE_BINARY_DIR}/${lang}.gmo
-            DESTINATION ${LOCALEDIR}/${lang}/LC_MESSAGES
-            RENAME ${CMAKE_PROJECT_NAME}.mo
-            COMPONENT translations)
-endforeach()
+# The catalogs win32 and Qt read too: File > Language finds them in the source
+# tree's i18n/ from the build folder, and installed under share/snes9x/i18n.
+install(DIRECTORY ../i18n/ DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/snes9x/i18n
+        COMPONENT translations FILES_MATCHING PATTERN "*.po")
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
@@ -312,6 +303,10 @@ list(APPEND SOURCES
     src/gtk_binding.h
     src/gtk_cheat.cpp
     src/gtk_cheat.h
+    src/gtk_cheat_search.cpp
+    src/gtk_cheat_search.h
+    src/gtk_acid_tests.cpp
+    src/gtk_acid_tests.h
     src/gtk_config.cpp
     src/gtk_config.h
     src/gtk_control.cpp
@@ -333,6 +328,11 @@ list(APPEND SOURCES
     src/gtk_tool_windows.cpp
     src/gtk_hex_editor.cpp
     src/gtk_hex_editor.h
+    src/gtk_language.cpp
+    src/gtk_language.h
+    src/gtk_i18n.h
+    ../common/i18n_catalog.cpp
+    ../common/i18n_catalog.hpp
     src/gtk_tool_windows.h
     ../lua/lua_core.cpp
     ../lua/lua_engine.cpp
@@ -420,6 +420,15 @@ list(APPEND SOURCES
     ../sgb/gb_timer.cpp
     ../sgb/gb_joypad.cpp
     ../sgb/gb_cart.cpp
+    # Tools > Tests: the Acid / Gambatte runner. acid.cpp reads PNGs through ../external/stb.
+    ../sgb/acid.cpp
+    ../sgb/acid.h
+    ../sgb/acid_report.cpp
+    ../sgb/acid_report.h
+    ../sgb/acid_baseline.cpp
+    ../sgb/acid_baseline.h
+    ../acidsgb.cpp
+    ../acidsgb.h
     ../msu1.cpp
     ../msu1.h
     ../dsp.cpp

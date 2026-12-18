@@ -120,6 +120,18 @@ class Snes9xConfig
 
     /* The Toggle backdrop hotkey's color, kept between sessions (S9xSetBackdropStep) */
     int backdrop_step = 0;
+    /* The colors the Toggle backdrop hotkey steps through, as gfx.h's text: "1,2,3,4" */
+    std::string backdrop_cycle = "1,2,3,4";
+
+    /* Fast-forward speed caps in percent of normal speed, 0 = unlimited (win32's
+     * FastForwardSpeed / FastForwardSpeedGB): SNES games, and Game Boy games */
+    int fast_forward_speed = 400;
+    int fast_forward_speed_gb = 400;
+
+    /* Game Boy tilt (MBC7 carts): 0 keys only, 1 analog stick, 2 motion sensor,
+     * and each mode's sensitivity in percent of 1 g (10-200) */
+    int gb_tilt_source = 0;
+    int gb_tilt_sensitivity[3] = { 100, 100, 100 };
 
     /* Tools > Hex Editor */
     int hex_editor_columns = 16; // 8, 16 or 32
@@ -191,6 +203,10 @@ class Snes9xConfig
     int window_icon;
     bool write_icon_to_launcher;
 
+    /* File->Language: a catalog code (de, pt_BR, ...), "en" for English, or
+     * "" to follow the system locale. Applied at the next start. */
+    std::string language;
+
     /* View->Always on Top / Lock Screen Resize, as on win32's Video menu.
      * Keeping the window above others helps when following a FAQ on the same
      * screen, and locking the frame stops an accidental drag from resizing the
@@ -232,6 +248,7 @@ class Snes9xConfig
     JoyDevices joysticks;
     int joystick_threshold;
     bool enable_rumble;
+    bool swap_rumble_motors;   // Input -> Rumble (Shake) -> Swap R/L Motors
 
     /* Controller-port devices (ControllerOption in gtk_control.h). A ROM's
      * NSRT header may pick the devices itself and narrow the menu to the ones

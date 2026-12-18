@@ -40,6 +40,7 @@ class EmuMainWindow : public QMainWindow
     void applyResizeLock();
     void populateRecentlyUsed();
     void chooseState(bool save);
+    void showAboutDialog();
     void statePreviewDialog(bool save);
     void pauseContinue();
     bool isActivelyDrawing();
@@ -129,6 +130,11 @@ class EmuMainWindow : public QMainWindow
     // One per S9xGBBootPolicy, in enum order.
     QAction *bios_policy_actions[S9X_NUM_GBBOOT_POLICIES] = {};
     void refreshBiosMenu();
+    // Game Boy Model > Chip Revision: CPU CGB E, C, D (GBCgbRevision 0, 1, 2)
+    // and DMG automatic, DMG-CPU-08 (GBDmgRevision 0, 1).
+    QAction *cgb_revision_actions[3] = {};
+    QAction *dmg_revision_actions[2] = {};
+    void setChipRevision(bool cgb, int revision);
 
     // Emulation -> Real Time Clock, only while an MBC3/HuC3/TAMA5 cart with a clock is loaded.
     QAction *barcode_connect_action = nullptr;

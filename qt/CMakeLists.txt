@@ -342,6 +342,7 @@ list(APPEND QT_GUI_SOURCES
     src/EmuSettingsWindow.cpp
     src/EmuConfig.cpp
     src/EmuPoTranslator.cpp
+    ../common/i18n_catalog.cpp
     src/EmuBinding.cpp
     src/EmuCanvas.cpp
     src/BindingPanel.cpp
@@ -386,6 +387,20 @@ list(APPEND QT_GUI_SOURCES
     src/HexEditorWindow.hpp
     src/ToolWindows.cpp
     src/ToolWindows.hpp
+    src/CheatSearchWindow.cpp
+    src/CheatSearchWindow.hpp
+    src/AcidTestsWindow.cpp
+    src/AcidTestsWindow.hpp
+    # Tools > Tests' runner and its SGB child mode (main.cpp). Here rather
+    # than in snes9x-core: acid.cpp reads PNGs through ../external/stb.
+    ../sgb/acid.cpp
+    ../sgb/acid.h
+    ../sgb/acid_report.cpp
+    ../sgb/acid_report.h
+    ../sgb/acid_baseline.cpp
+    ../sgb/acid_baseline.h
+    ../acidsgb.cpp
+    ../acidsgb.h
     ../common/video/ppu_viewer.cpp
     ../common/video/ppu_viewer.hpp
     ../common/video/gb_ppu_viewer.cpp
@@ -629,6 +644,12 @@ if(APPLE)
     set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/../data/cheats.bml"
         PROPERTIES MACOSX_PACKAGE_LOCATION "Resources" HEADER_FILE_ONLY ON)
     list(APPEND PLATFORM_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../data/cheats.bml")
+
+    # And the translations: File > Language reads Contents/Resources/i18n.
+    file(GLOB MACOS_PO_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../i18n/*.po")
+    set_source_files_properties(${MACOS_PO_FILES}
+        PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/i18n" HEADER_FILE_ONLY ON)
+    list(APPEND PLATFORM_SOURCES ${MACOS_PO_FILES})
 endif()
 
 add_executable(snes9x-qt ${QT_GUI_SOURCES} ${SOURCES} ${PLATFORM_SOURCES} src/resources/snes9x.qrc)
@@ -662,6 +683,9 @@ if(APPLE)
 else()
     install(TARGETS snes9x-qt)
     install(FILES ../data/cheats.bml DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/snes9x)
+    # File > Language reads the catalogs from <prefix>/share/snes9x/i18n.
+    install(DIRECTORY ../i18n/ DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/snes9x/i18n
+            FILES_MATCHING PATTERN "*.po")
 endif()
 if(UNIX AND NOT APPLE)
     install(FILES src/resources/super-snes9x-qt.desktop DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)

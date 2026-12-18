@@ -103,6 +103,15 @@ static const char *shortcut_names[] =
     "GBModelSGB",
     "GBModelSGB2",
     "GBModelSGBC",
+    // Game Boy tilt (MBC7 carts), named as win32's [Keys] entries.
+    "GBTiltLeft",
+    "GBTiltRight",
+    "GBTiltUp",
+    "GBTiltDown",
+    "GBTiltFlip",
+    "GBTiltSensUp",
+    "GBTiltSensDown",
+    "GBTiltMode",
     "BiosManager",
     // Coin-op front panels, named as win32's [Keys] entries. InsertCoin
     // serves whichever cabinet is running.
@@ -137,6 +146,7 @@ static const char *shortcut_names[] =
     "BarcodeRescan",
     // Tools menu, named as win32's [Keys] entries.
     "ToolCheatEditor",
+    "ToolCheatSearch",
     "ToolTileViewer",
     "ToolTilemapViewer",
     "ToolSpriteViewer",
@@ -229,6 +239,14 @@ static const char *default_controller_keys[] =
     "", //    Super Game Boy
     "", //    Super Game Boy 2
     "", //    Super Game Boy Color
+    "", //    Tilt Left
+    "", //    Tilt Right
+    "", //    Tilt Up
+    "", //    Tilt Down
+    "", //    Tilt Flip
+    "", //    Tilt Sensitivity +
+    "", //    Tilt Sensitivity -
+    "", //    Tilt Mode
     "", //    BIOS Manager
     "", //    Insert Coin
     "", //    SFC-Box Keyswitch 1
@@ -259,6 +277,7 @@ static const char *default_controller_keys[] =
     "", //    Barcodes: Scan Barcode
     "", //    Barcodes: Use Last Barcode Again
     "", //    Tools: Cheat Editor
+    "", //    Tools: Cheat Search
     "", //    Tools: SNES Tile Viewer
     "", //    Tools: SNES Tilemap Viewer
     "", //    Tools: SNES Sprite Viewer
@@ -447,6 +466,13 @@ bool EmuConfig::setDefaults(int section)
         speed_sync_method = eTimer;
         fixed_frame_rate = 0.0;
         fast_forward_skip_frames = 9;
+        fast_forward_speed = 400;
+        fast_forward_speed_gb = 400;
+        gb_tilt_source = 0;
+        gb_tilt_sensitivity = 100;
+        gb_tilt_sensitivity_stick = 100;
+        gb_tilt_sensitivity_motion = 100;
+        backdrop_cycle = "1,2,3,4";
 
         rewind_buffer_size = 0;
         rewind_frame_interval = 5;
@@ -491,6 +517,7 @@ bool EmuConfig::setDefaults(int section)
     {
         automap_gamepads = true;
         enable_rumble = true;
+        swap_rumble_motors = false;
         // Controllers
         port_configuration = eJoypads;
         superscope_crosshair_visible = true;
@@ -841,6 +868,7 @@ void EmuConfig::config(const std::string &filename, bool write)
             if (!write)
                 p.zoom = std::clamp(p.zoom, 1, 9);
         }
+        Bool("SnapToGrid", viewer_snap_to_grid, "true for the viewers' Snap to Grid: the Rectangle Select takes whole tiles");
     }
     EndSection();
 
@@ -853,7 +881,7 @@ void EmuConfig::config(const std::string &filename, bool write)
     Bool("ShowIndicators", show_indicators, "Show on-screen indicators for turbo, pause, rewind, etc.");
     Bool("ShowPressedKeys", show_pressed_keys, "Show the controller buttons being pressed on screen");
     Bool("ShowTime", show_time, "Show the current wall-clock time on screen");
-    String("Language", language, "UI language code (e.g. en, es); empty follows the system locale");
+    String("Language", language, "UI language: a catalog code from i18n/<code>.po (e.g. de, pt_BR), chosen in File > Language; empty = English");
     EndSection();
 
     BeginSection("Window");
@@ -869,6 +897,16 @@ void EmuConfig::config(const std::string &filename, bool write)
     Int("Backdrop", backdrop_step, "The Toggle backdrop color: 0=game's own, 1=magenta, 2=green, 3=cyan, 4=checkerboard");
     if (!write && (backdrop_step < 0 || backdrop_step >= S9X_BACKDROP_STEPS))
         backdrop_step = 0;
+    String("BackdropCycle", backdrop_cycle, "the colors the Toggle backdrop shortcut steps through after Game's Own, in order: 1=magenta, 2=green, 3=cyan, 4=checkerboard; a leading - skips one");
+    if (!write)
+    {
+        // Bad text gives the default, written back as such.
+        S9xBackdropCycle cycle;
+        char text[32];
+        S9xParseBackdropCycle(backdrop_cycle.c_str(), cycle);
+        S9xFormatBackdropCycle(cycle, text, sizeof(text));
+        backdrop_cycle = text;
+    }
     String("DisplayDriver", display_driver, "Rendering backend (e.g. vulkan, opengl)");
     Int("DisplayDevice", display_device_index, "Index of the GPU/output to render on (0 = default)");
     Bool("VSync", enable_vsync, "Synchronize to the monitor's refresh to avoid tearing");
@@ -965,6 +1003,27 @@ void EmuConfig::config(const std::string &filename, bool write)
     Enum("SpeedSyncMethod", speed_sync_method, { "Timer", "TimerFrameskip", "SoundSync", "Unlimited" }, "How gameplay speed is regulated: Timer, TimerFrameskip, SoundSync, or Unlimited");
     Double("FixedFrameRate", fixed_frame_rate, "Force this frame rate in frames per second; 0 uses the console's native rate");
     Int("FastForwardSkipFrames", fast_forward_skip_frames, "How many frames to skip drawing while fast-forwarding (higher is faster)");
+    Int("FastForwardSpeed", fast_forward_speed, "fast-forward speed cap in percent of normal speed (e.g. 400 = 4x), 0 = unlimited");
+    Int("FastForwardSpeedGB", fast_forward_speed_gb, "the same cap for Game Boy games (GB, GBC, Super Game Boy)");
+    Int("GBTiltSensitivity", gb_tilt_sensitivity, "how far a Game Boy tilt shortcut tilts the console, in percent of 1 g (10-200)");
+    Int("GBTiltSource", gb_tilt_source, "what tilts the Game Boy besides the tilt shortcuts: 0=nothing, 1=a gamepad's left stick, 2=a gamepad's motion sensor");
+    Int("GBTiltSensitivityStick", gb_tilt_sensitivity_stick, "how far a full push of the stick tilts it, in percent of 1 g (10-200)");
+    Int("GBTiltSensitivityMotion", gb_tilt_sensitivity_motion, "how much of the motion sensor's tilt reaches it, in percent (10-200)");
+    if (!write)
+    {
+        // A cap under 1x would be slow motion.
+        for (int *ff : { &fast_forward_speed, &fast_forward_speed_gb })
+        {
+            if (*ff < 0)
+                *ff = 400;
+            else if (*ff && *ff < 100)
+                *ff = 100;
+        }
+        for (int *sens : { &gb_tilt_sensitivity, &gb_tilt_sensitivity_stick, &gb_tilt_sensitivity_motion })
+            *sens = std::clamp(*sens, 10, 200);
+        if (gb_tilt_source < 0 || gb_tilt_source > 2)
+            gb_tilt_source = 0;
+    }
     Int("RewindBufferSize", rewind_buffer_size, "Memory (in MB) reserved for rewind; 0 disables rewind");
     Int("RewindFrameInterval", rewind_frame_interval, "Save a rewind snapshot every N frames");
     Int("RunAhead", run_ahead_frames, "Number of frames to run ahead for reduced input latency (0 = off, 1-4)");
@@ -1081,7 +1140,8 @@ void EmuConfig::config(const std::string &filename, bool write)
 
     BeginSection("Ports");
     Bool("AutomapGamepads", automap_gamepads, "Automatically map newly connected gamepads to a sensible default layout");
-    Bool("EnableRumble", enable_rumble, "on to pass rumble-cart motor effects (LRG SNES releases, Game Boy rumble carts) to the port-1 gamepad");
+    Bool("EnableRumble", enable_rumble, "on to pass rumble-cart motor effects (LRG SNES releases, Game Boy rumble carts) to the gamepads bound to Joypad 1");
+    Bool("SwapRumbleMotors", swap_rumble_motors, "on to swap the left and right rumble motors, for gamepads wired the other way round");
     // Names follow the PortConfiguration enum order. The first three
     // devices keep the values older configs wrote; the two legacy joypad
     // names (OneController, TwoControllers) simply fall through to the

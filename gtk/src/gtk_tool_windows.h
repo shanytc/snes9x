@@ -20,6 +20,7 @@ class ConfigFile;
 enum ToolId
 {
     TOOL_CHEAT_EDITOR,
+    TOOL_CHEAT_SEARCH,
     TOOL_TILE_VIEWER,
     TOOL_TILEMAP_VIEWER,
     TOOL_SPRITE_VIEWER,

@@ -6,6 +6,7 @@
 
 #include <fcntl.h>
 #include <algorithm>
+#include <cmath>
 
 #include "SDL_joystick.h"
 #include "fscompat.h"
@@ -145,6 +146,15 @@ const BindingLink b_links[] =
         { "b_bios_manager",        "GTK_bios_manager"  },
         { "b_superdisc_insert",    "GTK_superdisc_insert" },
         { "b_superdisc_eject",     "GTK_superdisc_eject" },
+        // Game Boy tilt (MBC7 carts), named as win32's hotkeys
+        { "b_gb_tilt_left",        "GBTiltLeft"        },
+        { "b_gb_tilt_right",       "GBTiltRight"       },
+        { "b_gb_tilt_up",          "GBTiltUp"          },
+        { "b_gb_tilt_down",        "GBTiltDown"        },
+        { "b_gb_tilt_flip",        "GBTiltFlip"        },
+        { "b_gb_tilt_sens_up",     "GBTiltSensUp"      },
+        { "b_gb_tilt_sens_down",   "GBTiltSensDown"    },
+        { "b_gb_tilt_mode",        "GBTiltMode"        },
         { "b_insert_coin",         "GTK_insert_coin"   },
         { "b_sfcbox_keyswitch_0",  "GTK_sfcbox_keyswitch_0" },
         { "b_sfcbox_keyswitch_1",  "GTK_sfcbox_keyswitch_1" },
@@ -173,6 +183,7 @@ const BindingLink b_links[] =
         { "b_barcode_rescan",      "GTK_barcode_2"     },
         // Tools, in gtk_tool_windows.cpp's order, then the Tool Window
         { "b_tool_cheat_editor",        "ToolCheatEditor"     },
+        { "b_tool_cheat_search",        "ToolCheatSearch"     },
         { "b_tool_tile_viewer",         "ToolTileViewer"      },
         { "b_tool_tilemap_viewer",      "ToolTilemapViewer"   },
         { "b_tool_sprite_viewer",       "ToolSpriteViewer"    },
@@ -202,6 +213,7 @@ const int b_breaks[] =
         85, /* End of save/load states */
         94, /* End of sound buttons */
         110, /* End of miscellaneous buttons */
+        118, /* End of Game Boy tilt */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT - 3, /* End of arcade front panels */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT, /* End of barcodes */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS, /* End of tools */
@@ -626,6 +638,168 @@ static void toggle_layer_key(int which)
     S9xApplyCommand(S9xGetCommandT(commands[which]), 1, 0);
 }
 
+/* Game Boy tilt (MBC7 carts), as on win32: the four tilt keys tilt the console
+ * while held; Flip, Sensitivity +/- and Mode act once a press (Sensitivity
+ * repeats while held). The keys only work while a cart with a tilt sensor is
+ * loaded, so a SNES game never sees their messages. */
+static unsigned tilt_held = 0;          // S9X_GB_TILT_* bits
+static bool tilt_once[4] = {};          // Flip, Sensitivity +, Sensitivity -, Mode: held since their press
+static gint64 tilt_sens_due[2] = {};    // a held Sensitivity key's next step (g_get_monotonic_time)
+
+static const char *const tilt_hotkey_names[8] = {
+    "GBTiltLeft", "GBTiltRight", "GBTiltUp", "GBTiltDown",
+    "GBTiltFlip", "GBTiltSensUp", "GBTiltSensDown", "GBTiltMode"
+};
+
+// 0-3 the tilt keys, 4 Flip, 5/6 Sensitivity + / -, 7 Mode; -1 for another name.
+static int tilt_hotkey(const char *name)
+{
+    for (int i = 0; i < 8; i++)
+        if (!strcasecmp(name, tilt_hotkey_names[i]))
+            return i;
+    return -1;
+}
+
+const char *S9xTiltModeName(int mode)
+{
+    static const char *const names[3] = { "Keys only", "Analog stick", "Motion controls" };
+    return names[mode < 0 || mode > 2 ? 0 : mode];
+}
+
+static bool tilt_cart_loaded()
+{
+    return (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive) && S9xSGBCartHasTilt();
+}
+
+// Steps the current mode's sensitivity.
+static void step_tilt_sensitivity(int step)
+{
+    int &sens = gui_config->gb_tilt_sensitivity[gui_config->gb_tilt_source];
+    sens = std::clamp(sens + step, 10, 200);
+    char text[64];
+    snprintf(text, sizeof(text), "Tilt sensitivity (%s): %d%%", S9xTiltModeName(gui_config->gb_tilt_source), sens);
+    S9xSetInfoString(text);
+}
+
+// Keys only -> analog stick -> motion controls -> keys only.
+static void step_tilt_mode()
+{
+    gui_config->gb_tilt_source = (gui_config->gb_tilt_source + 1) % 3;
+    char text[64];
+    snprintf(text, sizeof(text), "Tilt mode: %s (%d%%)", S9xTiltModeName(gui_config->gb_tilt_source),
+             gui_config->gb_tilt_sensitivity[gui_config->gb_tilt_source]);
+    S9xSetInfoString(text);
+}
+
+static void tilt_key(int which, bool pressed)
+{
+    if (!pressed)
+    {
+        if (which < 4)
+            tilt_held &= ~(1u << which);
+        else
+            tilt_once[which - 4] = false;
+        return;
+    }
+    if (!tilt_cart_loaded())
+        return;
+    if (which < 4)
+    {
+        tilt_held |= 1u << which;
+        return;
+    }
+    if (tilt_once[which - 4])
+        return;
+    tilt_once[which - 4] = true;
+    if (which == 4)
+        S9xSGBTiltFlip();
+    else if (which == 7)
+        step_tilt_mode();
+    else
+    {
+        tilt_sens_due[which - 5] = g_get_monotonic_time() + 400000;
+        step_tilt_sensitivity(which == 5 ? 10 : -10);
+    }
+}
+
+void S9xTiltFrame()
+{
+    // A held Tilt Sensitivity key keeps stepping: after 400 ms, then every 100 ms.
+    const gint64 now = g_get_monotonic_time();
+    for (int d = 0; d < 2; d++)
+        if (tilt_once[1 + d] && now >= tilt_sens_due[d])
+        {
+            step_tilt_sensitivity(d == 0 ? 10 : -10);
+            tilt_sens_due[d] = now + 100000;
+        }
+    S9xSGBSetTiltKeys(tilt_held, gui_config->gb_tilt_sensitivity[0]);
+
+    // Besides the keys: a stick tilts by how far it is pushed, a motion
+    // sensor by how the controller itself is held.
+    float x = 0.0f, y = 0.0f;
+    int source = S9X_GB_TILT_SRC_KEYS;
+    if (gui_config->gb_tilt_source == 1 && S9xTiltStick(&x, &y))
+        source = S9X_GB_TILT_SRC_STICK;
+    else if (gui_config->gb_tilt_source == 2 && S9xTiltMotion(&x, &y))
+        source = S9X_GB_TILT_SRC_MOTION;
+    S9xSGBSetTiltAnalog(source, x, y, gui_config->gb_tilt_sensitivity[gui_config->gb_tilt_source]);
+}
+
+bool S9xTiltStick(float *x, float *y)
+{
+    // Inside the dead zone the stick reads level; past it the push is rescaled to 0..1.
+    const float dead = 0.12f;
+    bool found = false;
+    float best = -1.0f;
+    for (auto &j : gui_config->joysticks)
+    {
+        SDL_GameController *pad = j.second->controller;
+        if (!pad)
+            continue;
+        found = true;
+        const float sx = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX) / 32767.0f;
+        const float sy = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY) / 32767.0f;
+        const float len = sqrtf(sx * sx + sy * sy);
+        if (len <= best)
+            continue;
+        best = len;
+        if (len <= dead)
+        {
+            *x = *y = 0.0f;
+            continue;
+        }
+        const float scale = std::min(1.0f, (len - dead) / (1.0f - dead)) / len;
+        *x = -sx * scale;   // stick right = right side down
+        *y = -sy * scale;   // stick down  = bottom side down
+    }
+    return found;
+}
+
+bool S9xTiltMotion(float *x, float *y)
+{
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    for (auto &j : gui_config->joysticks)
+    {
+        SDL_GameController *pad = j.second->controller;
+        if (!pad || !SDL_GameControllerHasSensor(pad, SDL_SENSOR_ACCEL))
+            continue;
+        if (!SDL_GameControllerIsSensorEnabled(pad, SDL_SENSOR_ACCEL) &&
+            SDL_GameControllerSetSensorEnabled(pad, SDL_SENSOR_ACCEL, SDL_TRUE) != 0)
+            continue;
+        float a[3];
+        if (SDL_GameControllerGetSensorData(pad, SDL_SENSOR_ACCEL, a, 3) != 0)
+            continue;
+        // SDL: +x right, +y up, +z toward the player, gravity included, in m/s^2.
+        // Held flat, lowering the left side shows on +x and lowering the far
+        // edge on +z: the two axes the cartridge's own sensor measures.
+        *x = a[0] / SDL_STANDARD_GRAVITY;
+        *y = a[2] / SDL_STANDARD_GRAVITY;
+        return true;
+    }
+#endif
+    return false;
+}
+
 void S9xHandlePortCommand(s9xcommand_t cmd, int16 data1, int16 data2)
 {
     static bool quit_binding_down = false;
@@ -635,7 +809,20 @@ void S9xHandlePortCommand(s9xcommand_t cmd, int16 data1, int16 data2)
         if (cmd.port[0] == PORT_QUIT)
             quit_binding_down = true;
         else if (cmd.port[0] >= PORT_LAYER_BG0 && cmd.port[0] <= PORT_LAYER_SPRITES)
+        {
             toggle_layer_key(cmd.port[0] - PORT_LAYER_BG0);
+            top_level->redraw_if_paused();
+        }
+        else if (cmd.port[0] == PORT_LAYER_BG2 || cmd.port[0] == PORT_LAYER_BG3 ||
+                 cmd.port[0] == PORT_BACKDROP)
+        {
+            const char *command = cmd.port[0] == PORT_LAYER_BG2 ? "ToggleBG2" :
+                                  cmd.port[0] == PORT_LAYER_BG3 ? "ToggleBG3" : "ToggleBackdrop";
+            S9xApplyCommand(S9xGetCommandT(command), 1, 0);
+            top_level->redraw_if_paused();
+        }
+        else if (cmd.port[0] >= PORT_GB_TILT0 && cmd.port[0] <= PORT_GB_TILT_MODE)
+            tilt_key(cmd.port[0] - PORT_GB_TILT0, true);
         else if (cmd.port[0] == PORT_REWIND)
         {
 #ifdef RETROACHIEVEMENTS_SUPPORT
@@ -653,6 +840,8 @@ void S9xHandlePortCommand(s9xcommand_t cmd, int16 data1, int16 data2)
         {
             quit_binding_down = false;
         }
+        if (cmd.port[0] >= PORT_GB_TILT0 && cmd.port[0] <= PORT_GB_TILT_MODE)
+            tilt_key(cmd.port[0] - PORT_GB_TILT0, false);
         if (cmd.port[0] == PORT_COMMAND_FULLSCREEN)
         {
             top_level->toggle_fullscreen_mode();
@@ -923,6 +1112,23 @@ s9xcommand_t S9xGetPortCommandT(const char *name)
     {
         cmd.port[0] = PORT_LAYER_SPRITES;
     }
+    // The core's commands, through the port so a paused game redraws (S9xHandlePortCommand).
+    else if (!strcasecmp(name, "ToggleBG2"))
+    {
+        cmd.port[0] = PORT_LAYER_BG2;
+    }
+    else if (!strcasecmp(name, "ToggleBG3"))
+    {
+        cmd.port[0] = PORT_LAYER_BG3;
+    }
+    else if (!strcasecmp(name, "ToggleBackdrop"))
+    {
+        cmd.port[0] = PORT_BACKDROP;
+    }
+    else if (tilt_hotkey(name) >= 0)
+    {
+        cmd.port[0] = PORT_GB_TILT0 + tilt_hotkey(name);
+    }
     else if (!strcasecmp(name, "GTK_quit"))
     {
         cmd.port[0] = PORT_QUIT;
@@ -1181,11 +1387,24 @@ void S9xProcessEvents(bool8 block)
     }
 }
 
-// LRG rumble dongle or GB rumble cart -> the SDL device holding SNES Port 1's bindings, as on
-// win32. Called once per emulated frame: the SDL effect's 120ms duration
-// outlives one refresh interval, so the motors keep running while the game
-// drives them and auto-stop if we go quiet (pause, ROM close). A single
-// zero-send stops them promptly when the magnitudes drop to zero.
+// low/high = left/right motor; Input -> Rumble (Shake) -> Swap R/L Motors flips them
+// for pads wired the other way.
+static bool rumble_joystick(SDL_Joystick *joystick, Uint16 low, Uint16 high, Uint32 ms)
+{
+#if SDL_VERSION_ATLEAST(2, 0, 9)
+    if (gui_config->swap_rumble_motors)
+        std::swap(low, high);
+    return SDL_JoystickRumble(joystick, low, high, ms) == 0;
+#else
+    return false;
+#endif
+}
+
+// LRG rumble dongle or GB rumble cart -> every SDL device bound to Joypad 1 (its
+// main and its "+" bindings), as on win32. Called once per emulated frame: the
+// SDL effect's 120ms duration outlives one refresh interval, so the motors keep
+// running while the game drives them and auto-stop if we go quiet (pause, ROM
+// close). A single zero-send stops them promptly when the magnitudes drop to zero.
 void S9xUpdateRumble()
 {
 #if SDL_VERSION_ATLEAST(2, 0, 9)
@@ -1198,24 +1417,66 @@ void S9xUpdateRumble()
 
     if (low || high || last_low || last_high)
     {
-        // Joypad 1's bindings store the device as joynum + 1.
-        Binding *pad = (Binding *)&gui_config->pad[0];
-        unsigned int devnum = 0;
-        for (int i = 0; i < NUM_JOYPAD_LINKS && !devnum; i++)
-            if (pad[i].is_joy())
-                devnum = pad[i].get_device();
+        // The bindings store the device as joynum + 1.
+        std::vector<unsigned int> devices;
+        for (int slot : { 0, 5 })
+            for (Binding &b : gui_config->pad[slot].data)
+                if (b.is_joy() && std::find(devices.begin(), devices.end(), b.get_device()) == devices.end())
+                    devices.push_back(b.get_device());
 
-        if (devnum)
-        {
+        for (unsigned int devnum : devices)
             for (auto &j : gui_config->joysticks)
                 if (j.second->joynum == (int) (devnum - 1) && j.second->filedes)
-                    SDL_JoystickRumble(j.second->filedes, low, high, 120);
-        }
+                    rumble_joystick(j.second->filedes, low, high, 120);
     }
 
     last_low = low;
     last_high = high;
 #endif
+}
+
+bool S9xJoystickHasRumble(int joynum)
+{
+    const JoyDevice *device = gui_config->joysticks.find(joynum);
+    if (!device || !device->filedes)
+        return false;
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    return SDL_JoystickHasRumble(device->filedes);
+#elif SDL_VERSION_ATLEAST(2, 0, 9)
+    return true;   // too old an SDL to ask: offer the test
+#else
+    return false;
+#endif
+}
+
+std::string S9xTestRumble(int joynum, bool left, bool right)
+{
+    const JoyDevice *device = gui_config->joysticks.find(joynum);
+    if (!device || !device->filedes)
+        return "device not found";
+#if SDL_VERSION_ATLEAST(2, 0, 9)
+    // 1 s is a backstop; the caller stops it sooner.
+    if (rumble_joystick(device->filedes, left ? 0xFFFF : 0, right ? 0xFFFF : 0, 1000))
+        return "";
+    // SDL's own error first (the next SDL call may replace it), then what identifies the device.
+    const char *sdl_error = SDL_GetError();
+    std::string error = (sdl_error && *sdl_error) ? sdl_error : "rumble failed";
+    if (!S9xJoystickHasRumble(joynum))
+        error = "this device reports no rumble support (" + error + ")";
+    char info[48];
+    snprintf(info, sizeof(info), " [VID %04X PID %04X]",
+             (unsigned) SDL_JoystickGetVendor(device->filedes), (unsigned) SDL_JoystickGetProduct(device->filedes));
+    return error + info;
+#else
+    return "rumble needs SDL 2.0.9 or newer";
+#endif
+}
+
+void S9xStopRumbleTest(int joynum)
+{
+    const JoyDevice *device = gui_config->joysticks.find(joynum);
+    if (device && device->filedes)
+        rumble_joystick(device->filedes, 0, 0, 0);
 }
 
 
@@ -1251,6 +1512,8 @@ JoyDevice::JoyDevice()
 
 JoyDevice::~JoyDevice()
 {
+    if (controller)
+        SDL_GameControllerClose(controller);
     if (filedes)
     {
         SDL_JoystickClose(filedes);
@@ -1303,6 +1566,9 @@ bool JoyDevice::set_sdl_joystick(unsigned int sdl_device_index, int new_joynum)
         }
     }
 #endif
+    // Game Boy tilt reads the left stick and the motion sensor through SDL's controller layer.
+    if (!controller && SDL_IsGameController(sdl_device_index))
+        controller = SDL_GameControllerOpen(sdl_device_index);
     // Nintendo-layout pads, whose face buttons SDL2 names by label unless told not to
     bool nintendo = gamepad_mapping.find("hint:SDL_GAMECONTROLLER_USE_BUTTON_LABELS:=1") != std::string::npos;
 #if SDL_VERSION_ATLEAST(2, 0, 12)

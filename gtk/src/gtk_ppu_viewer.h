@@ -11,6 +11,7 @@
 #include "common/video/ppu_viewer.hpp"
 
 #include <functional>
+#include <memory>
 #include <vector>
 
 /* Tools > SNES Tile/Tilemap/Sprite Viewer. Create makes a new copy, hidden,
@@ -40,13 +41,22 @@ void S9xCloseGBViewers();        // every copy of the three
 /* Shuts every open viewer, for when the main window goes away. */
 void S9xClosePPUViewers();
 
+class PPUViewerWindow;
+struct PPUMarquee;
+struct ViewerFrozen;   // common/video/viewer_source.hpp
+
+/* The picture Copy, Export and the selection tools take: the export render (no
+ * grid or outline), the size of the canvas's picture in source pixels. */
+typedef std::function<void(ppuviewer::Image &)> PPUPictureFn;
+
 /* The picture half of a viewer: paints one ppuviewer::Image at a whole-number
  * zoom and reports clicks back in source pixels. Sized to the picture, so a
- * Gtk::ScrolledWindow around it pans; win32's dialogs drag-pan instead. */
+ * Gtk::ScrolledWindow around it scrolls. */
 class PPUImageArea : public Gtk::DrawingArea
 {
   public:
     PPUImageArea();
+    ~PPUImageArea() override;
 
     void set_image(const ppuviewer::Image &image);
     void set_zoom(int zoom);
@@ -54,6 +64,29 @@ class PPUImageArea : public Gtk::DrawingArea
      * rather than to the zoom factor. What the sprite preview wants. */
     void set_fit_to_widget(bool fit);
     void set_background(ppuviewer::Pixel color);
+
+    /* win32's viewer selection tools. Returns a box holding a tool panel (Hand,
+     * Rectangle Select, Lasso, Magic Wand, Snap to Grid, Copy, Export to PNG)
+     * left of `scroller`, which must already hold this canvas; pack the box
+     * where the scroller went. Hand drags the view; Rectangle Select draws,
+     * moves, scales (handles) and rotates (just outside a corner); Lasso draws
+     * freehand; Magic Wand takes the touching pixels of one color, and a click
+     * inside the selection deselects. Ctrl+drag/click adds, Alt cuts. Space or
+     * the middle button drags the view with any tool. Ctrl+wheel zooms about
+     * the pointer through `zoom_combo` ("1x".."9x"). `what` names the picture
+     * in messages ("Tile Viewer"); `export_name` is Export's file name with no
+     * selection. */
+    Gtk::Widget &attach_tools(PPUViewerWindow &owner, Gtk::ScrolledWindow &scroller,
+                              Gtk::ComboBoxText &zoom_combo, const PPUPictureFn &picture,
+                              const char *what, const char *export_name);
+    /* Snap to Grid's cell in source pixels (8 unless set), e.g. a tilemap's 16x16 tiles. */
+    void set_grid_cell(int cell);
+    /* The selection, or the whole picture with none: onto the clipboard, to a
+     * PNG through the save dialog, or (the Save screenshot hotkey) straight to
+     * a numbered PNG in the screenshots folder. */
+    void copy_picture();
+    void export_picture();
+    void save_picture();
 
     /* Left click, in source pixels. */
     sigc::signal<void, int, int> signal_pixel_clicked;
@@ -63,16 +96,33 @@ class PPUImageArea : public Gtk::DrawingArea
   protected:
     bool on_draw(const Cairo::RefPtr<Cairo::Context> &cr) override;
     bool on_button_press_event(GdkEventButton *event) override;
+    bool on_button_release_event(GdkEventButton *event) override;
+    bool on_motion_notify_event(GdkEventMotion *event) override;
+    bool on_scroll_event(GdkEventScroll *event) override;
+    bool on_key_press_event(GdkEventKey *event) override;
+    bool on_key_release_event(GdkEventKey *event) override;
+    bool on_focus_out_event(GdkEventFocus *event) override;
+    bool on_grab_broken(GdkEventGrabBroken *event);
+    void on_size_allocate(Gtk::Allocation &allocation) override;
 
   private:
+    friend struct PPUMarquee;
     int fitted_scale() const;
     void apply_size();
+    void emit_pixel_click(double x, double y);
 
     Cairo::RefPtr<Cairo::ImageSurface> surface;
     int zoom = 1;
     bool fit_to_widget = false;
     ppuviewer::Pixel background = 0xFF000000u;
+    std::unique_ptr<PPUMarquee> marquee;   // with attach_tools
 };
+
+/* The Save screenshot hotkey pressed in `window` (a viewer's own window, or a
+ * Tool Window with a viewer on its front tab): that viewer saves its selection,
+ * or its whole picture with none, as a numbered PNG in the screenshots folder.
+ * False when no viewer is showing there. */
+bool S9xViewerSaveHotkey(Gtk::Window *window);
 
 /* CGRAM as a 16x16 grid of swatches; clicking one picks the palette offset
  * the Tile Viewer indexes tiles through. */
@@ -107,6 +157,13 @@ class PPUViewerWindow : public Gtk::Window
     /* Stops the timer; safe to call twice. */
     void shutdown();
 
+    /* Save-as dialog plus the PNG write, with a message dialog if it fails. */
+    void export_image(const ppuviewer::Image &image, const char *default_name);
+    /* The picture onto the clipboard, alpha kept; `what` ("Tile Viewer") says so on screen. */
+    void copy_image(const ppuviewer::Image &image, const char *what = nullptr);
+    /* The picture as "<name stem>_NNN.png" in the screenshots folder, no dialog. */
+    void save_image(const ppuviewer::Image &image, const char *name);
+
   protected:
     void set_update_interval(int milliseconds);
     /* The Rate: combo's value, in ms; 0 = every frame. */
@@ -114,10 +171,14 @@ class PPUViewerWindow : public Gtk::Window
     /* Re-read the PPU and repaint. Called by the timer and the Refresh button. */
     virtual void refresh() = 0;
 
-    /* Save-as dialog plus the PNG write, with a message dialog if it fails. */
-    void export_image(const ppuviewer::Image &image, const char *default_name);
-    /* The picture onto the clipboard, alpha kept. */
-    void copy_image(const ppuviewer::Image &image);
+    /* The Auto update box. Off keeps a copy of the current frame and redraws from
+     * it: nothing done in the viewer pulls in a newer frame until Refresh. */
+    void set_auto_update(bool on);
+    /* The Refresh button: with Auto update off, the copy becomes the current frame. */
+    void take_frame();
+    /* The kept frame while Auto update is off, else null (the machine). Renders go
+     * through S9xViewFrozenScope scope(frozen_view()) (common/video/viewer_source.hpp). */
+    const ViewerFrozen *frozen_view() const;
 
     bool auto_update = true;
 
@@ -126,6 +187,7 @@ class PPUViewerWindow : public Gtk::Window
 
     sigc::connection tick_connection;
     int interval = 1000 / 60;
+    std::unique_ptr<ViewerFrozen> frozen;
 };
 
 /* A button that keeps firing while it is held down, the way win32's address

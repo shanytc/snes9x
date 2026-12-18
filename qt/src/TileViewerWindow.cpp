@@ -73,11 +73,11 @@ void TileViewerWindow::createWidgets()
     auto auto_update_check = new QCheckBox(tr("Auto update"));
     auto_update_check->setChecked(true);
     connect(auto_update_check, &QCheckBox::toggled, this,
-            [this](bool checked) { auto_update = checked; });
+            [this](bool checked) { setAutoUpdate(checked); });
     setControlTip(auto_update_check, tr("Redraw as the game runs. Off: the picture stays on the current frame, whatever you click, until Refresh."));
     update_row->addWidget(auto_update_check);
     auto refresh_button = new QPushButton(tr("Refresh"));
-    connect(refresh_button, &QPushButton::clicked, this, [this] { refresh(); });
+    connect(refresh_button, &QPushButton::clicked, this, [this] { refreshNow(); });
     setControlTip(refresh_button, tr("Redraw now. With Auto update off, this takes the current frame."));
     update_row->addWidget(refresh_button);
     update_row->addStretch();
@@ -265,15 +265,12 @@ void TileViewerWindow::createWidgets()
         auto copy_action = menu.addAction(tr("Copy to Clipboard"));
         auto chosen = menu.exec(position);
         if (chosen == export_action)
-            exportTiles();
+            exportFromCanvas();
         else if (chosen == copy_action)
-            exportTiles(true);
+            copyFromCanvas();
     });
-    auto scroll_area = new QScrollArea;
-    scroll_area->setWidget(canvas);
-    scroll_area->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    scroll_area->setBackgroundRole(QPalette::Dark);
-    canvas_layout->addWidget(scroll_area);
+    ppuConnectWheelZoom(canvas, zoom_combo);
+    canvas_layout->addWidget(marqueeArea(canvas, [this] { return exportPicture(); }, QStringLiteral("tiles.png")));
     outer->addWidget(canvas_box, 1);
 
     showAddress();
@@ -352,7 +349,7 @@ void TileViewerWindow::refresh()
         base_address_edits[i]->setText(hex(addresses[i], 4));
 }
 
-void TileViewerWindow::exportTiles(bool to_clipboard)
+pv::Image TileViewerWindow::exportPicture()
 {
     /* The grid is a reading aid, not part of the tiles: leave it out of the
      * file however the checkbox is set. */
@@ -360,8 +357,5 @@ void TileViewerWindow::exportTiles(bool to_clipboard)
     pv::TileViewerState without_grid = state;
     without_grid.show_grid = false;
     runOnCore([&] { pv::render_tiles(without_grid, exported); });
-    if (to_clipboard)
-        copyImage(exported);
-    else
-        exportImage(exported, QStringLiteral("tiles.png"));
+    return exported;
 }

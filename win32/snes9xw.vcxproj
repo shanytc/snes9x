@@ -549,6 +549,7 @@
     <ClInclude Include="win32_webcam.h" />
     <ClInclude Include="wlanguage.h" />
     <ClInclude Include="wlocale.h" />
+    <ClInclude Include="..\common\i18n_catalog.hpp" />
     <ClInclude Include="wsnes9x.h" />
     <ClInclude Include="wlua.h" />
     <ClInclude Include="..\lua\lua_engine.h" />
@@ -840,6 +841,7 @@
     <ClCompile Include="win32_sound.cpp" />
     <ClCompile Include="win32_webcam.cpp" />
     <ClCompile Include="wlocale.cpp" />
+    <ClCompile Include="..\common\i18n_catalog.cpp" />
     <ClCompile Include="wsnes9x.cpp" />
     <ClCompile Include="wlua.cpp" />
     <ClCompile Include="_tfwopen.cpp" />

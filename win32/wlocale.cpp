@@ -1,4 +1,5 @@
 #include "wlocale.h"
+#include "../common/i18n_catalog.hpp"
 
 #include <fstream>
 #include <sstream>
@@ -6,7 +7,8 @@
 #include <unordered_set>
 #include <cwctype>
 
-static std::unordered_map<std::wstring, std::wstring> g_map;
+// The shared catalog (common/i18n_catalog), as Qt and GTK read it.
+static S9xI18nCatalog g_cat;
 static std::unordered_map<std::wstring, std::wstring> g_cache;
 // English strings with no translation, so a caller that asks every repaint
 // pays one lookup instead of normalizing the key again.
@@ -14,7 +16,8 @@ static std::unordered_set<std::wstring> g_untranslated;
 static std::wstring g_lang;
 static bool g_translated = false;
 static HMENU g_excludedMenu = NULL;
-static std::unordered_set<std::wstring> g_keys;
+// The first catalog on disk: every English menu string LocalizeMenu must recognize.
+static S9xI18nCatalog g_keyCat;
 static bool g_keysLoaded = false;
 static std::unordered_map<UINT, std::wstring> g_origMenuById;
 static std::unordered_map<HMENU, std::wstring> g_origMenuBySub;
@@ -102,96 +105,6 @@ static std::wstring AutonymFor(const std::wstring &code)
 	return code;
 }
 
-static std::wstring TrimWs(const std::wstring &s)
-{
-	size_t a = 0, b = s.size();
-	while (a < b && iswspace(s[a]))
-		a++;
-	while (b > a && iswspace(s[b - 1]))
-		b--;
-	return s.substr(a, b - a);
-}
-
-static std::wstring NormalizeKey(const std::wstring &in)
-{
-	std::wstring head = in;
-	size_t tp = head.find(L'\t');
-	if (tp != std::wstring::npos)
-		head = head.substr(0, tp);
-	while (!head.empty() && iswspace(head.back()))
-		head.pop_back();
-
-	if (!head.empty() && head.back() == L'\u2026')
-	{
-		head.pop_back();
-	}
-	else
-	{
-		size_t e = head.size(), dots = 0;
-		while (e > 0 && head[e - 1] == L'.')
-		{
-			e--;
-			dots++;
-		}
-		if (dots >= 3)
-			head.erase(e);
-	}
-
-	std::wstring key;
-	for (size_t i = 0; i < head.size(); ++i)
-	{
-		if (head[i] == L'&')
-		{
-			if (i + 1 < head.size() && head[i + 1] == L'&')
-			{
-				key += L'&';
-				++i;
-			}
-		}
-		else
-		{
-			key += head[i];
-		}
-	}
-	return TrimWs(key);
-}
-
-static std::wstring PoUnescape(const std::wstring &s)
-{
-	std::wstring out;
-	out.reserve(s.size());
-	for (size_t i = 0; i < s.size(); ++i)
-	{
-		if (s[i] == L'\\' && i + 1 < s.size())
-		{
-			wchar_t c = s[++i];
-			switch (c)
-			{
-			case L'n': out += L'\n'; break;
-			case L't': out += L'\t'; break;
-			case L'r': out += L'\r'; break;
-			case L'"': out += L'"'; break;
-			case L'\\': out += L'\\'; break;
-			default: out += c; break;
-			}
-		}
-		else
-		{
-			out += s[i];
-		}
-	}
-	return out;
-}
-
-static std::wstring QuotedContent(const std::wstring &line)
-{
-	size_t a = line.find(L'"');
-	size_t b = line.find_last_of(L'"');
-	if (a == std::wstring::npos || b <= a)
-		return std::wstring();
-	return PoUnescape(line.substr(a + 1, b - a - 1));
-}
-
 static std::wstring Utf8ToWideString(const std::string &bytes)
 {
 	if (bytes.empty())
@@ -202,85 +115,31 @@ static std::wstring Utf8ToWideString(const std::string &bytes)
 	return w;
 }
 
-static bool LoadPo(const std::wstring &path,
-				   std::unordered_map<std::wstring, std::wstring> &out)
+static std::string WideToUtf8(const std::wstring &text)
+{
+	if (text.empty())
+		return std::string();
+	int n = WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), NULL, 0, NULL, NULL);
+	std::string s(n, '\0');
+	WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), &s[0], n, NULL, NULL);
+	return s;
+}
+
+// Read by wide path: the exe's folder may not fit the ANSI code page.
+static bool LoadPo(const std::wstring &path, S9xI18nCatalog &cat)
 {
 	std::ifstream f(path.c_str(), std::ios::binary);
 	if (!f)
 		return false;
 	std::ostringstream ss;
 	ss << f.rdbuf();
-	std::wstring text = Utf8ToWideString(ss.str());
-
-	std::wstring id, str;
-	int field = 0;
-	bool hasCtx = false, isPlural = false;
-
-	auto flush = [&]() {
-		if (!hasCtx && !isPlural && !id.empty() && !str.empty())
-			out[id] = str;
-		// The catalog in use names every English menu string LocalizeMenu must
-		// recognize, whatever the first .po on disk (LoadKeysOnce) holds.
-		if (!hasCtx && !id.empty())
-			g_keys.insert(id);
-		id.clear();
-		str.clear();
-		field = 0;
-		hasCtx = false;
-		isPlural = false;
-	};
-
-	std::wstringstream lines(text);
-	std::wstring raw;
-	while (std::getline(lines, raw))
-	{
-		if (!raw.empty() && raw.back() == L'\r')
-			raw.pop_back();
-		std::wstring t = TrimWs(raw);
-		if (t.empty())
-		{
-			flush();
-			continue;
-		}
-		if (t[0] == L'#')
-			continue;
-		if (t.compare(0, 8, L"msgctxt ") == 0)
-		{
-			hasCtx = true;
-			field = 0;
-		}
-		else if (t.compare(0, 13, L"msgid_plural ") == 0)
-		{
-			isPlural = true;
-			field = 0;
-		}
-		else if (t.compare(0, 6, L"msgid ") == 0)
-		{
-			id = QuotedContent(t);
-			field = 1;
-		}
-		else if (t.compare(0, 6, L"msgstr") == 0)
-		{
-			if (t.size() > 6 && t[6] == L'[')
-				isPlural = true;
-			str = QuotedContent(t);
-			field = 2;
-		}
-		else if (t[0] == L'"')
-		{
-			if (field == 1)
-				id += QuotedContent(t);
-			else if (field == 2)
-				str += QuotedContent(t);
-		}
-	}
-	flush();
+	cat.load_data(ss.str());
 	return true;
 }
 
 void LocaleLoad(const std::wstring &code)
 {
-	g_map.clear();
+	g_cat.clear();
 	g_cache.clear();
 	g_untranslated.clear();
 	g_lang = code;
@@ -288,7 +147,7 @@ void LocaleLoad(const std::wstring &code)
 	if (code.empty())
 		return;
 	std::wstring path = I18nDir() + L"\\" + code + L".po";
-	if (LoadPo(path, g_map) && !g_map.empty())
+	if (LoadPo(path, g_cat) && !g_cat.empty())
 		g_translated = true;
 }
 
@@ -300,40 +159,6 @@ const std::wstring &LocaleGetLanguage()
 bool LocaleIsTranslated()
 {
 	return g_translated;
-}
-
-static bool HasRtl(const std::wstring &s, size_t b, size_t e)
-{
-	for (size_t i = b; i < e; ++i)
-	{
-		wchar_t c = s[i];
-		if ((c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFDFF) ||
-			(c >= 0xFE70 && c <= 0xFEFF))
-			return true;
-	}
-	return false;
-}
-
-// Controls lay text out left to right, which scrambles Hebrew/Arabic mixed with
-// Latin words (ROM, SNES) and misplaces punctuation; embed each such line as RTL.
-static std::wstring EmbedRtlLines(const std::wstring &s)
-{
-	std::wstring out;
-	size_t b = 0;
-	for (;;)
-	{
-		size_t e = s.find_first_of(L"\r\n", b);
-		if (e == std::wstring::npos)
-			e = s.size();
-		if (HasRtl(s, b, e))
-			out += L'\u202B' + s.substr(b, e - b) + L'\u202C';
-		else
-			out += s.substr(b, e - b);
-		if (e == s.size())
-			return out;
-		out += s[e];   // a line break ends an embedding, so each line gets its own
-		b = e + 1;
-	}
 }
 
 const TCHAR *_L(const TCHAR *english)
@@ -348,41 +173,8 @@ const TCHAR *_L(const TCHAR *english)
 	std::wstring s(english);
 	if (g_untranslated.count(s))
 		return english;
-	std::wstring tail;
-	std::wstring head = s;
-	size_t tp = s.find(L'\t');
-	if (tp != std::wstring::npos)
-	{
-		tail = s.substr(tp);
-		head = s.substr(0, tp);
-	}
-	while (!head.empty() && iswspace(head.back()))
-		head.pop_back();
-
-	std::wstring ell;
-	if (!head.empty() && head.back() == L'\u2026')
-	{
-		ell = L"\u2026";
-		head.pop_back();
-	}
-	else
-	{
-		size_t e = head.size(), dots = 0;
-		while (e > 0 && head[e - 1] == L'.')
-		{
-			e--;
-			dots++;
-		}
-		if (dots >= 3)
-		{
-			ell = head.substr(e);
-			head.erase(e);
-		}
-	}
-
-	std::wstring key = NormalizeKey(head);
-	auto it = g_map.find(key);
-	if (it == g_map.end() || it->second.empty())
+	std::string out;
+	if (!g_cat.translate(WideToUtf8(s), out))
 	{
 		// Text built at run time can end up here; keep the set from growing.
 		if (g_untranslated.size() >= 4096)
@@ -391,8 +183,8 @@ const TCHAR *_L(const TCHAR *english)
 		return english;
 	}
 
-	std::wstring disp = EmbedRtlLines(it->second + ell) + tail;
-	auto res = g_cache.emplace(std::wstring(english), std::move(disp));
+	// The catalog already embeds RTL lines (common/i18n_catalog.cpp, EmbedRtl).
+	auto res = g_cache.emplace(std::wstring(english), Utf8ToWideString(out));
 	return res.first->second.c_str();
 }
 
@@ -664,53 +456,13 @@ static void LoadKeysOnce()
 	std::wstring path = I18nDir() + L"\\" + fd.cFileName;
 	FindClose(h);
 
-	std::ifstream f(path.c_str(), std::ios::binary);
-	if (!f)
-		return;
-	std::ostringstream ss;
-	ss << f.rdbuf();
-	std::wstring text = Utf8ToWideString(ss.str());
+	LoadPo(path, g_keyCat);
+}
 
-	std::wstringstream lines(text);
-	std::wstring raw, id;
-	int field = 0;
-	auto flush = [&]() {
-		if (!id.empty())
-			g_keys.insert(id);
-		id.clear();
-		field = 0;
-	};
-	while (std::getline(lines, raw))
-	{
-		if (!raw.empty() && raw.back() == L'\r')
-			raw.pop_back();
-		std::wstring t = TrimWs(raw);
-		if (t.empty())
-		{
-			flush();
-			continue;
-		}
-		if (t[0] == L'#')
-			continue;
-		if (t.compare(0, 6, L"msgid ") == 0)
-		{
-			id = QuotedContent(t);
-			field = 1;
-		}
-		else if (t.compare(0, 6, L"msgstr") == 0)
-		{
-			flush();
-		}
-		else if (t[0] == L'"' && field == 1)
-		{
-			id += QuotedContent(t);
-		}
-		else
-		{
-			field = 0;
-		}
-	}
-	flush();
+static bool IsCatalogString(const std::wstring &text)
+{
+	const std::string utf8 = WideToUtf8(text);
+	return g_cat.knows(utf8) || g_keyCat.knows(utf8);
 }
 
 void LocalizeMenu(HMENU menu)
@@ -745,7 +497,7 @@ void LocalizeMenu(HMENU menu)
 			if (orig)
 			{
 				// Recognized English means the item is new or rebuilt; refresh.
-				if (g_keys.count(NormalizeKey(current)))
+				if (IsCatalogString(current))
 					*orig = current;
 
 				if (!orig->empty())

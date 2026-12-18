@@ -7,6 +7,7 @@
 #include "gtk_ppu_viewer.h"
 #include "gtk_s9x.h"
 #include "gtk_tool_windows.h"
+#include "common/video/viewer_source.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -77,8 +78,10 @@ class Snes9xSpriteViewer : public PPUViewerWindow
     void apply_visibility_to_list();
     void set_draw_order(int8_t value);
     void export_selected();
-    void export_screen();
+    void render_screen_export(pv::Image &out);
+    void render_preview_export(pv::Image &out);
     void export_preview();
+    void copy_preview();
 
     pv::OAMSnapshot oam;
     pv::Image screen_picture;
@@ -137,7 +140,9 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
     });
     screen_scroller.add(screen_view);
     screen_scroller.set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
-    screen_frame->add(screen_scroller);
+    screen_frame->add(screen_view.attach_tools(*this, screen_scroller, zoom_combo,
+                                               [this](pv::Image &out) { render_screen_export(out); },
+                                               "Sprite Viewer", "sprite_screen.png"));
     outer.pack_start(*screen_frame, Gtk::PACK_EXPAND_WIDGET);
 
     store = Gtk::ListStore::create(columns);
@@ -227,10 +232,13 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
 
     auto_update_check.set_active(true);
     auto_update_check.signal_toggled().connect(
-        [this] { auto_update = auto_update_check.get_active(); });
+        [this] { set_auto_update(auto_update_check.get_active()); });
     controls->attach(auto_update_check, 0, row++, 2, 1);
 
-    refresh_button.signal_clicked().connect([this] { refresh(); });
+    refresh_button.signal_clicked().connect([this] {
+        take_frame();
+        refresh();
+    });
     controls->attach(refresh_button, 0, row++, 2, 1);
 
     controls->attach(*Gtk::manage(new Gtk::Label(_("Rate:"), Gtk::ALIGN_START)), 0, row, 1, 1);
@@ -349,9 +357,15 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
 
     add_item(image_menu, _("Export to PNG..."), [this] {
         if (image_menu_is_screen)
-            export_screen();
+            screen_view.export_picture();
         else
             export_preview();
+    });
+    add_item(image_menu, _("Copy to Clipboard"), [this] {
+        if (image_menu_is_screen)
+            screen_view.copy_picture();
+        else
+            copy_preview();
     });
     image_menu.attach_to_widget(*this);
     image_menu.show_all();
@@ -382,6 +396,7 @@ Snes9xSpriteViewer::Snes9xSpriteViewer()
 
 void Snes9xSpriteViewer::refresh()
 {
+    S9xViewFrozenScope scope(frozen_view());
     pv::snapshot_oam(oam);
 
     update_list();
@@ -433,6 +448,7 @@ void Snes9xSpriteViewer::set_draw_order(int8_t value)
 
 void Snes9xSpriteViewer::draw_screen()
 {
+    S9xViewFrozenScope scope(frozen_view());
     pv::render_sprite_screen(oam, visible, background, show_outline, false, screen_picture,
                              priorities, draw_order);
 
@@ -444,6 +460,7 @@ void Snes9xSpriteViewer::draw_screen()
 
 void Snes9xSpriteViewer::draw_preview()
 {
+    S9xViewFrozenScope scope(frozen_view());
     if (selected < 0 || selected >= 128)
     {
         details_label.set_text("");
@@ -501,6 +518,7 @@ bool Snes9xSpriteViewer::on_list_button_press(GdkEventButton *event)
 
 void Snes9xSpriteViewer::export_selected()
 {
+    S9xViewFrozenScope scope(frozen_view());
     const std::vector<int> indices = selected_sprites();
     if (indices.empty())
         return;
@@ -556,14 +574,19 @@ void Snes9xSpriteViewer::export_selected()
             .run();
 }
 
-void Snes9xSpriteViewer::export_screen()
+/* What the Screen view's Copy, Export and selection tools take: no screen
+ * outline, and a transparent background stays transparent rather than becoming
+ * the viewer's gray. */
+void Snes9xSpriteViewer::render_screen_export(pv::Image &out)
 {
-    /* No screen outline in the file, and a transparent background stays
-     * transparent rather than becoming the viewer's gray. */
-    pv::Image exported;
-    pv::render_sprite_screen(oam, visible, background, false, true, exported, priorities,
-                             draw_order);
-    export_image(exported, "sprite_screen.png");
+    S9xViewFrozenScope scope(frozen_view());
+    pv::render_sprite_screen(oam, visible, background, false, true, out, priorities, draw_order);
+}
+
+void Snes9xSpriteViewer::render_preview_export(pv::Image &out)
+{
+    S9xViewFrozenScope scope(frozen_view());
+    pv::render_sprite(oam, selected, out, pv::kBackgroundTransparent, true);
 }
 
 void Snes9xSpriteViewer::export_preview()
@@ -571,8 +594,17 @@ void Snes9xSpriteViewer::export_preview()
     if (selected < 0 || selected >= 128)
         return;
     pv::Image exported;
-    pv::render_sprite(oam, selected, exported, pv::kBackgroundTransparent, true);
+    render_preview_export(exported);
     export_image(exported, ("sprite_" + std::to_string(selected) + ".png").c_str());
+}
+
+void Snes9xSpriteViewer::copy_preview()
+{
+    if (selected < 0 || selected >= 128)
+        return;
+    pv::Image copied;
+    render_preview_export(copied);
+    copy_image(copied, ("Sprite " + std::to_string(selected)).c_str());
 }
 
 // Its copies: one per place the Tool Window Manager gives it.

@@ -10,6 +10,7 @@
 #include "memmap.h"
 #include "ppu.h"
 #include "sa1.h"
+#include "viewer_source.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -35,7 +36,7 @@ constexpr Pixel kGridColor = 0x80808080u;
 
 uint8_t vram_byte(uint32_t address)
 {
-    return Memory.VRAM[address & 0xFFFF];
+    return S9xViewVRAM()[address & 0xFFFF];
 }
 
 /* SNES planar tiles: an 8x8 2bpp tile is 16 bytes, one byte pair per row,
@@ -59,7 +60,7 @@ uint8_t read_via_map(uint8_t *const *map, uint32_t address)
     address &= 0xFFFFFF;
     uint8_t *p = map[address >> MEMMAP_SHIFT];
     if (p >= (uint8_t *)CMemory::MAP_LAST)
-        return p[address & 0xFFFF];
+        return S9xViewByte(p + (address & 0xFFFF));
 
     switch ((pint)p)
     {
@@ -67,14 +68,14 @@ uint8_t read_via_map(uint8_t *const *map, uint32_t address)
     case CMemory::MAP_SA1RAM:
         if (!Memory.SRAMMask)
             return 0;
-        return Memory.SRAM[((((address & 0xff0000) >> 1) | (address & 0x7fff)) & Memory.SRAMMask)];
+        return S9xViewByte(&Memory.SRAM[((((address & 0xff0000) >> 1) | (address & 0x7fff)) & Memory.SRAMMask)]);
     case CMemory::MAP_HIROM_SRAM:
     case CMemory::MAP_RONLY_SRAM:
         if (!Memory.SRAMMask)
             return 0;
-        return Memory.SRAM[((((address & 0x7fff) - 0x6000 + ((address & 0xf0000) >> 3))) & Memory.SRAMMask)];
+        return S9xViewByte(&Memory.SRAM[((((address & 0x7fff) - 0x6000 + ((address & 0xf0000) >> 3))) & Memory.SRAMMask)]);
     case CMemory::MAP_BWRAM:
-        return Memory.BWRAM[(address & 0x7fff) - 0x6000];
+        return S9xViewByte(&S9xViewBWRAM()[(address & 0x7fff) - 0x6000]);
     default:
         return 0;
     }
@@ -460,9 +461,9 @@ void draw_mode7_map(const Pixel palette[256], Image &image)
  * reached by the OBJNameSelect gap, not by the tile stride. */
 uint32_t sprite_tile_address(uint16_t tile)
 {
-    uint32_t address = PPU.OBJNameBase + (tile & 0x3FF) * 32;
+    uint32_t address = S9xViewPPU().OBJNameBase + (tile & 0x3FF) * 32;
     if (tile & 0x100)
-        address += PPU.OBJNameSelect;
+        address += S9xViewPPU().OBJNameSelect;
     return address & 0xFFFF;
 }
 
@@ -594,9 +595,9 @@ uint8_t read_source_byte(int source, uint32_t address)
     switch (source)
     {
     case kSourceVRAM:
-        return Memory.VRAM[address & 0xFFFF];
+        return S9xViewVRAM()[address & 0xFFFF];
     case kSourceCPUBus:
-        return read_via_map(Memory.Map, address);
+        return read_via_map(S9xViewMap(), address);
     case kSourceCartROM:
         if (Memory.CalculatedSize == 0)
             return 0;
@@ -604,16 +605,16 @@ uint8_t read_source_byte(int source, uint32_t address)
     case kSourceCartRAM:
         if (!Memory.SRAMMask)
             return 0;
-        return Memory.SRAM[address & Memory.SRAMMask];
+        return S9xViewByte(&Memory.SRAM[address & Memory.SRAMMask]);
     case kSourceSA1Bus:
         if (!Settings.SA1)
             return 0;
-        return read_via_map(SA1.Map, address);
+        return read_via_map(S9xViewSA1Map(), address);
     case kSourceSFXBus:
         /* The SuperFX shares the CPU map; use it as a best-effort source. */
         if (!Settings.SuperFX)
             return 0;
-        return read_via_map(Memory.Map, address);
+        return read_via_map(S9xViewMap(), address);
     default:
         return 0;
     }
@@ -695,7 +696,7 @@ void snapshot_palette(Pixel out[256])
 {
     for (int i = 0; i < 256; i++)
     {
-        const uint16_t bgr = PPU.CGDATA[i];
+        const uint16_t bgr = S9xViewPPU().CGDATA[i];
         uint32_t r = bgr & 0x001F;
         uint32_t g = (bgr & 0x03E0) >> 5;
         uint32_t b = (bgr & 0x7C00) >> 10;
@@ -861,9 +862,9 @@ void step_address(TileViewerState &state, bool forward)
 void base_addresses(uint32_t out[kBaseAddressCount])
 {
     for (int i = 0; i < 4; i++)
-        out[i] = (uint32_t)(PPU.BG[i].NameBase << 1) & 0xFFFF;
-    out[4] = (uint32_t)PPU.OBJNameBase & 0xFFFF;
-    out[5] = (uint32_t)(PPU.OBJNameBase + 0x2000 + PPU.OBJNameSelect) & 0xFFFF;
+        out[i] = (uint32_t)(S9xViewPPU().BG[i].NameBase << 1) & 0xFFFF;
+    out[4] = (uint32_t)S9xViewPPU().OBJNameBase & 0xFFFF;
+    out[5] = (uint32_t)(S9xViewPPU().OBJNameBase + 0x2000 + S9xViewPPU().OBJNameSelect) & 0xFFFF;
 }
 
 int base_address_bit_depth(int which)
@@ -871,7 +872,7 @@ int base_address_bit_depth(int which)
     if (which >= 4)
         return kBpp4; // objects are always 4bpp
 
-    const int mode = PPU.BGMode & 7;
+    const int mode = S9xViewPPU().BGMode & 7;
     if (mode == 7)
         return kBpp4; // BG1-4 do not map onto a Mode 7 screen
 
@@ -899,7 +900,7 @@ TilemapInfo resolve_tilemap(const TilemapViewerState &state)
 {
     TilemapInfo info;
     info.bg = state.bg & 3;
-    info.mode = state.custom_screen_mode ? (state.custom_mode & 7) : (PPU.BGMode & 7);
+    info.mode = state.custom_screen_mode ? (state.custom_mode & 7) : (S9xViewPPU().BGMode & 7);
 
     auto make_mode7 = [&info]() {
         info.mode7 = true;
@@ -936,11 +937,11 @@ TilemapInfo resolve_tilemap(const TilemapViewerState &state)
     else
     {
         info.bpp = bpp_for_mode(info.mode, info.bg);
-        info.tile_size = PPU.BG[info.bg].BGSize ? 16 : 8;
-        info.width_tiles = (PPU.BG[info.bg].SCSize & 1) ? 64 : 32;
-        info.height_tiles = (PPU.BG[info.bg].SCSize & 2) ? 64 : 32;
-        info.map_address = (uint32_t)(PPU.BG[info.bg].SCBase << 1) & 0xFFFF;
-        info.tile_address = (uint32_t)(PPU.BG[info.bg].NameBase << 1) & 0xFFFF;
+        info.tile_size = S9xViewPPU().BG[info.bg].BGSize ? 16 : 8;
+        info.width_tiles = (S9xViewPPU().BG[info.bg].SCSize & 1) ? 64 : 32;
+        info.height_tiles = (S9xViewPPU().BG[info.bg].SCSize & 2) ? 64 : 32;
+        info.map_address = (uint32_t)(S9xViewPPU().BG[info.bg].SCBase << 1) & 0xFFFF;
+        info.tile_address = (uint32_t)(S9xViewPPU().BG[info.bg].NameBase << 1) & 0xFFFF;
     }
 
     info.valid = info.bpp != 0;
@@ -1041,10 +1042,10 @@ void render_tilemap(const TilemapViewerState &state, Image &out, TilemapInfo *ou
 
 void snapshot_oam(OAMSnapshot &out)
 {
-    out.size_select = PPU.OBJSizeSelect & 7;
-    out.first_sprite = PPU.FirstSprite & 127;
+    out.size_select = S9xViewPPU().OBJSizeSelect & 7;
+    out.first_sprite = S9xViewPPU().FirstSprite & 127;
 
-    const uint8_t *oam = PPU.OAMData;
+    const uint8_t *oam = S9xViewPPU().OAMData;
     for (int i = 0; i < 128; i++)
     {
         const uint8_t d0 = oam[i * 4 + 0];

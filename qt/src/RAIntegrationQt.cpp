@@ -142,7 +142,7 @@ static void ra_qt_show_login()
         return;
 
     QDialog dlg(g_app->window.get());
-    dlg.setWindowTitle("RetroAchievements Login");
+    dlg.setWindowTitle(QObject::tr("RetroAchievements Login"));
     dlg.setMinimumWidth(300);
 
     auto *layout = new QVBoxLayout(&dlg);
@@ -150,21 +150,21 @@ static void ra_qt_show_login()
 
     auto *username = new QLineEdit();
     username->setText(QString::fromStdString(g_app->config->ra_username));
-    form->addRow("Username:", username);
+    form->addRow(QObject::tr("Username:"), username);
 
     auto *password = new QLineEdit();
     password->setEchoMode(QLineEdit::Password);
-    form->addRow("Password:", password);
+    form->addRow(QObject::tr("Password:"), password);
 
     layout->addLayout(form);
 
-    auto *note = new QLabel("Your password is only used to get an API token.\nIt is never stored.");
+    auto *note = new QLabel(QObject::tr("Your password is only used to get an API token.\nIt is never stored."));
     note->setStyleSheet("color: gray;");
     layout->addWidget(note);
 
     auto *buttons = new QHBoxLayout();
-    auto *okBtn = new QPushButton("Login");
-    auto *cancelBtn = new QPushButton("Cancel");
+    auto *okBtn = new QPushButton(QObject::tr("Login"));
+    auto *cancelBtn = new QPushButton(QObject::tr("Cancel"));
     buttons->addStretch();
     buttons->addWidget(okBtn);
     buttons->addWidget(cancelBtn);
@@ -308,7 +308,7 @@ static void ra_qt_show_achievements()
 
     auto *dlg = new QDialog(g_app->window.get());
     dlg->setAttribute(Qt::WA_DeleteOnClose);
-    dlg->setWindowTitle("RetroAchievements");
+    dlg->setWindowTitle(QObject::tr("RetroAchievements"));
     dlg->resize(700, 440);
     s_achievements_dlg = dlg;
 
@@ -330,7 +330,7 @@ static void ra_qt_show_achievements()
     tree->header()->setStretchLastSection(true);
     layout->addWidget(tree);
 
-    auto *closeBtn = new QPushButton("Close");
+    auto *closeBtn = new QPushButton(QObject::tr("Close"));
     auto *btnLayout = new QHBoxLayout();
     btnLayout->addStretch();
     btnLayout->addWidget(closeBtn);
@@ -423,13 +423,13 @@ static void ra_qt_credentials_changed(const char *username, const char *token)
             {
                 char buf[256];
                 if (RA_GetLoggedInUserString(buf, sizeof(buf)))
-                    g_app->window->ra_login_action->setText(QString("&Logout %1").arg(buf));
+                    g_app->window->ra_login_action->setText(QObject::tr("&Logout %1").arg(buf));
                 else
                     g_app->window->ra_login_action->setText("&Logout");
             }
             else
             {
-                g_app->window->ra_login_action->setText("&Login...");
+                g_app->window->ra_login_action->setText(QObject::tr("&Login..."));
             }
         }
 

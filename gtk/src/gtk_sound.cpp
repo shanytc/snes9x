@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include "gtk_s9x.h"
+#include "acidsgb.h"
 #include "gtk_sound.h"
 #include "common/audio/s9x_sound_driver.hpp"
 #include "snes9x.h"
@@ -304,6 +305,8 @@ void S9xSamplesAvailable(void *userdata)
 
 bool8 S9xOpenSoundDevice()
 {
+    if (S9xAcidSgbChild)
+        return true; // a silent test child opens no device
     if (!driver)
         return false;
 

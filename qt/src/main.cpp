@@ -6,6 +6,8 @@
 #include "display.h"
 #include "gfx.h"
 #include "lua/lua_engine.h"
+#include "acidsgb.h"
+#include "sgb/acid.h"
 
 #ifdef RETROACHIEVEMENTS_SUPPORT
 #include "RAIntegrationQt.hpp"
@@ -155,6 +157,11 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, const char *lpCmdLine,
 int main(int argc, char *argv[])
 {
 #endif
+    // An Acid Tests SGB child: no window, config or sound, and stdout is the
+    // parent's pipe. Before anything else is built.
+    if (argc > 1 && !strcmp(argv[1], AcidTests::kSgbChildFlag))
+        return S9xAcidSgbChildMain(argc, argv);
+
     EmuApplication emu;
     emu.qtapp = std::make_unique<QApplication>(argc, argv);
 
@@ -228,7 +235,12 @@ int main(int argc, char *argv[])
 
     EmuPoTranslator translator;
     if (translator.loadLanguage(QString::fromStdString(emu.config->language)))
+    {
         emu.qtapp->installTranslator(&translator);
+        // Hebrew, Arabic and Persian lay out right to left, as on win32.
+        if (translator.isRightToLeft())
+            QApplication::setLayoutDirection(Qt::RightToLeft);
+    }
 
     emu.input_manager = std::make_unique<SDLInputManager>();
     emu.window = std::make_unique<EmuMainWindow>(emu);

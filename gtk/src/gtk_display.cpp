@@ -16,6 +16,7 @@
 #include "gfx.h"
 #include "ppu.h"
 #include "netplay.h"
+#include "acidsgb.h"
 #include "common/recording/avi_recorder.hpp"
 #include "common/video/screen_content.hpp"
 
@@ -883,6 +884,9 @@ void S9xQueryDrivers()
 
 bool8 S9xDeinitUpdate(int width, int height)
 {
+    if (S9xAcidSgbChild) // an Acid Tests SGB child shows nothing
+        return true;
+
     int yoffset = 0;
 
     if (width <= 0 || height <= 0)
@@ -1078,6 +1082,8 @@ void S9xReinitDisplay()
 
 bool8 S9xContinueUpdate(int width, int height)
 {
+    if (S9xAcidSgbChild)
+        return true;
     S9xDeinitUpdate(width, height);
     return true;
 }

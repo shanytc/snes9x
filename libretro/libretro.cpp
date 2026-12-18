@@ -25,6 +25,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <cmath>
 #include <deque>
 #include <map>
 
@@ -216,6 +217,14 @@ enum aspect_mode {
 };
 static retro_environment_t environ_cb;
 static struct retro_rumble_interface rumble_iface = {};
+static struct retro_sensor_interface sensor_iface = {};
+static bool rumble_swap = false;
+// Game Boy tilt carts (MBC7): what tilts the console, and by how much.
+static int  gb_tilt_source = S9X_GB_TILT_SRC_STICK;
+static int  gb_tilt_percent = 100;
+static bool gb_tilt_motion_on = false;
+// The Game Boy core's layer switches: background, window, sprites.
+static bool gb_layers[3] = { true, true, true };
 static overscan_mode crop_overscan_mode = OVERSCAN_CROP_ON; // default to crop
 static aspect_mode aspect_ratio_mode = ASPECT_RATIO_4_3; // default to 4:3
 static bool rom_loaded = false;
@@ -738,6 +747,28 @@ static void update_variables(void)
     }
     Settings.BG_Forced=disabled_layers;
 
+    // The backdrop the desktop ports' Toggle Backdrop / Backdrop menu pick.
+    var.key = "snes9x_backdrop";
+    var.value = NULL;
+    {
+        static const char *const steps[S9X_BACKDROP_STEPS] = { "off", "magenta", "green", "cyan", "checker" };
+        int step = 0;
+        if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
+            for (int i = 0; i < S9X_BACKDROP_STEPS; i++)
+                if (!strcmp(var.value, steps[i]))
+                    step = i;
+        if (step != S9xGetBackdropStep())
+            S9xSetBackdropStep(step, false);
+    }
+
+    static const char *const gb_layer_keys[3] = { "snes9x_gb_layer_bg", "snes9x_gb_layer_window", "snes9x_gb_layer_sprites" };
+    for (int i = 0; i < 3; i++)
+    {
+        var.key = gb_layer_keys[i];
+        var.value = NULL;
+        gb_layers[i] = !(environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value && !strcmp("disabled", var.value));
+    }
+
     //for some reason, Transparency seems to control both the fixed color and the windowing registers?
     var.key="snes9x_gfx_clip";
     var.value=NULL;
@@ -1087,6 +1118,39 @@ static void update_variables(void)
     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
         S9xSGBMixVolumeGB = (unsigned int) atoi(var.value);
 
+    // Game Boy Model > Chip Revision: from the next power-on.
+    var.key = "snes9x_gb_cgb_revision";
+    var.value = NULL;
+    Settings.GBCgbRevision = 0;
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
+        Settings.GBCgbRevision = !strcmp(var.value, "c") ? 1 : !strcmp(var.value, "d") ? 2 : 0;
+
+    var.key = "snes9x_gb_dmg_revision";
+    var.value = NULL;
+    Settings.GBDmgRevision = 0;
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
+        Settings.GBDmgRevision = !strcmp(var.value, "dmg08") ? 1 : 0;
+
+    var.key = "snes9x_gb_tilt_source";
+    var.value = NULL;
+    gb_tilt_source = S9X_GB_TILT_SRC_STICK;
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value && !strcmp(var.value, "motion"))
+        gb_tilt_source = S9X_GB_TILT_SRC_MOTION;
+
+    var.key = "snes9x_gb_tilt_sensitivity";
+    var.value = NULL;
+    gb_tilt_percent = 100;
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
+    {
+        gb_tilt_percent = atoi(var.value);
+        if (gb_tilt_percent < 10 || gb_tilt_percent > 200)
+            gb_tilt_percent = 100;
+    }
+
+    var.key = "snes9x_rumble_swap";
+    var.value = NULL;
+    rumble_swap = environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value && !strcmp(var.value, "enabled");
+
     var.key = "snes9x_blargg";
     var.value = NULL;
 
@@ -1193,12 +1257,16 @@ static void update_variables(void)
         {
             size_t i;
             struct retro_core_option_display option_display;
-            char av_keys[15][32] = {
+            char av_keys[19][32] = {
                 "snes9x_layer_1",
                 "snes9x_layer_2",
                 "snes9x_layer_3",
                 "snes9x_layer_4",
                 "snes9x_layer_5",
+                "snes9x_backdrop",
+                "snes9x_gb_layer_bg",
+                "snes9x_gb_layer_window",
+                "snes9x_gb_layer_sprites",
                 "snes9x_gfx_clip",
                 "snes9x_gfx_transp",
                 "snes9x_sndchan_1",
@@ -1840,6 +1908,9 @@ bool retro_load_game(const struct retro_game_info *game)
 
     if (!environ_cb(RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE, &rumble_iface))
         rumble_iface.set_rumble_state = NULL;
+    if (!environ_cb(RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE, &sensor_iface))
+        sensor_iface = {};
+    gb_tilt_motion_on = false;
 
     // A Super Disc CD image is read from its path; the BIOS cart comes from
     // the BIOS slot seeded out of the system directory.
@@ -2514,6 +2585,72 @@ static void input_handle_pointer_lightgun( unsigned port, unsigned gun_device, i
     }
 }
 
+// The Game Boy core's layer switches, kept through game loads and resets.
+static void apply_gb_layers()
+{
+    if (!(Settings.SuperGameBoy || Settings.SGB_BIOSModeActive))
+        return;
+    for (int i = 0; i < 3; i++)
+        if (S9xSGBGetLayerEnabled(i) != gb_layers[i])
+            S9xSGBSetLayerEnabled(i, gb_layers[i]);
+}
+
+// MBC7 tilt from player 1's left stick or the motion sensor, as the desktop
+// ports' Analog stick / Motion controls modes read them; X is Tilt Flip.
+static void report_tilt()
+{
+    static bool flip_held = false;
+    const bool tilt_cart = (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive) && S9xSGBCartHasTilt();
+    const bool want_motion = tilt_cart && gb_tilt_source == S9X_GB_TILT_SRC_MOTION && sensor_iface.set_sensor_state;
+    if (want_motion != gb_tilt_motion_on && sensor_iface.set_sensor_state)
+    {
+        sensor_iface.set_sensor_state(0, want_motion ? RETRO_SENSOR_ACCELEROMETER_ENABLE : RETRO_SENSOR_ACCELEROMETER_DISABLE, 60);
+        gb_tilt_motion_on = want_motion;
+    }
+    if (!tilt_cart)
+    {
+        flip_held = false;
+        return;
+    }
+
+    float tx = 0.0f, ty = 0.0f;
+    int source = S9X_GB_TILT_SRC_KEYS;
+    if (gb_tilt_source == S9X_GB_TILT_SRC_MOTION)
+    {
+        if (gb_tilt_motion_on && sensor_iface.get_sensor_input)
+        {
+            // m/s^2 on SDL's axes: +x right, +z toward the player. Lowering the
+            // left side shows on +x, lowering the far edge on +z.
+            const float g = 9.80665f;
+            tx = sensor_iface.get_sensor_input(0, RETRO_SENSOR_ACCELEROMETER_X) / g;
+            ty = sensor_iface.get_sensor_input(0, RETRO_SENSOR_ACCELEROMETER_Z) / g;
+            source = S9X_GB_TILT_SRC_MOTION;
+        }
+    }
+    else
+    {
+        // Inside the dead zone the stick reads level; past it the push is rescaled to 0..1.
+        const float kDead = 0.12f;
+        const float sx = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X) / 32767.0f;
+        const float sy = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y) / 32767.0f;
+        const float len = sqrtf(sx * sx + sy * sy);
+        if (len > kDead)
+        {
+            const float scale = std::min(1.0f, (len - kDead) / (1.0f - kDead)) / len;
+            tx = -sx * scale;   // stick right = right side down
+            ty = -sy * scale;   // stick down  = bottom side down
+        }
+        source = S9X_GB_TILT_SRC_STICK;
+    }
+    S9xSGBSetTiltKeys(0, gb_tilt_percent);
+    S9xSGBSetTiltAnalog(source, tx, ty, gb_tilt_percent);
+
+    const bool flip = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_X) != 0;
+    if (flip && !flip_held)
+        S9xSGBTiltFlip();
+    flip_held = flip;
+}
+
 static void report_rumble()
 {
     // LRG rumble dongle on Port 1: strong = left motor, weak = right.
@@ -2523,6 +2660,8 @@ static void report_rumble()
         return;
     uint8 l, r;
     S9xGetRumble(l, r);
+    if (rumble_swap)
+        std::swap(l, r);
     uint16 strong = l * 0x1111, weak = r * 0x1111;
     if (strong != last_strong)
         rumble_iface.set_rumble_state(0, RETRO_RUMBLE_STRONG, last_strong = strong);
@@ -2717,6 +2856,8 @@ void retro_run()
 
     poll_cb();
     report_buttons();
+    report_tilt();
+    apply_gb_layers();
     S9xMainLoop();
     report_rumble();
 }

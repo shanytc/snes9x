@@ -12,6 +12,7 @@
 
 #include <QTimer>
 #include <QDir>
+#include <algorithm>
 #include <QEventLoop>
 #include <QFileInfo>
 #include <QScreen>
@@ -28,6 +29,7 @@
 #include "superdisc.h"
 #include "sgb/sgb.h"
 #include "display.h"
+#include "snapshot.h"
 #ifdef RETROACHIEVEMENTS_SUPPORT
 #include "RAIntegrationQt.hpp"
 #include "retroachievements.h"
@@ -458,6 +460,7 @@ void EmuApplication::mainLoop()
 
     QGuiApplication::processEvents();
 
+    feedTilt();
     core->mainLoop();
 #ifdef RETROACHIEVEMENTS_SUPPORT
     // Suspend achievement processing during netplay so remote players' inputs
@@ -515,8 +518,9 @@ void EmuApplication::updateBindings()
             {
                 /* The core's QuickSave/QuickLoad commands address absolute
                  * slots; handle them here so they apply to the current bank.
-                 * The movie commands open the dialogs of the File menu, and
-                 * the layer keys go to the Game Boy's layers in a GB session. */
+                 * The movie commands open the dialogs of the File menu, the
+                 * layer keys go to the Game Boy's layers in a GB session, and
+                 * the layer and backdrop keys redraw a paused picture. */
                 bool ui_handled = strncmp(name, "QuickSave", 9) == 0 ||
                                   strncmp(name, "QuickLoad", 9) == 0 ||
                                   strcmp(name, "BeginRecordingMovie") == 0 ||
@@ -524,7 +528,10 @@ void EmuApplication::updateBindings()
                                   strcmp(name, "EndRecordingMovie") == 0 ||
                                   strcmp(name, "ToggleBG0") == 0 ||
                                   strcmp(name, "ToggleBG1") == 0 ||
-                                  strcmp(name, "ToggleSprites") == 0;
+                                  strcmp(name, "ToggleBG2") == 0 ||
+                                  strcmp(name, "ToggleBG3") == 0 ||
+                                  strcmp(name, "ToggleSprites") == 0 ||
+                                  strcmp(name, "ToggleBackdrop") == 0;
                 auto handler = (!ui_handled && core->acceptsCommand(name)) ? Core : UI;
                 bindings.insert({ binding.hash(), { name, handler } });
             }
@@ -620,6 +627,12 @@ void EmuApplication::updateBindings()
 
 void EmuApplication::handleBinding(const std::string &name, bool pressed)
 {
+    if (name.compare(0, 6, "GBTilt") == 0)
+    {
+        handleTiltBinding(name, pressed);
+        return;
+    }
+
     // A script stopped in the Lua debugger holds the emulator: hotkeys do nothing until it goes on.
     if (S9xLuaDebugStoppedScript())
         return;
@@ -662,6 +675,16 @@ void EmuApplication::handleBinding(const std::string &name, bool pressed)
                     else
                         S9xApplyCommand(S9xGetCommandT(command.c_str()), 1, 0);
                 });
+                redrawIfPaused();
+            }
+
+            else if (name == "ToggleBG2" || name == "ToggleBG3" || name == "ToggleBackdrop")
+            {
+                // The core's commands, here so a paused picture shows the change.
+                emu_thread->runOnThread([command = name] {
+                    S9xApplyCommand(S9xGetCommandT(command.c_str()), 1, 0);
+                });
+                redrawIfPaused();
             }
 
             else if (name == "IncreaseSlot" || name == "DecreaseSlot" ||
@@ -917,7 +940,7 @@ void EmuApplication::pollJoysticks()
     }
 }
 
-// LRG rumble dongle or GB rumble cart -> the SDL device holding SNES Port 1's bindings, as on
+// LRG rumble dongle or GB rumble cart -> every SDL device bound to Joypad 1, as on
 // win32. The motor magnitudes are plain uint8 snapshots written by the core on
 // the emu thread; a stale read here only delays the motor by one poll.
 // SDL effects have a finite duration, so refresh while active; one zero-send
@@ -938,31 +961,154 @@ void EmuApplication::updateRumble()
                          (now - last_send >= std::chrono::milliseconds(50));
     if (changed || refresh)
     {
-        int device = -1;
-        for (auto &b : config->binding.controller[0].buttons)
-        {
-            if (b.type == EmuBinding::Joystick)
-            {
-                device = b.guid;
-                break;
-            }
-        }
-
-        for (auto &d : input_manager->devices)
-        {
-            if (d.second.index != device)
-                continue;
-            // 120ms outlives the refresh interval; auto-stops if we go quiet.
-            if (d.second.gamepad)
-                SDL_RumbleGamepad(d.second.gamepad, low, high, 120);
-            else if (d.second.joystick)
-                SDL_RumbleJoystick(d.second.joystick, low, high, 120);
-        }
+        for (int index : joypad1Devices())
+            if (auto device = input_manager->deviceByIndex(index))
+                // 120ms outlives the refresh interval; auto-stops if we go quiet.
+                SDLInputManager::rumble(*device, low, high, 120, config->swap_rumble_motors);
         last_send = now;
     }
 
     last_low = low;
     last_high = high;
+}
+
+std::vector<int> EmuApplication::joypad1Devices()
+{
+    std::vector<int> list;
+    auto add = [&](const EmuBinding &b) {
+        if (b.type == EmuBinding::Joystick && std::find(list.begin(), list.end(), (int)b.guid) == list.end())
+            list.push_back(b.guid);
+    };
+    for (auto &b : config->binding.controller[0].buttons)
+        add(b);
+    // Automapped gamepads play Joypad 1 too.
+    for (auto &c : config->additional_controllers)
+        for (auto &b : c.buttons)
+            add(b);
+    return list;
+}
+
+const char *EmuApplication::tiltModeName(int mode)
+{
+    static const char *const names[3] = { "Keys only", "Analog stick", "Motion controls" };
+    return names[mode >= 0 && mode < 3 ? mode : 0];
+}
+
+void EmuApplication::showMessage(const std::string &message)
+{
+    emu_thread->runOnThread([message] { S9xSetInfoString(message.c_str()); });
+}
+
+// The tilt shortcuts only act while a cart with a tilt sensor (MBC7) is loaded;
+// a release always lets go. Flip, Sensitivity +/- and Mode step once a press.
+void EmuApplication::handleTiltBinding(const std::string &name, bool pressed)
+{
+    static const char *const directions[4] = { "GBTiltLeft", "GBTiltRight", "GBTiltUp", "GBTiltDown" };
+    const bool tilt_cart = pressed && core->active && !S9xLuaDebugStoppedScript() &&
+                           (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive) && S9xSGBCartHasTilt();
+
+    for (int t = 0; t < 4; t++)
+        if (name == directions[t])
+        {
+            if (pressed)
+                tilt_keys_down |= 1u << t;
+            else
+                tilt_keys_down &= ~(1u << t);
+            if (tilt_cart)
+                tilt_keys |= 1u << t;
+            else if (!pressed)
+                tilt_keys &= ~(1u << t);
+            return;
+        }
+
+    const int sens = name == "GBTiltSensUp" ? 0 : name == "GBTiltSensDown" ? 1 : -1;
+    if (!pressed)
+    {
+        if (sens >= 0)
+            tilt_sens_held[sens] = false;
+        return;
+    }
+    if (!tilt_cart)
+        return;
+
+    if (name == "GBTiltFlip")
+        emu_thread->runOnThread([] { S9xSGBTiltFlip(); });
+    else if (sens >= 0)
+    {
+        // Held, it steps again after 400 ms, then every 100 ms (updateTilt).
+        tilt_sens_held[sens] = true;
+        tilt_sens_due[sens] = std::chrono::steady_clock::now() + std::chrono::milliseconds(400);
+        stepTiltSensitivity(sens == 0 ? 10 : -10);
+    }
+    else if (name == "GBTiltMode")
+        stepTiltMode();
+}
+
+// Steps the current mode's sensitivity.
+void EmuApplication::stepTiltSensitivity(int step)
+{
+    const int mode = config->gb_tilt_source;
+    int &sens = config->gbTiltSensitivityOf(mode);
+    sens = std::clamp(sens + step, 10, 200);
+    char text[64];
+    snprintf(text, sizeof(text), "Tilt sensitivity (%s): %d%%", tiltModeName(mode), sens);
+    showMessage(text);
+}
+
+// Keys only -> analog stick -> motion controls -> keys only.
+void EmuApplication::stepTiltMode()
+{
+    config->gb_tilt_source = (config->gb_tilt_source + 1) % 3;
+    char text[64];
+    snprintf(text, sizeof(text), "Tilt mode: %s (%d%%)", tiltModeName(config->gb_tilt_source),
+             config->gbTiltSensitivityOf(config->gb_tilt_source));
+    showMessage(text);
+}
+
+// From the input poll: a held Tilt Sensitivity +/- repeats, and the stick or
+// motion sensor is read for the next frame.
+void EmuApplication::updateTilt()
+{
+    const auto now = std::chrono::steady_clock::now();
+    for (int d = 0; d < 2; d++)
+    {
+        if (!tilt_sens_held[d] || now < tilt_sens_due[d] || isPaused())
+            continue;
+        stepTiltSensitivity(d == 0 ? 10 : -10);
+        tilt_sens_due[d] = now + std::chrono::milliseconds(100);
+    }
+
+    const int mode = config->gb_tilt_source;
+    float x = 0.0f, y = 0.0f;
+    int source = S9X_GB_TILT_SRC_KEYS;
+    // Besides the keys: a stick tilts by how far it is pushed, a motion
+    // sensor by how the controller itself is held.
+    if (core->active && (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive) && S9xSGBCartHasTilt())
+    {
+        if (mode == 1 && input_manager->getTiltStick(&x, &y))
+            source = S9X_GB_TILT_SRC_STICK;
+        else if (mode == 2 && input_manager->getTiltMotion(&x, &y))
+            source = S9X_GB_TILT_SRC_MOTION;
+    }
+    tilt_x = x;
+    tilt_y = y;
+    tilt_source = source;
+    tilt_keys_percent = config->gb_tilt_sensitivity;
+    tilt_analog_percent = config->gbTiltSensitivityOf(mode);
+}
+
+void EmuApplication::feedTilt()
+{
+    S9xSGBSetTiltKeys(tilt_keys, tilt_keys_percent);
+    S9xSGBSetTiltAnalog(tilt_source, tilt_x, tilt_y, tilt_analog_percent);
+}
+
+// Run-ahead style: the change drawn from the current state, the state put back.
+void EmuApplication::redrawIfPaused()
+{
+    if (!isPaused() || !core->active)
+        return;
+    emu_thread->runOnThread([] { S9xRedrawFrameInPlace(); });
 }
 
 void EmuApplication::reportPointer(int x, int y)
@@ -994,6 +1140,7 @@ void EmuApplication::startInputTimer()
     poll_input_timer->callOnTimeout([&] {
         pollJoysticks();
         updateRumble();
+        updateTilt();
     });
     poll_input_timer->start();
 }

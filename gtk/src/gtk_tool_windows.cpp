@@ -14,6 +14,8 @@
 #include "gtk_config.h"
 #include "gtk_ppu_viewer.h"
 #include "gtk_cheat.h"
+#include "gtk_cheat_search.h"
+#include "gtk_acid_tests.h"
 #include "gtk_lua_window.h"
 #include "gtk_hex_editor.h"
 #include "gtk_control.h"
@@ -23,6 +25,7 @@
 #include "snes9x.h"
 #include "display.h"
 #include "conffile.h"
+#include "cheats.h"
 #ifdef RETROACHIEVEMENTS_SUPPORT
 #include "retroachievements.h"
 #endif
@@ -55,13 +58,40 @@ struct ToolDesc
     const char *extra_text;      // a command of the tool's, below it on the menu
     void (*extra)();
     bool (*extra_enabled)();
+    bool (*extra_checked)();     // set: the command is a check item showing this
 };
+
+// Tools -> Apply Cheats, as win32's: whether enabled cheats are applied at all.
+void ToggleApplyCheats()
+{
+#ifdef RETROACHIEVEMENTS_SUPPORT
+    if (!Settings.ApplyCheats && !RA_WarnDisableHardcore("Enabling cheats"))
+        return;
+#endif
+    Settings.ApplyCheats = !Settings.ApplyCheats;
+    if (!Settings.ApplyCheats)
+    {
+        S9xCheatsDisable();
+        S9xMessage(S9X_INFO, S9X_GAME_GENIE_CODE_ERROR, "Cheats disabled.");
+        return;
+    }
+    S9xCheatsEnable();
+    bool on = false;
+    for (uint32 i = 0; i < Cheat.group.size() && !on; i++)
+        if (Cheat.group[i].enabled)
+            on = true;
+    S9xMessage(S9X_INFO, S9X_GAME_GENIE_CODE_ERROR, on ? "Cheats enabled." : "Cheats enabled. (None are active.)");
+}
 
 // The tools, in Tools menu order. Add a row (and a ToolId) for a new tool.
 const ToolDesc kTools[TOOL_COUNT] = {
     // One cheat list, one window: one place.
     { "CheatEditor", N_("_Cheat Editor..."), "ToolCheatEditor", NEEDS_GAME, 0,
       S9xCreateCheatsWindow, S9xCheatsWindow, [](Gtk::Window *) { S9xCloseCheatsWindow(); }, false, true, true },
+    // One search, one window; Apply Cheats below it, as on win32.
+    { "CheatSearch", N_("Cheat Searc_h..."), "ToolCheatSearch", NEEDS_GAME, 0,
+      S9xCreateCheatSearchWindow, S9xCheatSearchWindow, [](Gtk::Window *) { S9xCloseCheatSearchWindow(); }, false, true, true,
+      N_("Appl_y Cheats"), ToggleApplyCheats, [] { return !Settings.StopEmulation; }, [] { return (bool) Settings.ApplyCheats; } },
     { "TileViewer", N_("SNES _Tile Viewer..."), "ToolTileViewer", NEEDS_SNES, 1,
       S9xCreateTileViewer, nullptr, S9xCloseTileViewer, false, true, false },
     { "TilemapViewer", N_("SNES Tile_map Viewer..."), "ToolTilemapViewer", NEEDS_SNES, 1,
@@ -144,6 +174,9 @@ std::unique_ptr<Gtk::Menu> s_tab_menu;
 Gtk::MenuItem *s_menu_items[TOOL_COUNT] = {};
 Gtk::MenuItem *s_extra_items[TOOL_COUNT] = {};
 Gtk::CheckMenuItem *s_window_item = nullptr;
+Gtk::MenuItem *s_tests_separator = nullptr;   // Tests: shown while a test pack is near the program
+Gtk::MenuItem *s_tests_item = nullptr;
+Gtk::MenuItem *s_test_items[2] = {};          // Acid Tests, Gambatte Tests
 Gtk::CheckMenuItem *s_keep_above_item = nullptr;
 Gtk::CheckMenuItem *s_reopen_item = nullptr;
 Gtk::CheckMenuItem *s_tool_tips_item = nullptr;
@@ -403,6 +436,15 @@ bool ToolHotkeyKey(Gtk::Window *w, GdkEventKey *event)
     }
     Binding b(event);
     const s9xcommand_t cmd = S9xGetMapping(b.hex());
+    // Save screenshot with a viewer in front: the viewer saves its selection.
+    const s9xcommand_t shot = S9xGetCommandT("Screenshot");
+    if (cmd.type == shot.type && cmd.button.command == shot.button.command)
+    {
+        if (event->keyval == held || !S9xViewerSaveHotkey(w))
+            return event->keyval == held;
+        held = event->keyval;
+        return true;
+    }
     if (cmd.type != S9xButtonPort || cmd.port[0] < PORT_TOOL0 || cmd.port[0] >= PORT_TOOL0 + TOOL_HOTKEY_COUNT)
         return false;
     Gtk::Widget *focus = w->get_focus();
@@ -1301,7 +1343,16 @@ void UpdateMenu()
         s_menu_items[t]->set_sensitive(Available(t));
         if (s_extra_items[t])
             s_extra_items[t]->set_sensitive(!kTools[t].extra_enabled || kTools[t].extra_enabled());
+        if (kTools[t].extra_checked)
+            SetTick(static_cast<Gtk::CheckMenuItem *>(s_extra_items[t]), kTools[t].extra_checked());
     }
+
+    // Tests: on the menu only when a pack is near the program; each needs its own.
+    const bool acid = S9xAcidTestsPackPresent(false), gambatte = S9xAcidTestsPackPresent(true);
+    s_tests_separator->set_visible(acid || gambatte);
+    s_tests_item->set_visible(acid || gambatte);
+    s_test_items[0]->set_sensitive(acid);
+    s_test_items[1]->set_sensitive(gambatte);
     s_window_item->set_sensitive(AnyHostReady() || AnyHostOpen());
     SetTick(s_window_item, AnyHostOpen());
     SetTick(s_keep_above_item, s_keep_above);
@@ -1436,8 +1487,19 @@ Gtk::MenuItem *S9xToolWindowsCreateMenu()
         menu->append(*s_menu_items[t]);
         if (d.extra_text)
         {
-            s_extra_items[t] = Gtk::manage(new Gtk::MenuItem(_(d.extra_text), true));
-            s_extra_items[t]->signal_activate().connect([t] { kTools[t].extra(); });
+            if (d.extra_checked)
+            {
+                s_extra_items[t] = Gtk::manage(new Gtk::CheckMenuItem(_(d.extra_text), true));
+                s_extra_items[t]->signal_activate().connect([t] {
+                    if (!s_setting_tick)
+                        kTools[t].extra();
+                });
+            }
+            else
+            {
+                s_extra_items[t] = Gtk::manage(new Gtk::MenuItem(_(d.extra_text), true));
+                s_extra_items[t]->signal_activate().connect([t] { kTools[t].extra(); });
+            }
             menu->append(*s_extra_items[t]);
         }
     }
@@ -1481,11 +1543,27 @@ Gtk::MenuItem *S9xToolWindowsCreateMenu()
     });
     menu->append(*s_tool_tips_item);
 
+    // Tests: the Game Boy core's test runners, over test packs distributed separately.
+    s_tests_separator = Gtk::manage(new Gtk::SeparatorMenuItem());
+    menu->append(*s_tests_separator);
+    auto tests_menu = Gtk::manage(new Gtk::Menu());
+    s_test_items[0] = Gtk::manage(new Gtk::MenuItem(_("_Acid Tests..."), true));
+    s_test_items[0]->signal_activate().connect([] { S9xShowAcidTestsWindow(false); });
+    tests_menu->append(*s_test_items[0]);
+    s_test_items[1] = Gtk::manage(new Gtk::MenuItem(_("_Gambatte Tests..."), true));
+    s_test_items[1]->signal_activate().connect([] { S9xShowAcidTestsWindow(true); });
+    tests_menu->append(*s_test_items[1]);
+    s_tests_item = Gtk::manage(new Gtk::MenuItem(_("T_ests"), true));
+    s_tests_item->set_submenu(*tests_menu);
+    menu->append(*s_tests_item);
+
     menu->signal_show().connect([] { UpdateMenu(); });
 
     auto item = Gtk::manage(new Gtk::MenuItem(_("_Tools"), true));
     item->set_submenu(*menu);
     item->show_all();
+    s_tests_separator->hide();
+    s_tests_item->hide();
     return item;
 }
 
@@ -1582,6 +1660,7 @@ void S9xToolWindowsInit()
 
 void S9xToolWindowsOnContentChanged()
 {
+    S9xCheatSearchGameLoaded();
     OpenPending();
 }
 

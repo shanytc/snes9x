@@ -109,6 +109,7 @@ int Snes9xConfig::load_defaults()
     mute_sound = false;
     mute_sound_turbo = false;
     enable_rumble = true;
+    swap_rumble_motors = false;
     pad_picture_style = 0;
     fullscreen = false;
     ui_visible = true;
@@ -140,6 +141,12 @@ int Snes9xConfig::load_defaults()
     lua_break_on_error = false;
     lua_panel_height = 0;
     backdrop_step = 0;
+    backdrop_cycle = "1,2,3,4";
+    fast_forward_speed = 400;
+    fast_forward_speed_gb = 400;
+    gb_tilt_source = 0;
+    for (int &sens : gb_tilt_sensitivity)
+        sens = 100;
     hex_editor_columns = 16;
     hex_editor_show_characters = true;
     hex_editor_high_density = false;
@@ -152,6 +159,7 @@ int Snes9xConfig::load_defaults()
     shader_parameters_height = -1;
     enable_icons = true;
     window_icon = 1;
+    language.clear();
     write_icon_to_launcher = true;
     always_on_top = false;
     lock_screen_resize = false;
@@ -203,6 +211,7 @@ int Snes9xConfig::load_defaults()
     config_nice_alignment = true;
     current_save_slot = 0;
     current_save_bank = 0;
+    Settings.ApplyCheats = true;
     S9xCheatsEnable();
 
     rewind_granularity = 5;
@@ -337,6 +346,7 @@ int Snes9xConfig::save_config_file()
 
     section = "Display";
     outint("Backdrop", S9xGetBackdropStep(), "The Toggle backdrop hotkey's color: 0=game's own, 1=magenta, 2=green, 3=cyan, 4=checkerboard");
+    outstring("BackdropCycle", backdrop_cycle, "the colors the Toggle backdrop hotkey steps through after Game's Own, in order: 1=magenta, 2=green, 3=cyan, 4=checkerboard; a leading - skips one");
     outbool("FullscreenOnOpen", full_screen_on_open, "Set the screen resolution after opening a ROM");
     outbool("ChangeDisplayResolution", change_display_resolution, "Set the resolution in fullscreen mode");
     outbool("ScaleToFit", scale_to_fit, "Scale the image to fit the window size");
@@ -453,6 +463,7 @@ int Snes9xConfig::save_config_file()
     outbool("UIVisible", ui_visible, "Show the menu bar");
     outbool("EnableIcons", enable_icons, "Show icons next to menu items");
     outint("Icon", window_icon, "Which of the four bundled logos (1-4) the window shows, chosen via File > Choose Icon");
+    outstring("Language", language, "UI language, chosen via File > Language: a catalog code (e.g. de, pt_BR), en for English, or empty to follow the system locale");
     outbool("WriteIconToLauncher", write_icon_to_launcher, "Also write the chosen logo into ~/.local/share/icons so the launcher, dock and task bar show it (turn off to put the original icon back)");
     outbool("AlwaysOnTop", always_on_top, "Keep the window above all other windows");
     outbool("DisableResize", lock_screen_resize, "Lock the window size, so the frame cannot be dragged with the mouse (avoids accidental resizes in Super Scope games)");
@@ -527,11 +538,16 @@ int Snes9xConfig::save_config_file()
     outbool("DisplayIndicators", Settings.DisplayIndicators, "Show on-screen indicators for turbo, pause, rewind, etc.");
     outbool("SnapshotScreenshots", Settings.SnapshotScreenshots, "Store a screenshot inside each save state, for the save/load-with-preview dialog");
     outint("SpeedControlMethod", Settings.SkipFrames, "0: Time the frames to 50 or 60Hz, 1: Same, but skip frames if too slow, 2: Synchronize to the sound buffer, 3: Unlimited, except potentially by vsync");
+    outint("FastForwardSpeed", fast_forward_speed, "fast-forward speed cap in percent of normal speed (e.g. 400 = 4x), 0 = unlimited");
+    outint("FastForwardSpeedGB", fast_forward_speed_gb, "the same cap for Game Boy games (GB, GBC, Super Game Boy)");
     outint("SaveSRAMEveryNSeconds", Settings.AutoSaveDelay, "Auto-write the battery save this many seconds after the game changes it (0: only on exit/reset)");
     outbool("BlockInvalidVRAMAccess", Settings.BlockInvalidVRAMAccessMaster, "Emulate the real hardware's VRAM access restrictions (on for accuracy; off only for a few broken ROMs/hacks)");
     outbool("AllowDPadContradictions", Settings.UpAndDown, "Allow the D-Pad to press both up + down at the same time, or left + right");
     outint("RunAhead", Settings.RunAhead, "Number of frames to run ahead for reduced input latency (0 = off, 1-4)");
     outbool("AVIHiRes", avi_hires, "true to record AVI in Hi-Res scale (512x448 instead of 256x224)");
+
+    section = "ROM";
+    outbool("Cheat", Settings.ApplyCheats, "true to allow enabled cheats to be applied (Tools -> Apply Cheats)");
 
     section = "Hacks";
     outint("SuperFXClockMultiplier", Settings.SuperFXClockMultiplier, "SuperFX (GSU) chip speed as a percentage of normal (50-400; 100 = accurate). Higher reduces slowdown in Star Fox and other SuperFX games");
@@ -581,6 +597,11 @@ int Snes9xConfig::save_config_file()
 
     outint("JoystickThreshold", joystick_threshold, "How far an analog stick/trigger must move to register as pressed (percent, 1-100)");
     outbool("EnableRumble", enable_rumble, "on to pass rumble-cart motor effects (LRG SNES releases, Game Boy rumble carts) to the port-1 gamepad");
+    outbool("SwapRumbleMotors", swap_rumble_motors, "on to swap the left and right rumble motors, for gamepads wired the other way round.");
+    outint("GBTiltSensitivity", gb_tilt_sensitivity[0], "how far a Game Boy tilt hotkey tilts the console, in percent of 1 g (10-200)");
+    outint("GBTiltSource", gb_tilt_source, "what tilts the Game Boy besides the tilt hotkeys: 0=nothing, 1=a gamepad's left stick, 2=a gamepad's motion sensor");
+    outint("GBTiltSensitivityStick", gb_tilt_sensitivity[1], "how far a full push of the stick tilts it, in percent of 1 g (10-200)");
+    outint("GBTiltSensitivityMotion", gb_tilt_sensitivity[2], "how much of the motion sensor's tilt reaches it, in percent (10-200)");
     outint("PadPictureStyle", pad_picture_style, "Joypad picture in Preferences: 0=USA, 1=Europe, 2=Japan");
 
     for (int i = 0; i < NUM_JOYPADS; i++)
@@ -670,6 +691,18 @@ int Snes9xConfig::load_config_file()
 
     section = "Display";
     inint("Backdrop", backdrop_step);
+    instr("BackdropCycle", backdrop_cycle);
+    {
+        // Bad text falls back to the default, written back the way win32 does.
+        S9xBackdropCycle cycle;
+        if (!S9xParseBackdropCycle(backdrop_cycle.c_str(), cycle))
+        {
+            char text[32];
+            S9xFormatBackdropCycle(cycle, text, sizeof(text));
+            backdrop_cycle = text;
+        }
+        S9xSetBackdropCycle(backdrop_cycle.c_str());
+    }
     inbool("FullscreenOnOpen", full_screen_on_open);
     inbool("ChangeDisplayResolution", change_display_resolution);
     inint("VideoMode", xrr_index);
@@ -791,6 +824,7 @@ int Snes9xConfig::load_config_file()
     inbool("Fullscreen", fullscreen);
     inbool("EnableIcons", enable_icons);
     inint("Icon", window_icon);
+    instr("Language", language);
     inbool("WriteIconToLauncher", write_icon_to_launcher);
     inbool("AlwaysOnTop", always_on_top);
     inbool("DisableResize", lock_screen_resize);
@@ -867,6 +901,12 @@ int Snes9xConfig::load_config_file()
     inbool("DisplayFrameRate", Settings.DisplayFrameRate);
     inbool("DisplayPressedKeys", Settings.DisplayPressedKeys);
     inint("SpeedControlMethod", Settings.SkipFrames);
+    inint("FastForwardSpeed", fast_forward_speed);
+    inint("FastForwardSpeedGB", fast_forward_speed_gb);
+    // a cap below 1x would be slow motion
+    for (int *speed : { &fast_forward_speed, &fast_forward_speed_gb })
+        if (*speed < 0 || (*speed && *speed < 100))
+            *speed = 100;
     inint("SaveSRAMEveryNSeconds", Settings.AutoSaveDelay);
     inbool("BlockInvalidVRAMAccess", Settings.BlockInvalidVRAMAccessMaster);
     inbool("AllowDPadContradictions", Settings.UpAndDown);
@@ -878,6 +918,9 @@ int Snes9xConfig::load_config_file()
         Settings.RunAhead = 0;
     if (Settings.RunAhead > 4)
         Settings.RunAhead = 4;
+
+    section = "ROM";
+    inbool("Cheat", Settings.ApplyCheats);
 
     section = "Hacks";
     inint("SuperFXClockMultiplier", Settings.SuperFXClockMultiplier);
@@ -979,6 +1022,15 @@ int Snes9xConfig::load_config_file()
 
     inint("JoystickThreshold", joystick_threshold);
     inbool("EnableRumble", enable_rumble);
+    inbool("SwapRumbleMotors", swap_rumble_motors);
+    inint("GBTiltSensitivity", gb_tilt_sensitivity[0]);
+    inint("GBTiltSource", gb_tilt_source);
+    inint("GBTiltSensitivityStick", gb_tilt_sensitivity[1]);
+    inint("GBTiltSensitivityMotion", gb_tilt_sensitivity[2]);
+    for (int &sens : gb_tilt_sensitivity)
+        sens = sens < 10 ? 10 : sens > 200 ? 200 : sens;
+    if (gb_tilt_source < 0 || gb_tilt_source > 2)
+        gb_tilt_source = 0;
     inint("PadPictureStyle", pad_picture_style);
     if (pad_picture_style < 0 || pad_picture_style > 2)
         pad_picture_style = 0;

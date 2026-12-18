@@ -61,7 +61,7 @@ struct EmuConfig
     bool movie_default_clear_sram = false;
 
     // The Tools menu's windows (ToolWindows.cpp), one slot per tool in its table order.
-    static const int num_tools = 9;
+    static const int num_tools = 10;
     static const int max_tool_windows = 8;
     struct ToolPlace
     {
@@ -102,7 +102,10 @@ struct EmuConfig
         { 1, false, 0, 0, false, false, true },     // GB Tilemap Viewer
         { 1, false, 0, 0, false, false, true },     // GB Sprite Viewer
     };
+    bool viewer_snap_to_grid = false; // the viewers' Snap to Grid, every viewer's
     int backdrop_step = 0; // the Toggle backdrop shortcut's color, kept between sessions
+    // The colors Toggle backdrop steps through after Game's Own (gfx.h S9xParseBackdropCycle).
+    std::string backdrop_cycle = "1,2,3,4";
     // Tools > Hex Editor's options.
     int hex_editor_columns = 16;
     bool hex_editor_show_characters = true;
@@ -254,6 +257,22 @@ struct EmuConfig
     int speed_sync_method;
     double fixed_frame_rate;
     int fast_forward_skip_frames;
+    // Fast-forward speed caps in percent of normal speed (400 = 4x), 0 = unlimited:
+    // SNES games, and Game Boy games (GB, GBC, Super Game Boy).
+    int fast_forward_speed;
+    int fast_forward_speed_gb;
+
+    // Game Boy tilt (MBC7 carts): what tilts it besides the tilt shortcuts
+    // (0 nothing, 1 a gamepad's left stick, 2 a gamepad's motion sensor) and
+    // each mode's sensitivity in percent of 1 g (10-200).
+    int gb_tilt_source;
+    int gb_tilt_sensitivity;        // the tilt shortcuts
+    int gb_tilt_sensitivity_stick;
+    int gb_tilt_sensitivity_motion;
+    int &gbTiltSensitivityOf(int mode)
+    {
+        return mode == 1 ? gb_tilt_sensitivity_stick : mode == 2 ? gb_tilt_sensitivity_motion : gb_tilt_sensitivity;
+    }
 
     int rewind_buffer_size;
     int rewind_frame_interval;
@@ -397,9 +416,10 @@ struct EmuConfig
     // The Sunsoft Pachinko's keys: Stronger, Weaker, Stop.
     static const int num_pachinko_bindings = 3;
     // Then the five Game Boy Model consoles in S9xGBModelHotkeys order, the
-    // BIOS Manager, the coin-op front panels, the Super Disc's Insert/Eject,
-    // the barcode readers and the Tools menu's windows last.
-    static const int num_shortcuts = 115;
+    // Game Boy tilt keys, the BIOS Manager, the coin-op front panels, the
+    // Super Disc's Insert/Eject, the barcode readers and the Tools menu's
+    // windows last.
+    static const int num_shortcuts = 124;
 
     /* Save states are organized in banks of slots, as on win32. The state
      * file extension is the flat index, bank * save_slots_per_bank + slot. */
@@ -408,6 +428,7 @@ struct EmuConfig
 
     bool automap_gamepads;
     bool enable_rumble;
+    bool swap_rumble_motors; // Input > Rumble (Shake) > Swap R/L Motors
 
     struct
     {

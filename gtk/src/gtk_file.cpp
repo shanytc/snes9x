@@ -14,6 +14,7 @@
 #include "memmap.h"
 #include "snapshot.h"
 #include "cheats.h"
+#include "acidsgb.h"
 
 namespace fs = std::filesystem;
 using namespace std::literals;
@@ -48,6 +49,9 @@ std::string S9xGetFilenameInc(std::string e, enum s9x_getdirtype dirtype)
 
 std::string S9xGetDirectory(enum s9x_getdirtype dirtype)
 {
+    // An Acid Tests SGB child has no config.
+    if (S9xAcidSgbChild)
+        return ".";
     std::string dirname;
 
     switch (dirtype)
@@ -155,6 +159,8 @@ void S9xCloseSnapshotFile(STREAM file)
 
 void S9xAutoSaveSRAM()
 {
+    if (S9xAcidSgbChild)
+        return; // never write beside a test ROM
     Memory.SaveSRAM(S9xGetFilename(".srm", SRAM_DIR).c_str());
     S9xSaveCheatFile(S9xGetFilename(".cht", CHEAT_DIR).c_str());
 }

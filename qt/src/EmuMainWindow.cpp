@@ -44,6 +44,7 @@
 #include "common/desktop/xdg_app_icon.hpp"
 #endif
 #include "snes9x.h"
+#include "common/about_text.hpp"
 #include "common/video/screen_content.hpp"
 #ifdef RETROACHIEVEMENTS_SUPPORT
 #include "RAIntegrationQt.hpp"
@@ -77,6 +78,7 @@
 #include "hg51b.h"
 #include "movie.h"
 #include "snapshot.h"
+#include "gfx.h"
 #include "fscompat.h"
 
 #include <QMessageBox>
@@ -261,6 +263,19 @@ void EmuMainWindow::setGBBootPolicy(int policy)
         openFile(std::string(Settings.GBRomPath));
 }
 
+// The chip revision holds from power-on, so a change reloads the game.
+void EmuMainWindow::setChipRevision(bool cgb, int revision)
+{
+    uint8 &setting = cgb ? Settings.GBCgbRevision : Settings.GBDmgRevision;
+    if (setting == (uint8)revision)
+        return;
+    setting = (uint8)revision;
+    (cgb ? app.config->gb_cgb_revision : app.config->gb_dmg_revision) = revision;
+    app.config->saveFile(EmuConfig::findConfigFile());
+    if (Settings.GBRomPath[0])
+        openFile(std::string(Settings.GBRomPath));
+}
+
 void EmuMainWindow::openBiosManager()
 {
     BiosManagerDialog dialog(this, &app);
@@ -325,6 +340,11 @@ void EmuMainWindow::refreshBiosMenu()
             why == S9X_GBPOLICY_NO_BIOS ? base + missing :
             i == S9X_GBBOOT_SGBC        ? base + experimental : base);
     }
+
+    for (int r = 0; r < 3; r++)
+        cgb_revision_actions[r]->setChecked(Settings.GBCgbRevision == r);
+    for (int r = 0; r < 2; r++)
+        dmg_revision_actions[r]->setChecked(Settings.GBDmgRevision == r);
 }
 
 void EmuMainWindow::refreshRtcMenu()
@@ -1325,8 +1345,8 @@ void EmuMainWindow::createWidgets()
     connect(open_item, &QAction::triggered, this, [&] {
         openFile();
     });
-    // File->Recent Files submenu
-    recent_menu = new QMenu("Recent Files");
+    // File->Recent Games submenu, named as on win32
+    recent_menu = new QMenu(tr("Recent &Games"));
     file_menu->addMenu(recent_menu);
     populateRecentlyUsed();
 
@@ -1642,6 +1662,43 @@ void EmuMainWindow::createWidgets()
         tr("A Super Game Boy 2 with a Game Boy Color inside: real Color graphics in the "
            "SGB border, with the cart's SGB sound and border packets. No such hardware "
            "exists; the SGB2 BIOS is patched in memory for it."));
+    // Chip Revision, as win32: which chip a Game Boy Color or Game Boy runs as.
+    // CPU CGB A and B have no reference data, so they're listed greyed.
+    bios_menu->addSeparator();
+    auto revision_menu = bios_menu->addMenu(tr("Chip &Revision"));
+    auto cgb_revision_group = new QActionGroup(this);
+    for (const char *name : { QT_TR_NOOP("Game Boy Color: CPU CGB A"), QT_TR_NOOP("Game Boy Color: CPU CGB B") })
+    {
+        auto a = revision_menu->addAction(tr(name));
+        a->setCheckable(true);
+        a->setEnabled(false);
+    }
+    // Menu order C, D, E; GBCgbRevision 1 = C, 2 = D, 0 = E.
+    static const struct { const char *name; int revision; } cgb_revisions[] = {
+        { QT_TR_NOOP("Game Boy Color: CPU CGB &C"), 1 },
+        { QT_TR_NOOP("Game Boy Color: CPU CGB &D"), 2 },
+        { QT_TR_NOOP("Game Boy Color: CPU CGB &E (default)"), 0 },
+    };
+    for (auto &r : cgb_revisions)
+    {
+        auto a = revision_menu->addAction(tr(r.name));
+        a->setCheckable(true);
+        cgb_revision_group->addAction(a);
+        cgb_revision_actions[r.revision] = a;
+        connect(a, &QAction::triggered, [this, revision = r.revision] { setChipRevision(true, revision); });
+    }
+    revision_menu->addSeparator();
+    auto dmg_revision_group = new QActionGroup(this);
+    static const char *const dmg_revisions[2] = { QT_TR_NOOP("Game Boy: &Automatic (default)"),
+                                                  QT_TR_NOOP("Game Boy: DMG-CPU-&08") };
+    for (int r = 0; r < 2; r++)
+    {
+        auto a = revision_menu->addAction(tr(dmg_revisions[r]));
+        a->setCheckable(true);
+        dmg_revision_group->addAction(a);
+        dmg_revision_actions[r] = a;
+        connect(a, &QAction::triggered, [this, r] { setChipRevision(false, r); });
+    }
     bios_menu_action = emulation_menu->addMenu(bios_menu);
     bios_menu_action->setVisible(false);
     connect(emulation_menu, &QMenu::aboutToShow, this, &EmuMainWindow::refreshBiosMenu);
@@ -1703,6 +1760,33 @@ void EmuMainWindow::createWidgets()
      * stays out of the menu: the Display panel already has a checkbox for it.
      */
     auto sppu_menu = new QMenu(tr("&S-PPU"));
+    // Layer switches toggle in place; the menu stays open.
+    sppu_menu->installEventFilter(new StayOpenMenuFilter(sppu_menu));
+
+    /* win32's Backdrop submenu, at the top of both PPU menus: one radio per
+     * Toggle Backdrop step, sharing S9xGet/SetBackdropStep with the shortcut. */
+    std::vector<QAction *> backdrop_actions;
+    auto add_backdrop_menu = [this, &backdrop_actions](QMenu *ppu_menu) {
+        static const char *const names[S9X_BACKDROP_STEPS] = {
+            QT_TR_NOOP("&Game's Own"), QT_TR_NOOP("&Magenta"), QT_TR_NOOP("G&reen"),
+            QT_TR_NOOP("&Cyan"), QT_TR_NOOP("C&heckerboard"),
+        };
+        auto menu = ppu_menu->addMenu(tr("&Backdrop"));
+        auto group = new QActionGroup(menu);
+        for (int step = 0; step < S9X_BACKDROP_STEPS; step++)
+        {
+            auto a = menu->addAction(tr(names[step]));
+            a->setCheckable(true);
+            group->addAction(a);
+            connect(a, &QAction::triggered, this, [this, step] {
+                app.emu_thread->runOnThread([step] { S9xSetBackdropStep(step); });
+                app.redrawIfPaused();
+            });
+            backdrop_actions.push_back(a);
+        }
+        ppu_menu->addSeparator();
+    };
+    add_backdrop_menu(sppu_menu);
 
     struct GraphicsToggle { const char *label; const char *command; };
     static const GraphicsToggle graphics_toggles[] = {
@@ -1721,6 +1805,7 @@ void EmuMainWindow::createWidgets()
         const char *command = toggle.command;
         connect(item, &QAction::triggered, this, [this, command](bool checked) {
             app.applyGraphicsCommand(command);
+            app.redrawIfPaused();
         });
         graphics_toggle_actions.push_back(item);
     }
@@ -1730,6 +1815,8 @@ void EmuMainWindow::createWidgets()
      * viewers are in Tools). The layer state lives in the core, so the
      * checkmarks are read back from it whenever the menu opens. */
     auto gbppu_menu = new QMenu(tr("&GB-PPU"));
+    gbppu_menu->installEventFilter(new StayOpenMenuFilter(gbppu_menu));
+    add_backdrop_menu(gbppu_menu);
     static const char *gb_layer_labels[3] = {
         QT_TR_NOOP("Show &Background"), QT_TR_NOOP("Show &Window"), QT_TR_NOOP("Show S&prites"),
     };
@@ -1744,13 +1831,14 @@ void EmuMainWindow::createWidgets()
                 S9xSGBSetLayerEnabled(layer, checked);
                 S9xSetInfoString((std::string(names[layer]) + (checked ? " on" : " off")).c_str());
             });
+            app.redrawIfPaused();
         });
         gb_layer_actions.push_back(item);
     }
     auto gbppu_menu_action = emulation_menu->addMenu(gbppu_menu);
 
     connect(emulation_menu, &QMenu::aboutToShow, this,
-            [this, sppu_menu_action, graphics_toggle_actions, gbppu_menu_action, gb_layer_actions] {
+            [this, sppu_menu_action, graphics_toggle_actions, gbppu_menu_action, gb_layer_actions, backdrop_actions] {
         // Checkmarks are derived rather than stamped when clicked, so the menu
         // reads the state the hotkeys leave behind, and follows the core
         // clearing the mask on every ROM load.
@@ -1764,6 +1852,10 @@ void EmuMainWindow::createWidgets()
                                       (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive));
         for (int layer = 0; layer < 3; layer++)
             gb_layer_actions[layer]->setChecked(S9xSGBGetLayerEnabled(layer));
+        // Both menus' copies of the Backdrop group, in step order.
+        const int step = S9xGetBackdropStep();
+        for (size_t i = 0; i < backdrop_actions.size(); i++)
+            backdrop_actions[i]->setChecked((int)(i % S9X_BACKDROP_STEPS) == step);
     });
 
     menuBar()->addMenu(emulation_menu);
@@ -1789,13 +1881,24 @@ void EmuMainWindow::createWidgets()
 
     input_menu->addSeparator();
 
-    // win32's Input->Enable Rumble (Shake): pass LRG rumble-cart motor
-    // effects to the port-1 gamepad.
-    auto rumble_item = input_menu->addAction(tr("Enable &Rumble (Shake)"));
+    // win32's Input->Rumble (Shake): Enable passes LRG and Game Boy rumble-cart
+    // motor effects to the gamepads bound to Joypad 1; Swap R/L Motors is for
+    // pads wired the other way round.
+    auto rumble_menu = input_menu->addMenu(tr("&Rumble (Shake)"));
+    auto rumble_item = rumble_menu->addAction(tr("&Enable"));
     rumble_item->setCheckable(true);
     rumble_item->setChecked(app.config->enable_rumble);
     QObject::connect(rumble_item, &QAction::triggered, [&](bool checked) {
         app.config->enable_rumble = checked;
+    });
+    auto swap_rumble_item = rumble_menu->addAction(tr("&Swap R/L Motors"));
+    swap_rumble_item->setCheckable(true);
+    QObject::connect(swap_rumble_item, &QAction::triggered, [&](bool checked) {
+        app.config->swap_rumble_motors = checked;
+    });
+    QObject::connect(rumble_menu, &QMenu::aboutToShow, [&, rumble_item, swap_rumble_item] {
+        rumble_item->setChecked(app.config->enable_rumble);
+        swap_rumble_item->setChecked(app.config->swap_rumble_motors);
     });
 
     input_menu->addSeparator();
@@ -2199,12 +2302,36 @@ void EmuMainWindow::createWidgets()
     menuBar()->addMenu(netplay_menu);
 #endif
 
+    // Help menu, as on win32.
+    auto help_menu = new QMenu(tr("&Help"));
+    auto about_item = help_menu->addAction(tr("&About..."));
+    connect(about_item, &QAction::triggered, this, [this] {
+        showAboutDialog();
+    });
+    menuBar()->addMenu(help_menu);
+
     setCoreActionsEnabled(false);
 
     if (app.config->main_window_width != 0 && app.config->main_window_height != 0)
         resize(app.config->main_window_width, app.config->main_window_height);
 
     setCentralWidget(new DefaultBackground(this));
+}
+
+// Help > About: win32's About box, in English as there but for its OK button.
+void EmuMainWindow::showAboutDialog()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(QStringLiteral("About SuperSnes9x"));
+    auto layout = new QVBoxLayout(&dialog);
+    auto view = new QPlainTextEdit(QString::fromStdString(S9xAboutText()));
+    view->setReadOnly(true);
+    layout->addWidget(view);
+    auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    layout->addWidget(buttons);
+    dialog.resize(560, 380);
+    dialog.exec();
 }
 
 QSize EmuMainWindow::sizeForMultiple(int multiple)

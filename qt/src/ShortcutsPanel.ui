@@ -438,6 +438,46 @@
      </row>
      <row>
       <property name="text">
+       <string>Tilt Left</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tilt Right</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tilt Up</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tilt Down</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tilt Flip</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tilt Sensitivity +</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tilt Sensitivity -</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Tilt Mode</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
        <string>BIOS Manager</string>
       </property>
      </row>
@@ -584,6 +624,11 @@
      <row>
       <property name="text">
        <string>Tools: Cheat Editor</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string notr="true">Tools: Cheat Search</string>
       </property>
      </row>
      <row>

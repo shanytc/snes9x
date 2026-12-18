@@ -5,6 +5,7 @@
 \*****************************************************************************/
 
 #include <assert.h>
+#include <vector>
 #include "snes9x.h"
 #include "memmap.h"
 #include "dma.h"
@@ -26,6 +27,7 @@
 #include "upd7725.h"
 #include "hg51b.h"
 #include "gfx.h"
+#include "cpuexec.h"
 #ifdef LUA_SUPPORT
 #include "lua/lua_hooks.h"
 #endif
@@ -2834,4 +2836,36 @@ static void UnfreezeStructFromCopy (void *sbase, FreezeData *fields, int num_fie
 			*((pint *) (addr)) = (pint) (relativeTo + relativeAddr);
 		}
 	}
+}
+
+// Draws one frame from the current state and puts the state back, the run-ahead
+// way, so a layer or backdrop change shows while paused. Resuming re-runs that
+// frame identically. Not under a movie, netplay or rewind.
+bool8 S9xRedrawFrameInPlace (void)
+{
+	if (S9xMovieActive() || Settings.NetPlay || Settings.Rewinding || Settings.StopEmulation)
+		return FALSE;
+
+	const bool8	savedShots = Settings.SnapshotScreenshots, savedFast = Settings.FastSavestates;
+	Settings.SnapshotScreenshots = FALSE;	// the restore keeps the new picture on screen
+	Settings.FastSavestates = TRUE;
+	const uint32	size = S9xFreezeSize();
+	std::vector<uint8>	state(size);
+	const bool8	ok = S9xFreezeGameMem(state.data(), size);
+	if (ok)
+	{
+		apu_callback	callback;
+		void		*data;
+		S9xGetSamplesAvailableCallback(&callback, &data);
+		S9xSetSamplesAvailableCallback(NULL, NULL);
+		S9xRunAheadSaveAudio();
+		IPPU.RenderThisFrame = TRUE;
+		S9xMainLoop();
+		S9xUnfreezeGameMem(state.data(), size);
+		S9xRunAheadLoadAudio();
+		S9xSetSamplesAvailableCallback(callback, data);
+	}
+	Settings.SnapshotScreenshots = savedShots;
+	Settings.FastSavestates = savedFast;
+	return ok;
 }

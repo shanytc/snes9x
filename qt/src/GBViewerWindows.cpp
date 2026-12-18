@@ -63,10 +63,11 @@ QString hex(uint32_t value, int digits)
 }
 
 /* The layout every GB viewer shares: the controls on the left, then the
- * picture in a titled, scrolling box with the Export to PNG and Copy to
- * Clipboard context menu (`save(true)` copies). Returns the left column. */
+ * picture in a titled, scrolling box with the selection tools, and the Export
+ * to PNG and Copy to Clipboard context menu. `picture` renders the export
+ * picture, `export_name` names it. Returns the left column. */
 QVBoxLayout *buildFrame(PPUViewerWindow *window, const QString &canvas_title, PPUImageView *canvas,
-                        const std::function<void(bool)> &save)
+                        std::function<pv::Image()> picture, const QString &export_name)
 {
     auto outer = new QHBoxLayout(window);
 
@@ -81,21 +82,17 @@ QVBoxLayout *buildFrame(PPUViewerWindow *window, const QString &canvas_title, PP
     auto canvas_layout = new QVBoxLayout(canvas_box);
     canvas_layout->setContentsMargins(4, 4, 4, 4);
     QObject::connect(canvas, &PPUImageView::contextMenuAt, window,
-                     [save](const QPoint &position) {
+                     [window](const QPoint &position) {
                          QMenu menu;
                          auto export_action = menu.addAction(PPUViewerWindow::tr("Export to PNG..."));
                          auto copy_action = menu.addAction(PPUViewerWindow::tr("Copy to Clipboard"));
                          auto chosen = menu.exec(position);
                          if (chosen == export_action)
-                             save(false);
+                             window->exportFromCanvas();
                          else if (chosen == copy_action)
-                             save(true);
+                             window->copyFromCanvas();
                      });
-    auto scroll_area = new QScrollArea;
-    scroll_area->setWidget(canvas);
-    scroll_area->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    scroll_area->setBackgroundRole(QPalette::Dark);
-    canvas_layout->addWidget(scroll_area);
+    canvas_layout->addWidget(window->marqueeArea(canvas, std::move(picture), export_name));
     outer->addWidget(canvas_box, 1);
 
     return side;
@@ -104,8 +101,7 @@ QVBoxLayout *buildFrame(PPUViewerWindow *window, const QString &canvas_title, PP
 /* Zoom, the checkbox beside it, Auto update, Refresh and Rate; the zoom and
  * rate come from and go back to `prefs`. */
 void addUpdateRows(PPUViewerWindow *window, QVBoxLayout *side, PPUImageView *canvas,
-                   EmuConfig::ViewerPrefs *prefs, QWidget *beside_zoom, bool *auto_update,
-                   const std::function<void()> &refresh)
+                   EmuConfig::ViewerPrefs *prefs, QWidget *beside_zoom)
 {
     auto top_row = new QHBoxLayout;
     top_row->addWidget(new QLabel(PPUViewerWindow::tr("Zoom:")));
@@ -117,6 +113,7 @@ void addUpdateRows(PPUViewerWindow *window, QVBoxLayout *side, PPUImageView *can
         prefs->zoom = index + 1;
     });
     setControlTip(zoom_combo, PPUViewerWindow::tr("Zoom of the picture."));
+    ppuConnectWheelZoom(canvas, zoom_combo);
     top_row->addWidget(zoom_combo);
     if (beside_zoom)
         top_row->addWidget(beside_zoom);
@@ -127,11 +124,11 @@ void addUpdateRows(PPUViewerWindow *window, QVBoxLayout *side, PPUImageView *can
     auto auto_update_check = new QCheckBox(PPUViewerWindow::tr("Auto update"));
     auto_update_check->setChecked(true);
     QObject::connect(auto_update_check, &QCheckBox::toggled, window,
-                     [auto_update](bool checked) { *auto_update = checked; });
+                     [window](bool checked) { window->setAutoUpdate(checked); });
     setControlTip(auto_update_check, PPUViewerWindow::tr("Redraw as the game runs. Off: the picture stays on the current frame, whatever you click, until Refresh."));
     update_row->addWidget(auto_update_check);
     auto refresh_button = new QPushButton(PPUViewerWindow::tr("Refresh"));
-    QObject::connect(refresh_button, &QPushButton::clicked, window, [refresh] { refresh(); });
+    QObject::connect(refresh_button, &QPushButton::clicked, window, [window] { window->refreshNow(); });
     setControlTip(refresh_button, PPUViewerWindow::tr("Redraw now. With Auto update off, this takes the current frame."));
     update_row->addWidget(refresh_button);
     update_row->addStretch();
@@ -165,7 +162,8 @@ GBTileViewerWindow::GBTileViewerWindow(EmuMainWindow *parent, EmuApplication *ap
 {
     auto prefs = &app->config->viewers[EmuConfig::eViewerGBTile];
     canvas = new PPUImageView;
-    auto side = buildFrame(this, tr("Tiles"), canvas, [this](bool copy) { exportTiles(copy); });
+    auto side = buildFrame(this, tr("Tiles"), canvas, [this] { return exportPicture(); },
+                           QStringLiteral("gb_tiles.png"));
 
     state.show_grid = prefs->grid;
     auto grid_check = new QCheckBox(tr("Show Grid"));
@@ -177,7 +175,7 @@ GBTileViewerWindow::GBTileViewerWindow(EmuMainWindow *parent, EmuApplication *ap
     });
     setControlTip(grid_check, tr("Draw lines between tiles. Copy and Export leave them out."));
     // GB tiles are small, so this one opens at 3x.
-    addUpdateRows(this, side, canvas, prefs, grid_check, &auto_update, [this] { refresh(); });
+    addUpdateRows(this, side, canvas, prefs, grid_check);
 
     auto form = new QGridLayout;
     form->setHorizontalSpacing(6);
@@ -264,17 +262,14 @@ void GBTileViewerWindow::refresh()
     canvas->setImage(picture);
 }
 
-void GBTileViewerWindow::exportTiles(bool to_clipboard)
+pv::Image GBTileViewerWindow::exportPicture()
 {
     // The grid is a reading aid, not part of the tiles.
     pv::Image exported;
     gv::TileViewerState without_grid = state;
     without_grid.show_grid = false;
     runOnCore([&] { gv::render_tiles(without_grid, exported); });
-    if (to_clipboard)
-        copyImage(exported);
-    else
-        exportImage(exported, QStringLiteral("gb_tiles.png"));
+    return exported;
 }
 
 /* ---- GB Tilemap Viewer --------------------------------------------------- */
@@ -289,7 +284,8 @@ GBTilemapViewerWindow::GBTilemapViewerWindow(EmuMainWindow *parent, EmuApplicati
         state.background = prefs->background;
     stack = prefs->layer_stack;
     canvas = new PPUImageView;
-    auto side = buildFrame(this, tr("Map"), canvas, [this](bool copy) { exportMap(copy); });
+    auto side = buildFrame(this, tr("Map"), canvas, [this] { return exportPicture(); },
+                           QStringLiteral("gb_tilemap.png"));
 
     auto grid_check = new QCheckBox(tr("Show Grid"));
     grid_check->setChecked(state.show_grid);
@@ -299,7 +295,7 @@ GBTilemapViewerWindow::GBTilemapViewerWindow(EmuMainWindow *parent, EmuApplicati
         refresh();
     });
     setControlTip(grid_check, tr("Draw lines between tiles. Copy and Export leave them out."));
-    addUpdateRows(this, side, canvas, prefs, grid_check, &auto_update, [this] { refresh(); });
+    addUpdateRows(this, side, canvas, prefs, grid_check);
 
     auto form = new QGridLayout;
     form->setHorizontalSpacing(6);
@@ -478,17 +474,14 @@ void GBTilemapViewerWindow::refresh()
     showCellInfo(cell);
 }
 
-void GBTilemapViewerWindow::exportMap(bool to_clipboard)
+pv::Image GBTilemapViewerWindow::exportPicture()
 {
     // Grid and viewport are reading aids, not part of the map.
     pv::Image exported;
     // Read on this thread: the list's highlight is a widget's.
     const layerstack::Order rows = copy_check->isChecked() ? stack_list->highlightedOrder() : order;
     runOnCore([&] { renderMap(exported, true, false, &rows); });
-    if (to_clipboard)
-        copyImage(exported);
-    else
-        exportImage(exported, QStringLiteral("gb_tilemap.png"));
+    return exported;
 }
 
 /* ---- GB Sprite Viewer ---------------------------------------------------- */
@@ -501,7 +494,8 @@ GBSpriteViewerWindow::GBSpriteViewerWindow(EmuMainWindow *parent, EmuApplication
     if (prefs->background >= 0 && prefs->background < pv::kViewerBgCount)
         state.background = prefs->background;
     canvas = new PPUImageView;
-    auto side = buildFrame(this, tr("Sprites"), canvas, [this](bool copy) { exportSprites(copy); });
+    auto side = buildFrame(this, tr("Sprites"), canvas, [this] { return exportPicture(); },
+                           QStringLiteral("gb_sprites.png"));
 
     auto viewport_check = new QCheckBox(tr("Show screen"));
     viewport_check->setChecked(state.show_viewport);
@@ -511,7 +505,7 @@ GBSpriteViewerWindow::GBSpriteViewerWindow(EmuMainWindow *parent, EmuApplication
         refresh();
     });
     setControlTip(viewport_check, tr("Outline the 160x144 screen. Sprites outside it are off screen."));
-    addUpdateRows(this, side, canvas, prefs, viewport_check, &auto_update, [this] { refresh(); });
+    addUpdateRows(this, side, canvas, prefs, viewport_check);
 
     auto form = new QGridLayout;
     form->setHorizontalSpacing(6);
@@ -605,15 +599,12 @@ void GBSpriteViewerWindow::refresh()
     sprite_info->setText(text);
 }
 
-void GBSpriteViewerWindow::exportSprites(bool to_clipboard)
+pv::Image GBSpriteViewerWindow::exportPicture()
 {
     // The screen outline is a reading aid, and Transparent exports as alpha 0.
     pv::Image exported;
     gv::SpriteViewerState plain = state;
     plain.show_viewport = false;
     runOnCore([&] { gv::render_sprites(plain, exported, true); });
-    if (to_clipboard)
-        copyImage(exported);
-    else
-        exportImage(exported, QStringLiteral("gb_sprites.png"));
+    return exported;
 }

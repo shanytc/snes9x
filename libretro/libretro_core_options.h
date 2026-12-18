@@ -106,6 +106,65 @@ struct retro_core_option_definition option_defs_us[] = {
       "auto"
    },
    {
+      "snes9x_gb_cgb_revision",
+      "Game Boy Color Chip Revision (Reload Game)",
+      "Which Game Boy Color CPU revision Game Boy Color content runs on, matching Game Boy Model > Chip Revision in the desktop builds. The revisions differ in a few audio and video timing details; 'CPU CGB C' is the unit Gambatte's hardware tests were recorded on.",
+      {
+         { "e", "CPU CGB E" },
+         { "c", "CPU CGB C" },
+         { "d", "CPU CGB D" },
+         { NULL, NULL },
+      },
+      "e"
+   },
+   {
+      "snes9x_gb_dmg_revision",
+      "Game Boy Chip Revision (Reload Game)",
+      "Which Game Boy CPU revision Game Boy content runs on. 'DMG-CPU-08' is the unit Gambatte's hardware tests were recorded on.",
+      {
+         { "auto",  "Automatic" },
+         { "dmg08", "DMG-CPU-08" },
+         { NULL, NULL },
+      },
+      "auto"
+   },
+   {
+      "snes9x_gb_tilt_source",
+      "Game Boy Tilt Input",
+      "What tilts the console for tilt-sensor carts (Kirby Tilt 'n' Tumble, Command Master): the left analog stick of player 1, or the controller's or device's motion sensor where the frontend provides one. Player 1's X button is Tilt Flip (Kirby's jump) while such a cart runs.",
+      {
+         { "stick",  "Analog stick" },
+         { "motion", "Motion sensor" },
+         { NULL, NULL },
+      },
+      "stick"
+   },
+   {
+      "snes9x_gb_tilt_sensitivity",
+      "Game Boy Tilt Sensitivity",
+      "How far the console tilts at a full stick push, or how much the motion sensor's tilt is scaled, in percent of 1 g. Command Master needs at least 70%.",
+      {
+         { "10", "10%" },   { "20", "20%" },   { "30", "30%" },   { "40", "40%" },
+         { "50", "50%" },   { "60", "60%" },   { "70", "70%" },   { "80", "80%" },
+         { "90", "90%" },   { "100", "100%" }, { "110", "110%" }, { "120", "120%" },
+         { "130", "130%" }, { "140", "140%" }, { "150", "150%" }, { "160", "160%" },
+         { "170", "170%" }, { "180", "180%" }, { "190", "190%" }, { "200", "200%" },
+         { NULL, NULL },
+      },
+      "100"
+   },
+   {
+      "snes9x_rumble_swap",
+      "Swap Rumble Motors",
+      "Swap the left and right rumble motors, for gamepads wired the other way round.",
+      {
+         { "disabled", NULL },
+         { "enabled",  NULL },
+         { NULL, NULL },
+      },
+      "disabled"
+   },
+   {
       "snes9x_sgb_mix_volume_spc",
       "Super Game Boy: SPC Mix Volume",
       "Volume of the SNES SPC stream (the Super Game Boy BIOS sound engine - sound effects, voice clips, border jingles) when mixed under Game Boy audio in SGB BIOS mode. Only affects GB/SGB content; ignored by SNES games and in BIOS-less mode.",
@@ -760,6 +819,53 @@ struct retro_core_option_definition option_defs_us[] = {
    {
       "snes9x_layer_5",
       "Show Sprite Layer",
+      NULL,
+      {
+         { "enabled",  NULL },
+         { "disabled", NULL },
+         { NULL, NULL},
+      },
+      "enabled"
+   },
+   {
+      "snes9x_backdrop",
+      "Backdrop",
+      "Replace the color behind every layer, so hidden layers show what they cover (for map ripping). 'Checkerboard' scrolls with the hidden layer. Applies to SNES and Game Boy games.",
+      {
+         { "off",     "Game's Own" },
+         { "magenta", "Magenta" },
+         { "green",   "Green" },
+         { "cyan",    "Cyan" },
+         { "checker", "Checkerboard" },
+         { NULL, NULL },
+      },
+      "off"
+   },
+   {
+      "snes9x_gb_layer_bg",
+      "Show Game Boy Background",
+      NULL,
+      {
+         { "enabled",  NULL },
+         { "disabled", NULL },
+         { NULL, NULL},
+      },
+      "enabled"
+   },
+   {
+      "snes9x_gb_layer_window",
+      "Show Game Boy Window",
+      NULL,
+      {
+         { "enabled",  NULL },
+         { "disabled", NULL },
+         { NULL, NULL},
+      },
+      "enabled"
+   },
+   {
+      "snes9x_gb_layer_sprites",
+      "Show Game Boy Sprites",
       NULL,
       {
          { "enabled",  NULL },

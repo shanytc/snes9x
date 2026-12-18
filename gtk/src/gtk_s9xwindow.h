@@ -94,6 +94,7 @@ class Snes9xWindow : public GtkBuilderWindow
     void barcode_shortcut(int which);
     void update_barcode_menu();
     void show_rom_info();
+    void show_about_dialog();
     void show_color_correction_dialog();
 
     /* GTK-base-related functions */
@@ -150,6 +151,17 @@ class Snes9xWindow : public GtkBuilderWindow
     void create_gbppu_menu();
     Gtk::MenuItem *gbppu_item = nullptr;
     Gtk::CheckMenuItem *gb_layer_items[3] = {};
+    // S-PPU and GB-PPU -> Backdrop: Toggle backdrop's steps as radio items, one group per menu.
+    Gtk::MenuItem *create_backdrop_menu(int group);
+    Gtk::RadioMenuItem *backdrop_items[2][5] = {};
+    void sync_backdrop_menus();
+    // Emulation -> Game Boy Model -> Chip Revision (Settings.GBCgbRevision / GBDmgRevision).
+    void create_gb_revision_menu();
+    void set_gb_revision(bool cgb, int revision);
+    Gtk::RadioMenuItem *cgb_revision_items[3] = {};   // E, C, D: GBCgbRevision 0, 1, 2
+    Gtk::RadioMenuItem *dmg_revision_items[2] = {};   // automatic, DMG-CPU-08: GBDmgRevision 0, 1
+    // A layer or backdrop change shows at once while the game is paused (S9xRedrawFrameInPlace).
+    void redraw_if_paused();
     Gtk::MenuItem *sfcbox_item = nullptr;
     Gtk::RadioMenuItem *sfcbox_keyswitch_items[6] = {};
     Gtk::CheckMenuItem *sfcbox_backdrop_item = nullptr;

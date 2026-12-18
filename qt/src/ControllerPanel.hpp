@@ -10,6 +10,9 @@
 #include <vector>
 
 class EmuApplication;
+class QComboBox;
+class QLabel;
+class QPushButton;
 
 class ControllerPanel :
     public Ui::ControllerPanel,
@@ -46,4 +49,16 @@ class ControllerPanel :
     QTimer pad_picture_timer;
     std::map<int, EmuBinding> held_keys;	// by Qt key, while the panel is shown
     std::vector<uint32_t> held_joystick;	// hashes of the joystick inputs held
+
+    // Test Rumble, as win32's Joypad config: the device picked here, both
+    // motors or the left / right one alone, whatever Enable Rumble says.
+    QComboBox *rumble_device_combo = nullptr;
+    QPushButton *rumble_test_buttons[3] = {}; // both, L, R
+    QLabel *rumble_status = nullptr;
+    QTimer rumble_stop_timer;
+    int rumble_test_index = -1;               // the device shaking now
+    void fillRumbleDevices();
+    void updateRumbleButtons();
+    void testRumble(bool left, bool right);
+    void stopRumbleTest();
 };

@@ -114,6 +114,9 @@
     <ClInclude Include="wlocale.h">
       <Filter>GUI</Filter>
     </ClInclude>
+    <ClInclude Include="..\common\i18n_catalog.hpp">
+      <Filter>GUI</Filter>
+    </ClInclude>
     <ClInclude Include="wsnes9x.h">
       <Filter>GUI</Filter>
     </ClInclude>
@@ -768,6 +771,9 @@
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="wlocale.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="..\common\i18n_catalog.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="win32.cpp">

@@ -6,6 +6,7 @@
 
 #include <cstdlib>
 #include "gtk_builder_window.h"
+#include "gtk_language.h"
 
 extern const unsigned char snes9x_ui[];
 extern const int snes9x_ui_size;
@@ -18,7 +19,8 @@ GtkBuilderWindow::GtkBuilderWindow(const char *root)
     if (!global_builder_created)
     {
         global_builder = Gtk::Builder::create();
-        global_builder->add_from_string((const gchar *)snes9x_ui, snes9x_ui_size);
+        const std::string ui = S9xTranslateUi(std::string((const char *)snes9x_ui, snes9x_ui_size));
+        global_builder->add_from_string(ui.c_str(), ui.size());
         global_builder_created = true;
     }
 

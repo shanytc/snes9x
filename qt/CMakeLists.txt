@@ -342,6 +342,7 @@ list(APPEND QT_GUI_SOURCES
     src/EmuSettingsWindow.cpp
     src/EmuConfig.cpp
     src/EmuPoTranslator.cpp
+    ../common/i18n_catalog.cpp
     src/EmuBinding.cpp
     src/EmuCanvas.cpp
     src/BindingPanel.cpp

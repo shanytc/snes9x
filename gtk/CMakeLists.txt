@@ -25,7 +25,6 @@ if(NOT CMAKE_BUILD_TYPE)
 endif(NOT CMAKE_BUILD_TYPE)
 
 string(APPEND DATADIR ${CMAKE_INSTALL_PREFIX} "/" ${CMAKE_INSTALL_DATAROOTDIR} "/snes9x")
-string(APPEND LOCALEDIR ${CMAKE_INSTALL_PREFIX} "/" ${CMAKE_INSTALL_DATAROOTDIR} "/locale")
 add_compile_definitions(HAVE_LIBPNG
                         LUA_SUPPORT
                         ZLIB SNES9X_GTK
@@ -37,8 +36,7 @@ add_compile_definitions(HAVE_LIBPNG
                         HAVE_STDINT_H
                         RIGHTSHIFT_IS_SAR
                         "GETTEXT_PACKAGE=\"${CMAKE_PROJECT_NAME}\""
-                        DATADIR=\"${DATADIR}\"
-                        SNES9XLOCALEDIR=\"${LOCALEDIR}\")
+                        DATADIR=\"${DATADIR}\")
 set(INCLUDES ../apu/bapu ../ src ../external/lua/src)
 set(SOURCES)
 set(ARGS -Wall -Wno-unused-parameter -Wno-unused-variable)
@@ -47,27 +45,10 @@ set(DEFINES)
 
 include(CheckIncludeFile)
 
-include(FindGettext)
-
-# Add any new language to this foreach loop. Each catalog is built into
-# locale/<lang>/LC_MESSAGES beside the binary, so File > Language works from the
-# build folder, and installed from there.
-set(LOCALE_FILES)
-foreach(lang de es fr ja pl pt_BR ru sr@latin sv uk zh_CN
-              en_GB pt_PT zh_TW vi tr id nl cs hu ro el fi da nb ar he fa hi bn ko it)
-    set(mo_dir ${CMAKE_BINARY_DIR}/locale/${lang}/LC_MESSAGES)
-    set(mo_file ${mo_dir}/${CMAKE_PROJECT_NAME}.mo)
-    add_custom_command(OUTPUT ${mo_file}
-                       COMMAND ${CMAKE_COMMAND} -E make_directory ${mo_dir}
-                       COMMAND ${GETTEXT_MSGFMT_EXECUTABLE} -o ${mo_file} ${CMAKE_CURRENT_SOURCE_DIR}/../i18n/${lang}.po
-                       DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../i18n/${lang}.po
-                       VERBATIM)
-    list(APPEND LOCALE_FILES ${mo_file})
-    install(FILES ${mo_file}
-            DESTINATION ${LOCALEDIR}/${lang}/LC_MESSAGES
-            COMPONENT translations)
-endforeach()
-add_custom_target(translations ALL DEPENDS ${LOCALE_FILES})
+# The catalogs win32 and Qt read too: File > Language finds them in the source
+# tree's i18n/ from the build folder, and installed under share/snes9x/i18n.
+install(DIRECTORY ../i18n/ DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/snes9x/i18n
+        COMPONENT translations FILES_MATCHING PATTERN "*.po")
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
@@ -349,6 +330,9 @@ list(APPEND SOURCES
     src/gtk_hex_editor.h
     src/gtk_language.cpp
     src/gtk_language.h
+    src/gtk_i18n.h
+    ../common/i18n_catalog.cpp
+    ../common/i18n_catalog.hpp
     src/gtk_tool_windows.h
     ../lua/lua_core.cpp
     ../lua/lua_engine.cpp

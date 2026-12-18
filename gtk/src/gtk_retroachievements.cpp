@@ -20,7 +20,7 @@
 #include "memmap.h"
 #include "cpuexec.h"
 
-#include <glib/gi18n.h>
+#include "gtk_i18n.h"
 #include <curl/curl.h>
 
 #include <string>

@@ -8,7 +8,7 @@
 #include "gtk_config.h"
 #include "gtk_s9xwindow.h"
 
-#include <glib/gi18n.h>
+#include "gtk_i18n.h"
 
 #define SNES9X_GTK_AUTHORS "© 2007 - 2023 Brandon Wright (bearoso@gmail.com)"
 #define SNES9X_GTK_VERSION "87"

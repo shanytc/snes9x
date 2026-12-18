@@ -1068,6 +1068,13 @@ static void TranslateKeyWithModifiers(int wParam, int modifiers, char * outStr)
 	}
 }
 
+void TranslateHotkey(WORD key, WORD modifiers, char *out)
+{
+	*out = 0;
+	if (key && key != VK_ESCAPE)
+		TranslateKeyWithModifiers(key, modifiers, out);
+}
+
 // Format multiple hotkey bindings (key+modifiers) as comma-separated text
 static void TranslateMultiHotKey(WORD *keys, WORD *mods, int numKeys, char *out)
 {

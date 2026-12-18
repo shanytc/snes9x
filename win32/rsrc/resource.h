@@ -568,6 +568,7 @@
 #define ID_EMULATION_PAUSEWHENINACTIVE  40167
 #define ID_VIDEO_SHOWFRAMERATE          40168
 #define ID_VIDEO_SHOWFRAMENUMBER        40197
+#define ID_VIDEO_SHOWINPUT              44581
 #define ID_VIDEO_ALWAYSONTOP            40216
 #define ID_VIDEO_LOCKRESIZE             40217
 #define ID_WINDOW_SIZE_1X               40169
@@ -939,6 +940,10 @@
 #define IDC_GBSV_SHOW_ABOVE             3309
 #define IDC_GBSV_SHOW_BEHIND            3310
 #define IDC_GBSV_SELECTED_TOP           3311
+// Tile viewers' Background combos; Cheat Search's live Curr. Value check.
+#define IDC_VRAMV_BGCOLOR               3751
+#define IDC_GBTV_BGCOLOR                3752
+#define IDC_C_LIVEVALUES                3753
 // Viewers' Rate combos and the stacks' Copy-highlighted checks.
 #define IDC_VRAMV_RATE                  3312
 #define IDC_TMV_RATE                    3313
@@ -1145,8 +1150,8 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        206
-#define _APS_NEXT_COMMAND_VALUE         44581
-#define _APS_NEXT_CONTROL_VALUE         3751
+#define _APS_NEXT_COMMAND_VALUE         44582
+#define _APS_NEXT_CONTROL_VALUE         3754
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

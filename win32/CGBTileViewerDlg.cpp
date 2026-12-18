@@ -35,6 +35,9 @@ struct GBTVState {
     int  bank;        // VRAM bank 0/1 (CGB)
     int  palMode;     // GBPalMode
     int  palIndex;    // 0..7
+    int  bgType;      // 0 = palette colour 0, else 1 + ViewerBgColor
+    uint32 fillColor; // the background on screen, around the tiles too
+    bool exporting;   // a Transparent background draws as alpha 0
     int  selectedTile;
     int  viewX, viewY;
     HBITMAP tileBmp;
@@ -81,8 +84,10 @@ void RedrawTiles(HWND hDlg) {
     st->curSrcW = pxW;
     st->curSrcH = pxH;
 
-    uint32 bg = pal[0];
+    // Colour-0 pixels show the background: palette colour 0 or a key colour.
+    uint32 bg = st->bgType == 0 ? pal[0] : ViewerBgBGRA(st->bgType - 1, st->exporting);
     for (int i = 0; i < kSrcMax * kSrcMax; ++i) st->tileBits[i] = bg;
+    st->fillColor = st->bgType == 0 ? pal[0] : ViewerBgBGRA(st->bgType - 1, false);
 
     const uint8 *vram = S9xViewGBVRAM();
     if (vram) {
@@ -122,7 +127,7 @@ void HandleDrawItem(HWND hDlg, DRAWITEMSTRUCT *dis) {
     if (dis->CtlID != IDC_GBTV_CANVAS || !st->tileBmp) return;
     int w = dis->rcItem.right - dis->rcItem.left;
     int h = dis->rcItem.bottom - dis->rcItem.top;
-    FillRect(dis->hDC, &dis->rcItem, (HBRUSH)GetStockObject(BLACK_BRUSH));
+    FillViewerBackground(dis->hDC, dis->rcItem, st->fillColor);
     int scale = st->zoom < 1 ? 1 : st->zoom;
     int srcW = w / scale;
     int srcH = h / scale;
@@ -162,6 +167,11 @@ void PopulateZoom(HWND hCombo) {
     SendMessage(hCombo, CB_SETCURSEL, 2, 0);  // default 3x — GB tiles are small
 }
 
+void PopulateBg(HWND hCombo) {
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Palette")));
+    AddViewerBgColors(hCombo);
+}
+
 void PopulateBank(HWND hCombo) {
     SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("0"));
     SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_T("1"));
@@ -173,7 +183,9 @@ void ExportTilesToPng(HWND hDlg) {
     if (!st || !st->tileBits) return;
     bool savedGrid = st->showGrid;
     st->showGrid = false;
+    st->exporting = true;
     RedrawTiles(hDlg);
+    st->exporting = false;
     int w = st->curSrcW, h = st->curSrcH;
     TCHAR path[MAX_PATH];
     bool cancelled = false, ok = false;
@@ -198,7 +210,9 @@ void WithExportPicture(HWND hDlg, const ViewerPictureUse &use) {
     if (!st || !st->tileBits) return;
     bool savedGrid = st->showGrid;
     st->showGrid = false;
+    st->exporting = true;
     RedrawTiles(hDlg);
+    st->exporting = false;
     use(ViewerPicture{ st->curSrcW, st->curSrcH, kSrcMax, st->tileBits });
     st->showGrid = savedGrid;
     RedrawTiles(hDlg);
@@ -236,6 +250,7 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         st->bank = 0;
         st->palMode = GBPAL_AUTO;
         st->palIndex = 0;
+        st->fillColor = 0xFF000000u;
         st->selectedTile = -1;
         st->viewX = st->viewY = 0;
         st->tileBmp = CreateBGRADib(kSrcMax, kSrcMax, &st->tileBits);
@@ -246,6 +261,9 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         PopulateZoom(GetDlgItem(hDlg, IDC_GBTV_ZOOM));
         PopulateBank(GetDlgItem(hDlg, IDC_GBTV_BANK));
         GbPopulatePalMode(GetDlgItem(hDlg, IDC_GBTV_PALMODE));
+        PopulateBg(GetDlgItem(hDlg, IDC_GBTV_BGCOLOR));
+        st->bgType = ViewerPrefComboIndex(GetDlgItem(hDlg, IDC_GBTV_BGCOLOR), pref.bg);
+        SendDlgItemMessage(hDlg, IDC_GBTV_BGCOLOR, CB_SETCURSEL, st->bgType, 0);
         FillViewerRateCombo(GetDlgItem(hDlg, IDC_GBTV_RATE), st->rateMs);
         SendDlgItemMessage(hDlg, IDC_GBTV_ZOOM, CB_SETCURSEL, st->zoom - 1, 0);
         CheckDlgButton(hDlg, IDC_GBTV_SHOWGRID, st->showGrid ? BST_CHECKED : BST_UNCHECKED);
@@ -316,6 +334,12 @@ INT_PTR CALLBACK DlgGBTileViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             if (code == CBN_SELCHANGE) {
                 int sel = (int)SendDlgItemMessage(hDlg, IDC_GBTV_PALMODE, CB_GETCURSEL, 0, 0);
                 if (sel >= 0) { st->palMode = sel; RedrawTiles(hDlg); }
+            }
+            return TRUE;
+        case IDC_GBTV_BGCOLOR:
+            if (code == CBN_SELCHANGE) {
+                int sel = (int)SendDlgItemMessage(hDlg, IDC_GBTV_BGCOLOR, CB_GETCURSEL, 0, 0);
+                if (sel >= 0) { st->bgType = ViewerPref(VP_GB_TILE).bg = sel; RedrawTiles(hDlg); }
             }
             return TRUE;
         case IDC_GBTV_SHOWGRID:

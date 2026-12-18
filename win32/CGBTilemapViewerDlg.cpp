@@ -35,6 +35,7 @@ struct GBMVState {
     bool showGrid;
     bool showViewport;
     int  bgType;     // 0 = palette colour 0, else 1 + ViewerBgColor
+    uint32 fillColor = 0xFF000000u;   // the background on screen, around the map too
     int  mapSel;     // 0 = BG, 1 = Window
     int  tileData;   // 0 = auto (LCDC), 1 = 0x8000, 2 = 0x8800
     int  selectedTile;
@@ -109,13 +110,16 @@ void RedrawMap(HWND hDlg, bool forExport = false) {
 
     uint32 pal4[4];
     uint32 cgbPal[8][4];
+    uint32 colour0;
     if (cgb) {
         const uint8 *bp = S9xViewGBCgbBgPal();
-        if (bp) GbBuildCgbPalettes(bp, cgbPal);
-        else    GbGrayPalette4(0xE4, pal4);
+        if (bp) { GbBuildCgbPalettes(bp, cgbPal); colour0 = cgbPal[0][0]; }
+        else    { GbGrayPalette4(0xE4, pal4); colour0 = pal4[0]; }
     } else {
         GbBuildPalette4(GBPAL_BGP, 0, pal4);
+        colour0 = pal4[0];
     }
+    st->fillColor = st->bgType != 0 ? ViewerBgBGRA(st->bgType - 1, false) : colour0;
 
     // Key colour 0 of every palette so index-0 pixels show the chosen background.
     if (st->bgType != 0) {
@@ -191,7 +195,7 @@ void HandleDrawItem(HWND hDlg, DRAWITEMSTRUCT *dis) {
     if (!st || dis->CtlID != IDC_GBMV_CANVAS || !st->tileBmp) return;
     int w = dis->rcItem.right - dis->rcItem.left;
     int h = dis->rcItem.bottom - dis->rcItem.top;
-    FillRect(dis->hDC, &dis->rcItem, (HBRUSH)GetStockObject(BLACK_BRUSH));
+    FillViewerBackground(dis->hDC, dis->rcItem, st->fillColor);
     int scale = st->zoom < 1 ? 1 : st->zoom;
     int srcW = w / scale, srcH = h / scale;
     if (srcW > st->curSrcW - st->viewX) srcW = st->curSrcW - st->viewX;

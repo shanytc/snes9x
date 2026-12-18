@@ -19,6 +19,10 @@
 #include "rsrc/resource.h"
 #include "../snes9x.h"
 #include "../memdomains.h"
+#include "../cheats.h"
+#ifdef RETROACHIEVEMENTS_SUPPORT
+#include "../retroachievements.h"
+#endif
 
 extern HINSTANCE g_hInst;
 
@@ -572,6 +576,77 @@ void PaintGrid(HWND w)
 	EndPaint(w, &ps);
 }
 
+// The selection for Add Cheat / Add Watch: 1-4 bytes from *at; 0: more than that.
+int CheatBytes(uint32 *at)
+{
+	uint32 lo, hi;
+	SelectionRange(&lo, &hi);
+	*at = lo;
+	return hi - lo < 4 && hi < G().size ? (int)(hi - lo + 1) : 0;
+}
+
+// Where a shown byte sits in the cheat search's memory (WRAM, SRAM, then I-RAM/HRAM); -1: elsewhere.
+int CheatFlatOf(uint32 at)
+{
+	const S9xMemDomain *d = Current();
+	if (!d || Settings.StopEmulation)
+		return -1;
+	const bool gb = G().system == S9X_MEM_GB;
+	if (gb != S9xCheatsGBMode())   // the cheats are the other system's (SGB BIOS: the GB game's)
+		return -1;
+	int flat = -1;
+	if (!strcmp(d->name, "wram"))
+		flat = (int)at;
+	else if (!strcmp(d->name, "sram"))
+		flat = 0x20000 + (int)at;
+	else if (gb && !strcmp(d->name, "hram"))
+		flat = 0x30000 + (int)at;
+	else if (!strcmp(d->name, "bus"))
+	{
+		if (gb)
+			flat = S9xCheatGBToFlat(at);
+		else if ((at >> 16) == 0x7E || (at >> 16) == 0x7F)
+			flat = (int)(at - 0x7E0000);
+		else if (!(at & 0x400000) && (at & 0xFFFF) < 0x2000)   // WRAM's low mirror
+			flat = (int)(at & 0x1FFF);
+	}
+	if (flat < 0)
+		return -1;
+	if (flat < 0x20000)
+		return flat < (int)Cheat.ram_size ? flat : -1;
+	if (flat < 0x30000)
+		return flat - 0x20000 < (int)Cheat.sram_size ? flat : -1;
+	return flat - 0x30000 < (int)Cheat.iram_size ? flat : -1;
+}
+
+// `size` bytes from `at` as one run of the cheat search's memory; -1: not.
+int CheatFlat(uint32 at, int size)
+{
+	const int flat = CheatFlatOf(at);
+	for (int i = 1; i < size && flat >= 0; i++)
+		if (CheatFlatOf(at + i) != flat + i)
+			return -1;
+	return flat;
+}
+
+// The cheat address of `size` bytes from `at`; false: no cheat can go there.
+bool CheatAddress(uint32 at, int size, uint32 *address)
+{
+	const S9xMemDomain *d = Current();
+	if (!d || Settings.StopEmulation)
+		return false;
+	if (G().system == S9X_MEM_SNES && !S9xCheatsGBMode() && !strcmp(d->name, "bus"))
+	{
+		*address = at;   // any S-CPU address, ROM included
+		return (at & 0xFFFF) + size <= 0x10000;
+	}
+	const int flat = CheatFlat(at, size);
+	if (flat < 0)
+		return false;
+	*address = S9xCheatFlatToAddress(flat);
+	return true;
+}
+
 void ContextMenu(HWND w, int x, int y)
 {
 	if (x == -1 && y == -1)
@@ -603,6 +678,20 @@ void ContextMenu(HWND w, int x, int y)
 	AppendMenu(menu, MF_SEPARATOR, 0, NULL);
 	AppendMenu(menu, MF_STRING | (G().size ? 0 : MF_GRAYED), 4, _L(TEXT("Copy")));
 	AppendMenu(menu, MF_STRING, 5, _L(TEXT("Go To...")));
+
+	// The selected 1-4 bytes as a cheat (Cheat Editor) or a watch (on the game screen).
+	uint32 at = 0, cheatAt = 0;
+	const int bytes = CheatBytes(&at);
+	bool hardcore = false;
+#ifdef RETROACHIEVEMENTS_SUPPORT
+	hardcore = RA_IsHardcoreModeActive();
+#endif
+	const bool canCheat = bytes && !hardcore && CheatAddress(at, bytes, &cheatAt);
+	const int watchFlat = bytes ? CheatFlat(at, bytes) : -1;
+	AppendMenu(menu, MF_SEPARATOR, 0, NULL);
+	AppendMenu(menu, MF_STRING | (canCheat ? 0 : MF_GRAYED), 6, _L(TEXT("Add Cheat...")));
+	AppendMenu(menu, MF_STRING | (watchFlat >= 0 ? 0 : MF_GRAYED), 7, _L(TEXT("Add Watch")));
+
 	const int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, w, NULL);
 	DestroyMenu(menu);
 	switch (cmd)
@@ -614,6 +703,21 @@ void ContextMenu(HWND w, int x, int y)
 	case 5:
 		SetFocus(GetDlgItem(G().dlg, IDC_HEX_GOTO));
 		SendDlgItemMessage(G().dlg, IDC_HEX_GOTO, EM_SETSEL, 0, -1);
+		break;
+	case 6:
+	{
+		uint32 value = 0;
+		for (int i = 0; i < bytes; i++)
+			value |= (uint32)ByteAt(at + i) << (8 * i);
+		WinAddCheatDialog(G().dlg, cheatAt, bytes, value);
+		break;
+	}
+	case 7:
+		if (!WinAddWatch(watchFlat, bytes, 3))
+		{
+			G().message = _L(TEXT("All 16 watches are in use. Clear Watches in Cheat Search frees them."));
+			SetStatus();
+		}
 		break;
 	}
 }

@@ -43,6 +43,7 @@ const ControlTip kControlTips[] = {
     { IDD_VRAM_VIEWER, IDC_VRAMV_WIDTH, _T("Tiles per row, 8 to 64.") },
     { IDD_VRAM_VIEWER, IDC_VRAMV_LAYOUT, _T("Normal: tiles in memory order. 8x16 and 16x16 put the tiles of each 8x16 or 16x16 sprite together, as the PPU joins them.") },
     { IDD_VRAM_VIEWER, IDC_VRAMV_USECGRAM, _T("Color the tiles with the game's palette (CGRAM). Off: shades of grey, handy when the palette is black.") },
+    { IDD_VRAM_VIEWER, IDC_VRAMV_BGCOLOR, _T("What shows where a tile has no pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels.") },
     { IDD_VRAM_VIEWER, IDC_VRAMV_PALETTE, _T("The game's 256 colors. Click a row to color the tiles with that palette.") },
     { IDD_VRAM_VIEWER, IDC_VRAMV_BG1_GOTO, _T("Show BG1's tiles: jumps to its tile data and depth.") },
     { IDD_VRAM_VIEWER, IDC_VRAMV_BG2_GOTO, _T("Show BG2's tiles: jumps to its tile data and depth.") },
@@ -107,6 +108,7 @@ const ControlTip kControlTips[] = {
     { IDD_GB_TILE_VIEWER, IDC_GBTV_PALINDEX, _T("Which of the Game Boy Color's 8 palettes, 0-7.") },
     { IDD_GB_TILE_VIEWER, IDC_GBTV_BANK, _T("VRAM bank. The Game Boy Color has a second bank of tiles.") },
     { IDD_GB_TILE_VIEWER, IDC_GBTV_WIDTH, _T("Tiles per row, 8 to 32.") },
+    { IDD_GB_TILE_VIEWER, IDC_GBTV_BGCOLOR, _T("Palette: color 0 as the game shows it. A key color replaces color 0; Transparent exports as see-through PNG pixels.") },
 
     // GB Tilemap Viewer
     { IDD_GB_TILEMAP_VIEWER, IDC_GBMV_ZOOM, ZOOM_TIP },
@@ -188,6 +190,7 @@ const ControlTip kControlTips[] = {
     { IDD_CHEAT_SEARCH, IDC_UNSIGNED, _T("Read values as 0 and up.") },
     { IDD_CHEAT_SEARCH, IDC_SIGNED, _T("Read values as negative or positive.") },
     { IDD_CHEAT_SEARCH, IDC_HEX, _T("Show and enter values in hex.") },
+    { IDD_CHEAT_SEARCH, IDC_C_LIVEVALUES, _T("Keep Curr. Value up to date as the game runs. Off: it shows the values of the last search.") },
 
     // Tool Windows (the tool rows are added in tool_windows.cpp)
     { IDD_TOOL_WINDOW_MANAGER, IDOK, _T("Move the open tools to their new places.") },

@@ -1461,6 +1461,17 @@ static void LinkHotkeyRelease (WPARAM key)
 		}
 }
 
+// Video > Show Input and the Show pressed keys hotkey.
+static void ToggleInputDisplay ()
+{
+	Settings.DisplayPressedKeys = Settings.DisplayPressedKeys?0:2;
+
+	if(Settings.DisplayPressedKeys==2)
+		S9xMessage(S9X_INFO, S9X_MOVIE_INFO, INPUT_INFO_DISPLAY_ENABLED);
+	else
+		S9xMessage(S9X_INFO, S9X_MOVIE_INFO, INPUT_INFO_DISPLAY_DISABLED);
+}
+
 int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 {
 	auto MatchesAnyBinding = [](WPARAM wParam, WORD primary, const WORD* extra) -> bool {
@@ -1868,13 +1879,7 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 		}
 		if(HKmatch(ShowPressed))
 		{
-			Settings.DisplayPressedKeys = Settings.DisplayPressedKeys?0:2;
-
-			if(Settings.DisplayPressedKeys==2)
-				S9xMessage(S9X_INFO, S9X_MOVIE_INFO, INPUT_INFO_DISPLAY_ENABLED);
-			else
-				S9xMessage(S9X_INFO, S9X_MOVIE_INFO, INPUT_INFO_DISPLAY_DISABLED);
-
+			ToggleInputDisplay();
 			hitHotKey = true;
 		}
 		if(HKmatch(SaveScreenShot))
@@ -2471,7 +2476,36 @@ static bool startingMovie = false;
 HWND cheatSearchHWND = NULL;
 // A search ran since load/Reset; opening the window keeps the list then.
 static bool cheatSearchNarrowed = false;
+// Prev. Value: what the last search compared against (RAM, SRAM, IRAM), as the base
+// moves on to that search's values. Empty: the base itself.
+static std::vector<uint8> cheatPrevShown[3];
+// Curr. Value follows the game; off, it shows the values of the last search.
+static bool cheatLiveValues = true;
+
+static void CheatSearchKeepPrev ()
+{
+	cheatPrevShown[0].assign(Cheat.CWRAM, Cheat.CWRAM + (Cheat.RAM ? Cheat.ram_size : 0));
+	cheatPrevShown[1].assign(Cheat.CSRAM, Cheat.CSRAM + (Cheat.SRAM ? Cheat.sram_size : 0));
+	cheatPrevShown[2].assign(Cheat.CIRAM, Cheat.CIRAM + (Cheat.IRAM ? Cheat.iram_size : 0));
+}
+
+static void CheatSearchClearPrev ()
+{
+	for (auto &v : cheatPrevShown)
+		v.clear();
+}
 HWND cheatEditorHWND = NULL;
+
+// The cheat dialogs are modeless: Tab and Shift+Tab move between their fields here.
+static bool WinCheatDialogTab (MSG &msg)
+{
+	if (msg.message != WM_KEYDOWN || msg.wParam != VK_TAB || GetKeyState(VK_CONTROL) < 0)
+		return false;
+	for (HWND dlg : { cheatEditorHWND, cheatSearchHWND })
+		if (dlg && (msg.hwnd == dlg || IsChild(dlg, msg.hwnd)))
+			return IsDialogMessage(dlg, &msg) != FALSE;
+	return false;
+}
 
 void DlgApplySavedPos(HWND hDlg, const sDialogPos& pos)
 {
@@ -3579,6 +3613,9 @@ LRESULT CALLBACK WinProc(
 			break;
 		case ID_VIDEO_SHOWFRAMENUMBER:
 			Settings.DisplayFrameNumber = !Settings.DisplayFrameNumber;
+			break;
+		case ID_VIDEO_SHOWINPUT:
+			ToggleInputDisplay();
 			break;
 		case ID_VIDEO_COLORCORRECTION:
 			if (s_hColorDlg)
@@ -5536,6 +5573,8 @@ void S9xOnSNESPadRead()
 
 				if (ToolWindows_TakesKey (&msg))   // Ctrl+Tab in the Tool Window, Lua tab included
 					continue;
+				if (WinCheatDialogTab (msg))
+					continue;
 				if (WinToolTakesHotkey (msg))   // a Tools hotkey in any tool window, Lua's included
 					continue;
 				if (WinLuaHandleMessage(&msg))
@@ -6454,6 +6493,8 @@ int WINAPI WinMain(
 
             if (ToolWindows_TakesKey (&msg))   // Ctrl+Tab in the Tool Window, Lua tab included
                 continue;
+            if (WinCheatDialogTab (msg))
+                continue;
             if (WinToolTakesHotkey (msg))   // a Tools hotkey in any tool window, Lua's included
                 continue;
             if (WinLuaHandleMessage(&msg))
@@ -7139,6 +7180,21 @@ static void CheckMenuStates ()
 	mii.fState = Settings.DisplayFrameNumber ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_VIDEO_SHOWFRAMENUMBER, FALSE, &mii);
 
+	mii.fState = Settings.DisplayPressedKeys ? MFS_CHECKED : MFS_UNCHECKED;
+    SetMenuItemInfo (GUI.hMenu, ID_VIDEO_SHOWINPUT, FALSE, &mii);
+	{
+		// The hotkey can be rebound, so its name is filled in here.
+		char key[128];
+		TranslateHotkey(CustomKeys.ShowPressed.key, CustomKeys.ShowPressed.modifiers, key);
+		std::wstring text = _L(TEXT("Show &Input"));
+		if (*key)
+			text += std::wstring(L"\t") + (wchar_t *)Utf8ToWide(key);
+		MENUITEMINFO ti = { sizeof(ti) };
+		ti.fMask = MIIM_STRING;
+		ti.dwTypeData = (LPTSTR)text.c_str();
+		SetMenuItemInfo (GUI.hMenu, ID_VIDEO_SHOWINPUT, FALSE, &ti);
+	}
+
 	mii.fState = (Settings.Paused && !Settings.StopEmulation) ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_FILE_PAUSE, FALSE, &mii);
 
@@ -7777,6 +7833,7 @@ static bool LoadROMPlain(const TCHAR *filename)
     {
 		S9xStartCheatSearch (&Cheat);
 		cheatSearchNarrowed = false;
+		CheatSearchClearPrev();
         ReInitSound();
 		ResetFrameTimer();
         return (TRUE);
@@ -7791,6 +7848,7 @@ static bool LoadROMMulti(const TCHAR *filename, const TCHAR *filename2)
 	{
 		S9xStartCheatSearch(&Cheat);
 		cheatSearchNarrowed = false;
+		CheatSearchClearPrev();
 		ReInitSound();
 		ResetFrameTimer();
 		return (TRUE);
@@ -21132,6 +21190,24 @@ static bool CheatAddrLive(int addr, int byteSz)
 	return Cheat.IRAM && (addr - 0x30000) + byteSz < (int)Cheat.iram_size;
 }
 
+// Curr. Value: the game's, or with live values off the last search's.
+static int CheatCurrValue(int addr, int byteSz)
+{
+	if (!cheatLiveValues)
+		return CheatGetValue(addr, byteSz, Cheat.CWRAM, Cheat.CSRAM, Cheat.CIRAM);
+	return CheatAddrLive(addr, byteSz) ? CheatGetValue(addr, byteSz, Cheat.RAM, Cheat.SRAM, Cheat.IRAM) : 0;
+}
+
+// Prev. Value: what the last search compared against, else (none kept there) the base.
+static int CheatPrevValue(int addr, int byteSz)
+{
+	const int region = addr < 0x20000 ? 0 : addr < 0x30000 ? 1 : 2;
+	const int offset = addr - (region == 0 ? 0 : region == 1 ? 0x20000 : 0x30000);
+	if (offset + byteSz < (int)cheatPrevShown[region].size())
+		return CheatGetValue(addr, byteSz, cheatPrevShown[0].data(), cheatPrevShown[1].data(), cheatPrevShown[2].data());
+	return CheatGetValue(addr, byteSz, Cheat.CWRAM, Cheat.CSRAM, Cheat.CIRAM);
+}
+
 static void CheatSearchBuildIndex(int byteSub)
 {
 	cheatSearchAddrs.clear();
@@ -21169,11 +21245,11 @@ static void CheatSearchSortIndex(int column, bool ascending, int byteSz)
 			if (column == 0) {
 				va = a; vb = b;
 			} else if (column == 1) {
-				va = CheatAddrLive(a, byteSz) ? CheatGetValue(a, byteSz, Cheat.RAM, Cheat.SRAM, Cheat.IRAM) : 0;
-				vb = CheatAddrLive(b, byteSz) ? CheatGetValue(b, byteSz, Cheat.RAM, Cheat.SRAM, Cheat.IRAM) : 0;
+				va = CheatCurrValue(a, byteSz);
+				vb = CheatCurrValue(b, byteSz);
 			} else {
-				va = CheatGetValue(a, byteSz, Cheat.CWRAM, Cheat.CSRAM, Cheat.CIRAM);
-				vb = CheatGetValue(b, byteSz, Cheat.CWRAM, Cheat.CSRAM, Cheat.CIRAM);
+				va = CheatPrevValue(a, byteSz);
+				vb = CheatPrevValue(b, byteSz);
 			}
 			return ascending ? (va < vb) : (va > vb);
 		});
@@ -21377,6 +21453,49 @@ INT_PTR CALLBACK DlgCheatMask(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 	return FALSE;
 }
 
+// A watch on the game screen of `size` bytes at cheat-search address `flat`; false: all slots in use.
+bool WinAddWatch (int flat, int size, int format)
+{
+	const unsigned int maxWatches = sizeof(watches)/sizeof(*watches);
+	const uint32 address = flat + 0x7E0000;
+	unsigned int i;
+	for(i = 0; i < maxWatches; i++)
+		if(!watches[i].on || watches[i].address == address)
+			break;
+	if(i >= maxWatches)
+		return false;
+
+	watches[i].on = true;
+	watches[i].size = size;
+	watches[i].format = format;
+	watches[i].address = address;
+	watches[i].buf[0] = '\0';
+	if(Cheat.gb_mode)
+		sprintf(watches[i].desc, "%04X", S9xCheatFlatToAddress(flat));
+	else if(address < 0x7E0000 + 0x20000)
+		sprintf(watches[i].desc, "%6X", address);
+	else if(address < 0x7E0000 + 0x30000)
+		sprintf(watches[i].desc, "s%05X", address - 0x7E0000 - 0x20000);
+	else
+		sprintf(watches[i].desc, "i%05X", address - 0x7E0000 - 0x30000);
+	InvalidateRect (GUI.hWnd, NULL, true);
+	return true;
+}
+
+// The Add Cheat dialog for `size` bytes at cheat address `address`, which hold `value` now.
+void WinAddCheatDialog (HWND parent, uint32 address, int size, uint32 value)
+{
+	struct ICheat cht = {};
+	cht.size = size;
+	cht.format = 3;   // hex
+	cht.address = address;
+	cht.new_val = value;
+	cht.saved_val = value;
+	DialogBoxParam(g_hInst, MAKEINTRESOURCE(IDD_CHEAT_FROM_SEARCH), parent, DlgCheatSearchAdd, (LPARAM)&cht);
+	if (cheatEditorHWND)
+		SendMessage(cheatEditorHWND, WM_CHEATS_ADDED, 0, 0);
+}
+
 INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	static S9xCheatDataSize bytes;
@@ -21510,7 +21629,11 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 
 			// Opened with no search yet: compare against RAM as it is now.
 			if (!cheatSearchNarrowed)
+			{
 				S9xStartCheatSearch(&Cheat);
+				CheatSearchClearPrev();
+			}
+			CheckDlgButton(hDlg, IDC_C_LIVEVALUES, cheatLiveValues ? BST_CHECKED : BST_UNCHECKED);
 			CheatSearchBuildIndex(bytes);
 			{
 					int l = (int)cheatSearchAddrs.size();
@@ -21618,18 +21741,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					}
 					if(j=nmlvdi->item.iSubItem==1)
 					{
-						int q=0, r=0;
-						if(!CheatAddrLive(i, bytes))
-							q = 0;
-						else if(i < 0x20000)
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.RAM[i+r])<<(8*r);
-						else if(i < 0x30000)
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.SRAM[(i-0x20000)+r])<<(8*r);
-						else
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.IRAM[(i-0x30000)+r])<<(8*r);
+						int q = CheatCurrValue(i, bytes);
 						//needs to account for size
 						switch(val_type)
 						{
@@ -21678,16 +21790,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					}
 					if(j=nmlvdi->item.iSubItem==2)
 					{
-						int q=0, r=0;
-						if(i < 0x20000)
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.CWRAM[i+r])<<(8*r);
-						else if(i < 0x30000)
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.CSRAM[(i-0x20000)+r])<<(8*r);
-						else
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.CIRAM[(i-0x30000)+r])<<(8*r);
+						int q = CheatPrevValue(i, bytes);
 						//needs to account for size
 						switch(val_type)
 						{
@@ -21985,6 +22088,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 			case IDC_C_RESET:
 				S9xStartCheatSearch(&Cheat);
 				cheatSearchNarrowed = false;
+				CheatSearchClearPrev();
 				cheatSortColumn = -1;
 				cheatSortAscending = true;
 				CheatSearchBuildIndex(bytes);
@@ -22042,7 +22146,6 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 				{
 					HWND hLV = GetDlgItem(hDlg, IDC_ADDYS);
 					std::vector<int> addrs = CheatSearchGetSelectedAddresses(hLV);
-					const unsigned int maxWatches = sizeof(watches)/sizeof(*watches);
 
 					int watchSize = 1;
 					if(bytes==S9X_16_BITS) watchSize=2;
@@ -22050,36 +22153,8 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					else if(bytes==S9X_32_BITS) watchSize=4;
 
 					for (size_t n = 0; n < addrs.size(); n++)
-					{
-						uint32 address;
-						address = addrs[n] + 0x7E0000;
-
-						unsigned int i;
-						for(i = 0; i < maxWatches; i++)
-							if(!watches[i].on || watches[i].address == address)
-								break;
-						if(i >= maxWatches)
+						if (!WinAddWatch(addrs[n], watchSize, val_type))
 							break; // no more watch slots
-
-						watches[i].on = true;
-						watches[i].size = watchSize;
-						watches[i].format = val_type;
-						watches[i].address = address;
-						watches[i].buf[0] = '\0';
-						if(Cheat.gb_mode)
-							sprintf(watches[i].desc, "%04X", S9xCheatFlatToAddress(addrs[n]));
-						else if(address < 0x7E0000 + 0x20000)
-							sprintf(watches[i].desc, "%6X", address);
-						else if(address < 0x7E0000 + 0x30000)
-							sprintf(watches[i].desc, "s%05X", address - 0x7E0000 - 0x20000);
-						else
-							sprintf(watches[i].desc, "i%05X", address - 0x7E0000 - 0x30000);
-					}
-					{
-						RECT rect;
-						GetClientRect (GUI.hWnd, &rect);
-						InvalidateRect (GUI.hWnd, &rect, true);
-					}
 				}
 				break;
 			case IDC_C_COPY_ADDRESS:
@@ -22256,6 +22331,12 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 				break;
 
 			case IDC_REFRESHLIST:
+				if (cheatLiveValues)
+					ListView_RedrawItems(GetDlgItem(hDlg, IDC_ADDYS),0, 0x32000);
+				break;
+
+			case IDC_C_LIVEVALUES:
+				cheatLiveValues = IsDlgButtonChecked(hDlg, IDC_C_LIVEVALUES) == BST_CHECKED;
 				ListView_RedrawItems(GetDlgItem(hDlg, IDC_ADDYS),0, 0x32000);
 				break;
 
@@ -22374,9 +22455,11 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 				SetWindowText(hDlg, title);
 				}
 
-				// if non-modal, update "Prev. Value" column after Search
+				// if non-modal, the next search compares against these values;
+				// Prev. Value keeps showing what this one compared against
 				if(cheatSearchHWND)
 				{
+					CheatSearchKeepPrev();
 					if (Cheat.RAM && Cheat.ram_size)
 						CopyMemory(Cheat.CWRAM, Cheat.RAM, Cheat.ram_size);
 					if (Cheat.SRAM && Cheat.sram_size)
@@ -22396,6 +22479,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					CopyMemory(Cheat.CSRAM, Cheat.SRAM, Cheat.sram_size);
 				if (Cheat.IRAM && Cheat.iram_size)
 					CopyMemory(Cheat.CIRAM, Cheat.IRAM, Cheat.iram_size);
+				CheatSearchClearPrev();
 				/* fall through */
 			case IDCANCEL:
                 if(cheatSearchHWND)

@@ -787,6 +787,9 @@ void WinRunFrameInModalLoop();	// one frame from inside a window's modal loop (m
 void WinApplyResizeLock();
 void WinApplyAlwaysOnTop();
 void WinApplyContentWindowSize();
+// The Hex Editor's Add Watch (cheat-search address; format 1 unsigned, 2 signed, 3 hex) and Add Cheat.
+bool WinAddWatch(int flat, int size, int format);
+void WinAddCheatDialog(HWND parent, uint32 address, int size, uint32 value);
 void GetSlotFilename(int slot, char filename[_MAX_PATH + 1]);
 void FreezeUnfreezeSlot(int slot, bool8 freeze);
 void FreezeUnfreezeDialog(bool8 freeze);

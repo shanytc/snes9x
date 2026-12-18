@@ -11,8 +11,10 @@ translations are never rewritten.
   GTK    _(), N_(), gettext(), maybegettext(), ngettext(), snes9x.ui
   all    the tables in TABLES, which reach _L()/tr()/_() through a variable
 
-win32 and Qt look strings up by their normalized key (normalize_key); GTK uses
-gettext, so its msgids are kept exact.
+Every front-end looks a string up by its normalized key (normalize_key; GTK's
+_ mnemonics count as &), then by fold_key, so one entry serves them all: a
+string that folds like an existing entry (case, a trailing colon, placeholder
+style) is not added again.
 
 Usage:  python3 i18n/extract_strings.py [--dry-run]
 """
@@ -168,6 +170,111 @@ def normalize_key(s):
             head = head[:m.start()].rstrip()
     head = head.replace("&&", "\x00").replace("&", "").replace("\x00", "&")
     return head.strip()
+
+
+# The rest of the key rule, as common/i18n_catalog.cpp has it: keep the two in step.
+def gtk_to_ampersand(s):
+    """GTK mnemonics in win32 syntax: _X -> &X, __ -> _, & -> &&."""
+    out, i = [], 0
+    while i < len(s):
+        c = s[i]
+        if c == "&":
+            out.append("&&")
+        elif c != "_" or i + 1 == len(s):
+            out.append(c)
+        elif s[i + 1] == "_":
+            out.append("_")
+            i += 1
+        else:
+            out.append("&")
+        i += 1
+    return "".join(out)
+
+
+def gtk_key(s):
+    return normalize_key(gtk_to_ampersand(s))
+
+
+PRINTF_RE = re.compile(r"%[-+#0]*(?:\*|[0-9]*)(?:\.(?:\*|[0-9]*))?(?:hh|ll|[hlzjtL])?[diouxXeEfFgGaAcsSp]")
+QT_ARG_RE = re.compile(r"%L?([1-9])")
+FMT_RE = re.compile(r"\{([0-9]*)(?::[^{}]*)?\}")
+
+
+def placeholder_style(s):
+    printf = digit = fmt = False
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if c == "%":
+            if s[i + 1:i + 2] == "%":
+                i += 2
+                continue
+            if "1" <= s[i + 1:i + 2] <= "9":
+                digit = True
+            elif PRINTF_RE.match(s, i):
+                printf = True
+        elif c in "{}":
+            if s[i + 1:i + 2] == c:
+                i += 2
+                continue
+            if c == "{" and FMT_RE.match(s, i):
+                fmt = True
+        i += 1
+    return "printf" if printf else "qt" if digit else "fmt" if fmt else None
+
+
+def placeholders(s, style):
+    """(start, end, argument) of each placeholder."""
+    out, nxt, i = [], 0, 0
+    while i < len(s):
+        c = s[i]
+        if style == "fmt" and c in "{}":
+            m = FMT_RE.match(s, i) if c == "{" else None
+            if s[i + 1:i + 2] == c:
+                i += 1
+            elif m:
+                out.append((i, m.end(), int(m.group(1)) if m.group(1) else nxt))
+                nxt += not m.group(1)
+                i = m.end() - 1
+        elif style in ("qt", "printf") and c == "%":
+            m = QT_ARG_RE.match(s, i) if style == "qt" else PRINTF_RE.match(s, i)
+            if s[i + 1:i + 2] == "%":
+                i += 1
+            elif m:
+                out.append((i, m.end(), int(m.group(1)) - 1 if style == "qt" else nxt))
+                nxt += style == "printf"
+                i = m.end() - 1
+        i += 1
+    return out
+
+
+def unescape_literal(s, style):
+    if style == "printf":
+        return s.replace("%%", "%")
+    if style == "fmt":
+        return s.replace("{{", "{").replace("}}", "}")
+    return s
+
+
+def fold_key(key):
+    """Looser than normalize_key: case past the first letter (unless ALL CAPS),
+    a trailing colon, _ mnemonics and the placeholder style don't count."""
+    k = normalize_key(key)
+    k = re.sub(r"_(.)", lambda m: m.group(1), k, flags=re.S)
+    k = k.rstrip(" \t\n\r\f\v").rstrip(":").rstrip(" \t\n\r\f\v")
+    style = placeholder_style(k)
+    out, at = [], 0
+    for a, b, _arg in placeholders(k, style):
+        out.append(unescape_literal(k[at:a], style) + "\x01")
+        at = b
+    out.append(unescape_literal(k[at:], style))
+    out = "".join(out)
+    if re.search(r"[a-z]", out) or len(re.findall(r"[A-Z]", out)) < 2:
+        first = re.search(r"[A-Za-z]", out)
+        if first:
+            at = first.end()
+            out = out[:at] + re.sub(r"[A-Z]+", lambda m: m.group(0).lower(), out[at:])
+    return out
 
 
 def keep(key):
@@ -347,12 +454,13 @@ def extract_keys():
 
 
 def extract_gtk():
-    """GTK exact entries: (ctx, msgid) -> {plural, ref}."""
+    """GTK entries by key: (ctx, gtk_key(msgid)) -> {plural, ref}."""
     entries = {}
 
     def add(ctx, msgid, plural, ref):
-        if msgid and (ctx, msgid) not in entries:
-            entries[(ctx, msgid)] = {"plural": plural, "ref": ref}
+        key = gtk_key(msgid)
+        if keep(key) and (ctx, key) not in entries:
+            entries[(ctx, key)] = {"plural": plural, "ref": ref}
 
     for path in sorted(glob.glob(os.path.join(ROOT, "gtk", "src", "*.cpp")) +
                        glob.glob(os.path.join(ROOT, "gtk", "src", "*.h"))):
@@ -475,15 +583,25 @@ def main():
     verb = "new" if dry else "appended"
     keys = extract_keys()
     gtk = extract_gtk()
-    print("win32/Qt normalized keys: %d, GTK msgids: %d" % (len(keys), len(gtk)))
+    print("win32/Qt keys: %d, GTK keys: %d" % (len(keys), len(gtk)))
+    # GTK's plain strings share the win32/Qt keys; context and plural ones stay apart.
+    for (c, k), v in sorted(gtk.items(), key=lambda kv: kv[0][1].lower()):
+        if c is None and v["plural"] is None:
+            keys.setdefault(k, v["ref"])
+    special = {ck: v for ck, v in gtk.items() if ck[0] is not None or v["plural"] is not None}
 
     template = list({key_of(e): e for e in reversed(parse_entries(POT))}.values())[::-1]
     present = {key_of(e) for e in template}
-    new = [{"ctx": None, "id": k, "plural": None, "refs": [keys[k]]}
-           for k in sorted(keys, key=lambda s: s.lower()) if (None, k) not in present]
+    folds = {fold_key(e["id"]) for e in template if e["ctx"] is None and e["plural"] is None}
+    new = []
+    for k in sorted(keys, key=lambda s: s.lower()):
+        if (None, k) in present or fold_key(k) in folds:
+            continue
+        folds.add(fold_key(k))
+        new.append({"ctx": None, "id": k, "plural": None, "refs": [keys[k]]})
     present |= {key_of(e) for e in new}
     new += [{"ctx": c, "id": i, "plural": v["plural"], "refs": [v["ref"]]}
-            for (c, i), v in sorted(gtk.items(), key=lambda kv: (kv[0][1].lower(), kv[0][0] or ""))
+            for (c, i), v in sorted(special.items(), key=lambda kv: (kv[0][1].lower(), kv[0][0] or ""))
             if (c, i) not in present]
     print("  %-16s already=%-4d %s=%-4d" % ("snes9x.pot", len(template), verb, len(new)))
     if new and not dry:

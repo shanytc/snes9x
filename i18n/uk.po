@@ -44,10 +44,6 @@ msgstr "Не встановлено"
 msgid "Error"
 msgstr "Помилка"
 
-#: src/gtk_cheat.cpp:60
-msgid "Description"
-msgstr "Опис"
-
 #: src/gtk_cheat.cpp:66
 msgid "Cheat"
 msgstr "Чіт"
@@ -85,8 +81,8 @@ msgstr ""
 "можливе знаходження та ручне вказання кодів."
 
 #: src/gtk_config.cpp:407
-msgid "Couldn't create config directory: {}\n"
-msgstr "Неможливо створити каталог конфігурації: {}.\n"
+msgid "Couldn't create config directory: {}"
+msgstr "Неможливо створити каталог конфігурації: {}."
 
 #: src/gtk_netplay.cpp:66
 msgid "Connection Error"
@@ -141,12 +137,12 @@ msgstr[1] "сек після зміни"
 msgstr[2] "сек після зміни"
 
 #: src/gtk_preferences.cpp:271
-msgid "SuperSnes9x version: "
-msgstr "Версія: "
+msgid "SuperSnes9x version:"
+msgstr "Версія:"
 
 #: src/gtk_preferences.cpp:272
-msgid "GTK+ port version: "
-msgstr "Версія GTK+-порту: "
+msgid "GTK+ port version:"
+msgstr "Версія GTK+-порту:"
 
 #: src/gtk_preferences.cpp:274
 msgid "English localization by Brandon Wright"
@@ -181,8 +177,8 @@ msgid "Calibration Complete"
 msgstr "Калібрування завершено"
 
 #: src/gtk_s9x.cpp:206
-msgid "Using rewind buffer of {0}\n"
-msgstr "Використання буфера звороту {0}.\n"
+msgid "Using rewind buffer of {0}"
+msgstr "Використання буфера звороту {0}."
 
 #: src/gtk_s9x.cpp:598
 msgid ""
@@ -191,30 +187,29 @@ msgid ""
 "                               [option] is one of: none supereagle 2xsai\n"
 "                               super2xsai hq2x hq3x hq4x 2xbrz 3xbrz 4xbrz epx ntsc\n"
 "\n"
-"-mutesound                     Disables sound output.\n"
+"-mutesound                     Disables sound output."
 msgstr ""
 "Опції GTK-порту:\n"
 "-filter [option] - використання фільтра для масштабування зображення.\n"
 "Перелік опцій [option]: none supereagle 2xsai super2xsai hq2x hq3x hq4x\n"
 "2xbrz 3xbrz 4xbrz epx ntsc\n"
 "\n"
-"-mutesound - вимкнення виведення звуку.\n"
+"-mutesound - вимкнення виведення звуку."
 
-#: src/gtk_s9xwindow.cpp:48 src/snes9x.ui:8405
+#: src/gtk_s9xwindow.cpp:48
+#: src/snes9x.ui:8405
+#: src/snes9x.ui:5214
+#: qt/src/FoldersPanel.ui
 msgid "Save States"
 msgstr "Зберегти стани"
-
-#: src/gtk_s9xwindow.cpp:57
-msgid "All Files"
-msgstr "Усі файли"
 
 #: src/gtk_s9xwindow.cpp:616
 msgid "Couldn't load files."
 msgstr "Неможливо завантажити файли."
 
 #: src/gtk_s9xwindow.cpp:740
-msgid "Couldn't load file: "
-msgstr "Неможливо завантажити файл: "
+msgid "Couldn't load file:"
+msgstr "Неможливо завантажити файл:"
 
 #: src/gtk_s9xwindow.cpp:767
 msgid "Load Saved State"
@@ -224,37 +219,21 @@ msgstr "Завантажити збережений стан"
 msgid "The current frame in the movie is <b>{0:Ld}</b>."
 msgstr "Поточний кадр відео <b>{0:Ld}</b>."
 
-#: src/gtk_s9xwindow.cpp:829
-msgid "Save State"
-msgstr "Зберегти стан"
-
 #: src/gtk_s9xwindow.cpp:850
-msgid "Save SPC file..."
-msgstr "Зберегти SPC..."
+msgid "Save SPC file"
+msgstr "Зберегти SPC"
 
 #: src/gtk_s9xwindow.cpp:872
 msgid "Couldn't save SPC file:"
 msgstr "Неможливо зберегти SPC:"
 
 #: src/gtk_s9xwindow.cpp:924
-msgid ""
-"\n"
-"\n"
-"This ROM has been auto-patched with "
-msgstr ""
-"\n"
-"\n"
-"ROM автоматично залатано "
+msgid "This ROM has been auto-patched with"
+msgstr "ROM автоматично залатано"
 
 #: src/gtk_s9xwindow.cpp:924
-msgid ""
-"\n"
-"\n"
-"This ROM has been modified or damaged"
-msgstr ""
-"\n"
-"\n"
-"ROM змінено чи пошкоджено."
+msgid "This ROM has been modified or damaged"
+msgstr "ROM змінено чи пошкоджено."
 
 #: src/gtk_s9xwindow.cpp:938
 msgid "File Information"
@@ -269,6 +248,7 @@ msgid "Shader Preset"
 msgstr "Шаблон шейдера"
 
 #: src/gtk_shader_parameters.cpp:131
+#: src/snes9x.ui:2010
 msgid "Shader Parameters"
 msgstr "Параметри шейдерів"
 
@@ -296,11 +276,8 @@ msgstr "Видалити всі чіти"
 msgid "Search Cheat Database"
 msgstr "Шукати базу даних чітів"
 
-#: src/snes9x.ui:489
-msgid "Code:"
-msgstr "Код:"
-
 #: src/snes9x.ui:526
+#: src/gtk_cheat.cpp:60
 msgid "Description:"
 msgstr "Опис:"
 
@@ -445,7 +422,9 @@ msgstr "Перемкнути панель меню"
 msgid "Exit fullscreen mode"
 msgstr "Вийти з повного екрана"
 
-#: src/snes9x.ui:1067 src/snes9x.ui:6932
+#: src/snes9x.ui:1067
+#: src/snes9x.ui:6932
+#: win32/wlanguage.h
 msgid "Quit SuperSnes9x"
 msgstr "Вихід"
 
@@ -513,15 +492,13 @@ msgstr "Синусоїдальна кардинальна"
 msgid "SuperSnes9x"
 msgstr "Super Nintendo Entertainment System 9X"
 
-#: src/snes9x.ui:1195
-msgid "_File"
-msgstr "_Файл"
-
 #: src/snes9x.ui:1202
-msgid "_Open ROM Image…"
-msgstr "_Відкрити ROM-образ..."
+#: src/gtk_s9xwindow.cpp:839
+msgid "Open ROM Image"
+msgstr "Відкрити ROM-образ"
 
 #: src/snes9x.ui:1216
+#: gtk/src/gtk_lua_window.cpp
 msgid "Open Recent"
 msgstr "Відкрити останні"
 
@@ -530,136 +507,112 @@ msgid "Clear Recent Items"
 msgstr "Очистити останні пункти"
 
 #: src/snes9x.ui:1237
-msgid "Open with _NetPlay…"
-msgstr "Відкрити в _мережевій грі..."
+msgid "Open with NetPlay"
+msgstr "Відкрити в мережевій грі"
 
 #: src/snes9x.ui:1240
 msgid "Open a ROM to use with NetPlay"
 msgstr "Відкрити ROM у мережевій грі"
 
-#: src/snes9x.ui:1251
-msgid "Open _MultiCart…"
-msgstr "Відкрити _мультикарту..."
-
 #: src/snes9x.ui:1266
-msgid "_Load State"
-msgstr "За_вантажити стан"
-
-#: src/snes9x.ui:1372
-msgid "From _File…"
-msgstr "Із _файлу..."
-
-#: src/snes9x.ui:1387
-msgid "_Undo Load State"
-msgstr "_Скасувати завантаження стану"
+#: qt/src/EmuMainWindow.cpp
+msgid "Load State"
+msgstr "Завантажити стан"
 
 #: src/snes9x.ui:1400
-msgid "_Save State"
-msgstr "_Зберегти стан"
-
-#: src/snes9x.ui:1506
-msgid "To _File…"
-msgstr "До _файлу..."
-
-#: src/snes9x.ui:1523
-msgid "Save SPC…"
-msgstr "Зберегти SPC..."
+#: src/gtk_s9xwindow.cpp:829
+msgid "Save State"
+msgstr "Зберегти стан"
 
 #: src/snes9x.ui:1540
-msgid "Show ROM _Info…"
-msgstr "Показати ROM-_відомості..."
+msgid "Show ROM Info"
+msgstr "Показати ROM-відомості"
 
 #: src/snes9x.ui:1557
 msgid "gtk-quit"
 msgstr "gtk-quit"
 
 #: src/snes9x.ui:1571
-msgid "_Emulation"
-msgstr "_Емуляція"
+#: src/snes9x.ui:4961
+#: src/snes9x.ui:7147
+msgid "Emulation"
+msgstr "Емуляція"
 
 #: src/snes9x.ui:1578
-msgid "Run / _Continue"
-msgstr "Запустити / _Продовжити"
+msgid "Run / Continue"
+msgstr "Запустити / Продовжити"
 
 #: src/snes9x.ui:1589
-msgid "_Pause"
-msgstr "_Призупинити"
+#: src/snes9x.ui:6877
+#: win32/wlanguage.h
+msgid "Pause"
+msgstr "Призупинити"
 
 #: src/snes9x.ui:1643
-msgid "_Jump to Frame…"
-msgstr "_Перейти до кадру..."
+msgid "Jump to Frame"
+msgstr "Перейти до кадру"
 
 #: src/snes9x.ui:1661
-msgid "Sy_nc Clients"
-msgstr "_Синхронізувати клієнтів"
+msgid "Sync Clients"
+msgstr "Синхронізувати клієнтів"
 
 #: src/snes9x.ui:1678
+#: src/snes9x.ui:5464
 msgid "Reset"
 msgstr "Перезавантажити"
 
-#: src/snes9x.ui:1690
-msgid "Soft _Reset"
-msgstr "Програмне _перезавантаження"
-
 #: src/snes9x.ui:1707
-msgid "_View"
-msgstr "Пере_гляд"
+#: qt/src/EmuMainWindow.cpp
+msgid "View"
+msgstr "Перегляд"
 
 #: src/snes9x.ui:1715
-msgid "_Toggle Menubar"
-msgstr "Перемкнути _панель меню"
+msgid "Toggle Menubar"
+msgstr "Перемкнути панель меню"
 
 #: src/snes9x.ui:1732
-msgid "_Change Size"
-msgstr "_Змінити розмір"
+msgid "Change Size"
+msgstr "Змінити розмір"
 
 #: src/snes9x.ui:1746
-msgid "_1×"
-msgstr "_1×"
+msgid "1×"
+msgstr "1×"
 
 #: src/snes9x.ui:1755
-msgid "_2×"
-msgstr "_2×"
+msgid "2×"
+msgstr "2×"
 
 #: src/snes9x.ui:1764
-msgid "_3×"
-msgstr "_3×"
+msgid "3×"
+msgstr "3×"
 
 #: src/snes9x.ui:1773
-msgid "_4×"
-msgstr "_4×"
+msgid "4×"
+msgstr "4×"
 
 #: src/snes9x.ui:1782
-msgid "_5×"
-msgstr "_5×"
+msgid "5×"
+msgstr "5×"
 
 #: src/snes9x.ui:1791
-msgid "_6×"
-msgstr "_6×"
+msgid "6×"
+msgstr "6×"
 
 #: src/snes9x.ui:1800
-msgid "_7×"
-msgstr "_7×"
+msgid "7×"
+msgstr "7×"
 
 #: src/snes9x.ui:1809
-msgid "_8×"
-msgstr "_8×"
+msgid "8×"
+msgstr "8×"
 
 #: src/snes9x.ui:1818
-msgid "_9×"
-msgstr "_9×"
+msgid "9×"
+msgstr "9×"
 
 #: src/snes9x.ui:1827
-msgid "1_0×"
-msgstr "1_0×"
-
-#: src/snes9x.ui:1858
-msgid "_Options"
-msgstr "_Опції"
-
-#: src/snes9x.ui:2010
-msgid "_Shader Parameters…"
-msgstr "Параметри _шейдерів..."
+msgid "10×"
+msgstr "10×"
 
 #: src/snes9x.ui:2026
 msgid "gtk-preferences"
@@ -694,11 +647,6 @@ msgid ""
 "The game chosen will be loaded before connecting. This field can be blank if the server will send the "
 "ROM image"
 msgstr "Вибрану гру буде завантажено до з'єднання. Поле може бути порожнім при надсиланні ROM'у сервером."
-
-#: src/snes9x.ui:2303 src/snes9x.ui:4001 src/snes9x.ui:5116 src/snes9x.ui:5131 src/snes9x.ui:5148
-#: src/snes9x.ui:5165 src/snes9x.ui:5182
-msgid "Browse…"
-msgstr "Огляд..."
 
 #: src/snes9x.ui:2325
 msgid "Clear entry"
@@ -755,10 +703,6 @@ msgid "Reset the game when players join instead of transferring potentially unre
 msgstr ""
 "Перезавантаження гри при приєднанні гравців замість передачі потенційно ненадійних зупинених станів."
 
-#: src/snes9x.ui:2532
-msgid "Send ROM image to clients"
-msgstr "Надсилати ROM-образ клієнтам"
-
 #: src/snes9x.ui:2536
 msgid "Send the running game image to players instead of requiring them to have their own copies"
 msgstr "Надсилання гравцям образу запущеної гри замість необхідності власних копій."
@@ -772,6 +716,7 @@ msgid "TCP port used as a connection point for remote clients"
 msgstr "TCP-порт, використовуваний як точка з'єднання для віддалених клієнтів."
 
 #: src/snes9x.ui:2598
+#: win32/rsrc/snes9x.rc
 msgid "Ask server to pause when"
 msgstr "Запитати паузу сервера при"
 
@@ -795,11 +740,8 @@ msgstr "Негайний повний екран після відкриття R
 msgid "Show local time"
 msgstr "Показати місцевий час"
 
-#: src/snes9x.ui:2827
-msgid "Show frame rate"
-msgstr "Показати частоту кадрів"
-
 #: src/snes9x.ui:2842
+#: win32/wlanguage.h
 msgid "Show pressed keys"
 msgstr "Показати натиснені кнопки"
 
@@ -826,10 +768,6 @@ msgstr "Масштабування зображення для уникненн�
 #: src/snes9x.ui:3054
 msgid "Aspect ratio:"
 msgstr "Співвідношення сторін:"
-
-#: src/snes9x.ui:3089
-msgid "Maintain aspect ratio"
-msgstr "Зберегти співвідношення сторін"
 
 #: src/snes9x.ui:3093
 msgid "Scales the image as large as possible without distortion"
@@ -927,10 +865,6 @@ msgstr "Синхронізувати з вертикальним гасіння�
 msgid "Sync the image to the vertical retrace to stop tearing"
 msgstr "Синхронізація зображення з вертикальним зворотом кадрової розгортки для уникнення поривів."
 
-#: src/snes9x.ui:3949
-msgid "Reduce input lag"
-msgstr "Зменшити початкову затримку"
-
 #: src/snes9x.ui:3953
 msgid "Sync the program with the video output after every displayed frame to reduce input latency"
 msgstr ""
@@ -949,10 +883,6 @@ msgstr "Апаратне прискорення"
 msgid "Display"
 msgstr "Дисплей"
 
-#: src/snes9x.ui:4143
-msgid "Sound driver:"
-msgstr "Звуковий драйвер:"
-
 #: src/snes9x.ui:4178
 msgid "Automatically adjust input rate to display"
 msgstr "Автоматично регулювати початкову частоту для відображення"
@@ -960,10 +890,6 @@ msgstr "Автоматично регулювати початкову част�
 #: src/snes9x.ui:4182
 msgid "Sets the correct input rate based on the display’s refresh rate"
 msgstr "Встановлення правильної початкової частоти на основі частоти оновлення дисплея."
-
-#: src/snes9x.ui:4194
-msgid "Dynamic rate control"
-msgstr "Динамічне керування частотою"
 
 #: src/snes9x.ui:4198
 msgid "Smooth out slight hiccups in sound input rate"
@@ -985,10 +911,6 @@ msgstr "Притлумити звук при використанні турбо
 msgid "Disables output of sound when using turbo or rewind"
 msgstr "Вимкнення звуку при використанні турбо чи звороту."
 
-#: src/snes9x.ui:4252
-msgid "Playback rate:"
-msgstr "Частота відтворення:"
-
 #: src/snes9x.ui:4310
 msgid "Buffer size:"
 msgstr "Розмір буфера:"
@@ -996,10 +918,6 @@ msgstr "Розмір буфера:"
 #: src/snes9x.ui:4324
 msgid "Dynamic rate limit:"
 msgstr "Обмеження динамічної частоти:"
-
-#: src/snes9x.ui:4369
-msgid "Input rate:"
-msgstr "Початкова частота:"
 
 #: src/snes9x.ui:4382
 msgid ""
@@ -1017,7 +935,9 @@ msgstr "Відеочастота:"
 msgid "<b>Sound Settings</b>"
 msgstr "<b>Аудіоналаштування</b>"
 
-#: src/snes9x.ui:4503 src/snes9x.ui:8730
+#: src/snes9x.ui:4503
+#: src/snes9x.ui:8730
+#: gtk/src/snes9x.ui
 msgid "Sound"
 msgstr "Звук"
 
@@ -1040,10 +960,6 @@ msgstr "Кільксть кадрів між кадрами звороту:"
 #: src/snes9x.ui:4724
 msgid "<b>Rewind Settings</b>"
 msgstr "<b>Налаштування звороту</b>"
-
-#: src/snes9x.ui:4755
-msgid "Allow invalid VRAM access"
-msgstr "Дозволити хибний VRAM-доступ"
 
 #: src/snes9x.ui:4759
 msgid ""
@@ -1098,29 +1014,10 @@ msgstr "Звуковий фільтр:"
 msgid "<b>Hacks</b>"
 msgstr "<b>Хаки</b>"
 
-#: src/snes9x.ui:4961 src/snes9x.ui:7147
-msgid "Emulation"
-msgstr "Емуляція"
-
-#: src/snes9x.ui:5202
-msgid "SRAM:"
-msgstr "SRAM:"
-
-#: src/snes9x.ui:5214
-msgid "Save states:"
-msgstr "Стани збереження:"
-
-#: src/snes9x.ui:5228
-msgid "Cheats:"
-msgstr "Чіти:"
-
 #: src/snes9x.ui:5242
+#: qt/src/FoldersPanel.ui
 msgid "Patches:"
 msgstr "Латки:"
-
-#: src/snes9x.ui:5256
-msgid "Exports:"
-msgstr "Експорти:"
 
 #: src/snes9x.ui:5280
 msgid "<b>Game Data Locations</b>"
@@ -1150,31 +1047,30 @@ msgstr "Файли"
 msgid "<b>Joypad:</b>"
 msgstr "<b>Джойстик:</b>"
 
-#: src/snes9x.ui:5464
-msgid "_Reset"
-msgstr "_Відновити"
-
 #: src/snes9x.ui:5492
+#: qt/src/ControllerPanel.cpp
 msgid "Swap with:"
 msgstr "Обміняти на:"
 
 #: src/snes9x.ui:5520
-msgid "_Swap"
-msgstr "_Обміняти"
+msgid "Swap"
+msgstr "Обміняти"
 
 #: src/snes9x.ui:5542
-msgid "Use _modifier keys (Ctrl, Shift, Alt) directly"
-msgstr "Використовувати кнопки-_модифікатори (Ctrl, Shift, Alt) безпосередньо"
+msgid "Use modifier keys (Ctrl, Shift, Alt) directly"
+msgstr "Використовувати кнопки-модифікатори (Ctrl, Shift, Alt) безпосередньо"
 
 #: src/snes9x.ui:5546
 msgid "Allow using modifier keys as independent keys instead of modifiers"
 msgstr "Дозвіл використання кнопок-модифікаторів незалежними замість модифікаторів."
 
 #: src/snes9x.ui:5581
+#: gtk/src/gtk_preferences.cpp
 msgid "Up"
 msgstr "↑"
 
 #: src/snes9x.ui:5593
+#: gtk/src/gtk_preferences.cpp
 msgid "Down"
 msgstr "↓"
 
@@ -1191,6 +1087,8 @@ msgid "Start"
 msgstr "Start"
 
 #: src/snes9x.ui:5649
+#: gtk/src/gtk_bios_manager.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Select"
 msgstr "Select"
 
@@ -1255,8 +1153,8 @@ msgid "Center all axes on all joysticks and press Calibrate."
 msgstr "Відцентруй усі осі на всіх джойстиках і натисни \"Калібрувати\"."
 
 #: src/snes9x.ui:6605
-msgid "Cali_brate"
-msgstr "Калі_брувати"
+msgid "Calibrate"
+msgstr "Калібрувати"
 
 #: src/snes9x.ui:6638
 msgid "<b>Calibration</b>"
@@ -1282,10 +1180,6 @@ msgstr "Джойстики"
 msgid "<b>SuperSnes9x Emulator Shortcut Keys</b>"
 msgstr "<b>Гарячі кнопки</b>"
 
-#: src/snes9x.ui:6793
-msgid "Soft reset"
-msgstr "Перезавантажити програмно"
-
 #: src/snes9x.ui:6807
 msgid "Hardware reset"
 msgstr "Перезавантажити апаратно"
@@ -1306,31 +1200,32 @@ msgstr "Збільшити частоту кадрів"
 msgid "Decrease frame rate"
 msgstr "Зменшити частоту кадрів"
 
-#: src/snes9x.ui:6877
-msgid "Pause"
-msgstr "Призупинити"
-
 #: src/snes9x.ui:6920
 msgid "Open ROM"
 msgstr "Відкрити образ"
 
 #: src/snes9x.ui:7179
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle BG layer 0"
 msgstr "Перемкнути шар тла 0"
 
 #: src/snes9x.ui:7191
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle BG layer 1"
 msgstr "Перемкнути шар тла 1"
 
 #: src/snes9x.ui:7205
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle BG layer 2"
 msgstr "Перемкнути шар тла 2"
 
 #: src/snes9x.ui:7219
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle BG layer 3"
 msgstr "Перемкнути шар тла 3"
 
 #: src/snes9x.ui:7233
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sprites"
 msgstr "Перемкнути спрайти"
 
@@ -1343,6 +1238,7 @@ msgid "Screenshot"
 msgstr "Екранний кадр"
 
 #: src/snes9x.ui:7275
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle fullscreen"
 msgstr "Перемкнути повний екран"
 
@@ -1419,38 +1315,47 @@ msgid "Toggle sound channel 0"
 msgstr "Перемкнути канал звуку 0"
 
 #: src/snes9x.ui:8450
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 1"
 msgstr "Перемкнути канал звуку 1"
 
 #: src/snes9x.ui:8464
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 2"
 msgstr "Перемкнути канал звуку 2"
 
 #: src/snes9x.ui:8478
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 3"
 msgstr "Перемкнути канал звуку 3"
 
 #: src/snes9x.ui:8492
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 4"
 msgstr "Перемкнути канал звуку 4"
 
 #: src/snes9x.ui:8506
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 5"
 msgstr "Перемкнути канал звуку 5"
 
 #: src/snes9x.ui:8520
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 6"
 msgstr "Перемкнути канал звуку 6"
 
 #: src/snes9x.ui:8534
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 7"
 msgstr "Перемкнути канал звуку 7"
 
 #: src/snes9x.ui:8548
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle all sound channels"
 msgstr "Перемкнути всі канали звуку"
 
 #: src/snes9x.ui:8753
+#: qt/src/ShortcutsPanel.ui
 msgid "Seek to frame"
 msgstr "Перейти до кадру"
 
@@ -1467,6 +1372,7 @@ msgid "Begin movie recording"
 msgstr "Розпочати відеозапис"
 
 #: src/snes9x.ui:8813
+#: src/snes9x.ui:1523
 msgid "Save SPC"
 msgstr "Зберегти SPC"
 
@@ -1475,6 +1381,7 @@ msgid "Swap controllers 1 & 2"
 msgstr "Обміняти контролери 1 і 2"
 
 #: src/snes9x.ui:8944
+#: win32/wlanguage.h
 msgid "Rewind"
 msgstr "Зворот"
 
@@ -1535,6 +1442,7 @@ msgid "(restart required)"
 msgstr "(потрібен перезапуск)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "0 (off)"
 msgstr "0 (вимкнено)"
 
@@ -1543,6 +1451,7 @@ msgid "1 byte"
 msgstr "1 байт"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "1 frame"
 msgstr "1 кадр"
 
@@ -1595,6 +1504,7 @@ msgid "2 bytes"
 msgstr "2 байти"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "2 frames"
 msgstr "2 кадри"
 
@@ -1615,6 +1525,7 @@ msgid "3 bytes"
 msgstr "3 байти"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "3 frames"
 msgstr "3 кадри"
 
@@ -1643,6 +1554,7 @@ msgid "4 bytes"
 msgstr "4 байти"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "4 frames"
 msgstr "4 кадри"
 
@@ -1703,6 +1615,7 @@ msgid "< (Less Than)"
 msgstr "< (менше)"
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_movie.cpp
 msgid "<-- MISMATCH !!!"
 msgstr "<-- НЕВІДПОВІДНІСТЬ !!!"
 
@@ -1727,22 +1640,22 @@ msgid "About"
 msgstr "Про додаток"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Achievement List"
 msgstr "Список досягнень"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
 msgid "Act as Server"
 msgstr "Діяти як сервер"
 
-#: win32/wlanguage.h
-msgid "Act As Server"
-msgstr "Діяти як сервер"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Add"
 msgstr "Додати"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Add Cheat"
 msgstr "Додати чіт"
 
@@ -1755,14 +1668,11 @@ msgid "Address"
 msgstr "Адреса"
 
 #: win32/rsrc/snes9x.rc
-msgid "Address:"
-msgstr "Адреса:"
-
-#: win32/rsrc/snes9x.rc
 msgid "Adjustments"
 msgstr "Налаштування"
 
 #: win32/wlanguage.h
+#: src/gtk_s9xwindow.cpp:57
 msgid "All files"
 msgstr "Усі файли"
 
@@ -1775,6 +1685,7 @@ msgid "Allow executable icon override"
 msgstr "Дозволити заміну логотипа виконуваного файлу"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:4755
 msgid "Allow Invalid VRAM Access"
 msgstr "Дозволити хибний VRAM-доступ"
 
@@ -1791,20 +1702,18 @@ msgid "Apply"
 msgstr "Застосувати"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/ColorCorrectionDialog.cpp
 msgid "Apply Adjustments"
 msgstr "Застосувати налаштування"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Apply Cheats"
 msgstr "Застосувати чіти"
 
 #: win32/rsrc/snes9x.rc
 msgid "Ask for confirmation when saving/loading"
 msgstr "Запитувати підтвердження при збереженні / завантаженні"
-
-#: win32/rsrc/snes9x.rc
-msgid "Ask Server to Pause when"
-msgstr "Запитати паузу сервера при"
 
 #: win32/rsrc/snes9x.rc
 msgid "Author Info:"
@@ -1819,6 +1728,7 @@ msgid "Auto update"
 msgstr "Автооновлення"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Auto-Assign"
 msgstr "Автопризначення"
 
@@ -1827,6 +1737,7 @@ msgid "Auto-Detect"
 msgstr "Автовизначення"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
 msgid "Auto-Save S-RAM"
 msgstr "Автозбереження S-RAM"
 
@@ -1859,6 +1770,7 @@ msgid "Background Keyboard Hotkeys"
 msgstr "Фонові гарячі кнопки клавіатури"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/DisplayPanel.ui
 msgid "Background:"
 msgstr "Тло:"
 
@@ -1879,6 +1791,7 @@ msgid "Base Tile Addresses"
 msgstr "Базові адреси тайлів"
 
 #: win32/rsrc/snes9x.rc
+#: common/video/layer_stack.cpp
 msgid "BG1:"
 msgstr "BG1:"
 
@@ -1895,6 +1808,7 @@ msgid "BG4:"
 msgstr "BG4:"
 
 #: win32/rsrc/snes9x.rc
+#: common/video/gb_ppu_viewer.cpp
 msgid "BG:"
 msgstr "BG:"
 
@@ -1907,16 +1821,13 @@ msgid "Binding"
 msgstr "Прив'язка"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "BIOS"
 msgstr "BIOS"
 
 #: win32/wlanguage.h
 msgid "BIOS files"
 msgstr "Файли BIOS"
-
-#: win32/rsrc/snes9x.rc
-msgid "BIOS:"
-msgstr "BIOS:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Bit Depth:"
@@ -1939,6 +1850,14 @@ msgid "Blue means the hotkey is already mapped. Pink means it conflicts with a g
 msgstr "Синій означає, що гарячу кнопку вже призначено. Рожевий означає конфлікт із ігровою кнопкою. Червоний означає, що її зарезервовано Windows. Escape очищує прив'язки.\nНатисни кілька кнопок для мультиприв'язки. Delete вилучає останню."
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:2303
+#: src/snes9x.ui:4001
+#: src/snes9x.ui:5116
+#: src/snes9x.ui:5131
+#: src/snes9x.ui:5148
+#: src/snes9x.ui:5165
+#: src/snes9x.ui:5182
+#: gtk/src/gtk_movie.cpp
 msgid "Browse"
 msgstr "Огляд"
 
@@ -1946,51 +1865,57 @@ msgstr "Огляд"
 msgid "Buffer Length"
 msgstr "Довжина буфера"
 
-#: win32/rsrc/snes9x.rc
-msgid "Buffer Length:"
-msgstr "Довжина буфера:"
-
 #: win32/wlanguage.h
 msgid "Can't Open File"
 msgstr "Неможливо відкрити файл"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_audio_waveform.cpp
 msgid "Cancel"
 msgstr "Скасувати"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 1"
 msgstr "Канал 1"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 2"
 msgstr "Канал 2"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 3"
 msgstr "Канал 3"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 4"
 msgstr "Канал 4"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 5"
 msgstr "Канал 5"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 6"
 msgstr "Канал 6"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 7"
 msgstr "Канал 7"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 8"
 msgstr "Канал 8"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channels"
 msgstr "Канали"
 
@@ -2011,18 +1936,23 @@ msgid "Cheat Entry and Editor"
 msgstr "Введення та редактор чітів"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Cheat Search"
 msgstr "Пошук чітів"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Choose Icon"
 msgstr "Вибрати значок"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Clear"
 msgstr "Очистити"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Clear All"
 msgstr "Очистити все"
 
@@ -2035,6 +1965,7 @@ msgid "Clear SRAM"
 msgstr "Очистити SRAM"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Clear Watches"
 msgstr "Очистити спостереження"
 
@@ -2043,18 +1974,23 @@ msgid "Client Settings"
 msgstr "Налаштування клієнта"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Clipping Windows:"
 msgstr "Вікна обтинання:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_retroachievements.cpp
 msgid "Close"
 msgstr "Закрити"
 
 #: win32/wlanguage.h
+#: src/snes9x.ui:489
 msgid "Code"
 msgstr "Код"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Color Correction"
 msgstr "Корекція кольору"
 
@@ -2071,6 +2007,8 @@ msgid "Config file:"
 msgstr "Файл конфігурації:"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Connect"
 msgstr "З'єднати"
 
@@ -2095,6 +2033,7 @@ msgid "CPU Overclock:"
 msgstr "Розгін CPU:"
 
 #: win32/wlanguage.h
+#: qt/src/MovieDialogs.cpp
 msgid "crc32=%08X, name=%s"
 msgstr "crc32=%08X, ім'я=%s"
 
@@ -2119,6 +2058,7 @@ msgid "Custom Screen Mode"
 msgstr "Власний режим екрана"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Customize Hotkeys"
 msgstr "Налаштувати гарячі кнопки"
 
@@ -2158,11 +2098,8 @@ msgstr "Діалог"
 msgid "Direct3D Shader File"
 msgstr "Файл шейдера Direct3D"
 
-#: win32/wlanguage.h
-msgid "Directory"
-msgstr "Каталог"
-
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
 msgid "Directory:"
 msgstr "Каталог:"
 
@@ -2215,6 +2152,7 @@ msgid "Dummy"
 msgstr "Заглушка"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:4194
 msgid "Dynamic Rate Control"
 msgstr "Динамічне керування частотою"
 
@@ -2235,6 +2173,7 @@ msgid "Emulator Hacks"
 msgstr "Хаки емулятора"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Enable"
 msgstr "Увімкнути"
 
@@ -2247,6 +2186,8 @@ msgid "Enable Background Input"
 msgstr "Увімкнути фоновий ввід"
 
 #: win32/wsnes9x.cpp
+#: gtk/src/gtk_s9xwindow.cpp
+#: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable Color Correction (accurate SNES colors)"
 msgstr "Увімкнути корекцію кольору (точні SNES-кольори)"
 
@@ -2255,6 +2196,7 @@ msgid "Enable Triple Buffering"
 msgstr "Увімкнути потрійну буферизацію"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Enabled"
 msgstr "Увімкнено"
 
@@ -2299,10 +2241,12 @@ msgid "Extend Height of SNES Image"
 msgstr "Розширити висоту SNES-зображення"
 
 #: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Fast forward:"
 msgstr "Прискорення:"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/SoundPanel.ui
 msgid "Fast-Forward"
 msgstr "Прискорення"
 
@@ -2311,6 +2255,7 @@ msgid "Fast-forward toggle:"
 msgstr "Перемикання прискорення:"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:1195
 msgid "File"
 msgstr "Файл"
 
@@ -2367,16 +2312,13 @@ msgid "Force PAL"
 msgstr "Примусово PAL"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
 msgid "Frame Advance"
 msgstr "Покадровий перехід"
 
 #: win32/rsrc/snes9x.rc
 msgid "Frame Advance mute"
 msgstr "Притлумлення при покадровому переході"
-
-#: win32/wlanguage.h
-msgid "Frame advance:"
-msgstr "Покадровий перехід:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Frame Skipping:"
@@ -2407,6 +2349,7 @@ msgid "frames in Turbo mode"
 msgstr "кадрів у режимі турбо"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/AcidTestsWindow.cpp
 msgid "Frames:"
 msgstr "Кадри:"
 
@@ -2431,26 +2374,36 @@ msgid "Game Boy Image"
 msgstr "Game Boy-зображення"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Cheat Editor"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/SoundPanel.ui
 msgid "GB"
 msgstr "GB"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "GB Sprite Viewer"
 msgstr "Переглядач спрайтів GB"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "GB Tile Viewer"
 msgstr "Переглядач тайлів GB"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "GB Tilemap Viewer"
 msgstr "Переглядач тайлмапи GB"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "GB-PPU"
 msgstr "GB-PPU"
 
@@ -2463,18 +2416,26 @@ msgid "goto"
 msgstr "перейти"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Graphics layer 1:"
 msgstr "Графічний шар 1:"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Graphics layer 2:"
 msgstr "Графічний шар 2:"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Graphics layer 3:"
 msgstr "Графічний шар 3:"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Graphics layer 4:"
 msgstr "Графічний шар 4:"
 
@@ -2490,11 +2451,8 @@ msgstr "Хаки"
 msgid "Hard Reset (Power Cycle)"
 msgstr "Апаратне перезавантаження (вимикання живлення)"
 
-#: win32/wlanguage.h
-msgid "Hard reset:"
-msgstr "Апаратне перезавантаження:"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Hardcore Mode"
 msgstr "Хардкорний режим"
 
@@ -2503,6 +2461,7 @@ msgid "Header:"
 msgstr "Заголовок:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_lua_window.cpp
 msgid "Help"
 msgstr "Довідка"
 
@@ -2535,18 +2494,22 @@ msgid "Hotkey Configuration"
 msgstr "Конфігурація гарячих кнопок"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Icon 1"
 msgstr "Піктограма 1"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Icon 2"
 msgstr "Піктограма 2"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Icon 3"
 msgstr "Піктограма 3"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Icon 4"
 msgstr "Піктограма 4"
 
@@ -2555,14 +2518,17 @@ msgid "Index:"
 msgstr "Індекс:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Input"
 msgstr "Ввід"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Input Configuration"
 msgstr "Конфігурація вводу"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:4369
 msgid "Input Rate:"
 msgstr "Початкова частота:"
 
@@ -2695,6 +2661,7 @@ msgid "Load File:"
 msgstr "Завантажити файл:"
 
 #: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Load from file:"
 msgstr "Завантажити з файлу:"
 
@@ -2711,10 +2678,12 @@ msgid "Load MultiCart"
 msgstr "Завантажити мультикарту"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Load Watches"
 msgstr "Завантажити спостереження"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Load with Preview"
 msgstr "Завантажити з попереднім переглядом"
 
@@ -2723,14 +2692,18 @@ msgid "LOADED FROM MOVIE:"
 msgstr "ЗАВАНТАЖЕНО З ВІДЕО:"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/LuaScriptWindow.cpp
 msgid "Location:"
 msgstr "Розташування:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
+#: gtk/src/gtk_retroachievements.cpp
 msgid "Login"
 msgstr "Вхід"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:3089
 msgid "Maintain Aspect Ratio"
 msgstr "Зберегти співвідношення сторін"
 
@@ -2747,10 +2720,7 @@ msgid "Map Size:"
 msgstr "Розмір мапи:"
 
 #: win32/rsrc/snes9x.rc
-msgid "Map:"
-msgstr "Мапа:"
-
-#: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Mask"
 msgstr "Маска"
 
@@ -2787,6 +2757,7 @@ msgid "Mode:"
 msgstr "Режим:"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/MovieDialogs.cpp
 msgid "Movie File"
 msgstr "Файл відео"
 
@@ -2795,6 +2766,7 @@ msgid "Movie frame count:"
 msgstr "Кількість кадрів відео:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Movie Play"
 msgstr "Відтворення відео"
 
@@ -2803,10 +2775,12 @@ msgid "Movie read-only:"
 msgstr "Відео лише для читання:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Movie Record"
 msgstr "Запис відео"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Movie Stop"
 msgstr "Зупинка відео"
 
@@ -2823,6 +2797,7 @@ msgid "Movies"
 msgstr "Відео"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Mute"
 msgstr "Притлумити"
 
@@ -2831,6 +2806,7 @@ msgid "Mute sound"
 msgstr "Притлумити звук"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Netplay"
 msgstr "Мережева гра"
 
@@ -2871,6 +2847,7 @@ msgid "OAM2:"
 msgstr "OAM2:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_bios_manager.cpp
 msgid "OK"
 msgstr "OK"
 
@@ -2887,6 +2864,7 @@ msgid "Oops File"
 msgstr "Файл збою"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:1251
 msgid "Open MultiCart"
 msgstr "Відкрити мультикарту"
 
@@ -2899,6 +2877,7 @@ msgid "OpenGL/Vulkan Shader File"
 msgstr "Файл шейдера OpenGL/Vulkan"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:1858
 msgid "Options"
 msgstr "Опції"
 
@@ -2927,6 +2906,7 @@ msgid "Palette (click to select offset)"
 msgstr "Палітра (натисни для вибору зсуву)"
 
 #: win32/rsrc/snes9x.rc
+#: common/video/gb_ppu_viewer.cpp
 msgid "Palette:"
 msgstr "Палітра:"
 
@@ -2943,6 +2923,8 @@ msgid "Patch"
 msgstr "Латка"
 
 #: win32/wlanguage.h
+#: qt/src/MovieDialogs.cpp
+#: gtk/src/gtk_movie.cpp
 msgid "Path: %s"
 msgstr "Шлях: %s"
 
@@ -2950,21 +2932,14 @@ msgstr "Шлях: %s"
 msgid "Pause When Inactive"
 msgstr "Призупиняти при неактивності"
 
-#: win32/wlanguage.h
-msgid "Pause:"
-msgstr "Призупинення:"
-
 #: win32/rsrc/snes9x.rc
 msgid "Play Movie"
 msgstr "Відтворити відео"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:4252
 msgid "Playback Rate"
 msgstr "Частота відтворення"
-
-#: win32/rsrc/snes9x.rc
-msgid "Playback Rate:"
-msgstr "Частота відтворення:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Player Name:"
@@ -3009,10 +2984,6 @@ msgstr "Опублікувати онлайн"
 #: win32/rsrc/snes9x.rc
 msgid "Publish to master server list"
 msgstr "Опублікувати в списку головних серверів"
-
-#: win32/wlanguage.h
-msgid "Quit SuperSnes9x:"
-msgstr "Вихід зі SuperSnes9x:"
 
 #: win32/wlanguage.h
 msgid "Range Error"
@@ -3063,6 +3034,7 @@ msgid "Recording Start"
 msgstr "Початок запису"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:3949
 msgid "Reduce Input Lag"
 msgstr "Зменшити початкову затримку"
 
@@ -3075,6 +3047,7 @@ msgid "Refresh List"
 msgstr "Оновити список"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/SoundPanel.ui
 msgid "Regular"
 msgstr "Звичайний"
 
@@ -3083,6 +3056,7 @@ msgid "Remove"
 msgstr "Вилучити"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wsnes9x.cpp
 msgid "Remove All"
 msgstr "Вилучити все"
 
@@ -3095,6 +3069,7 @@ msgid "Reset speed:"
 msgstr "Швидкість перезавантаження:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "RetroAchievements"
 msgstr "RetroAchievements"
 
@@ -3109,10 +3084,6 @@ msgstr "Розмір буфера звороту:"
 #: win32/rsrc/snes9x.rc
 msgid "Rewind granularity:"
 msgstr "Деталізація звороту:"
-
-#: win32/wlanguage.h
-msgid "Rewind:"
-msgstr "Зворот:"
 
 #: win32/rsrc/snes9x.rc
 msgid "RIGHT"
@@ -3131,6 +3102,7 @@ msgid "ROM Information"
 msgstr "Відомості ROM"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wsnes9x.cpp
 msgid "ROM:"
 msgstr "ROM:"
 
@@ -3139,6 +3111,7 @@ msgid "Roms"
 msgstr "ROM'и"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Run Ahead"
 msgstr "Біг наперед"
 
@@ -3147,6 +3120,7 @@ msgid "s"
 msgstr "с"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "S-PPU"
 msgstr "S-PPU"
 
@@ -3211,23 +3185,24 @@ msgid "Save Game Position"
 msgstr "Зберегти позицію гри"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save Memory Pack"
 msgstr "Зберегти пакет пам'яті"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save Other"
 msgstr "Зберегти інше"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save S-RAM Data"
 msgstr "Зберегти дані S-RAM"
 
 #: win32/rsrc/snes9x.rc
-msgid "Save Screenshot"
-msgstr "Зберегти екранний кадр"
-
 #: win32/wlanguage.h
-msgid "Save screenshot"
+#: gtk/src/snes9x.ui
+msgid "Save Screenshot"
 msgstr "Зберегти екранний кадр"
 
 #: win32/rsrc/snes9x.rc
@@ -3235,14 +3210,17 @@ msgid "Save SPC Data"
 msgstr "Зберегти дані SPC"
 
 #: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Save to file:"
 msgstr "Зберегти у файл:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Save Watches"
 msgstr "Зберегти спостереження"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save with Preview"
 msgstr "Зберегти з попереднім переглядом"
 
@@ -3259,6 +3237,7 @@ msgid "Screenshots"
 msgstr "Екранні кадри"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Search"
 msgstr "Пошук"
 
@@ -3323,42 +3302,62 @@ msgid "Select Folder"
 msgstr "Вибрати папку"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 0:"
 msgstr "Вибрати слот 0:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 1:"
 msgstr "Вибрати слот 1:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 2:"
 msgstr "Вибрати слот 2:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 3:"
 msgstr "Вибрати слот 3:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 4:"
 msgstr "Вибрати слот 4:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 5:"
 msgstr "Вибрати слот 5:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 6:"
 msgstr "Вибрати слот 6:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 7:"
 msgstr "Вибрати слот 7:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 8:"
 msgstr "Вибрати слот 8:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 9:"
 msgstr "Вибрати слот 9:"
 
@@ -3371,6 +3370,7 @@ msgid "Send ROM Image to Client on Connect"
 msgstr "Надсилати ROM-образ клієнту при з'єднанні"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:2532
 msgid "Send ROM Image to Clients"
 msgstr "Надсилати ROM-образ клієнтам"
 
@@ -3395,6 +3395,7 @@ msgid "Server Lobby"
 msgstr "Лобі сервера"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wsnes9x.cpp
 msgid "Server Name:"
 msgstr "Ім'я сервера:"
 
@@ -3411,6 +3412,7 @@ msgid "Set Value"
 msgstr "Встановити значення"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Settings"
 msgstr "Налаштування"
 
@@ -3423,14 +3425,17 @@ msgid "SGB Mix"
 msgstr "Суміш SGB"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Show Audio Waveform"
 msgstr "Показати звукову хвилю"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Show Background"
 msgstr "Показати тло"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Show Crosshair"
 msgstr "Показати приціл"
 
@@ -3439,16 +3444,13 @@ msgid "Show Frame Number"
 msgstr "Показати номер кадру"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:2827
 msgid "Show Frame Rate"
 msgstr "Показати частоту кадрів"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Grid"
 msgstr "Показати сітку"
-
-#: win32/wlanguage.h
-msgid "Show pressed keys:"
-msgstr "Показати натиснені кнопки:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show screen"
@@ -3459,6 +3461,7 @@ msgid "Show Screen Outline"
 msgstr "Показати контур екрана"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Show Sprites"
 msgstr "Показати спрайти"
 
@@ -3467,6 +3470,7 @@ msgid "Show viewport"
 msgstr "Показати область перегляду"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Show Window"
 msgstr "Показати вікно"
 
@@ -3479,6 +3483,7 @@ msgid "Size"
 msgstr "Розмір"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
 msgid "Skip at most"
 msgstr "Пропускати щонайбільше"
 
@@ -3491,11 +3496,8 @@ msgid "Skip frames -:"
 msgstr "Пропуск кадрів -:"
 
 #: win32/rsrc/snes9x.rc
-msgid "Skip rendering"
-msgstr "Пропустити рендеринг"
-
 #: win32/wlanguage.h
-msgid "Skip Rendering"
+msgid "Skip rendering"
 msgstr "Пропустити рендеринг"
 
 #: win32/rsrc/snes9x.rc
@@ -3527,14 +3529,14 @@ msgid "Socket Port Number"
 msgstr "Номер порту сокета"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:1690
+#: src/snes9x.ui:6793
+#: win32/wlanguage.h
 msgid "Soft Reset"
 msgstr "Програмне перезавантаження"
 
-#: win32/wlanguage.h
-msgid "Soft reset:"
-msgstr "Програмне перезавантаження:"
-
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:4143
 msgid "Sound Driver:"
 msgstr "Звуковий драйвер:"
 
@@ -3555,6 +3557,7 @@ msgid "Source:"
 msgstr "Джерело:"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/SoundPanel.ui
 msgid "SPC"
 msgstr "SPC"
 
@@ -3595,10 +3598,13 @@ msgid "Sprites"
 msgstr "Спрайти"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Sprites layer:"
 msgstr "Шар спрайтів:"
 
 #: win32/wlanguage.h
+#: src/snes9x.ui:5202
 msgid "SRAM"
 msgstr "SRAM"
 
@@ -3739,6 +3745,7 @@ msgid "Toggle Achievements Images"
 msgstr "Перемкнути зображення досягнень"
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_preferences.cpp
 msgid "Toggle backdrop:"
 msgstr "Перемкнути тло:"
 
@@ -3863,22 +3870,27 @@ msgid "Use DirectInput"
 msgstr "Використовувати DirectInput"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Dual Justifiers"
 msgstr "Використовувати подвійні Justifier"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Konami Justifier"
 msgstr "Використовувати Konami Justifier"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use M.A.C.S. Rifle"
 msgstr "Використовувати рушницю M.A.C.S."
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Mouse in alternate port"
 msgstr "Використовувати мишу в альтернативному порту"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Multitaps (8-player)"
 msgstr "Використовувати мультитапи (8 гравців)"
 
@@ -3887,18 +3899,22 @@ msgid "Use Shader"
 msgstr "Використовувати шейдер"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use SNES Joypad(s)"
 msgstr "Використовувати SNES-джойстик(и)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use SNES Mouse"
 msgstr "Використовувати SNES-мишу"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Super Multitap (5-player)"
 msgstr "Використовувати Super Multitap (5 гравців)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Super Scope"
 msgstr "Використовувати Super Scope"
 
@@ -3911,6 +3927,7 @@ msgid "Username:"
 msgstr "Ім'я користувача:"
 
 #: win32/wlanguage.h
+#: win32/CHexEditorDlg.cpp
 msgid "Value"
 msgstr "Значення"
 
@@ -3939,6 +3956,7 @@ msgid "WARNING: You don't have the right ROM loaded!"
 msgstr "УВАГА: завантажено неправильний ROM!"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Watch"
 msgstr "Спостереження"
 
@@ -3975,10 +3993,12 @@ msgid "Zoom:"
 msgstr "Масштаб:"
 
 #: win32/CSpriteViewerDlg.cpp
+#: gtk/src/gtk_sprite_viewer.cpp
 msgid "Export Selected to PNG"
 msgstr "Експортувати вибране до PNG"
 
 #: win32/CGBSpriteViewerDlg.cpp
+#: gtk/src/gtk_gb_viewer.cpp
 msgid "Export to PNG"
 msgstr "Експортувати до PNG"
 
@@ -3995,6 +4015,7 @@ msgid "Toggle Visibility"
 msgstr "Перемкнути видимість"
 
 #: win32/wsnes9x.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Language"
 msgstr "Мова"
 
@@ -4207,6 +4228,7 @@ msgid "Adjust settings for VRR in fullscreen mode"
 msgstr "Регулювати налаштування для VRR у повноекранному режимі"
 
 #: qt/src/EmuMainWindow.cpp
+#: qt/src/AcidTestsWindow.cpp
 msgid "All Files (*)"
 msgstr "Усі файли (*)"
 
@@ -4259,6 +4281,7 @@ msgid "Change Backdrop Color"
 msgstr "Змінити колір тла"
 
 #: qt/src/EmuMainWindow.cpp
+#: src/snes9x.ui:5228
 msgid "Cheats"
 msgstr "Чіти"
 
@@ -4355,6 +4378,7 @@ msgid "Driver:"
 msgstr "Драйвер:"
 
 #: qt/src/ControllerPanel.ui
+#: gtk/src/gtk_lua_window.cpp
 msgid "Edit"
 msgstr "Редагувати"
 
@@ -4371,16 +4395,13 @@ msgid "Enable vsync"
 msgstr "Увімкнути вертикальну синхронізацію"
 
 #: qt/src/FoldersPanel.ui
+#: src/snes9x.ui:5256
 msgid "Exports"
 msgstr "Експорти"
 
 #: qt/src/EmulationPanel.ui
 msgid "Fast-forward frame skip:"
 msgstr "Пропуск кадрів прискорення:"
-
-#: qt/src/SoundPanel.ui
-msgid "Fast-Forward:"
-msgstr "Прискорення:"
 
 #: qt/src/ControllerPanel.ui
 msgid "Form"
@@ -4399,6 +4420,7 @@ msgid "Frames between steps"
 msgstr "Кадри між кроками"
 
 #: qt/src/EmuMainWindow.cpp
+#: src/snes9x.ui:1372
 msgid "From File"
 msgstr "Із файлу"
 
@@ -4406,15 +4428,12 @@ msgstr "Із файлу"
 msgid "Gaussian"
 msgstr "Гаусівська"
 
-#: qt/src/SoundPanel.ui
-msgid "GB:"
-msgstr "GB:"
-
 #: qt/src/ShortcutsPanel.ui
 msgid "Grab Mouse"
 msgstr "Захопити мишу"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wlanguage.h
 msgid "Hard Reset"
 msgstr "Апаратне перезавантаження"
 
@@ -4441,10 +4460,6 @@ msgstr "Хибний чіт"
 #: qt/src/DisplayPanel.ui
 msgid "Keep the screen at the requested proportions for width and height."
 msgstr "Тримати екран у потрібних пропорціях ширини та висоти."
-
-#: qt/src/EmuMainWindow.cpp
-msgid "Load State"
-msgstr "Завантажити стан"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Load State from Current Slot"
@@ -4521,10 +4536,6 @@ msgstr "Розгін:"
 #: qt/src/GeneralPanel.ui
 msgid "Overlays"
 msgstr "Накладки"
-
-#: qt/src/FoldersPanel.ui
-msgid "Patches"
-msgstr "Латки"
 
 #: qt/src/GeneralPanel.ui
 msgid "Pause emulation when window is not focused"
@@ -4634,10 +4645,6 @@ msgstr "Швидке збереження у слот 9"
 msgid "Quit"
 msgstr "Вийти"
 
-#: qt/src/SoundPanel.ui
-msgid "Regular:"
-msgstr "Звичайна:"
-
 #: qt/src/EmulationPanel.ui
 msgid "Remove the sprite limit"
 msgstr "Вилучити обмеження спрайтів"
@@ -4667,14 +4674,17 @@ msgid "ROM Folder"
 msgstr "Каталог ROM"
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Run"
 msgstr "Запустити"
 
 #: qt/src/ShaderParametersDialog.cpp
+#: gtk/src/gtk_audio_waveform.cpp
 msgid "Save"
 msgstr "Зберегти"
 
 #: qt/src/ShaderParametersDialog.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Save As"
 msgstr "Зберегти як"
 
@@ -4689,10 +4699,6 @@ msgstr "Зберігати SRAM на диск кожні:"
 #: qt/src/ShortcutsPanel.ui
 msgid "Save State to Current Slot"
 msgstr "Зберегти стан у поточний слот"
-
-#: qt/src/FoldersPanel.ui
-msgid "Save states"
-msgstr "Стани збереження"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Save States (*.sst *.oops *.undo *.0?? *.1?? *.2?? *.3?? *.4?? *.5?? *.6?? *.7?? *.8?? *.9*)"
@@ -4709,10 +4715,6 @@ msgstr "Масштабування та співвідношення сторі�
 #: qt/src/FoldersPanel.ui
 msgid "seconds"
 msgstr "секунд"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Seek to Frame"
-msgstr "Перейти до кадру"
 
 #: qt/src/DisplayPanel.cpp
 msgid "Select a Folder"
@@ -4794,10 +4796,6 @@ msgstr "Розтягування звуку"
 msgid "Sound Synchronization - Wait on the sound buffer"
 msgstr "Синхронізація звуку - чекати на звуковий буфер"
 
-#: qt/src/SoundPanel.ui
-msgid "SPC:"
-msgstr "SPC:"
-
 #: qt/src/EmulationPanel.ui
 msgid "Speed control method:"
 msgstr "Спосіб керування швидкістю:"
@@ -4811,10 +4809,14 @@ msgid "Stop Recording"
 msgstr "Зупинити запис"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Super Game Boy"
 msgstr "Super Game Boy"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Super Game Boy 2"
 msgstr "Super Game Boy 2"
 
@@ -4829,10 +4831,6 @@ msgstr "Обміняти контролери 1 і 2"
 #: qt/src/ControllerPanel.ui
 msgid "Swap or clear groups of bindings"
 msgstr "Обміняти чи очистити групи прив'язок"
-
-#: qt/src/ControllerPanel.cpp
-msgid "Swap With"
-msgstr "Обміняти на"
 
 #: qt/src/GeneralPanel.ui
 msgid "Switch to fullscreen after opening a ROM"
@@ -4875,72 +4873,17 @@ msgid "Timer with Frame Skipping - Skip frames if needed"
 msgstr "Таймер із пропуском кадрів - пропускати кадри за потреби"
 
 #: qt/src/EmuMainWindow.cpp
+#: src/snes9x.ui:1506
 msgid "To File"
 msgstr "До файлу"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle All Sound Channels"
-msgstr "Перемкнути всі канали звуку"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle BG Layer 0"
-msgstr "Перемкнути шар тла 0"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle BG Layer 1"
-msgstr "Перемкнути шар тла 1"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle BG Layer 2"
-msgstr "Перемкнути шар тла 2"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle BG Layer 3"
-msgstr "Перемкнути шар тла 3"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Toggle Fast-Forward"
 msgstr "Перемкнути прискорення"
 
 #: qt/src/ShortcutsPanel.ui
-msgid "Toggle Fullscreen"
-msgstr "Перемкнути повний екран"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 1"
-msgstr "Перемкнути канал звуку 1"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 2"
-msgstr "Перемкнути канал звуку 2"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 3"
-msgstr "Перемкнути канал звуку 3"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 4"
-msgstr "Перемкнути канал звуку 4"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 5"
-msgstr "Перемкнути канал звуку 5"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 6"
-msgstr "Перемкнути канал звуку 6"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 7"
-msgstr "Перемкнути канал звуку 7"
-
-#: qt/src/ShortcutsPanel.ui
 msgid "Toggle Sound Channel 8"
 msgstr "Перемкнути канал звуку 8"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sprites"
-msgstr "Перемкнути спрайти"
 
 #: qt/src/ControllerPanel.ui
 msgid "Turbo A"
@@ -4979,6 +4922,7 @@ msgid "Unable to Start Display Driver"
 msgstr "Не вдалося запустити драйвер дисплея"
 
 #: qt/src/EmuMainWindow.cpp
+#: src/snes9x.ui:1387
 msgid "Undo Load State"
 msgstr "Скасувати завантаження стану"
 
@@ -5002,10 +4946,6 @@ msgstr "Використовувати ціле масштабування"
 msgid "Use SDL to set up the D-pad, face buttons, and L/R. Other buttons may still be configured."
 msgstr "Використовувати SDL для налаштування D-pad, лицьових кнопок і L/R. Інші кнопки все одно можна налаштувати."
 
-#: qt/src/EmuMainWindow.cpp
-msgid "View"
-msgstr "Перегляд"
-
 #: qt/src/EmuCanvasVulkan.cpp
 msgid "Vulkan Driver"
 msgstr "Драйвер Vulkan"
@@ -5023,14 +4963,17 @@ msgid "\"%1\" holds MSU-1 audio data, but \"%2\" already exists, so it"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "%1 frames"
 msgstr ""
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "(Experimental)"
 msgstr ""
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "(Missing BIOS)"
 msgstr ""
 
@@ -5107,6 +5050,7 @@ msgid "A Super Game Boy 2 with a Game Boy Color inside: real Color graphics in t
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Acid Tests"
 msgstr ""
 
@@ -5118,15 +5062,13 @@ msgstr ""
 msgid "All"
 msgstr ""
 
-#: qt/src/ColorCorrectionDialog.cpp
-msgid "Apply adjustments"
-msgstr ""
-
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/snes9x.ui
 msgid "Apply to Launcher Icon"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Attach Audio CD"
 msgstr ""
 
@@ -5151,6 +5093,7 @@ msgid "Auto Layer Transparency: pick the blend per game from a built-in list of 
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Automatic"
 msgstr ""
 
@@ -5158,11 +5101,10 @@ msgstr ""
 msgid "AVI Files (*.avi)"
 msgstr ""
 
-#: qt/src/DisplayPanel.ui
-msgid "Background"
-msgstr ""
-
 #: qt/src/StatePreviewDialog.cpp
+#: gtk/src/gtk_s9xwindow.cpp
+#: gtk/src/gtk_state_preview_dialog.cpp
+#: win32/wsnes9x.cpp
 msgid "Bank #%1"
 msgstr ""
 
@@ -5175,11 +5117,9 @@ msgid "BIOS files (*.zip *.bin *.rom *.sfc *.gb *.gbc *.BIN);;All files (*)"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
-msgid "BIOS Manager"
-msgstr ""
-
 #: win32/wlanguage.h
-msgid "BIOS Manager:"
+#: gtk/src/snes9x.ui
+msgid "BIOS Manager"
 msgstr ""
 
 #: qt/src/DisplayPanel.ui
@@ -5199,6 +5139,7 @@ msgid "Colorizes Game Boy Color carts. Mono-only carts are experimental —"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Couldn't rename \"%1\". Check that the folder is writable."
 msgstr ""
 
@@ -5211,10 +5152,7 @@ msgid "Couldn't write %1"
 msgstr ""
 
 #: qt/src/MovieDialogs.cpp
-msgid "crc32=%1, name=%2"
-msgstr ""
-
-#: qt/src/MovieDialogs.cpp
+#: gtk/src/gtk_movie.cpp
 msgid "Current ROM: %1"
 msgstr ""
 
@@ -5227,6 +5165,7 @@ msgid "Decrease Current Save Bank"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Diagnosis"
 msgstr ""
 
@@ -5239,6 +5178,7 @@ msgid "Dual Justifiers"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Eject Audio CD"
 msgstr ""
 
@@ -5246,12 +5186,8 @@ msgstr ""
 msgid "Empty"
 msgstr ""
 
-#: gtk/src/gtk_s9xwindow.cpp
-#: qt/src/ColorCorrectionDialog.cpp
-msgid "Enable color correction (accurate SNES colors)"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Enable Rumble (Shake)"
 msgstr ""
 
@@ -5260,6 +5196,7 @@ msgid "Enable Video Camera"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Export"
 msgstr ""
 
@@ -5276,6 +5213,9 @@ msgid "Filter:"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Find:"
 msgstr ""
 
@@ -5292,15 +5232,14 @@ msgid "Gain:"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Game Boy"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
-msgid "Game Boy Color"
-msgstr ""
-
 #: win32/wlanguage.h
-msgid "Game Boy Color:"
+#: gtk/src/snes9x.ui
+msgid "Game Boy Color"
 msgstr ""
 
 #: qt/src/DisplayPanel.ui
@@ -5308,6 +5247,7 @@ msgid "Game Boy frame-blend mode: Simple Blend = 50/50 of the last two frames (c
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Game Boy Model"
 msgstr ""
 
@@ -5335,10 +5275,6 @@ msgstr ""
 msgid "Game Boy ROM Files (*.gb *.gbc *.sgb)"
 msgstr ""
 
-#: win32/rsrc/snes9x.rc
-msgid "Game Boy:"
-msgstr ""
-
 #: qt/src/SoundPanel.ui
 msgid "GB gain:"
 msgstr ""
@@ -5360,14 +5296,13 @@ msgid "Increase Current Save Bank"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Insert Coin"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Insert Coin:"
-msgstr ""
-
 #: qt/src/MovieDialogs.cpp
+#: gtk/src/gtk_movie.cpp
 msgid "Joypad %1"
 msgstr ""
 
@@ -5412,6 +5347,7 @@ msgid "M.A.C.S. Rifle"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Models: all"
 msgstr ""
 
@@ -5420,10 +5356,7 @@ msgid "Mouse in alternate port"
 msgstr ""
 
 #: qt/src/MovieDialogs.cpp
-msgid "Movie File:"
-msgstr ""
-
-#: qt/src/MovieDialogs.cpp
+#: gtk/src/gtk_movie.cpp
 msgid "Movie's ROM: %1"
 msgstr ""
 
@@ -5461,10 +5394,6 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Override with executable icon"
-msgstr ""
-
-#: qt/src/MovieDialogs.cpp
-msgid "Path: %1"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -5512,6 +5441,7 @@ msgid "Render the SNES colour-math and transparency effects. Turn off only for t
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Rescan"
 msgstr ""
 
@@ -5520,6 +5450,7 @@ msgid "reset channels on close"
 msgstr ""
 
 #: qt/src/BiosManagerDialog.cpp
+#: gtk/src/gtk_bios_manager.cpp
 msgid "Resolved BIOS:"
 msgstr ""
 
@@ -5528,10 +5459,13 @@ msgid "Run ahead (0 to disable):"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Run All"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: win32/AcidTestsDlg.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Save Baseline"
 msgstr ""
 
@@ -5555,46 +5489,6 @@ msgstr ""
 msgid "Select at least one controller to record."
 msgstr ""
 
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 0"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 1"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 2"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 3"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 4"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 5"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 6"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 7"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 8"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 9"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
 msgid "SFC-Box Keyswitch:"
 msgstr ""
@@ -5608,6 +5502,7 @@ msgid "SFC-Box OSD Language:"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Show: all"
 msgstr ""
 
@@ -5616,6 +5511,9 @@ msgid "Simple Blend"
 msgstr ""
 
 #: qt/src/StatePreviewDialog.cpp
+#: gtk/src/gtk_s9xwindow.cpp
+#: gtk/src/gtk_state_preview_dialog.cpp
+#: win32/wsnes9x.cpp
 msgid "Slot #%1"
 msgstr ""
 
@@ -5648,6 +5546,7 @@ msgid "SPC gain:"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/snes9x.ui
 msgid "Start AVI Recording"
 msgstr ""
 
@@ -5656,23 +5555,18 @@ msgid "stats for nerds"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Stop AVI Recording"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Suites: all"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Super Game Boy 2:"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Super Game Boy Color (Experimental)"
-msgstr ""
-
-#: win32/wlanguage.h
-msgid "Super Game Boy:"
 msgstr ""
 
 #: win32/wlanguage.h
@@ -5696,11 +5590,8 @@ msgid "SuperSnes9x Movie Files (*.smv)"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
-msgid "Suppress NRx Glitches"
-msgstr ""
-
 #: qt/src/SoundPanel.ui
-msgid "Suppress NRx glitches"
+msgid "Suppress NRx Glitches"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -5708,6 +5599,7 @@ msgid "Test Diagnosis"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tests"
 msgstr ""
 
@@ -5724,10 +5616,15 @@ msgid "These options only apply to Game Boy games played through the Super Game 
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
-msgid "This audio CD was not accepted:\n%1"
+#: gtk/src/gtk_s9xwindow.cpp
+#: win32/wsnes9x.cpp
+msgid ""
+"This audio CD was not accepted:\n"
+"%1"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Threads:"
 msgstr ""
 
@@ -5740,10 +5637,12 @@ msgid "Unsupported movie version. You need a different version of SuperSnes9x to
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "View Profile"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Voicer-kun"
 msgstr ""
 
@@ -5798,123 +5697,7 @@ msgid "8+"
 msgstr ""
 
 #: gtk/src/snes9x.ui
-msgid "Sa_ve with Preview…"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Loa_d with Preview…"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Save Ot_her"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Save S_creenshot"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Save S-_RAM Data"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Save _Memory Pack"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_BIOS Manager…"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Movie _Play…"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Movie _Record…"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Movie S_top"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Start _AVI Recording…"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Choose _Icon"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Icon _1"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Icon _2"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Icon _3"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Icon _4"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Apply to _Launcher Icon"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Run _Ahead"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_0 (off)"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_1 frame"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_2 frames"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_3 frames"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_4 frames"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Game _Boy Model"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Game Boy"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Game Boy _Color"
-msgstr ""
-
-#: gtk/src/snes9x.ui
 msgid "Colorizes Game Boy Color carts. Mono-only carts are experimental — DMG-compatibility colorization is not implemented yet."
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Super Game Boy"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Super Game Boy _2"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Super Game Boy Co_lor (Experimental)"
 msgstr ""
 
 #: gtk/src/snes9x.ui
@@ -5922,159 +5705,10 @@ msgid "A Super Game Boy 2 with a Game Boy Color inside: real Color graphics in t
 msgstr ""
 
 #: gtk/src/snes9x.ui
-msgid "_Automatic"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Voicer-_kun"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Attach Audio CD…"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Eject Audio CD"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Input"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Input Configuration..."
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Customize Hotkeys..."
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Enable _Rumble (Shake)"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Use SNES _Joypad(s)"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Use SNES _Mouse"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Use Super _Scope"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Enable"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Show _Crosshair"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Use Super Multi_tap (5-player)"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Use Konami _Justifier"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Use Mouse in _alternate port"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Use Multitaps (_8-player)"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Use _Dual Justifiers"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Use M.A.C.S. _Rifle"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Sound"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Channels"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Channel _1"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Channel _2"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Channel _3"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Channel _4"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Channel _5"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Channel _6"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Channel _7"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Channel _8"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Mute"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Show Audio _Waveform"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Settings…"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Color Correction…"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Enabled"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Login..."
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Hardcore Mode"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Achievement List..."
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_View Profile"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "\n                              </object>\n                              <packing>\n                                <property name=\"expand\">False"
+msgid ""
+"</object>\n"
+"                              <packing>\n"
+"                                <property name=\"expand\">False"
 msgstr ""
 
 #: gtk/src/snes9x.ui
@@ -6210,31 +5844,11 @@ msgid "Toggle Fast Forward"
 msgstr ""
 
 #: gtk/src/snes9x.ui
-msgid "Fast Forward"
-msgstr ""
-
-#: gtk/src/snes9x.ui
 msgid "Increment bank"
 msgstr ""
 
 #: gtk/src/snes9x.ui
 msgid "Decrement bank"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Save with preview"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Load with preview"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Save to file"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Load from file"
 msgstr ""
 
 #: gtk/src/snes9x.ui
@@ -6249,56 +5863,8 @@ msgstr ""
 msgid "<b>Select save slot (current bank)</b>"
 msgstr ""
 
-#: gtk/src/snes9x.ui
-msgid "Select slot 0"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 1"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 2"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 3"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 4"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 5"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 6"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 7"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 8"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 9"
-msgstr ""
-
 #: gtk/src/gtk_audio_waveform.cpp
-msgid "Save WAV file..."
-msgstr ""
-
-#: gtk/src/gtk_audio_waveform.cpp
-msgid "_Cancel"
-msgstr ""
-
-#: gtk/src/gtk_audio_waveform.cpp
-msgid "_Save"
+msgid "Save WAV file"
 msgstr ""
 
 #: gtk/src/gtk_audio_waveform.cpp
@@ -6310,23 +5876,13 @@ msgid "Couldn't save WAV file:"
 msgstr ""
 
 #: gtk/src/gtk_bios_manager.cpp
-msgid "Resolved BIOS: "
-msgstr ""
-
-#: gtk/src/gtk_bios_manager.cpp
-msgid "_OK"
-msgstr ""
-
-#: gtk/src/gtk_bios_manager.cpp
-msgid "Select…"
-msgstr ""
-
-#: gtk/src/gtk_bios_manager.cpp
 msgid "Select BIOS File"
 msgstr ""
 
 #: gtk/src/gtk_bios_manager.cpp
-msgid "_Open"
+#: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
+msgid "Open"
 msgstr ""
 
 #: gtk/src/gtk_cheat.cpp
@@ -6334,7 +5890,7 @@ msgid "Added Codes"
 msgstr ""
 
 #: gtk/src/gtk_cheat.cpp
-msgid "Found and added codes from database: "
+msgid "Found and added codes from database:"
 msgstr ""
 
 #: gtk/src/gtk_control.cpp
@@ -6342,35 +5898,7 @@ msgid "Rewind is not allowed in Hardcore mode"
 msgstr ""
 
 #: gtk/src/gtk_movie.cpp
-msgid "Joypad {}"
-msgstr ""
-
-#: gtk/src/gtk_movie.cpp
 msgid "SuperSnes9x Movie Files"
-msgstr ""
-
-#: gtk/src/gtk_movie.cpp
-msgid "_Browse…"
-msgstr ""
-
-#: gtk/src/gtk_movie.cpp
-msgid "Current ROM: {}"
-msgstr ""
-
-#: gtk/src/gtk_movie.cpp
-msgid "Movie's ROM: {}"
-msgstr ""
-
-#: gtk/src/gtk_movie.cpp
-msgid " <-- MISMATCH !!!"
-msgstr ""
-
-#: gtk/src/gtk_movie.cpp
-msgid "Path: {}"
-msgstr ""
-
-#: gtk/src/gtk_retroachievements.cpp
-msgid "_Login"
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
@@ -6410,11 +5938,11 @@ msgid "%s — %u of %u achievements, %u of %u points"
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
-msgid "Logged in as "
+msgid "Logged in as"
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
-msgid " - Hardcore"
+msgid "- Hardcore"
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
@@ -6423,10 +5951,6 @@ msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
 msgid "No game loaded"
-msgstr ""
-
-#: gtk/src/gtk_retroachievements.cpp
-msgid "_Close"
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
@@ -6450,7 +5974,7 @@ msgid "This action"
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
-msgid " is not allowed while Hardcore mode is active."
+msgid "is not allowed while Hardcore mode is active."
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
@@ -6462,11 +5986,7 @@ msgid "Disable Hardcore mode to proceed?\n(Achievement progress for this session
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
-msgid "_Logout "
-msgstr ""
-
-#: gtk/src/gtk_retroachievements.cpp
-msgid "_Logout"
+msgid "Logout"
 msgstr ""
 
 #: gtk/src/gtk_retroachievements.cpp
@@ -6490,10 +6010,6 @@ msgid "Audio CD Images"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid "This audio CD was not accepted:\n{}"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
 msgid "Movie playback"
 msgstr ""
 
@@ -6506,23 +6022,20 @@ msgid "AVI Files"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid "Stop _AVI Recording"
+msgid "This archive holds MSU-1 audio data, but"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid "This archive holds MSU-1 audio data, but "
+msgid ""
+"already exists, so it can't be renamed. Load that file instead, or unpack the archive and load the ROM from the folder."
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid " already exists, so it can't be renamed. Load that file instead, or unpack the archive and load the ROM from the folder."
+msgid "and load it?"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid " and load it?"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Couldn't rename the archive: "
+msgid "Couldn't rename the archive:"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
@@ -6537,35 +6050,7 @@ msgstr ""
 msgid "Couldn't save Memory Pack file:"
 msgstr ""
 
-#: gtk/src/gtk_s9xwindow.cpp
-msgid " (Missing BIOS)"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid " (Experimental)"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Bank #_{}"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Slot #_{}"
-msgstr ""
-
-#: gtk/src/gtk_state_preview_dialog.cpp
-msgid "Bank #{}"
-msgstr ""
-
-#: gtk/src/gtk_state_preview_dialog.cpp
-msgid "Slot #{}"
-msgstr ""
-
 # === Template entries added from snes9x.pot ===
-
-#: src/gtk_s9xwindow.cpp:839
-msgid "Open ROM Image"
-msgstr ""
 
 #: src/gtk_s9xwindow.cpp:850
 msgid "ROM Images"
@@ -6643,7 +6128,7 @@ msgstr ""
 
 #: src/snes9x.ui:9344
 msgid ""
-"  Snes9x – A Portable Super Nintendo Entertainment System™ Emulator\n"
+"Snes9x – A Portable Super Nintendo Entertainment System™ Emulator\n"
 "\n"
 "  Snes9x homepage: http://www.snes9x.com/\n"
 "  Snes9x source code: https://github.com/shanytc/snes9x/\n"
@@ -6660,13 +6145,11 @@ msgid ""
 "  Snes9x is freeware for PERSONAL USE only. Commercial users should\n"
 "  seek permission of the copyright holders first. Commercial use includes,\n"
 "  but is not limited to, charging money for Snes9x or software derived from\n"
-"  Snes9x, including Snes9x or derivatives in commercial game bundles, and/"
-"or\n"
+"  Snes9x, including Snes9x or derivatives in commercial game bundles, and/or\n"
 "  using Snes9x as a promotion for your commercial product.\n"
 "\n"
 "  The copyright holders request that bug fixes and improvements to the code\n"
-"  should be forwarded to them so everyone can benefit from the "
-"modifications\n"
+"  should be forwarded to them so everyone can benefit from the modifications\n"
 "  in future versions.\n"
 "\n"
 "  Super NES and Super Nintendo Entertainment System are trademarks of\n"
@@ -6674,6 +6157,7 @@ msgid ""
 msgstr ""
 
 #: gtk/src/snes9x.ui
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "None"
 msgstr ""
 
@@ -6696,6 +6180,7 @@ msgid "%1 finished"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "%1 minutes"
 msgstr ""
 
@@ -6708,6 +6193,7 @@ msgid "%1 resumed"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: win32/wlua.cpp
 msgid "%1 scripts running"
 msgstr ""
 
@@ -6724,11 +6210,9 @@ msgid "%1 stopped with an error"
 msgstr ""
 
 #: qt/src/BarcodeBattlerDialog.cpp
+#: win32/wbarcodebattler.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "%1, from %2."
-msgstr ""
-
-#: win32/wlua.cpp
-msgid "%d scripts running"
 msgstr ""
 
 #: qt/src/BarcodeBattlerDialog.cpp
@@ -6736,6 +6220,7 @@ msgid "%n digit(s); a barcode has 8, 12 or 13."
 msgstr ""
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "(game not supported)"
 msgstr ""
 
@@ -6816,14 +6301,17 @@ msgid "Add Breakpoint"
 msgstr ""
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Add Conditional Breakpoint"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Add Watch"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Always on Top"
 msgstr ""
 
@@ -6832,6 +6320,7 @@ msgid "Any of these loads here. Each emulator reads only its own: BGB and mGBA t
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "API Reference"
 msgstr ""
 
@@ -6868,6 +6357,7 @@ msgid "Barcode:"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Barcodes"
 msgstr ""
 
@@ -6887,11 +6377,8 @@ msgstr ""
 msgid "Basics"
 msgstr ""
 
-#: common/video/gb_ppu_viewer.cpp
-msgid "BG"
-msgstr ""
-
 #: qt/src/TilemapViewerWindow.cpp
+#: win32/CTilemapViewerDlg.cpp
 msgid "BG%1 not valid in mode %2"
 msgstr ""
 
@@ -6904,6 +6391,7 @@ msgid "Boot ROM"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Boot ROMs"
 msgstr ""
 
@@ -6912,10 +6400,12 @@ msgid "break"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Break"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Break on Errors"
 msgstr ""
 
@@ -6940,14 +6430,17 @@ msgid "Camera:"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Campus Challenge '92"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Cartridge DIP Switches"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Cartridge DIP Switches (none on this board)"
 msgstr ""
 
@@ -6992,6 +6485,7 @@ msgid "Check Play"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Clear Console"
 msgstr ""
 
@@ -6999,15 +6493,13 @@ msgstr ""
 msgid "Clear Recent Scripts"
 msgstr ""
 
-#: win32/rsrc/snes9x.rc
-msgid "Clipping Windows"
-msgstr ""
-
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Close Script"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Close Window"
 msgstr ""
 
@@ -7023,10 +6515,6 @@ msgstr ""
 msgid "Condition"
 msgstr ""
 
-#: qt/src/LuaScriptWindow.cpp
-msgid "Condition:"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
 msgid "Configure BIOS files for system emulation. Nothing is searched for: an entry without a file runs its built-in, if it has one, or is unavailable."
 msgstr ""
@@ -7035,15 +6523,12 @@ msgstr ""
 msgid "Connect first: Input > Barcodes > Connect."
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Connect:"
-msgstr ""
-
 #: qt/src/LuaScriptWindow.cpp
 msgid "Console"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Continue"
 msgstr ""
 
@@ -7092,6 +6577,7 @@ msgid "Cx4"
 msgstr ""
 
 #: common/video/ppu_viewer.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Cyan"
 msgstr ""
 
@@ -7100,10 +6586,13 @@ msgid "Date"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Debug"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Debug Menu"
 msgstr ""
 
@@ -7176,15 +6665,14 @@ msgid "e.g. 4901234567894"
 msgstr ""
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Edit Breakpoint"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
-msgid "Eject Disc"
-msgstr ""
-
 #: win32/wlanguage.h
-msgid "Eject Disc:"
+#: gtk/src/snes9x.ui
+msgid "Eject Disc"
 msgstr ""
 
 #: win32/wlua.cpp
@@ -7192,14 +6680,12 @@ msgid "Enable Breakpoint"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable Color Correction"
 msgstr ""
 
-#: qt/src/ColorCorrectionDialog.cpp
-msgid "Enable color correction"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "English"
 msgstr ""
 
@@ -7208,6 +6694,7 @@ msgid "Enter a card's 13-digit (EAN-13), 12-digit (UPC-A) or 8-digit (EAN-8) bar
 msgstr ""
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "error:"
 msgstr ""
 
@@ -7216,6 +6703,7 @@ msgid "European Controller"
 msgstr ""
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Examples"
 msgstr ""
 
@@ -7243,23 +6731,22 @@ msgstr ""
 msgid "Fastest (less accurate)"
 msgstr ""
 
-#: qt/src/LuaScriptWindow.cpp
-msgid "Find"
-msgstr ""
-
 #: win32/wlua.cpp
 msgid "Find (or :line)"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Find a card:"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Find Next"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Find Previous"
 msgstr ""
 
@@ -7288,6 +6775,7 @@ msgid "Frame time"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "From Image"
 msgstr ""
 
@@ -7300,10 +6788,12 @@ msgid "Function"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Game %1"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Game %1 (%2)"
 msgstr ""
 
@@ -7328,11 +6818,9 @@ msgid "Game-specific"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
-msgid "GAME/TV Switch"
-msgstr ""
-
 #: win32/wlanguage.h
-msgid "GAME/TV Switch:"
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "GAME/TV Switch"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
@@ -7340,27 +6828,12 @@ msgid "Globals"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Go to Line"
 msgstr ""
 
 #: lua/lua_examples.cpp
 msgid "Graphics  PPU"
-msgstr ""
-
-#: win32/rsrc/snes9x.rc
-msgid "Graphics Layer 1"
-msgstr ""
-
-#: win32/rsrc/snes9x.rc
-msgid "Graphics Layer 2"
-msgstr ""
-
-#: win32/rsrc/snes9x.rc
-msgid "Graphics Layer 3"
-msgstr ""
-
-#: win32/rsrc/snes9x.rc
-msgid "Graphics Layer 4"
 msgstr ""
 
 #: biosmanager.cpp
@@ -7379,10 +6852,6 @@ msgstr ""
 msgid "Hit Count"
 msgstr ""
 
-#: qt/src/LuaScriptWindow.cpp
-msgid "Hit count:"
-msgstr ""
-
 #: win32/wlanguage.h
 msgid "Hold Stronger or Weaker to turn the dial; it stays where you leave it.\n\nBalls launch at the dial's strength unless Stop is held. Use Joypad #1 for the menus.\n\nConnect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
 msgstr ""
@@ -7396,6 +6865,7 @@ msgid "How fast Legacy, Native and Firmware run"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "HuC-3 clock format (Robopon, Pocket Family):"
 msgstr ""
 
@@ -7416,19 +6886,15 @@ msgid "Insert Coin (SFC-Box / NSS)"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Insert Coin (Slot 2)"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Insert Coin (slot 2):"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
-msgid "Insert Disc"
-msgstr ""
-
 #: win32/wlanguage.h
-msgid "Insert Disc:"
+#: gtk/src/snes9x.ui
+msgid "Insert Disc"
 msgstr ""
 
 #: lua/lua_examples.cpp
@@ -7436,14 +6902,13 @@ msgid "Instant Rewind"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Instructions"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Instructions:"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Japanese"
 msgstr ""
 
@@ -7472,6 +6937,7 @@ msgid "Key Switch Self Test:"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Keyswitch"
 msgstr ""
 
@@ -7492,11 +6958,8 @@ msgid "Legacy (HLE): the old high-level code, some games glitch\nNative (LLE): t
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
-msgid "Line %1, Col %2"
-msgstr ""
-
 #: win32/wlua.cpp
-msgid "Line %ld, Col %ld"
+msgid "Line %1, Col %2"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
@@ -7507,11 +6970,8 @@ msgstr ""
 msgid "Locals"
 msgstr ""
 
-#: qt/src/LuaScriptWindow.cpp
-msgid "Location"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Lock Screen Resize"
 msgstr ""
 
@@ -7520,14 +6980,13 @@ msgid "Log Message"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
-msgid "Log message:"
-msgstr ""
-
-#: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Lua 5.4 Manual"
 msgstr ""
 
 #: win32/wlua.cpp
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Lua Scripting"
 msgstr ""
 
@@ -7536,10 +6995,12 @@ msgid "Lua scripts (*.lua);;All files (*)"
 msgstr ""
 
 #: common/video/ppu_viewer.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Magenta"
 msgstr ""
 
 #: lua/lua_examples.cpp
+#: win32/rsrc/snes9x.rc
 msgid "Memory"
 msgstr ""
 
@@ -7596,14 +7057,17 @@ msgid "New"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "New Script"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Nintendo Super System"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Nintendo Super System - cartridge for slot %1"
 msgstr ""
 
@@ -7684,6 +7148,7 @@ msgid "NSS: Service Credit"
 msgstr ""
 
 #: qt/src/GBViewerWindows.cpp
+#: gtk/src/gtk_gb_viewer.cpp
 msgid "OBP%1  %2"
 msgstr ""
 
@@ -7696,11 +7161,8 @@ msgid "ON"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "On Screen"
-msgstr ""
-
-#: qt/src/LuaScriptWindow.cpp
-msgid "Open"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
@@ -7708,6 +7170,7 @@ msgid "Open Lua Script"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Operational Guide"
 msgstr ""
 
@@ -7732,27 +7195,25 @@ msgid "Options opens the attendant setup menus, Self Test the self-test; OFF/ON/
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "OSD Backdrop"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "OSD Language"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Page Down"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Page Down:"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
-msgid "Page Up"
-msgstr ""
-
 #: win32/wlanguage.h
-msgid "Page Up:"
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "Page Up"
 msgstr ""
 
 #: qt/src/SpriteViewerWindow.cpp
@@ -7760,11 +7221,8 @@ msgid "Pal"
 msgstr ""
 
 #: qt/src/GBViewerWindows.cpp
+#: gtk/src/gtk_gb_viewer.cpp
 msgid "pal %1 bank %2  %3"
-msgstr ""
-
-#: common/video/gb_ppu_viewer.cpp
-msgid "Palette"
 msgstr ""
 
 #: lua/lua_examples.cpp
@@ -7788,11 +7246,8 @@ msgid "paused"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
-msgid "Paused at line %1 (%2)"
-msgstr ""
-
 #: win32/wlua.cpp
-msgid "Paused at line %d (%s)"
+msgid "Paused at line %1 (%2)"
 msgstr ""
 
 #: lua/lua_examples.cpp
@@ -7812,6 +7267,7 @@ msgid "Power OFF"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "PowerFest '94"
 msgstr ""
 
@@ -7824,6 +7280,7 @@ msgid "Pri"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Programming in Lua"
 msgstr ""
 
@@ -7832,10 +7289,13 @@ msgid "RAM Heat Map"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Random"
 msgstr ""
 
 #: qt/src/BarcodeBattlerDialog.cpp
+#: win32/wbarcodebattler.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Read %1 from the %2."
 msgstr ""
 
@@ -7844,6 +7304,7 @@ msgid "Read Barcode from Image"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Real Time Clock"
 msgstr ""
 
@@ -7852,10 +7313,12 @@ msgid "Realtime"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Redo"
 msgstr ""
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Remove All Breakpoints"
 msgstr ""
 
@@ -7868,14 +7331,13 @@ msgid "Remove Watch"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Reset Switch"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Reset Switch:"
-msgstr ""
-
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Reset Zoom"
 msgstr ""
 
@@ -7884,14 +7346,13 @@ msgid "Restart"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Restart Game"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Restart Game:"
-msgstr ""
-
 #: win32/wlua.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Resume"
 msgstr ""
 
@@ -7908,6 +7369,7 @@ msgid "Routine Profiler"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "RTC on: the cart's clock follows the PC's clock"
 msgstr ""
 
@@ -7932,6 +7394,7 @@ msgid "Satellaview / BS-X"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_bios_manager.cpp
 msgid "Save Changes"
 msgstr ""
 
@@ -7944,10 +7407,12 @@ msgid "Save Lua Script"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save RTC Separately (.rtc)"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save RTC to Battery Save (.sav)"
 msgstr ""
 
@@ -7968,22 +7433,24 @@ msgid "Savestates"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Scan"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Scan Barcode"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Scan Barcode:"
-msgstr ""
-
 #: qt/src/BarcodeBattlerDialog.cpp
+#: win32/wbarcodebattler.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Scanned %1."
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_lua_window.cpp
 msgid "Script"
 msgstr ""
 
@@ -8012,11 +7479,9 @@ msgid "Self Test"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
-msgid "Service Credit"
-msgstr ""
-
 #: win32/wlanguage.h
-msgid "Service Credit:"
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "Service Credit"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
@@ -8076,10 +7541,12 @@ msgid "SGB"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Slot %1: Eject (%2)"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Slot %1: Mount"
 msgstr ""
 
@@ -8104,6 +7571,7 @@ msgid "SMW Info"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "SuperSnes9x Scripting Guide"
 msgstr ""
 
@@ -8132,6 +7600,7 @@ msgid "Sprite Boxes"
 msgstr ""
 
 #: qt/src/SpriteViewerWindow.cpp
+#: win32/CSpriteViewerDlg.cpp
 msgid "Sprite Palette %1"
 msgstr ""
 
@@ -8144,10 +7613,7 @@ msgid "Sprites #2:"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
-msgid "Sprites Layer"
-msgstr ""
-
-#: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Start Camera"
 msgstr ""
 
@@ -8160,26 +7626,33 @@ msgid "step"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Step Into"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Step Out"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Step Over"
 msgstr ""
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_lua_window.cpp
 msgid "Stop"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_lua_window.cpp
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Stop All Scripts"
 msgstr ""
 
 #: qt/src/BarcodeBattlerDialog.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Stop Camera"
 msgstr ""
 
@@ -8188,6 +7661,7 @@ msgid "stopped"
 msgstr ""
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Stopped on an error:"
 msgstr ""
 
@@ -8216,6 +7690,7 @@ msgid "Sunsoft Pachinko"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Super Disc"
 msgstr ""
 
@@ -8232,6 +7707,7 @@ msgid "Super Disc: Insert Disc"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Super Famicom Box"
 msgstr ""
 
@@ -8256,10 +7732,12 @@ msgid "Super Nintendo ROM Files (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Switch %1"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Switch %1 - %2"
 msgstr ""
 
@@ -8336,6 +7814,7 @@ msgid "Tile #%1  bank %2\nVRAM %3"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Time"
 msgstr ""
 
@@ -8344,6 +7823,7 @@ msgid "Time in the chip"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Time Limit"
 msgstr ""
 
@@ -8352,6 +7832,7 @@ msgid "Time spent inside the chip over the same scenes, in millions of CPU clock
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Timer Display"
 msgstr ""
 
@@ -8360,10 +7841,12 @@ msgid "Timing"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Toggle Breakpoint"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Toggle Comment"
 msgstr ""
 
@@ -8388,6 +7871,7 @@ msgid "Type a line number after the colon and press Enter"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Undo"
 msgstr ""
 
@@ -8400,26 +7884,29 @@ msgid "USA Controller"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Use Last Barcode Again"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Use Last Barcode Again:"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Sunsoft Pachinko"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "v1.00"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "v2.00"
 msgstr ""
 
 #: qt/src/BarcodeBattlerDialog.cpp
+#: win32/wbarcodebattler.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Valid %1 barcode."
 msgstr ""
 
@@ -8444,6 +7931,7 @@ msgid "VRAM Tile Viewer"
 msgstr ""
 
 #: qt/src/BarcodeBattlerDialog.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Waiting for the camera"
 msgstr ""
 
@@ -8460,6 +7948,7 @@ msgid "Widescreen"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Window Title"
 msgstr ""
 
@@ -8476,10 +7965,12 @@ msgid "ZIP Archive (*.zip)"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Zoom In"
 msgstr ""
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Zoom Out"
 msgstr ""
 
@@ -8487,20 +7978,11 @@ msgstr ""
 msgid "— %1 scripts running"
 msgstr ""
 
-#: gtk/src/gtk_gb_viewer.cpp
-msgid "\nOBP%1  %2"
-msgstr ""
-
-#: gtk/src/gtk_gb_viewer.cpp
-msgid "\npal %1 bank %2  %3"
-msgstr ""
-
 #: gtk/src/gtk_s9xwindow.cpp
-msgid " (game not supported)"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid " holds MSU-1 audio data. SuperSnes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n\nRename it to "
+msgid ""
+"holds MSU-1 audio data. SuperSnes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n"
+"\n"
+"Rename it to"
 msgstr ""
 
 #: gtk/src/gtk_sprite_viewer.cpp
@@ -8511,224 +7993,12 @@ msgstr ""
 msgid "<b>Information for %s</b>\n\n<i>Name:</i> %s\n<i>Speed:</i> %02X/%s\n<i>Map:</i> %s\n<i>Type:</i> %02x\n<i>Contents:</i> %s\n<i>ROM Size:</i> %s\n<i>Calculated Size:</i> %d\n<i>SRAM Size:</i> %s\n<i>Header Checksum:</i> %04X\n<i>Checksum Complement:</i> %04X\n<i>Actual Checksum:</i> %04X\n<i>Video:</i> %s\n<i>CRC32:</i> %08X\n<i>Revision:</i> %s\n<b><i>%s%s</i></b>"
 msgstr ""
 
-#: gtk/src/snes9x.ui
-msgid "_Auto-Assign"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Barcodes"
-msgstr ""
-
 #: gtk/src/gtk_lua_window.cpp
-msgid "_Break"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Campus Challenge '92"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Close Script"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Connect"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Continue"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Debug"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Debug Menu"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Edit"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Edit Breakpoint..."
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Eject Disc"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_English"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Examples"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Find..."
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_GAME/TV Switch"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_GB-PPU"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Go"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Go to Line..."
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Help"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_HuC-3 clock format (Robopon, Pocket Family):"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Insert Coin"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Insert Disc…"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Japanese"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Keyswitch"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Lock Screen Resize"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_New Script"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Nintendo Super System"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_None"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Open..."
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Operational Guide"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_PowerFest '94"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Programming in Lua"
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "_Random"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Redo"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Remove All Breakpoints"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Reset Switch"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Reset Zoom"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Restart Game"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Run"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_S-PPU"
-msgstr ""
-
-#: gtk/src/gtk_bios_manager.cpp
-msgid "_Save Changes"
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "_Scan"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Scan Barcode…"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Script"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Service Credit"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Stop"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Toggle Breakpoint"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Undo"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Window Title"
+msgid "Go"
 msgstr ""
 
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "A barcode holds only digits."
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Add _Watch"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Add Conditional Breakpoint..."
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Always on _Top"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "API _Reference"
 msgstr ""
 
 #: gtk/src/snes9x.ui
@@ -8743,60 +8013,20 @@ msgstr ""
 msgid "Barcode Battler II disconnected"
 msgstr ""
 
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "BI_OS"
-msgstr ""
-
 #: gtk/src/snes9x.ui
 msgid "Bind the controller's D-pad, face buttons, L, R, Start and Select as SDL's controller database lays them out"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Break on _Errors"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "C_lear Console"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Cartridge _DIP Switches"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Cartridge _DIP Switches (none on this board)"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "CD Images"
 msgstr ""
 
-#: gtk/src/snes9x.ui
-msgid "Clipping _Windows"
-msgstr ""
-
 #: gtk/src/gtk_lua_window.cpp
-msgid "Close _Window"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Close _without Saving"
+msgid "Close without Saving"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Coin inserted"
-msgstr ""
-
-#: biosmanager.cpp
-msgid "Commercial & Arcade Boards"
-msgstr ""
-
-#: biosmanager.cpp
-msgid "CoProcessors & Special Chips"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Debug menu"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
@@ -8807,76 +8037,12 @@ msgstr ""
 msgid "Disc inserted"
 msgstr ""
 
-#: gtk/src/gtk_lua_window.cpp
-msgid "Edit Breakpoint..."
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "error: "
-msgstr ""
-
-#: biosmanager.cpp
-msgid "Expansions & Peripherals"
-msgstr ""
-
-#: gtk/src/gtk_sprite_viewer.cpp
-msgid "Export Selected to PNG..."
-msgstr ""
-
-#: gtk/src/gtk_gb_viewer.cpp
-msgid "Export to PNG..."
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Fin_d a card:"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Find _Next"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Find Pre_vious"
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "From _Image…"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Graphics Layer _1"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Graphics Layer _2"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Graphics Layer _3"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Graphics Layer _4"
-msgstr ""
-
 #: gtk/src/gtk_preferences.cpp
 msgid "Hold Stronger or Weaker to turn the dial; it stays where you leave it.\n\nBalls launch at the dial's strength unless Stop is held. Use Joypad 1 for the menus.\n\nConnect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
 msgstr ""
 
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "I_nstructions"
-msgstr ""
-
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "Images"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Insert Coin (Slot _2)"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Lua 5.4 _Manual"
 msgstr ""
 
 #: gtk/src/gtk_lua_window.cpp
@@ -8891,44 +8057,8 @@ msgstr ""
 msgid "NSS Cartridges"
 msgstr ""
 
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "On _Screen"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Open _Recent"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "OSD _Backdrop"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "OSD _Language"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Page _Down"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Page _Up"
-msgstr ""
-
 #: gtk/src/gtk_ppu_viewer.cpp
 msgid "PNG Image"
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Read {} from the {}."
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Real Ti_me Clock"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "RTC _on: the cart's clock follows the PC's clock"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
@@ -8951,26 +8081,6 @@ msgstr ""
 msgid "Running - %1 scripts running"
 msgstr ""
 
-#: gtk/src/snes9x.ui
-msgid "S_prites Layer"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Save _As..."
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Save RTC Se_parately (.rtc)"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Save RTC to _Battery Save (.sav)"
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Scanned {}."
-msgstr ""
-
 #: gtk/src/gtk_lua_window.cpp
 msgid "Script output. Double-click an error to jump to its line."
 msgstr ""
@@ -8979,124 +8089,16 @@ msgstr ""
 msgid "SFC-Box Cartridges"
 msgstr ""
 
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Show _Background"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Show _Window"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Show S_prites"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "SuperSnes9x _Scripting Guide"
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Start _Camera"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Step _Into"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Step _Over"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Step O_ut"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Stop _All Scripts"
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Stop _Camera"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Stopped on an error: "
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Super _Disc"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Super _Famicom Box"
-msgstr ""
-
 #: gtk/src/snes9x.ui
 msgid "The controller Auto-Assign maps onto this joypad"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Time _Limit"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Time:"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Timer _Display"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Toggle _Comment"
 msgstr ""
 
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "Turn on Enable Video Camera and pick a camera in Options > Preferences > Display."
 msgstr ""
 
-#: gtk/src/snes9x.ui
-msgid "Use _Last Barcode Again"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Use Sunsoft _Pachinko"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "v_1.00"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "v_2.00"
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Valid {} barcode."
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Waiting for the camera…"
-msgstr ""
-
 #: gtk/src/gtk_sprite_viewer.cpp
 msgid "ZIP Archive"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Zoom _In"
-msgstr ""
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Zoom _Out"
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "{} digits; a barcode has 8, 12 or 13."
-msgstr ""
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "{}, from {}."
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
@@ -9131,10 +8133,6 @@ msgstr ""
 
 #: common/video/layer_stack.cpp
 msgid "BG priority tiles"
-msgstr ""
-
-#: common/video/layer_stack.cpp
-msgid "BG1"
 msgstr ""
 
 #: common/video/layer_stack.cpp
@@ -9186,11 +8184,18 @@ msgid "front"
 msgstr ""
 
 #: qt/src/TilemapViewerWindow.cpp
-msgid "Layer stack  Mode %1\nBG%2 map  %3x%4 px\nScroll %5,%6"
+#: win32/CTilemapViewerDlg.cpp
+msgid ""
+"Layer stack  Mode %1\n"
+"BG%2 map  %3x%4 px\n"
+"Scroll %5,%6"
 msgstr ""
 
 #: qt/src/TilemapViewerWindow.cpp
-msgid "Layer stack  Mode 7\n%1x%2 px"
+#: win32/CTilemapViewerDlg.cpp
+msgid ""
+"Layer stack  Mode 7\n"
+"%1x%2 px"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -9256,11 +8261,8 @@ msgid "Could not write the profile to the Profiles folder."
 msgstr ""
 
 #: qt/src/LayerStackListWidget.cpp
-msgid "Delete the profile \"%1\"?"
-msgstr ""
-
 #: win32/CLayerStackList.cpp
-msgid "Delete the profile \"%s\"?"
+msgid "Delete the profile \"%1\"?"
 msgstr ""
 
 #: win32/CLayerStackList.cpp
@@ -9272,6 +8274,7 @@ msgid "Load"
 msgstr ""
 
 #: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Profiles"
 msgstr ""
 
@@ -9283,10 +8286,6 @@ msgstr ""
 msgid "In the config folder"
 msgstr ""
 
-#: gtk/src/snes9x.ui
-msgid "Profiles:"
-msgstr ""
-
 # === Added by i18n/extract_strings.py ===
 
 #: win32/rsrc/snes9x.rc
@@ -9296,14 +8295,17 @@ msgstr ""
 # === Added by i18n/extract_strings.py ===
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Backdrop"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Checkerboard"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Chip Revision"
 msgstr ""
 
@@ -9312,14 +8314,12 @@ msgid "Copy to Clipboard (Ctrl+C)"
 msgstr ""
 
 #: win32/wsnes9x.cpp
+#: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable Color Correction (GBC LCD Colors)"
 msgstr ""
 
-#: qt/src/ColorCorrectionDialog.cpp
-msgid "Enable color correction (GBC LCD colors)"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Gambatte Tests"
 msgstr ""
 
@@ -9332,30 +8332,38 @@ msgid "Game Boy Color: CPU CGB B"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game Boy Color: CPU CGB C"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game Boy Color: CPU CGB D"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game Boy Color: CPU CGB E (default)"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game Boy: Automatic (default)"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game Boy: DMG-CPU-08"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game's Own"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Green"
 msgstr ""
 
@@ -9376,18 +8384,22 @@ msgid "Rectangle Select (M): Ctrl+drag adds, Alt+drag removes"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Revision: E"
 msgstr ""
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Down:"
 msgstr ""
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Left:"
 msgstr ""
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Right:"
 msgstr ""
 
@@ -9396,6 +8408,7 @@ msgid "Tilt Sensitivity:"
 msgstr ""
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Up:"
 msgstr ""
 
@@ -9418,6 +8431,7 @@ msgid "The hotkey steps through the ticked colors in this order. Drag or use Up/
 msgstr ""
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Flip:"
 msgstr ""
 
@@ -9426,6 +8440,7 @@ msgid "Tilt mode (GBC):"
 msgstr ""
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Mode:"
 msgstr ""
 
@@ -9434,10 +8449,12 @@ msgid "Tilt sensitivity (GBC):"
 msgstr ""
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Sensitivity +:"
 msgstr ""
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Sensitivity -:"
 msgstr ""
 
@@ -9470,30 +8487,6 @@ msgstr ""
 # === Added by i18n/extract_strings.py ===
 
 #: win32/wlanguage.h
-msgid "Cheat Editor:"
-msgstr ""
-
-#: win32/wlanguage.h
-msgid "Cheat Search:"
-msgstr ""
-
-#: win32/wlanguage.h
-msgid "GB Sprite Viewer:"
-msgstr ""
-
-#: win32/wlanguage.h
-msgid "GB Tile Viewer:"
-msgstr ""
-
-#: win32/wlanguage.h
-msgid "GB Tilemap Viewer:"
-msgstr ""
-
-#: win32/wlanguage.h
-msgid "Lua Scripting:"
-msgstr ""
-
-#: win32/wlanguage.h
 msgid "Move Out of Tool Window"
 msgstr ""
 
@@ -9502,50 +8495,46 @@ msgid "Move to Tool Window"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Tabs"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Tool Window:"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tools"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "SNES Sprite Viewer"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "SNES Sprite Viewer:"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "SNES Tile Viewer"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "SNES Tile Viewer:"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "SNES Tilemap Viewer"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "SNES Tilemap Viewer:"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Reopen Tool Window at Game Load"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Always on Top"
 msgstr ""
 
@@ -9585,70 +8574,6 @@ msgstr ""
 msgid "Tools: Tool Window"
 msgstr ""
 
-#: gtk/src/gtk_tool_windows.cpp
-msgid "_Cheat Editor..."
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "_Lua Scripting..."
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Netplay"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "_Tools"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "GB Sp_rite Viewer..."
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "GB T_ile Viewer..."
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "GB Tilem_ap Viewer..."
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "Re_troAchievements"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Reopen Tool Window at _Game Load"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "SNES _Sprite Viewer..."
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "SNES _Tile Viewer..."
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "SNES Tile_map Viewer..."
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Stop All Scri_pts"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Tool _Window"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Tool Window Always _on Top"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Tool Window Ta_bs"
-msgstr ""
-
 #: qt/src/HexEditorWindow.cpp
 msgid "Address: $%1"
 msgstr ""
@@ -9674,11 +8599,9 @@ msgid "Frozen"
 msgstr ""
 
 #: win32/CHexEditorDlg.cpp
-msgid "Go To"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
-msgid "Go to:"
+#: gtk/src/gtk_hex_editor.cpp
+msgid "Go To"
 msgstr ""
 
 #: win32/CHexEditorDlg.cpp
@@ -9686,11 +8609,9 @@ msgid "Hex"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
-msgid "Hex Editor"
-msgstr ""
-
 #: win32/wlanguage.h
-msgid "Hex Editor:"
+#: gtk/src/gtk_tool_windows.cpp
+msgid "Hex Editor"
 msgstr ""
 
 #: memdomains.cpp
@@ -9703,10 +8624,6 @@ msgstr ""
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Location: $%1"
-msgstr ""
-
-#: win32/rsrc/snes9x.rc
-msgid "Memory:"
 msgstr ""
 
 #: win32/CHexEditorDlg.cpp
@@ -9726,11 +8643,8 @@ msgid "Save RAM"
 msgstr ""
 
 #: qt/src/HexEditorWindow.cpp
-msgid "Selection: %1 bytes"
-msgstr ""
-
 #: win32/CHexEditorDlg.cpp
-msgid "Selection: %u bytes"
+msgid "Selection: %1 bytes"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -9765,10 +8679,6 @@ msgstr ""
 msgid "Unfreeze All"
 msgstr ""
 
-#: win32/CHexEditorDlg.cpp
-msgid "Value:"
-msgstr ""
-
 #: qt/src/HexEditorWindow.cpp
 msgid "Value: $%1 (%2)"
 msgstr ""
@@ -9779,14 +8689,6 @@ msgstr ""
 
 #: memdomains.cpp
 msgid "Work RAM"
-msgstr ""
-
-#: gtk/src/gtk_hex_editor.cpp
-msgid "Go To..."
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "He_x Editor..."
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
@@ -10155,10 +9057,6 @@ msgstr ""
 msgid "Show the values as the game changes them. Off: they stay as they are until Refresh."
 msgstr ""
 
-#: win32/rsrc/snes9x.rc
-msgid "Show Tooltips"
-msgstr ""
-
 #: win32/debug_viewer_marquee.cpp
 msgid "Snap to Grid (G): Rectangle Select and moves follow the tile grid"
 msgstr ""
@@ -10248,14 +9146,12 @@ msgid "Tiles per row, 8 to 64."
 msgstr ""
 
 #: qt/src/ToolWindows.cpp
+#: win32/wlanguage.h
 msgid "Tool Window #%1"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Tool Window #%d"
-msgstr ""
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Manager"
 msgstr ""
 
@@ -10343,10 +9239,6 @@ msgstr ""
 msgid "Redraw as the game runs. Off: the picture only changes when you press Refresh or change a setting."
 msgstr ""
 
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Tool Window Ma_nager..."
-msgstr ""
-
 #: gtk/src/gtk_cheat.cpp
 msgid "Turn every cheat off."
 msgstr ""
@@ -10358,6 +9250,7 @@ msgstr ""
 # === Added by i18n/extract_strings.py ===
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Rumble (Shake)"
 msgstr ""
 
@@ -10366,15 +9259,13 @@ msgid "Single Window"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Swap R/L Motors"
 msgstr ""
 
 #: qt/src/ToolWindows.cpp
-msgid "Tabbed Window #%1"
-msgstr ""
-
 #: win32/wlanguage.h
-msgid "Tabbed Window #%d"
+msgid "Tabbed Window #%1"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -10384,11 +9275,8 @@ msgstr ""
 # === Added by i18n/extract_strings.py ===
 
 #: win32/wbarcodebattler.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "%d digits; a barcode has 8, 12 or 13."
-msgstr ""
-
-#: win32/wbarcodebattler.cpp
-msgid "%ls, from %ls."
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -10404,19 +9292,12 @@ msgid "auto-fit"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Bank #%d"
-msgstr ""
-
-#: win32/wsnes9x.cpp
+#: qt/src/CheatSearchWindow.cpp
 msgid "Cheat Search - %s Results"
 msgstr ""
 
 #: win32/wsnes9x.cpp
 msgid "Clear List"
-msgstr ""
-
-#: win32/wlanguage.h
-msgid "Copy screenshot:"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -10495,28 +9376,12 @@ msgstr ""
 msgid "pulse B"
 msgstr ""
 
-#: win32/wbarcodebattler.cpp
-msgid "Read %hs from the %s."
-msgstr ""
-
 #: win32/wsnes9x.cpp
 msgid "Refreshing server list"
 msgstr ""
 
-#: win32/wlanguage.h
-msgid "Save screenshot:"
-msgstr "Зберегти екранний кадр:"
-
-#: win32/wbarcodebattler.cpp
-msgid "Scanned %hs."
-msgstr ""
-
 #: win32/wsnes9x.cpp
 msgid "Server is RUNNING at %s:%d"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Server Name"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -10525,10 +9390,6 @@ msgstr ""
 
 #: win32/wsnes9x.cpp
 msgid "Single"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Slot #%d"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -10555,10 +9416,6 @@ msgstr ""
 msgid "Users"
 msgstr ""
 
-#: win32/wbarcodebattler.cpp
-msgid "Valid %s barcode."
-msgstr ""
-
 #: win32/wsnes9x.cpp
 msgid "Version"
 msgstr ""
@@ -10568,10 +9425,6 @@ msgid "wave"
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
-#: win32/wlanguage.h
-msgid "Auto-Save S-RAM:"
-msgstr "Автозбереження S-RAM:"
 
 #: win32/wsnes9x.cpp
 msgid "Connected to server (%d users, %d games)"
@@ -10596,14 +9449,6 @@ msgstr ""
 #: win32/wsnes9x.cpp
 msgid "Game starting! Player %d of %d (delay=%d)"
 msgstr ""
-
-#: win32/wlanguage.h
-msgid "Skip at most:"
-msgstr "Пропускати щонайбільше:"
-
-#: win32/wlanguage.h
-msgid "Skip Rendering:"
-msgstr "Пропустити рендеринг:"
 
 # === Added by i18n/extract_strings.py ===
 
@@ -10722,10 +9567,12 @@ msgid "32040 Hz is the SPC's own rate: SNES audio is passed through unresampled 
 msgstr ""
 
 #: win32/wsnes9x.cpp
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Add Cheats"
 msgstr ""
 
 #: win32/wsnes9x.cpp
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Add to Watch"
 msgstr ""
 
@@ -10766,6 +9613,7 @@ msgid "Copied"
 msgstr ""
 
 #: win32/wsnes9x.cpp
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Copy Address"
 msgstr ""
 
@@ -10938,23 +9786,12 @@ msgid "Pre-amp on the SPC side of the SGB mix, applied after its Volume percenta
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Remove all"
-msgstr ""
-
-#: win32/wsnes9x.cpp
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Remove Selected"
 msgstr ""
 
 #: win32/wsnes9x.cpp
 msgid "Resampler for SNES audio. Windowed-Sinc is cleaner on treble."
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "ROM"
-msgstr ""
-
-#: win32/AcidTestsDlg.cpp
-msgid "Save baseline"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11014,6 +9851,7 @@ msgid "SuperSnes9x: Unable to save file warning"
 msgstr ""
 
 #: win32/AcidTestsDlg.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Stopping"
 msgstr ""
 
@@ -11116,10 +9954,6 @@ msgstr ""
 # === Added by i18n/extract_strings.py ===
 
 #: win32/wsnes9x.cpp
-msgid "%d minutes"
-msgstr ""
-
-#: win32/wsnes9x.cpp
 msgid "%s (loaded)"
 msgstr ""
 
@@ -11139,10 +9973,6 @@ msgstr ""
 msgid "[Hardcore]"
 msgstr ""
 
-#: win32/CTilemapViewerDlg.cpp
-msgid "BG%d not valid in mode %d"
-msgstr ""
-
 #: win32/CGBTilemapViewerDlg.cpp
 msgid "Cell %d,%d  map 0x%04X\nTile %d"
 msgstr ""
@@ -11153,10 +9983,6 @@ msgstr ""
 
 #: win32/win32_display.cpp
 msgid "Couldn't load selected driver: %s. Trying %s."
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Couldn't rename \"%s\". Check that the folder is writable."
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11184,23 +10010,7 @@ msgid "File: %s\r\n%s"
 msgstr ""
 
 #: win32/wsnes9x.cpp
-msgid "Game %d"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Game %d (%hs)"
-msgstr ""
-
-#: win32/wsnes9x.cpp
 msgid "Hosting '%s' at %s:%d"
-msgstr ""
-
-#: win32/CTilemapViewerDlg.cpp
-msgid "Layer stack  Mode %d\nBG%d map  %dx%d px\nScroll %d,%d"
-msgstr ""
-
-#: win32/CTilemapViewerDlg.cpp
-msgid "Layer stack  Mode 7\n%dx%d px"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11208,6 +10018,7 @@ msgid "Localhost"
 msgstr ""
 
 #: win32/wsnes9x.cpp
+#: qt/src/CheatSearchWindow.cpp
 msgid "Masked Addresses - %s"
 msgstr ""
 
@@ -11217,10 +10028,6 @@ msgstr ""
 
 #: win32/wsnes9x.cpp
 msgid "Movie's ROM: crc32=%08X, name=%s\nCurrent ROM: crc32=%08X\n\nstill want to play the movie?"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Nintendo Super System - cartridge for slot %d"
 msgstr ""
 
 #: win32/COpenGL.cpp
@@ -11235,20 +10042,8 @@ msgstr ""
 msgid "Selected tile #%d\nAddress 0x%04X"
 msgstr ""
 
-#: win32/CVRAMViewerDlg.cpp
-msgid "Selected tile #%d\nAddress 0x%06X"
-msgstr ""
-
 #: win32/COpenGL.cpp
 msgid "Shader language is <%s>, expected <GLSL> in file:\n%s"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Slot %d: Eject (%hs)"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Slot %d: Mount"
 msgstr ""
 
 #: win32/CSpriteViewerDlg.cpp
@@ -11263,24 +10058,8 @@ msgstr ""
 msgid "Sprite %d\nX %d Y %d (screen %d,%d)\nTile %d  flags 0x%02X\npal %d bank %d  %s%s%s"
 msgstr ""
 
-#: win32/CSpriteViewerDlg.cpp
-msgid "Sprite Palette %d"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Switch %d"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "Switch %d - %hs"
-msgstr ""
-
 #: win32/wsnes9x.cpp
 msgid "The NetPlay server is requesting you load the following game:\n '%s'"
-msgstr ""
-
-#: win32/wsnes9x.cpp
-msgid "This audio CD was not accepted:\n%hs"
 msgstr ""
 
 #: win32/wsnes9x.cpp
@@ -11330,6 +10109,7 @@ msgid "%1 baselines: %2%3"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "%1 of %2 tests shown (%3)"
 msgstr ""
 
@@ -11342,6 +10122,7 @@ msgid "%1 of %2 tests, against %3 baselines."
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "%1 tests loaded from %2"
 msgstr ""
 
@@ -11366,10 +10147,6 @@ msgid "(right motor)"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
-msgid "All files (*)"
-msgstr ""
-
-#: qt/src/AcidTestsWindow.cpp
 msgid "All models"
 msgstr ""
 
@@ -11382,6 +10159,7 @@ msgid "All suites"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "and %1 more"
 msgstr ""
 
@@ -11402,15 +10180,13 @@ msgid "boot ROMs"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Cancelled: %1/%2 passed so far (%3 failed, %4 info, %5 errors)"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Cannot load manifest: %1"
-msgstr ""
-
-#: qt/src/CheatSearchWindow.cpp
-msgid "Cheat Search - %1 Results"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
@@ -11454,19 +10230,12 @@ msgid "Failed"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "frame %1/%2"
-msgstr ""
-
-#: qt/src/AcidTestsWindow.cpp
-msgid "Frames"
 msgstr ""
 
 #: qt/src/EmulationPanel.cpp
 msgid "Game Boy Tilt"
-msgstr ""
-
-#: qt/src/AcidTestsWindow.cpp
-msgid "Game Boy: automatic (default)"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
@@ -11479,10 +10248,6 @@ msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
 msgid "JSON (*.json)"
-msgstr ""
-
-#: qt/src/CheatSearchWindow.cpp
-msgid "Masked Addresses - %1"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
@@ -11506,6 +10271,7 @@ msgid "n/a"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "No baselines in %1"
 msgstr ""
 
@@ -11554,6 +10320,7 @@ msgid "Replaces %1 frames."
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Replaces the existing index (%1)."
 msgstr ""
 
@@ -11566,10 +10333,12 @@ msgid "Result"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Revision: %1%2"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Revision: %1. Run to test it."
 msgstr ""
 
@@ -11578,10 +10347,12 @@ msgid "rumble sent"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Run Shown"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "running"
 msgstr ""
 
@@ -11602,10 +10373,12 @@ msgid "Saved %1 frames to %2"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Scanning baselines"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Scanning baselines... %1/%2"
 msgstr ""
 
@@ -11630,38 +10403,6 @@ msgid "Text file (*.txt);;All files (*)"
 msgstr ""
 
 #: qt/src/ShortcutsPanel.ui
-msgid "Tilt Down"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Flip"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Left"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Mode"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Right"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Sensitivity +"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Sensitivity -"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Up"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
 msgid "Tools: Cheat Search"
 msgstr ""
 
@@ -11678,19 +10419,7 @@ msgid "— results.txt written"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
-msgid " and %d more"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
 msgid "%d baseline(s): %s"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "%d frames"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "%d of %d tests shown (%s)"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
@@ -11698,151 +10427,7 @@ msgid "%d of %d tests, against %d baseline(s).\nPick one to show its frame in th
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
-msgid "%d tests loaded from %s"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
 msgid "%d/%d done, %d running on %d thread(s) — %.1fs"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "_Acid Tests..."
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Add"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Add Cheat"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Add Cheats"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Backdrop"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Clear"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Clear All"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Clear Watches"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Copy Address"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Cyan"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Diagnosis"
-msgstr ""
-
-#: gtk/src/gtk_preferences.cpp
-msgid "_Down"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Export..."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Find:"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "_Gambatte Tests..."
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Game's Own"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Load Watches"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Magenta"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Mask..."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Models: all"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Remove Selected"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Resume"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Rumble (Shake)"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Run All"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Run Shown"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Search"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Select"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Suites: all"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Swap R/L Motors"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Threads:"
-msgstr ""
-
-#: gtk/src/gtk_preferences.cpp
-msgid "_Up"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Watch"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "Add C_heat"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "Add C_heats"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "Add to _Watch"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
@@ -11851,34 +10436,6 @@ msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
 msgid "All files (*.*)"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Appl_y Cheats"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Boot _ROMs"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "C_heckerboard"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Cancelled: %d/%d passed so far (%d failed, %d info, %d errors)"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Cannot load manifest: %s"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Cheat Searc_h..."
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Chip _Revision"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
@@ -11897,44 +10454,12 @@ msgstr ""
 msgid "For gamepads wired the other way round: swaps the left and right motors for in-game rumble and the rumble tests."
 msgstr ""
 
-#: gtk/src/gtk_acid_tests.cpp
-msgid "frame %d/%d"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "G_reen"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Game Boy Color: CPU CGB _C"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Game Boy Color: CPU CGB _D"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Game Boy Color: CPU CGB _E (default)"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Game Boy: _Automatic (default)"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Game Boy: DMG-CPU-_08"
-msgstr ""
-
 #: gtk/src/gtk_preferences.cpp
 msgid "How far the listed mode tilts the console, in percent of 1 g"
 msgstr ""
 
 #: gtk/src/gtk_preferences.cpp
 msgid "How fast fast-forward runs, at most. Unlimited runs as fast as the computer can."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "No baselines in %s"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
@@ -11945,28 +10470,8 @@ msgstr ""
 msgid "PAUSED"
 msgstr ""
 
-#: gtk/src/gtk_cheat_search.cpp
-msgid "Re_move Selected"
-msgstr ""
-
 #: gtk/src/gtk_acid_tests.cpp
-msgid "Re_scan"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Re_vision: %s%s"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Re_vision: E"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Replaces %d frame(s). "
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Replaces the existing index (%s)."
+msgid "Replaces %d frame(s)."
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
@@ -11974,43 +10479,7 @@ msgid "results.txt written"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
-msgid "Revision: %s. Run to test it."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "running..."
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "Sa_ve Watches"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Save _Baseline..."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
 msgid "Saved %d frame(s) to %s"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Scanning baselines..."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Scanning baselines... %d/%d"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Sho_w: all"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Stopping..."
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "T_ests"
 msgstr ""
 
 #: gtk/src/gtk_preferences.cpp
@@ -12030,13 +10499,5 @@ msgid "Tilt keys for carts with a tilt sensor (Kirby Tilt 'n' Tumble, Command Ma
 msgstr ""
 
 #: gtk/src/gtk_preferences.cpp
-msgid "Toggle backdrop"
-msgstr ""
-
-#: gtk/src/gtk_preferences.cpp
 msgid "What tilts carts with a tilt sensor besides the tilt hotkeys: a gamepad's left stick or its motion sensor"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Language"
 msgstr ""

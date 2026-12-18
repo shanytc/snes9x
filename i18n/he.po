@@ -46,10 +46,6 @@ msgstr "לא מוגדר"
 msgid "Error"
 msgstr "שגיאה"
 
-#: src/gtk_cheat.cpp:60
-msgid "Description"
-msgstr "תיאור"
-
 #: src/gtk_cheat.cpp:66
 msgid "Cheat"
 msgstr "צ'יט"
@@ -79,8 +75,8 @@ msgid "No matching game was found in the databases. If you are using a non-offic
 msgstr "לא נמצא משחק תואם במסדי הנתונים. אם נעשה שימוש בתרגום לא רשמי או בעותק שהשתנה, ייתכן שתוכל למצוא ולהזין את הקודים ידנית."
 
 #: src/gtk_config.cpp:407
-msgid "Couldn't create config directory: {}\n"
-msgstr "לא ניתן ליצור את ספריית התצורה: {}\n"
+msgid "Couldn't create config directory: {}"
+msgstr "לא ניתן ליצור את ספריית התצורה: {}"
 
 #: src/gtk_netplay.cpp:66
 msgid "Connection Error"
@@ -139,12 +135,12 @@ msgstr[2] "שניות לאחר השינוי"
 msgstr[3] "שניות לאחר השינוי"
 
 #: src/gtk_preferences.cpp:271
-msgid "SuperSnes9x version: "
-msgstr "גרסת SuperSnes9x: "
+msgid "SuperSnes9x version:"
+msgstr "גרסת SuperSnes9x:"
 
 #: src/gtk_preferences.cpp:272
-msgid "GTK+ port version: "
-msgstr "גרסת פורט GTK+: "
+msgid "GTK+ port version:"
+msgstr "גרסת פורט GTK+:"
 
 #: src/gtk_preferences.cpp:274
 msgid "English localization by Brandon Wright"
@@ -175,8 +171,8 @@ msgid "Calibration Complete"
 msgstr "הכיול הושלם"
 
 #: src/gtk_s9x.cpp:206
-msgid "Using rewind buffer of {0}\n"
-msgstr "משתמש בבאפר הרצה לאחור של {0}\n"
+msgid "Using rewind buffer of {0}"
+msgstr "משתמש בבאפר הרצה לאחור של {0}"
 
 #: src/gtk_s9x.cpp:598
 msgid ""
@@ -185,30 +181,29 @@ msgid ""
 "                               [option] is one of: none supereagle 2xsai\n"
 "                               super2xsai hq2x hq3x hq4x 2xbrz 3xbrz 4xbrz epx ntsc\n"
 "\n"
-"-mutesound                     Disables sound output.\n"
+"-mutesound                     Disables sound output."
 msgstr ""
 "אפשרויות פורט GTK:\n"
 "-filter [option]               שימוש במסנן לשינוי גודל התמונה.\n"
 "                               [option] הוא אחד מתוך: none supereagle 2xsai\n"
 "                               super2xsai hq2x hq3x hq4x 2xbrz 3xbrz 4xbrz epx ntsc\n"
 "\n"
-"-mutesound                     השתקת פלט הקול.\n"
+"-mutesound                     השתקת פלט הקול."
 
-#: src/gtk_s9xwindow.cpp:48 src/snes9x.ui:8405
+#: src/gtk_s9xwindow.cpp:48
+#: src/snes9x.ui:8405
+#: src/snes9x.ui:5214
+#: qt/src/FoldersPanel.ui
 msgid "Save States"
 msgstr "שמירת מצבים"
-
-#: src/gtk_s9xwindow.cpp:57
-msgid "All Files"
-msgstr "כל הקבצים"
 
 #: src/gtk_s9xwindow.cpp:616
 msgid "Couldn't load files."
 msgstr "לא ניתן לטעון קבצים."
 
 #: src/gtk_s9xwindow.cpp:740
-msgid "Couldn't load file: "
-msgstr "לא ניתן לטעון את הקובץ: "
+msgid "Couldn't load file:"
+msgstr "לא ניתן לטעון את הקובץ:"
 
 #: src/gtk_s9xwindow.cpp:767
 msgid "Load Saved State"
@@ -218,37 +213,21 @@ msgstr "טעינת מצב שמור"
 msgid "The current frame in the movie is <b>{0:Ld}</b>."
 msgstr "הפריים הנוכחי בסרט הוא <b>{0:Ld}</b>."
 
-#: src/gtk_s9xwindow.cpp:829
-msgid "Save State"
-msgstr "שמירת מצב"
-
 #: src/gtk_s9xwindow.cpp:850
-msgid "Save SPC file..."
-msgstr "שמירת קובץ SPC..."
+msgid "Save SPC file"
+msgstr "שמירת קובץ SPC"
 
 #: src/gtk_s9xwindow.cpp:872
 msgid "Couldn't save SPC file:"
 msgstr "לא ניתן לשמור קובץ SPC:"
 
 #: src/gtk_s9xwindow.cpp:924
-msgid ""
-"\n"
-"\n"
-"This ROM has been auto-patched with "
-msgstr ""
-"\n"
-"\n"
-"ל-ROM זה הוחלף טלאי אוטומטי באמצעות "
+msgid "This ROM has been auto-patched with"
+msgstr "ל-ROM זה הוחלף טלאי אוטומטי באמצעות"
 
 #: src/gtk_s9xwindow.cpp:924
-msgid ""
-"\n"
-"\n"
-"This ROM has been modified or damaged"
-msgstr ""
-"\n"
-"\n"
-"קובץ ROM זה שונה או נפגם"
+msgid "This ROM has been modified or damaged"
+msgstr "קובץ ROM זה שונה או נפגם"
 
 #: src/gtk_s9xwindow.cpp:938
 msgid "File Information"
@@ -263,6 +242,7 @@ msgid "Shader Preset"
 msgstr "ערכת Shader קבועה"
 
 #: src/gtk_shader_parameters.cpp:131
+#: src/snes9x.ui:2010
 msgid "Shader Parameters"
 msgstr "פרמטרי Shader"
 
@@ -290,11 +270,8 @@ msgstr "מחיקת כל הצ'יטים"
 msgid "Search Cheat Database"
 msgstr "חיפוש במסד נתוני הצ'יטים"
 
-#: src/snes9x.ui:489
-msgid "Code:"
-msgstr "קוד:"
-
 #: src/snes9x.ui:526
+#: src/gtk_cheat.cpp:60
 msgid "Description:"
 msgstr "תיאור:"
 
@@ -447,7 +424,9 @@ msgstr "הצגת/הסתרת שורת התפריטים"
 msgid "Exit fullscreen mode"
 msgstr "יציאה ממצב מסך מלא"
 
-#: src/snes9x.ui:1067 src/snes9x.ui:6932
+#: src/snes9x.ui:1067
+#: src/snes9x.ui:6932
+#: win32/wlanguage.h
 msgid "Quit SuperSnes9x"
 msgstr "יציאה מ-SuperSnes9x"
 
@@ -499,15 +478,13 @@ msgstr "Sinc"
 msgid "SuperSnes9x"
 msgstr "SuperSnes9x"
 
-#: src/snes9x.ui:1195
-msgid "_File"
-msgstr "_קובץ"
-
 #: src/snes9x.ui:1202
-msgid "_Open ROM Image…"
-msgstr "_פתיחת אימג' ROM…"
+#: src/gtk_s9xwindow.cpp:839
+msgid "Open ROM Image"
+msgstr "פתיחת אימג' ROM"
 
 #: src/snes9x.ui:1216
+#: gtk/src/gtk_lua_window.cpp
 msgid "Open Recent"
 msgstr "פתיחת קבצים אחרונים"
 
@@ -516,136 +493,112 @@ msgid "Clear Recent Items"
 msgstr "ניקוי פריטים אחרונים"
 
 #: src/snes9x.ui:1237
-msgid "Open with _NetPlay…"
-msgstr "פתיחה באמצעות משחק רשת…"
+msgid "Open with NetPlay"
+msgstr "פתיחה באמצעות משחק רשת"
 
 #: src/snes9x.ui:1240
 msgid "Open a ROM to use with NetPlay"
 msgstr "פתיחת ROM לשימוש עם משחק רשת"
 
-#: src/snes9x.ui:1251
-msgid "Open _MultiCart…"
-msgstr "פתיחת מולטי-קארט (_MultiCart)…"
-
 #: src/snes9x.ui:1266
-msgid "_Load State"
-msgstr "_טעינת מצב"
-
-#: src/snes9x.ui:1372
-msgid "From _File…"
-msgstr "מ_קובץ…"
-
-#: src/snes9x.ui:1387
-msgid "_Undo Load State"
-msgstr "_ביטול טעינת מצב"
+#: qt/src/EmuMainWindow.cpp
+msgid "Load State"
+msgstr "טעינת מצב"
 
 #: src/snes9x.ui:1400
-msgid "_Save State"
-msgstr "_שמירת מצב"
-
-#: src/snes9x.ui:1506
-msgid "To _File…"
-msgstr "אל _קובץ…"
-
-#: src/snes9x.ui:1523
-msgid "Save SPC…"
-msgstr "שמירת SPC…"
+#: src/gtk_s9xwindow.cpp:829
+msgid "Save State"
+msgstr "שמירת מצב"
 
 #: src/snes9x.ui:1540
-msgid "Show ROM _Info…"
-msgstr "הצגת מידע על ה-_ROM…"
+msgid "Show ROM Info"
+msgstr "הצגת מידע על ה-ROM"
 
 #: src/snes9x.ui:1557
 msgid "gtk-quit"
 msgstr "יציאה"
 
 #: src/snes9x.ui:1571
-msgid "_Emulation"
-msgstr "_אמולציה"
+#: src/snes9x.ui:4961
+#: src/snes9x.ui:7147
+msgid "Emulation"
+msgstr "אמולציה"
 
 #: src/snes9x.ui:1578
-msgid "Run / _Continue"
-msgstr "הפעלה / _המשך"
+msgid "Run / Continue"
+msgstr "הפעלה / המשך"
 
 #: src/snes9x.ui:1589
-msgid "_Pause"
-msgstr "_השהיה"
+#: src/snes9x.ui:6877
+#: win32/wlanguage.h
+msgid "Pause"
+msgstr "השהיה"
 
 #: src/snes9x.ui:1643
-msgid "_Jump to Frame…"
-msgstr "_קפיצה לפריים…"
+msgid "Jump to Frame"
+msgstr "קפיצה לפריים"
 
 #: src/snes9x.ui:1661
-msgid "Sy_nc Clients"
-msgstr "סנ_כרון לקוחות"
+msgid "Sync Clients"
+msgstr "סנכרון לקוחות"
 
 #: src/snes9x.ui:1678
+#: src/snes9x.ui:5464
 msgid "Reset"
 msgstr "איפוס"
 
-#: src/snes9x.ui:1690
-msgid "Soft _Reset"
-msgstr "איפוס _רך"
-
 #: src/snes9x.ui:1707
-msgid "_View"
-msgstr "_תצוגה"
+#: qt/src/EmuMainWindow.cpp
+msgid "View"
+msgstr "תצוגה"
 
 #: src/snes9x.ui:1715
-msgid "_Toggle Menubar"
-msgstr "הצגת/הסתרת שורת ה_תפריטים"
+msgid "Toggle Menubar"
+msgstr "הצגת/הסתרת שורת התפריטים"
 
 #: src/snes9x.ui:1732
-msgid "_Change Size"
-msgstr "שינוי ה_גודל"
+msgid "Change Size"
+msgstr "שינוי הגודל"
 
 #: src/snes9x.ui:1746
-msgid "_1×"
+msgid "1×"
 msgstr "1×"
 
 #: src/snes9x.ui:1755
-msgid "_2×"
+msgid "2×"
 msgstr "2×"
 
 #: src/snes9x.ui:1764
-msgid "_3×"
+msgid "3×"
 msgstr "3×"
 
 #: src/snes9x.ui:1773
-msgid "_4×"
+msgid "4×"
 msgstr "4×"
 
 #: src/snes9x.ui:1782
-msgid "_5×"
+msgid "5×"
 msgstr "5×"
 
 #: src/snes9x.ui:1791
-msgid "_6×"
+msgid "6×"
 msgstr "6×"
 
 #: src/snes9x.ui:1800
-msgid "_7×"
+msgid "7×"
 msgstr "7×"
 
 #: src/snes9x.ui:1809
-msgid "_8×"
+msgid "8×"
 msgstr "8×"
 
 #: src/snes9x.ui:1818
-msgid "_9×"
+msgid "9×"
 msgstr "9×"
 
 #: src/snes9x.ui:1827
-msgid "1_0×"
+msgid "10×"
 msgstr "10×"
-
-#: src/snes9x.ui:1858
-msgid "_Options"
-msgstr "_אפשרויות"
-
-#: src/snes9x.ui:2010
-msgid "_Shader Parameters…"
-msgstr "פרמטרי ה_צללה (Shader)…"
 
 #: src/snes9x.ui:2026
 msgid "gtk-preferences"
@@ -678,11 +631,6 @@ msgstr "משחק רשת SuperSnes9x"
 #: src/snes9x.ui:2288
 msgid "The game chosen will be loaded before connecting. This field can be blank if the server will send the ROM image"
 msgstr "המשחק שנבחר ייטען לפני ההתחברות. שדה זה יכול להישאר ריק אם השרת אמור לשלוח את קובץ ה-ROM באופן אוטומטי"
-
-#: src/snes9x.ui:2303 src/snes9x.ui:4001 src/snes9x.ui:5116 src/snes9x.ui:5131
-#: src/snes9x.ui:5148 src/snes9x.ui:5165 src/snes9x.ui:5182
-msgid "Browse…"
-msgstr "עיון…"
 
 #: src/snes9x.ui:2325
 msgid "Clear entry"
@@ -736,10 +684,6 @@ msgstr "סנכרון באמצעות איפוס"
 msgid "Reset the game when players join instead of transferring potentially unreliable freeze states"
 msgstr "איפוס המשחק כאשר שחקנים מצטרפים במקום להעביר מצבי הקפאה שעלולים להיות לא אמינים"
 
-#: src/snes9x.ui:2532
-msgid "Send ROM image to clients"
-msgstr "שליחת קובץ ה-ROM למשתמשים המחוברים"
-
 #: src/snes9x.ui:2536
 msgid "Send the running game image to players instead of requiring them to have their own copies"
 msgstr "שליחת קובץ המשחק הפועל לשחקנים במקום לדרוש מהם להחזיק בעותקים משלהם"
@@ -753,6 +697,7 @@ msgid "TCP port used as a connection point for remote clients"
 msgstr "פורט TCP המשמש כנקודת חיבור עבור לקוחות מרוחקים"
 
 #: src/snes9x.ui:2598
+#: win32/rsrc/snes9x.rc
 msgid "Ask server to pause when"
 msgstr "בקשת השהיה מהשרת כאשר"
 
@@ -776,11 +721,8 @@ msgstr "מעבר למצב מסך מלא מיד לאחר פתיחת קובץ ROM"
 msgid "Show local time"
 msgstr "הצגת השעה המקומית"
 
-#: src/snes9x.ui:2827
-msgid "Show frame rate"
-msgstr "הצגת קצב פריימים (FPS)"
-
 #: src/snes9x.ui:2842
+#: win32/wlanguage.h
 msgid "Show pressed keys"
 msgstr "הצגת מקשים לחוצים"
 
@@ -819,10 +761,6 @@ msgstr "משנה את גודל התמונה כך שלא יופיעו שוליי�
 #: src/snes9x.ui:3054
 msgid "Aspect ratio:"
 msgstr "יחס גובה-רוחב:"
-
-#: src/snes9x.ui:3089
-msgid "Maintain aspect ratio"
-msgstr "שמירה על יחס גובה-רוחב"
 
 #: src/snes9x.ui:3093
 msgid "Scales the image as large as possible without distortion"
@@ -932,10 +870,6 @@ msgstr "סנכרון לאות האנכי (Vsync)"
 msgid "Sync the image to the vertical retrace to stop tearing"
 msgstr "סנכרון התמונה לקצב הריענון האנכי כדי למנוע קריעת מסך"
 
-#: src/snes9x.ui:3949
-msgid "Reduce input lag"
-msgstr "הפחתת השהיית קלט (Input lag)"
-
 #: src/snes9x.ui:3953
 msgid "Sync the program with the video output after every displayed frame to reduce input latency"
 msgstr "סנכרון התוכנית עם פלט הווידאו לאחר כל פריים מוצג כדי להפחית את עכבת הקלט"
@@ -960,10 +894,6 @@ msgstr "האצת חומרה"
 msgid "Display"
 msgstr "תצוגה"
 
-#: src/snes9x.ui:4143
-msgid "Sound driver:"
-msgstr "מנהל התקן קול (דרייבר):"
-
 #: src/snes9x.ui:4178
 msgid "Automatically adjust input rate to display"
 msgstr "התאמה אוטומטית של קצב הקלט לתצוגה"
@@ -971,10 +901,6 @@ msgstr "התאמה אוטומטית של קצב הקלט לתצוגה"
 #: src/snes9x.ui:4182
 msgid "Sets the correct input rate based on the display’s refresh rate"
 msgstr "קובע את קצב הקלט הנכון על סמך קצב הרענון של התצוגה"
-
-#: src/snes9x.ui:4194
-msgid "Dynamic rate control"
-msgstr "בקרת קצב דינמית"
 
 #: src/snes9x.ui:4198
 msgid "Smooth out slight hiccups in sound input rate"
@@ -996,10 +922,6 @@ msgstr "השתקת הקול בעת שימוש בטורבו או בהרצה לא�
 msgid "Disables output of sound when using turbo or rewind"
 msgstr "מבטל את פלט הקול בעת שימוש בטורבו או בהרצה לאחור"
 
-#: src/snes9x.ui:4252
-msgid "Playback rate:"
-msgstr "קצב השמעה (תדר דגימה):"
-
 #: src/snes9x.ui:4310
 msgid "Buffer size:"
 msgstr "גודל באפר (מאגר):"
@@ -1007,10 +929,6 @@ msgstr "גודל באפר (מאגר):"
 #: src/snes9x.ui:4324
 msgid "Dynamic rate limit:"
 msgstr "מגבלת קצב דינמית:"
-
-#: src/snes9x.ui:4369
-msgid "Input rate:"
-msgstr "קצב קלט:"
 
 #: src/snes9x.ui:4382
 msgid "Adjust to produce more or less data. Decrease the rate if experiencing crackling. Increase the rate if experiencing frame rate stuttering. Best used with the “Sound buffer synchronization” option."
@@ -1024,7 +942,9 @@ msgstr "קצב וידאו:"
 msgid "<b>Sound Settings</b>"
 msgstr "<b>הגדרות קול</b>"
 
-#: src/snes9x.ui:4503 src/snes9x.ui:8730
+#: src/snes9x.ui:4503
+#: src/snes9x.ui:8730
+#: gtk/src/snes9x.ui
 msgid "Sound"
 msgstr "קול"
 
@@ -1047,10 +967,6 @@ msgstr "מספר הפריימים בין צילומי מצב של הרצה לא�
 #: src/snes9x.ui:4724
 msgid "<b>Rewind Settings</b>"
 msgstr "<b>הגדרות הרצה לאחור</b>"
-
-#: src/snes9x.ui:4755
-msgid "Allow invalid VRAM access"
-msgstr "אפשר גישת VRAM לא חוקית"
 
 #: src/snes9x.ui:4759
 msgid "Allows ROM hacks to write to screen at the wrong time. Only use if you know your ROM hack expects this"
@@ -1104,29 +1020,10 @@ msgstr "מסנן קול:"
 msgid "<b>Hacks</b>"
 msgstr "<b>שינויים והתאמות (Hacks)</b>"
 
-#: src/snes9x.ui:4961 src/snes9x.ui:7147
-msgid "Emulation"
-msgstr "אמולציה"
-
-#: src/snes9x.ui:5202
-msgid "SRAM:"
-msgstr "SRAM:"
-
-#: src/snes9x.ui:5214
-msgid "Save states:"
-msgstr "מצבים שמורים:"
-
-#: src/snes9x.ui:5228
-msgid "Cheats:"
-msgstr "צ'יטים:"
-
 #: src/snes9x.ui:5242
+#: qt/src/FoldersPanel.ui
 msgid "Patches:"
 msgstr "טלאים (Patches):"
-
-#: src/snes9x.ui:5256
-msgid "Exports:"
-msgstr "ייצואים:"
 
 #: src/snes9x.ui:5280
 msgid "<b>Game Data Locations</b>"
@@ -1152,31 +1049,30 @@ msgstr "קבצים"
 msgid "<b>Joypad:</b>"
 msgstr "<b>בקר משחק:</b>"
 
-#: src/snes9x.ui:5464
-msgid "_Reset"
-msgstr "אי_פוס"
-
 #: src/snes9x.ui:5492
+#: qt/src/ControllerPanel.cpp
 msgid "Swap with:"
 msgstr "החלפה עם:"
 
 #: src/snes9x.ui:5520
-msgid "_Swap"
-msgstr "ה_חלפה"
+msgid "Swap"
+msgstr "החלפה"
 
 #: src/snes9x.ui:5542
-msgid "Use _modifier keys (Ctrl, Shift, Alt) directly"
-msgstr "שימוש ישיר במקשי ה_שינוי (Ctrl, Shift, Alt)"
+msgid "Use modifier keys (Ctrl, Shift, Alt) directly"
+msgstr "שימוש ישיר במקשי השינוי (Ctrl, Shift, Alt)"
 
 #: src/snes9x.ui:5546
 msgid "Allow using modifier keys as independent keys instead of modifiers"
 msgstr "מאפשר להשתמש במקשי שינוי כמקשים עצמאיים במקום כמשני מקשים אחרים"
 
 #: src/snes9x.ui:5581
+#: gtk/src/gtk_preferences.cpp
 msgid "Up"
 msgstr "למעלה"
 
 #: src/snes9x.ui:5593
+#: gtk/src/gtk_preferences.cpp
 msgid "Down"
 msgstr "למטה"
 
@@ -1193,6 +1089,8 @@ msgid "Start"
 msgstr "Start"
 
 #: src/snes9x.ui:5649
+#: gtk/src/gtk_bios_manager.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Select"
 msgstr "Select"
 
@@ -1257,8 +1155,8 @@ msgid "Center all axes on all joysticks and press Calibrate."
 msgstr "מקם את כל הצירים בכל הג'ויסטיקים במרכז ולחץ על כיול."
 
 #: src/snes9x.ui:6605
-msgid "Cali_brate"
-msgstr "_כיול"
+msgid "Calibrate"
+msgstr "כיול"
 
 #: src/snes9x.ui:6638
 msgid "<b>Calibration</b>"
@@ -1284,10 +1182,6 @@ msgstr "בקרי משחק"
 msgid "<b>SuperSnes9x Emulator Shortcut Keys</b>"
 msgstr "<b>מקשי קיצור של מחשב האמולציה SuperSnes9x</b>"
 
-#: src/snes9x.ui:6793
-msgid "Soft reset"
-msgstr "איפוס רך"
-
 #: src/snes9x.ui:6807
 msgid "Hardware reset"
 msgstr "איפוס חומרתי"
@@ -1308,31 +1202,32 @@ msgstr "הגדלת קצב הפריימים"
 msgid "Decrease frame rate"
 msgstr "הפחתת קצב הפריימים"
 
-#: src/snes9x.ui:6877
-msgid "Pause"
-msgstr "השהיה"
-
 #: src/snes9x.ui:6920
 msgid "Open ROM"
 msgstr "פתיחת ROM"
 
 #: src/snes9x.ui:7179
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle BG layer 0"
 msgstr "הצגת/הסתרת שכבת רקע 0"
 
 #: src/snes9x.ui:7191
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle BG layer 1"
 msgstr "הצגת/הסתרת שכבת רקע 1"
 
 #: src/snes9x.ui:7205
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle BG layer 2"
 msgstr "הצגת/הסתרת שכבת רקע 2"
 
 #: src/snes9x.ui:7219
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle BG layer 3"
 msgstr "הצגת/הסתרת שכבת רקע 3"
 
 #: src/snes9x.ui:7233
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sprites"
 msgstr "הצגת/הסתרת ספרייטים"
 
@@ -1345,6 +1240,7 @@ msgid "Screenshot"
 msgstr "צילום מסך"
 
 #: src/snes9x.ui:7275
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle fullscreen"
 msgstr "מעבר למסך מלא/חלון"
 
@@ -1421,38 +1317,47 @@ msgid "Toggle sound channel 0"
 msgstr "הפעלה/כיבוי של ערוץ שמע 0"
 
 #: src/snes9x.ui:8450
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 1"
 msgstr "הפעלה/כיבוי של ערוץ שמע 1"
 
 #: src/snes9x.ui:8464
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 2"
 msgstr "הפעלה/כיבוי של ערוץ שמע 2"
 
 #: src/snes9x.ui:8478
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 3"
 msgstr "הפעלה/כיבוי של ערוץ שמע 3"
 
 #: src/snes9x.ui:8492
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 4"
 msgstr "הפעלה/כיבוי של ערוץ שמע 4"
 
 #: src/snes9x.ui:8506
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 5"
 msgstr "הפעלה/כיבוי של ערוץ שמע 5"
 
 #: src/snes9x.ui:8520
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 6"
 msgstr "הפעלה/כיבוי של ערוץ שמע 6"
 
 #: src/snes9x.ui:8534
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle sound channel 7"
 msgstr "הפעלה/כיבוי של ערוץ שמע 7"
 
 #: src/snes9x.ui:8548
+#: qt/src/ShortcutsPanel.ui
 msgid "Toggle all sound channels"
 msgstr "הפעלה/כיבוי של כל ערוצי השמע"
 
 #: src/snes9x.ui:8753
+#: qt/src/ShortcutsPanel.ui
 msgid "Seek to frame"
 msgstr "חיפוש לפי פריים"
 
@@ -1469,6 +1374,7 @@ msgid "Begin movie recording"
 msgstr "התחלת הקלטת סרט"
 
 #: src/snes9x.ui:8813
+#: src/snes9x.ui:1523
 msgid "Save SPC"
 msgstr "שמירת SPC"
 
@@ -1477,6 +1383,7 @@ msgid "Swap controllers 1 & 2"
 msgstr "החלפת בקרים 1 ו-2"
 
 #: src/snes9x.ui:8944
+#: win32/wlanguage.h
 msgid "Rewind"
 msgstr "הרצה לאחור"
 
@@ -1541,6 +1448,7 @@ msgid "(restart required)"
 msgstr "(נדרש אתחול מחדש)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "0 (off)"
 msgstr "0 (כבוי)"
 
@@ -1549,6 +1457,7 @@ msgid "1 byte"
 msgstr "בייט 1"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "1 frame"
 msgstr "פריים 1"
 
@@ -1601,6 +1510,7 @@ msgid "2 bytes"
 msgstr "2 בייטים"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "2 frames"
 msgstr "2 פריימים"
 
@@ -1621,6 +1531,7 @@ msgid "3 bytes"
 msgstr "3 בייטים"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "3 frames"
 msgstr "3 פריימים"
 
@@ -1649,6 +1560,7 @@ msgid "4 bytes"
 msgstr "4 בייטים"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "4 frames"
 msgstr "4 פריימים"
 
@@ -1709,6 +1621,7 @@ msgid "< (Less Than)"
 msgstr "< (קטן מ-)"
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_movie.cpp
 msgid "<-- MISMATCH !!!"
 msgstr "<-- אי התאמה !!!"
 
@@ -1733,22 +1646,22 @@ msgid "About"
 msgstr "אודות"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Achievement List"
 msgstr "רשימת הישגים"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
 msgid "Act as Server"
 msgstr "הפעלה כשרת"
 
-#: win32/wlanguage.h
-msgid "Act As Server"
-msgstr "הפעלה כשרת"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Add"
 msgstr "הוספה"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Add Cheat"
 msgstr "הוספת צ'יט"
 
@@ -1761,14 +1674,11 @@ msgid "Address"
 msgstr "כתובת"
 
 #: win32/rsrc/snes9x.rc
-msgid "Address:"
-msgstr "כתובת:"
-
-#: win32/rsrc/snes9x.rc
 msgid "Adjustments"
 msgstr "התאמות"
 
 #: win32/wlanguage.h
+#: src/gtk_s9xwindow.cpp:57
 msgid "All files"
 msgstr "כל הקבצים"
 
@@ -1781,6 +1691,7 @@ msgid "Allow executable icon override"
 msgstr "אפשר עקיפת לוגו של קובץ הפעלה"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:4755
 msgid "Allow Invalid VRAM Access"
 msgstr "אפשר גישת VRAM לא חוקית"
 
@@ -1797,20 +1708,18 @@ msgid "Apply"
 msgstr "החלה"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/ColorCorrectionDialog.cpp
 msgid "Apply Adjustments"
 msgstr "החלת התאמות"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Apply Cheats"
 msgstr "החלת צ'יטים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Ask for confirmation when saving/loading"
 msgstr "בקש אישור בעת שמירה/טעינה"
-
-#: win32/rsrc/snes9x.rc
-msgid "Ask Server to Pause when"
-msgstr "בקש מהשרת להשהות כאשר"
 
 #: win32/rsrc/snes9x.rc
 msgid "Author Info:"
@@ -1825,6 +1734,7 @@ msgid "Auto update"
 msgstr "עדכון אוטומטי"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Auto-Assign"
 msgstr "שיוך אוטומטי"
 
@@ -1833,6 +1743,7 @@ msgid "Auto-Detect"
 msgstr "זיהוי אוטומטי"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
 msgid "Auto-Save S-RAM"
 msgstr "שמירה אוטומטית של S-RAM"
 
@@ -1865,6 +1776,7 @@ msgid "Background Keyboard Hotkeys"
 msgstr "מקשי קיצור למקלדת ברקע"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/DisplayPanel.ui
 msgid "Background:"
 msgstr "רקע:"
 
@@ -1885,6 +1797,7 @@ msgid "Base Tile Addresses"
 msgstr "כתובות אריחי בסיס"
 
 #: win32/rsrc/snes9x.rc
+#: common/video/layer_stack.cpp
 msgid "BG1:"
 msgstr "רקע 1:"
 
@@ -1901,6 +1814,7 @@ msgid "BG4:"
 msgstr "רקע 4:"
 
 #: win32/rsrc/snes9x.rc
+#: common/video/gb_ppu_viewer.cpp
 msgid "BG:"
 msgstr "רקע:"
 
@@ -1913,16 +1827,13 @@ msgid "Binding"
 msgstr "מיפוי / שיוך מקש"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "BIOS"
 msgstr "BIOS"
 
 #: win32/wlanguage.h
 msgid "BIOS files"
 msgstr "קבצי BIOS"
-
-#: win32/rsrc/snes9x.rc
-msgid "BIOS:"
-msgstr "BIOS:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Bit Depth:"
@@ -1963,6 +1874,14 @@ msgstr ""
 "לחץ על מספר מקשים עבור מיפוי מרובה. מקש Delete מסיר את האחרון."
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:2303
+#: src/snes9x.ui:4001
+#: src/snes9x.ui:5116
+#: src/snes9x.ui:5131
+#: src/snes9x.ui:5148
+#: src/snes9x.ui:5165
+#: src/snes9x.ui:5182
+#: gtk/src/gtk_movie.cpp
 msgid "Browse"
 msgstr "עיון"
 
@@ -1970,51 +1889,57 @@ msgstr "עיון"
 msgid "Buffer Length"
 msgstr "אורך באפר (מאגר)"
 
-#: win32/rsrc/snes9x.rc
-msgid "Buffer Length:"
-msgstr "אורך באפר:"
-
 #: win32/wlanguage.h
 msgid "Can't Open File"
 msgstr "לא ניתן לפתוח את הקובץ"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_audio_waveform.cpp
 msgid "Cancel"
 msgstr "ביטול"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 1"
 msgstr "ערוץ 1"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 2"
 msgstr "ערוץ 2"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 3"
 msgstr "ערוץ 3"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 4"
 msgstr "ערוץ 4"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 5"
 msgstr "ערוץ 5"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 6"
 msgstr "ערוץ 6"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 7"
 msgstr "ערוץ 7"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channel 8"
 msgstr "ערוץ 8"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Channels"
 msgstr "ערוצים"
 
@@ -2035,18 +1960,23 @@ msgid "Cheat Entry and Editor"
 msgstr "הזנה ועריכת צ'יטים"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Cheat Search"
 msgstr "חיפוש צ'יטים"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Choose Icon"
 msgstr "בחירת סמל"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Clear"
 msgstr "ניקוי"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Clear All"
 msgstr "ניקוי הכל"
 
@@ -2059,6 +1989,7 @@ msgid "Clear SRAM"
 msgstr "ניקוי SRAM"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Clear Watches"
 msgstr "ניקוי רשימת המעקב"
 
@@ -2067,18 +1998,23 @@ msgid "Client Settings"
 msgstr "הגדרות לקוח"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Clipping Windows:"
 msgstr "חלונות חיתוך:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_retroachievements.cpp
 msgid "Close"
 msgstr "סגירה"
 
 #: win32/wlanguage.h
+#: src/snes9x.ui:489
 msgid "Code"
 msgstr "קוד"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Color Correction"
 msgstr "תיקון צבע"
 
@@ -2095,6 +2031,8 @@ msgid "Config file:"
 msgstr "קובץ תצורה:"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Connect"
 msgstr "התחברות"
 
@@ -2119,6 +2057,7 @@ msgid "CPU Overclock:"
 msgstr "המהרת מעבד (CPU):"
 
 #: win32/wlanguage.h
+#: qt/src/MovieDialogs.cpp
 msgid "crc32=%08X, name=%s"
 msgstr "crc32=%08X, שם=%s"
 
@@ -2143,6 +2082,7 @@ msgid "Custom Screen Mode"
 msgstr "מצב מסך מותאם אישית"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Customize Hotkeys"
 msgstr "התאמת מקשי קיצור"
 
@@ -2182,11 +2122,8 @@ msgstr "תיבת דו-שיח"
 msgid "Direct3D Shader File"
 msgstr "קובץ Shader מסוג Direct3D"
 
-#: win32/wlanguage.h
-msgid "Directory"
-msgstr "ספרייה"
-
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
 msgid "Directory:"
 msgstr "ספרייה:"
 
@@ -2239,6 +2176,7 @@ msgid "Dummy"
 msgstr "דמה"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:4194
 msgid "Dynamic Rate Control"
 msgstr "בקרת קצב דינמית"
 
@@ -2259,6 +2197,7 @@ msgid "Emulator Hacks"
 msgstr "שינויי אמולטור"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Enable"
 msgstr "הפעלה"
 
@@ -2271,6 +2210,8 @@ msgid "Enable Background Input"
 msgstr "אפשר קלט ברקע"
 
 #: win32/wsnes9x.cpp
+#: gtk/src/gtk_s9xwindow.cpp
+#: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable Color Correction (accurate SNES colors)"
 msgstr "הפעלת תיקון צבע (צבעי SNES מדויקים)"
 
@@ -2279,6 +2220,7 @@ msgid "Enable Triple Buffering"
 msgstr "הפעלת בפרינג' משולש (Triple Buffering)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Enabled"
 msgstr "מופעל"
 
@@ -2323,10 +2265,12 @@ msgid "Extend Height of SNES Image"
 msgstr "הרחבת הגובה של תמונת ה-SNES"
 
 #: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Fast forward:"
 msgstr "הרצה קדימה:"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/SoundPanel.ui
 msgid "Fast-Forward"
 msgstr "הרצה קדימה"
 
@@ -2335,6 +2279,7 @@ msgid "Fast-forward toggle:"
 msgstr "החלפת מצב הרצה קדימה:"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:1195
 msgid "File"
 msgstr "קובץ"
 
@@ -2391,16 +2336,13 @@ msgid "Force PAL"
 msgstr "אלץ PAL"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
 msgid "Frame Advance"
 msgstr "קידום פריימים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Frame Advance mute"
 msgstr "השתק במהלך קידום פריימים"
-
-#: win32/wlanguage.h
-msgid "Frame advance:"
-msgstr "קידום פריימים:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Frame Skipping:"
@@ -2431,6 +2373,7 @@ msgid "frames in Turbo mode"
 msgstr "פריימים במצב טורבו"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/AcidTestsWindow.cpp
 msgid "Frames:"
 msgstr "פריימים:"
 
@@ -2455,26 +2398,36 @@ msgid "Game Boy Image"
 msgstr "תמונת גיים בוי"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Cheat Editor"
 msgstr "עורך צ'יטים"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/SoundPanel.ui
 msgid "GB"
 msgstr "GB"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "GB Sprite Viewer"
 msgstr "מציג ספרייטים של גיים בוי"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "GB Tile Viewer"
 msgstr "מציג אריחים של גיים בוי"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "GB Tilemap Viewer"
 msgstr "מציג מפות אריחים של גיים בוי"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "GB-PPU"
 msgstr "GB-PPU"
 
@@ -2487,18 +2440,26 @@ msgid "goto"
 msgstr "מעבר אל"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Graphics layer 1:"
 msgstr "שכבת גרפיקה 1:"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Graphics layer 2:"
 msgstr "שכבת גרפיקה 2:"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Graphics layer 3:"
 msgstr "שכבת גרפיקה 3:"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Graphics layer 4:"
 msgstr "שכבת גרפיקה 4:"
 
@@ -2514,11 +2475,8 @@ msgstr "שינויים (Hacks)"
 msgid "Hard Reset (Power Cycle)"
 msgstr "איפוס קשיח (ניתוק וחיבור מתח)"
 
-#: win32/wlanguage.h
-msgid "Hard reset:"
-msgstr "איפוס קשיח:"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Hardcore Mode"
 msgstr "מצב הארדקור"
 
@@ -2527,6 +2485,7 @@ msgid "Header:"
 msgstr "כותרת:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_lua_window.cpp
 msgid "Help"
 msgstr "עזרה"
 
@@ -2559,18 +2518,22 @@ msgid "Hotkey Configuration"
 msgstr "תצורת מקשי קיצור"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Icon 1"
 msgstr "צלמית 1"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Icon 2"
 msgstr "צלמית 2"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Icon 3"
 msgstr "צלמית 3"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Icon 4"
 msgstr "צלמית 4"
 
@@ -2579,14 +2542,17 @@ msgid "Index:"
 msgstr "אינדקס:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Input"
 msgstr "קלט / בקרה"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Input Configuration"
 msgstr "תצורת קלט"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:4369
 msgid "Input Rate:"
 msgstr "קצב קלט:"
 
@@ -2715,6 +2681,7 @@ msgid "Load File:"
 msgstr "טעינת קובץ:"
 
 #: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Load from file:"
 msgstr "טεια מקובץ:"
 
@@ -2731,10 +2698,12 @@ msgid "Load MultiCart"
 msgstr "טעינת MultiCart"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Load Watches"
 msgstr "טעינת רשימת מעקב"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Load with Preview"
 msgstr "טעינה עם תצוגה מקדימה"
 
@@ -2743,14 +2712,18 @@ msgid "LOADED FROM MOVIE:"
 msgstr "נטען מתוך סרט:"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/LuaScriptWindow.cpp
 msgid "Location:"
 msgstr "מיקום:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
+#: gtk/src/gtk_retroachievements.cpp
 msgid "Login"
 msgstr "התחברות"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:3089
 msgid "Maintain Aspect Ratio"
 msgstr "שמירה על יחס גובה-רוחב"
 
@@ -2767,10 +2740,7 @@ msgid "Map Size:"
 msgstr "גודל מפה:"
 
 #: win32/rsrc/snes9x.rc
-msgid "Map:"
-msgstr "מפה:"
-
-#: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Mask"
 msgstr "מסכה"
 
@@ -2807,6 +2777,7 @@ msgid "Mode:"
 msgstr "מצב:"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/MovieDialogs.cpp
 msgid "Movie File"
 msgstr "קובץ סרט"
 
@@ -2815,6 +2786,7 @@ msgid "Movie frame count:"
 msgstr "ספירת פריימים של הסרט:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Movie Play"
 msgstr "הפעלת סרט"
 
@@ -2823,10 +2795,12 @@ msgid "Movie read-only:"
 msgstr "סרט לקריאה בלבד:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Movie Record"
 msgstr "הקלטת סרט"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Movie Stop"
 msgstr "עצירת סרט"
 
@@ -2843,6 +2817,7 @@ msgid "Movies"
 msgstr "סרטים"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Mute"
 msgstr "השתקה"
 
@@ -2851,6 +2826,7 @@ msgid "Mute sound"
 msgstr "השתקת קול"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Netplay"
 msgstr "משחק רשת"
 
@@ -2891,6 +2867,7 @@ msgid "OAM2:"
 msgstr "OAM2:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_bios_manager.cpp
 msgid "OK"
 msgstr "אישור"
 
@@ -2907,6 +2884,7 @@ msgid "Oops File"
 msgstr "קובץ Oops"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:1251
 msgid "Open MultiCart"
 msgstr "פתיחת מולטי-קארט"
 
@@ -2919,6 +2897,7 @@ msgid "OpenGL/Vulkan Shader File"
 msgstr "קובץ Shader של OpenGL/Vulkan"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:1858
 msgid "Options"
 msgstr "אפשרויות"
 
@@ -2947,6 +2926,7 @@ msgid "Palette (click to select offset)"
 msgstr "פλέטת צבעים (לחץ לבחירת היסט)"
 
 #: win32/rsrc/snes9x.rc
+#: common/video/gb_ppu_viewer.cpp
 msgid "Palette:"
 msgstr "פλέטת צבעים:"
 
@@ -2963,6 +2943,8 @@ msgid "Patch"
 msgstr "טלאי (Patch)"
 
 #: win32/wlanguage.h
+#: qt/src/MovieDialogs.cpp
+#: gtk/src/gtk_movie.cpp
 msgid "Path: %s"
 msgstr "נתיב: %s"
 
@@ -2970,21 +2952,14 @@ msgstr "נתיב: %s"
 msgid "Pause When Inactive"
 msgstr "השהה כאשר אינו פעיל"
 
-#: win32/wlanguage.h
-msgid "Pause:"
-msgstr "השהיה:"
-
 #: win32/rsrc/snes9x.rc
 msgid "Play Movie"
 msgstr "הפעלת סרט"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:4252
 msgid "Playback Rate"
 msgstr "קצב השמעה"
-
-#: win32/rsrc/snes9x.rc
-msgid "Playback Rate:"
-msgstr "קצב השמעה:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Player Name:"
@@ -3029,10 +3004,6 @@ msgstr "פרסם באופן מקוון"
 #: win32/rsrc/snes9x.rc
 msgid "Publish to master server list"
 msgstr "פרסם ברשימת השרתים הראשית"
-
-#: win32/wlanguage.h
-msgid "Quit SuperSnes9x:"
-msgstr "יציאה מ-SuperSnes9x:"
 
 #: win32/wlanguage.h
 msgid "Range Error"
@@ -3083,6 +3054,7 @@ msgid "Recording Start"
 msgstr "תחילת ההקלטה"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:3949
 msgid "Reduce Input Lag"
 msgstr "הפחתת השהיית קלט"
 
@@ -3095,6 +3067,7 @@ msgid "Refresh List"
 msgstr "רענון רשימה"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/SoundPanel.ui
 msgid "Regular"
 msgstr "רגיל"
 
@@ -3103,6 +3076,7 @@ msgid "Remove"
 msgstr "הסרה"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wsnes9x.cpp
 msgid "Remove All"
 msgstr "הסרת הכל"
 
@@ -3115,6 +3089,7 @@ msgid "Reset speed:"
 msgstr "איפוס מהירות:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "RetroAchievements"
 msgstr "הישגי רטרו"
 
@@ -3129,10 +3104,6 @@ msgstr "גודל באפר הרצה לאחור:"
 #: win32/rsrc/snes9x.rc
 msgid "Rewind granularity:"
 msgstr "רמת פירוט הרצה לאחור:"
-
-#: win32/wlanguage.h
-msgid "Rewind:"
-msgstr "הרצה לאחור:"
 
 #: win32/rsrc/snes9x.rc
 msgid "RIGHT"
@@ -3151,6 +3122,7 @@ msgid "ROM Information"
 msgstr "מידע על ה-ROM"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wsnes9x.cpp
 msgid "ROM:"
 msgstr "ROM:"
 
@@ -3159,6 +3131,7 @@ msgid "Roms"
 msgstr "קבצי ROM"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Run Ahead"
 msgstr "הרצה מראש (Run Ahead)"
 
@@ -3167,6 +3140,7 @@ msgid "s"
 msgstr "ש'"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "S-PPU"
 msgstr "S-PPU"
 
@@ -3231,23 +3205,24 @@ msgid "Save Game Position"
 msgstr "שמירת מיקום משחק"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save Memory Pack"
 msgstr "שמירת חבילת זיכרון"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save Other"
 msgstr "שמירת אחר"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save S-RAM Data"
 msgstr "שמירת נתוני S-RAM"
 
 #: win32/rsrc/snes9x.rc
-msgid "Save Screenshot"
-msgstr "שמירת צילום מסך"
-
 #: win32/wlanguage.h
-msgid "Save screenshot"
+#: gtk/src/snes9x.ui
+msgid "Save Screenshot"
 msgstr "שמירת צילום מסך"
 
 #: win32/rsrc/snes9x.rc
@@ -3255,14 +3230,17 @@ msgid "Save SPC Data"
 msgstr "שמירת נתוני SPC"
 
 #: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Save to file:"
 msgstr "שמירה לקובץ:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Save Watches"
 msgstr "שמירת רשימת מעקב"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save with Preview"
 msgstr "שמירה עם תצוגה מקדימה"
 
@@ -3279,6 +3257,7 @@ msgid "Screenshots"
 msgstr "צילומי מסך"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Search"
 msgstr "חיפוש"
 
@@ -3343,42 +3322,62 @@ msgid "Select Folder"
 msgstr "בחירת תיקייה"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 0:"
 msgstr "בחירת חריץ 0:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 1:"
 msgstr "בחירת חריץ 1:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 2:"
 msgstr "בחירת חריץ 2:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 3:"
 msgstr "בחירת חריץ 3:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 4:"
 msgstr "בחירת חריץ 4:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 5:"
 msgstr "בחירת חריץ 5:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 6:"
 msgstr "בחירת חריץ 6:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 7:"
 msgstr "בחירת חריץ 7:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 8:"
 msgstr "בחירת חריץ 8:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
+#: gtk/src/snes9x.ui
 msgid "Select Slot 9:"
 msgstr "בחירת חריץ 9:"
 
@@ -3391,6 +3390,7 @@ msgid "Send ROM Image to Client on Connect"
 msgstr "שליחת אימג' ה-ROM ללקוח בעת החיבור"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:2532
 msgid "Send ROM Image to Clients"
 msgstr "שליחת אימג' ה-ROM ללקוחות"
 
@@ -3415,6 +3415,7 @@ msgid "Server Lobby"
 msgstr "לובי השרת"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wsnes9x.cpp
 msgid "Server Name:"
 msgstr "שם השרת:"
 
@@ -3431,6 +3432,7 @@ msgid "Set Value"
 msgstr "קביעת ערך"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Settings"
 msgstr "הגדרות"
 
@@ -3443,14 +3445,17 @@ msgid "SGB Mix"
 msgstr "מיקס SGB"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Show Audio Waveform"
 msgstr "הצגת צורת גל שמע (Waveform)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Show Background"
 msgstr "הצגת רקע"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Show Crosshair"
 msgstr "הצגת כוונת"
 
@@ -3459,16 +3464,13 @@ msgid "Show Frame Number"
 msgstr "הצגת מספר פריים"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:2827
 msgid "Show Frame Rate"
 msgstr "הצגת מספר פריים לשניה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Grid"
 msgstr "הצגת רשת"
-
-#: win32/wlanguage.h
-msgid "Show pressed keys:"
-msgstr "הצגת מקשים לחוצים:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show screen"
@@ -3479,6 +3481,7 @@ msgid "Show Screen Outline"
 msgstr "הצגת קווי מתאר של המסך"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Show Sprites"
 msgstr "הצגת ספרייטים"
 
@@ -3487,6 +3490,7 @@ msgid "Show viewport"
 msgstr "הצגת חלון תצוגה (Viewport)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Show Window"
 msgstr "הצגת חלון"
 
@@ -3499,6 +3503,7 @@ msgid "Size"
 msgstr "גודל"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
 msgid "Skip at most"
 msgstr "דלג לכל היותר"
 
@@ -3511,12 +3516,9 @@ msgid "Skip frames -:"
 msgstr "דילוג פריימים -:"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
 msgid "Skip rendering"
 msgstr "דילוג על עיבוד (Rendering)"
-
-#: win32/wlanguage.h
-msgid "Skip Rendering"
-msgstr "דילוג על עיבוד"
 
 #: win32/rsrc/snes9x.rc
 msgid "Slot +:"
@@ -3547,14 +3549,14 @@ msgid "Socket Port Number"
 msgstr "מספר פורט של סוקט (Socket)"
 
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:1690
+#: src/snes9x.ui:6793
+#: win32/wlanguage.h
 msgid "Soft Reset"
 msgstr "איפוס רך"
 
-#: win32/wlanguage.h
-msgid "Soft reset:"
-msgstr "איפוס רך:"
-
 #: win32/rsrc/snes9x.rc
+#: src/snes9x.ui:4143
 msgid "Sound Driver:"
 msgstr "מנהל התקן קול:"
 
@@ -3575,6 +3577,7 @@ msgid "Source:"
 msgstr "מקור:"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/SoundPanel.ui
 msgid "SPC"
 msgstr "SPC"
 
@@ -3615,10 +3618,13 @@ msgid "Sprites"
 msgstr "ספרייטים"
 
 #: win32/wlanguage.h
+#: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Sprites layer:"
 msgstr "שכבת ספרייטים:"
 
 #: win32/wlanguage.h
+#: src/snes9x.ui:5202
 msgid "SRAM"
 msgstr "SRAM"
 
@@ -3759,6 +3765,7 @@ msgid "Toggle Achievements Images"
 msgstr "הצגת/הסתרת תמונות הישגים"
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_preferences.cpp
 msgid "Toggle backdrop:"
 msgstr "הצגת/הסתרת רקע אחורי:"
 
@@ -3883,22 +3890,27 @@ msgid "Use DirectInput"
 msgstr "שימוש ב-DirectInput"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Dual Justifiers"
 msgstr "שימוש ברובי כיוון כפולים (Justifiers)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Konami Justifier"
 msgstr "שימוש ברובה כיוון של Konami"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use M.A.C.S. Rifle"
 msgstr "השתמש ברובה M.A.C.S"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Mouse in alternate port"
 msgstr "שימוש בעכבר בחיבור החלופי"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Multitaps (8-player)"
 msgstr "שימוש במפצלים (עד 8 שחקנים)"
 
@@ -3907,18 +3919,22 @@ msgid "Use Shader"
 msgstr "שימוש במצלל (Shader)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use SNES Joypad(s)"
 msgstr "שימוש בבקר(י) משחק של SNES"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use SNES Mouse"
 msgstr "שימוש בעכבר SNES"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Super Multitap (5-player)"
 msgstr "שימוש במפצל על (עד 5 שחקנים)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Super Scope"
 msgstr "שימוש בכוונת על (Super Scope)"
 
@@ -3931,6 +3947,7 @@ msgid "Username:"
 msgstr "שם משתמש:"
 
 #: win32/wlanguage.h
+#: win32/CHexEditorDlg.cpp
 msgid "Value"
 msgstr "ערך"
 
@@ -3959,6 +3976,7 @@ msgid "WARNING: You don't have the right ROM loaded!"
 msgstr "אזהרה: לא טענת את קובץ ה-ROM הנכון!"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Watch"
 msgstr "מעקב"
 
@@ -3999,10 +4017,12 @@ msgid "Zoom:"
 msgstr "זום:"
 
 #: win32/CSpriteViewerDlg.cpp
+#: gtk/src/gtk_sprite_viewer.cpp
 msgid "Export Selected to PNG"
 msgstr "ייצוא הבחירה לקובץ PNG"
 
 #: win32/CGBSpriteViewerDlg.cpp
+#: gtk/src/gtk_gb_viewer.cpp
 msgid "Export to PNG"
 msgstr "ייצוא לקובץ PNG"
 
@@ -4019,6 +4039,7 @@ msgid "Toggle Visibility"
 msgstr "הצגת/הסתרת נראות"
 
 #: win32/wsnes9x.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Language"
 msgstr "שפה"
 
@@ -4231,6 +4252,7 @@ msgid "Adjust settings for VRR in fullscreen mode"
 msgstr "התאמת ההגדרות עבור VRR במצב מסך מלא"
 
 #: qt/src/EmuMainWindow.cpp
+#: qt/src/AcidTestsWindow.cpp
 msgid "All Files (*)"
 msgstr "כל הקבצים (*)"
 
@@ -4283,6 +4305,7 @@ msgid "Change Backdrop Color"
 msgstr "שינוי צבע הרקע האחורי"
 
 #: qt/src/EmuMainWindow.cpp
+#: src/snes9x.ui:5228
 msgid "Cheats"
 msgstr "צ'יטים"
 
@@ -4379,6 +4402,7 @@ msgid "Driver:"
 msgstr "מנהל התקν (דרייבר):"
 
 #: qt/src/ControllerPanel.ui
+#: gtk/src/gtk_lua_window.cpp
 msgid "Edit"
 msgstr "עריכה"
 
@@ -4395,16 +4419,13 @@ msgid "Enable vsync"
 msgstr "הפעלת סנכרון אנכי (vsync)"
 
 #: qt/src/FoldersPanel.ui
+#: src/snes9x.ui:5256
 msgid "Exports"
 msgstr "ייצואים"
 
 #: qt/src/EmulationPanel.ui
 msgid "Fast-forward frame skip:"
 msgstr "דילוג פריימים בהרצה קדימה:"
-
-#: qt/src/SoundPanel.ui
-msgid "Fast-Forward:"
-msgstr "הרצה קדימה:"
 
 #: qt/src/ControllerPanel.ui
 msgid "Form"
@@ -4423,6 +4444,7 @@ msgid "Frames between steps"
 msgstr "פריימים בין שלבים"
 
 #: qt/src/EmuMainWindow.cpp
+#: src/snes9x.ui:1372
 msgid "From File"
 msgstr "מתוך קובץ"
 
@@ -4430,15 +4452,12 @@ msgstr "מתוך קובץ"
 msgid "Gaussian"
 msgstr "גאוסיאני"
 
-#: qt/src/SoundPanel.ui
-msgid "GB:"
-msgstr "גיים בוי (GB):"
-
 #: qt/src/ShortcutsPanel.ui
 msgid "Grab Mouse"
 msgstr "לכידת העכבר"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wlanguage.h
 msgid "Hard Reset"
 msgstr "איפוס קשיח"
 
@@ -4465,10 +4484,6 @@ msgstr "קוד צ'יט לא תקף"
 #: qt/src/DisplayPanel.ui
 msgid "Keep the screen at the requested proportions for width and height."
 msgstr "שמור על המסך בפרופורציות המבוקשות עבור רוחב וגובה."
-
-#: qt/src/EmuMainWindow.cpp
-msgid "Load State"
-msgstr "טעינת מצב"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Load State from Current Slot"
@@ -4545,10 +4560,6 @@ msgstr "המהרה (Overclock):"
 #: qt/src/GeneralPanel.ui
 msgid "Overlays"
 msgstr "שכבות תצוגה (Overlays)"
-
-#: qt/src/FoldersPanel.ui
-msgid "Patches"
-msgstr "טלאים"
 
 #: qt/src/GeneralPanel.ui
 msgid "Pause emulation when window is not focused"
@@ -4658,10 +4669,6 @@ msgstr "שמירה מהירה חריץ 9"
 msgid "Quit"
 msgstr "יציאה"
 
-#: qt/src/SoundPanel.ui
-msgid "Regular:"
-msgstr "רגיל:"
-
 #: qt/src/EmulationPanel.ui
 msgid "Remove the sprite limit"
 msgstr "הסרת מגבלת ספרייטים"
@@ -4691,14 +4698,17 @@ msgid "ROM Folder"
 msgstr "תיקיית ה-ROM"
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Run"
 msgstr "הפעלה"
 
 #: qt/src/ShaderParametersDialog.cpp
+#: gtk/src/gtk_audio_waveform.cpp
 msgid "Save"
 msgstr "שמירה"
 
 #: qt/src/ShaderParametersDialog.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Save As"
 msgstr "שמירה בשם"
 
@@ -4713,10 +4723,6 @@ msgstr "שמור SRAM לדיסק כל:"
 #: qt/src/ShortcutsPanel.ui
 msgid "Save State to Current Slot"
 msgstr "שמירת מצב בחריץ הנוכחי"
-
-#: qt/src/FoldersPanel.ui
-msgid "Save states"
-msgstr "שמירת מצבים"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Save States (*.sst *.oops *.undo *.0?? *.1?? *.2?? *.3?? *.4?? *.5?? *.6?? *.7?? *.8?? *.9*)"
@@ -4733,10 +4739,6 @@ msgstr "שינוי גודל ויחס גובה-רוחב"
 #: qt/src/FoldersPanel.ui
 msgid "seconds"
 msgstr "שניות"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Seek to Frame"
-msgstr "חיפוש לפי פriים"
 
 #: qt/src/DisplayPanel.cpp
 msgid "Select a Folder"
@@ -4818,10 +4820,6 @@ msgstr "מתיחת קול"
 msgid "Sound Synchronization - Wait on the sound buffer"
 msgstr "סנכרון קול - המתן בבאפר הקול"
 
-#: qt/src/SoundPanel.ui
-msgid "SPC:"
-msgstr "SPC:"
-
 #: qt/src/EmulationPanel.ui
 msgid "Speed control method:"
 msgstr "שיטת בקרת מהירות:"
@@ -4835,10 +4833,14 @@ msgid "Stop Recording"
 msgstr "עצירת הקלטה"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Super Game Boy"
 msgstr "סופר גיים בอย"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Super Game Boy 2"
 msgstr "סופר גיים בอย 2"
 
@@ -4853,10 +4855,6 @@ msgstr "החלפת בקרים 1 ו-2"
 #: qt/src/ControllerPanel.ui
 msgid "Swap or clear groups of bindings"
 msgstr "החלפה או ניקוי של קבוצות מיפויים"
-
-#: qt/src/ControllerPanel.cpp
-msgid "Swap With"
-msgstr "החלפה עם"
 
 #: qt/src/GeneralPanel.ui
 msgid "Switch to fullscreen after opening a ROM"
@@ -4907,72 +4905,17 @@ msgid "Timer with Frame Skipping - Skip frames if needed"
 msgstr "טיימר עם דילוג פריימים - דילוג על פריימים בעת הצורך"
 
 #: qt/src/EmuMainWindow.cpp
+#: src/snes9x.ui:1506
 msgid "To File"
 msgstr "אל קובץ"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle All Sound Channels"
-msgstr "הפעלה/כיבוי של כל ערוצי השמע"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle BG Layer 0"
-msgstr "הצגת/הסתרת שכבת רקע 0"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle BG Layer 1"
-msgstr "הצגת/הסתרת שכבת רקע 1"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle BG Layer 2"
-msgstr "הצגת/הסתרת שכבת רקע 2"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle BG Layer 3"
-msgstr "הצגת/הסתרת שכבת רקע 3"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Toggle Fast-Forward"
 msgstr "הפעלה/כיבוי של הרצה קדימה"
 
 #: qt/src/ShortcutsPanel.ui
-msgid "Toggle Fullscreen"
-msgstr "הפעלה/כיבוי של מסך מלא"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 1"
-msgstr "הפעלה/כיבוי של ערוץ שמע 1"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 2"
-msgstr "הפעלה/כיבוי של ערוץ שמע 2"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 3"
-msgstr "הפעלה/כיבוי של ערוץ שמע 3"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 4"
-msgstr "הפעלה/כיבוי של ערוץ שמע 4"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 5"
-msgstr "הפעלה/כיבוי של ערוץ שמע 5"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 6"
-msgstr "הפעלה/כיבוי של ערוץ שמע 6"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sound Channel 7"
-msgstr "הפעלה/כיבוי של ערוץ שמע 7"
-
-#: qt/src/ShortcutsPanel.ui
 msgid "Toggle Sound Channel 8"
 msgstr "הפעלה/כיבוי של ערוץ שמע 8"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Toggle Sprites"
-msgstr "הצגת/הסתרת ספרייטים"
 
 #: qt/src/ControllerPanel.ui
 msgid "Turbo A"
@@ -5011,6 +4954,7 @@ msgid "Unable to Start Display Driver"
 msgstr "לא ניתן להפעיל את מנהל התקן התצוגה"
 
 #: qt/src/EmuMainWindow.cpp
+#: src/snes9x.ui:1387
 msgid "Undo Load State"
 msgstr "ביטול טעינת מצב"
 
@@ -5040,10 +4984,6 @@ msgstr "השתמש בשינוי גודל במספרים שלמים"
 msgid "Use SDL to set up the D-pad, face buttons, and L/R. Other buttons may still be configured."
 msgstr "השתמש ב-SDL כדי להגדיר את מקש החיצים, הלחצנים הקדמיים ו-L/R. לחצנים אחרים עשויים עדיין להיות ניתנים להגדרה ידנית."
 
-#: qt/src/EmuMainWindow.cpp
-msgid "View"
-msgstr "תצוגה"
-
 #: qt/src/EmuCanvasVulkan.cpp
 msgid "Vulkan Driver"
 msgstr "מנהל התקן Vulkan"
@@ -5061,14 +5001,17 @@ msgid "\"%1\" holds MSU-1 audio data, but \"%2\" already exists, so it"
 msgstr "\"%1\" מכיל נתוני שמע של MSU-1, אבל \"%2\" כבר קיים, ולכן הוא"
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "%1 frames"
 msgstr "%1 פריימים"
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "(Experimental)"
 msgstr "(ניסיוני)"
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "(Missing BIOS)"
 msgstr "(ביוס חסר)"
 
@@ -5145,6 +5088,7 @@ msgid "A Super Game Boy 2 with a Game Boy Color inside: real Color graphics in t
 msgstr "גרפיקה צבעונית אמיתית בפנים: Super Game Boy 2 עם Game Boy Color"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Acid Tests"
 msgstr "בדיקות Acid"
 
@@ -5156,15 +5100,13 @@ msgstr "בדיקות Acid - בדיקת ליבות SGB/GB/GBC"
 msgid "All"
 msgstr "הכל"
 
-#: qt/src/ColorCorrectionDialog.cpp
-msgid "Apply adjustments"
-msgstr "החלת התאמות"
-
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/snes9x.ui
 msgid "Apply to Launcher Icon"
 msgstr "החל על סמל המשגר"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Attach Audio CD"
 msgstr "חבר דיסק אודיו"
 
@@ -5189,6 +5131,7 @@ msgid "Auto Layer Transparency: pick the blend per game from a built-in list of 
 msgstr "שקיפות שכבות אוטומטית: בוחרת את המיזוג לכל משחק מתוך רשימה מובנית של משחקים ידועים עם שקיפות מבוססת הבהוב (כבוי עבור השאר). בטל סימון כדי להגדיר את המצב ואת השכבה ידנית עבור כל משחק Game Boy."
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Automatic"
 msgstr "אוטומטי"
 
@@ -5196,11 +5139,10 @@ msgstr "אוטומטי"
 msgid "AVI Files (*.avi)"
 msgstr "קבצי AVI (*.avi)"
 
-#: qt/src/DisplayPanel.ui
-msgid "Background"
-msgstr "רקע"
-
 #: qt/src/StatePreviewDialog.cpp
+#: gtk/src/gtk_s9xwindow.cpp
+#: gtk/src/gtk_state_preview_dialog.cpp
+#: win32/wsnes9x.cpp
 msgid "Bank #%1"
 msgstr "בנק #%1"
 
@@ -5213,12 +5155,10 @@ msgid "BIOS files (*.zip *.bin *.rom *.sfc *.gb *.gbc *.BIN);;All files (*)"
 msgstr "קבצי ביוס (*.zip *.bin *.rom *.sfc *.gb *.gbc *.BIN);;כל הקבצים (*)"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "BIOS Manager"
 msgstr "מנהל הביוס"
-
-#: win32/wlanguage.h
-msgid "BIOS Manager:"
-msgstr "מנהל הביוס:"
 
 #: qt/src/DisplayPanel.ui
 msgid "Blend layer:"
@@ -5237,6 +5177,7 @@ msgid "Colorizes Game Boy Color carts. Mono-only carts are experimental —"
 msgstr "צובע קלטות Game Boy Color. קלטות מונו בלבד הן ניסיוניות —"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Couldn't rename \"%1\". Check that the folder is writable."
 msgstr "לא ניתן היה לשנות את השם של \"%1\". ודא שהתיקייה ניתנת לכתיבה."
 
@@ -5255,10 +5196,7 @@ msgid "Couldn't write %1"
 msgstr "לא ניתן היה לכתוב את %1"
 
 #: qt/src/MovieDialogs.cpp
-msgid "crc32=%1, name=%2"
-msgstr "crc32=%1, שם=%2"
-
-#: qt/src/MovieDialogs.cpp
+#: gtk/src/gtk_movie.cpp
 msgid "Current ROM: %1"
 msgstr "ROM נוכחי: %1"
 
@@ -5271,6 +5209,7 @@ msgid "Decrease Current Save Bank"
 msgstr "הקטן בנק שמירה נוכחי"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Diagnosis"
 msgstr "דיאגנוזה"
 
@@ -5283,6 +5222,7 @@ msgid "Dual Justifiers"
 msgstr "Justifiers כפולים"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Eject Audio CD"
 msgstr "הוצא דיסק שמע"
 
@@ -5290,11 +5230,8 @@ msgstr "הוצא דיסק שמע"
 msgid "Empty"
 msgstr "ריק"
 
-#: gtk/src/gtk_s9xwindow.cpp qt/src/ColorCorrectionDialog.cpp
-msgid "Enable color correction (accurate SNES colors)"
-msgstr "הפעלת תיקון צבע (צבעי SNES מדויקים)"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Enable Rumble (Shake)"
 msgstr "הפעל רטט (Shake)"
 
@@ -5303,6 +5240,7 @@ msgid "Enable Video Camera"
 msgstr "הפעל מצלמת וידאו"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Export"
 msgstr "ייצא"
 
@@ -5319,6 +5257,9 @@ msgid "Filter:"
 msgstr "פילטר:"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Find:"
 msgstr "מצא:"
 
@@ -5335,22 +5276,22 @@ msgid "Gain:"
 msgstr "הגברה:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Game Boy"
 msgstr "גיים בוי"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Game Boy Color"
 msgstr "גיים בוי צבעוני"
-
-#: win32/wlanguage.h
-msgid "Game Boy Color:"
-msgstr "גיים בוי צבעוני:"
 
 #: qt/src/DisplayPanel.ui
 msgid "Game Boy frame-blend mode: Simple Blend = 50/50 of the last two frames (cancels flicker-transparency); LCD Blend = slow-decay LCD-style ghosting."
 msgstr "מצב מיזוג פריימים של Game Boy: מיזוג פשוט = 50/50 של שני הפריימים האחרונים (מבטל שקיפות מהבהבת); מיזוג LCD = מריחת תמונה (ghosting) בסגנון מסך LCD בעל דעיכה איטית."
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Game Boy Model"
 msgstr "מודל גיים בוי"
 
@@ -5378,10 +5319,6 @@ msgstr "מודל גיים בוי: סופר גיים בוי צבעוני"
 msgid "Game Boy ROM Files (*.gb *.gbc *.sgb)"
 msgstr "קבצי ROM של גיים בוי (*.gb *.gbc *.sgb)"
 
-#: win32/rsrc/snes9x.rc
-msgid "Game Boy:"
-msgstr "גיים בוי:"
-
 #: qt/src/SoundPanel.ui
 msgid "GB gain:"
 msgstr "הגברת גיים בוי:"
@@ -5403,14 +5340,13 @@ msgid "Increase Current Save Bank"
 msgstr "הגדל בנק שמירה נוכחי"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Insert Coin"
 msgstr "הכנס מטבע"
 
-#: win32/wlanguage.h
-msgid "Insert Coin:"
-msgstr "הכנס מטבע:"
-
 #: qt/src/MovieDialogs.cpp
+#: gtk/src/gtk_movie.cpp
 msgid "Joypad %1"
 msgstr "שלט %1"
 
@@ -5459,6 +5395,7 @@ msgid "M.A.C.S. Rifle"
 msgstr "רובה M.A.C.S"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Models: all"
 msgstr "מודלים: הכל"
 
@@ -5467,10 +5404,7 @@ msgid "Mouse in alternate port"
 msgstr "עכבר ביציאה חלופית"
 
 #: qt/src/MovieDialogs.cpp
-msgid "Movie File:"
-msgstr "קובץ סרט:"
-
-#: qt/src/MovieDialogs.cpp
+#: gtk/src/gtk_movie.cpp
 msgid "Movie's ROM: %1"
 msgstr "ה-ROM של הסרט: %1"
 
@@ -5509,10 +5443,6 @@ msgstr "פתח סרטון"
 #: win32/rsrc/snes9x.rc
 msgid "Override with executable icon"
 msgstr "החלפה בסמל של קובץ ההפעלה"
-
-#: qt/src/MovieDialogs.cpp
-msgid "Path: %1"
-msgstr "נתיב: %1"
 
 #: win32/rsrc/snes9x.rc
 msgid "Pause Emulation"
@@ -5559,6 +5489,7 @@ msgid "Render the SNES colour-math and transparency effects. Turn off only for t
 msgstr "רנדר את אפקטי המתמטיקה הצבעונית (colour-math) והשקיפות של ה-SNES. כבה רק לצורך פתרון תקלות."
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Rescan"
 msgstr "סרוק מחדש"
 
@@ -5567,6 +5498,7 @@ msgid "reset channels on close"
 msgstr "אפס ערוצים בעת סגירה"
 
 #: qt/src/BiosManagerDialog.cpp
+#: gtk/src/gtk_bios_manager.cpp
 msgid "Resolved BIOS:"
 msgstr "BIOS שזוהה:"
 
@@ -5575,10 +5507,13 @@ msgid "Run ahead (0 to disable):"
 msgstr "הרצה קדימה (0 לביטול):"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Run All"
 msgstr "הרץ הכל"
 
 #: win32/rsrc/snes9x.rc
+#: win32/AcidTestsDlg.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Save Baseline"
 msgstr "שמור בסיס השוואה"
 
@@ -5602,46 +5537,6 @@ msgstr "בחר BIOS של %1"
 msgid "Select at least one controller to record."
 msgstr "בחר לפחות בקר אחד להקלטה."
 
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 0"
-msgstr "בחר חריץ 0"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 1"
-msgstr "בחר חריץ 1"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 2"
-msgstr "בחר חריץ 2"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 3"
-msgstr "בחר חריץ 3"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 4"
-msgstr "בחר חריץ 4"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 5"
-msgstr "בחר חריץ 5"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 6"
-msgstr "בחר חריץ 6"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 7"
-msgstr "בחר חריץ 7"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 8"
-msgstr "בחר חריץ 8"
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Select Slot 9"
-msgstr "בחר חריץ 9"
-
 #: win32/rsrc/snes9x.rc
 msgid "SFC-Box Keyswitch:"
 msgstr "מתג מפתח של SFC-Box:"
@@ -5655,6 +5550,7 @@ msgid "SFC-Box OSD Language:"
 msgstr "שפת OSD של SFC-Box:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Show: all"
 msgstr "הצג: הכל"
 
@@ -5663,6 +5559,9 @@ msgid "Simple Blend"
 msgstr "מיזוג פשוט"
 
 #: qt/src/StatePreviewDialog.cpp
+#: gtk/src/gtk_s9xwindow.cpp
+#: gtk/src/gtk_state_preview_dialog.cpp
+#: win32/wsnes9x.cpp
 msgid "Slot #%1"
 msgstr "חריץ #%1"
 
@@ -5695,6 +5594,7 @@ msgid "SPC gain:"
 msgstr "הגברת SPC:"
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/snes9x.ui
 msgid "Start AVI Recording"
 msgstr "התחל הקלטת AVI"
 
@@ -5703,24 +5603,19 @@ msgid "stats for nerds"
 msgstr "נתונים לחנונים"
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Stop AVI Recording"
 msgstr "הפסק הקלטת AVI"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Suites: all"
 msgstr "חבילות: הכול"
 
-#: win32/wlanguage.h
-msgid "Super Game Boy 2:"
-msgstr "סופר גיים בוי 2:"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Super Game Boy Color (Experimental)"
 msgstr "סופר גיים בוי צבעוני (ניסיוני)"
-
-#: win32/wlanguage.h
-msgid "Super Game Boy:"
-msgstr "סופר גיים בוי:"
 
 #: win32/wlanguage.h
 msgid "Super GB Color:"
@@ -5743,11 +5638,8 @@ msgid "SuperSnes9x Movie Files (*.smv)"
 msgstr "קבצי סרט  (*.smv) של SuperSnes9x"
 
 #: win32/rsrc/snes9x.rc
-msgid "Suppress NRx Glitches"
-msgstr "דכא הפרעות NRx"
-
 #: qt/src/SoundPanel.ui
-msgid "Suppress NRx glitches"
+msgid "Suppress NRx Glitches"
 msgstr "דכא הפרעות NRx"
 
 #: win32/rsrc/snes9x.rc
@@ -5755,6 +5647,7 @@ msgid "Test Diagnosis"
 msgstr "בדוק דיאגנוזה"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tests"
 msgstr "בדיקות"
 
@@ -5771,6 +5664,8 @@ msgid "These options only apply to Game Boy games played through the Super Game 
 msgstr "אפשרויות אלו חלות רק על משחקי הגיים בוי המופעלים דרך סופר גיים בוי."
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
+#: win32/wsnes9x.cpp
 msgid ""
 "This audio CD was not accepted:\n"
 "%1"
@@ -5779,6 +5674,7 @@ msgstr ""
 "%1"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Threads:"
 msgstr "תהליכים:"
 
@@ -5791,10 +5687,12 @@ msgid "Unsupported movie version. You need a different version of SuperSnes9x to
 msgstr "גרסת הקלטה לא נתמכת. נדרשת גרסה אחרת של SuperSnes9x כדי להפעיל הקלטה זו."
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "View Profile"
 msgstr "צפה בפרופיל"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Voicer-kun"
 msgstr "Voicer-kun"
 
@@ -5848,288 +5746,22 @@ msgid "8+"
 msgstr "8+"
 
 #: gtk/src/snes9x.ui
-msgid "Sa_ve with Preview…"
-msgstr "שמור עם תצוגה מקדימה…"
-
-#: gtk/src/snes9x.ui
-msgid "Loa_d with Preview…"
-msgstr "טען עם תצוגה מקדימה…"
-
-#: gtk/src/snes9x.ui
-msgid "Save Ot_her"
-msgstr "שמור אחר"
-
-#: gtk/src/snes9x.ui
-msgid "Save S_creenshot"
-msgstr "שמור צילום מסך"
-
-#: gtk/src/snes9x.ui
-msgid "Save S-_RAM Data"
-msgstr "שמור נתוני S-RAM"
-
-#: gtk/src/snes9x.ui
-msgid "Save _Memory Pack"
-msgstr "שמור Memory Pack"
-
-#: gtk/src/snes9x.ui
-msgid "_BIOS Manager…"
-msgstr "מנהל BIOS…"
-
-#: gtk/src/snes9x.ui
-msgid "Movie _Play…"
-msgstr "הפעלת הקלטה…"
-
-#: gtk/src/snes9x.ui
-msgid "Movie _Record…"
-msgstr "הקלטת סרטון…"
-
-#: gtk/src/snes9x.ui
-msgid "Movie S_top"
-msgstr "עצירת הקלטה"
-
-#: gtk/src/snes9x.ui
-msgid "Start _AVI Recording…"
-msgstr "התחלת הקלטת AVI…"
-
-#: gtk/src/snes9x.ui
-msgid "Choose _Icon"
-msgstr "בחר סמל"
-
-#: gtk/src/snes9x.ui
-msgid "Icon _1"
-msgstr "סמל 1"
-
-#: gtk/src/snes9x.ui
-msgid "Icon _2"
-msgstr "סמל 2"
-
-#: gtk/src/snes9x.ui
-msgid "Icon _3"
-msgstr "סמל 3"
-
-#: gtk/src/snes9x.ui
-msgid "Icon _4"
-msgstr "סמל 4"
-
-#: gtk/src/snes9x.ui
-msgid "Apply to _Launcher Icon"
-msgstr "החל על סמל המשגר"
-
-#: gtk/src/snes9x.ui
-msgid "Run _Ahead"
-msgstr "הרצה קדימה"
-
-#: gtk/src/snes9x.ui
-msgid "_0 (off)"
-msgstr "0 (כבוי)"
-
-#: gtk/src/snes9x.ui
-msgid "_1 frame"
-msgstr "_1 פריים"
-
-#: gtk/src/snes9x.ui
-msgid "_2 frames"
-msgstr "_2 פריימים"
-
-#: gtk/src/snes9x.ui
-msgid "_3 frames"
-msgstr "_3 פריימים"
-
-#: gtk/src/snes9x.ui
-msgid "_4 frames"
-msgstr "_4 פריימים"
-
-#: gtk/src/snes9x.ui
-msgid "Game _Boy Model"
-msgstr "מודל גיים בוי"
-
-#: gtk/src/snes9x.ui
-msgid "_Game Boy"
-msgstr "גיים בוי"
-
-#: gtk/src/snes9x.ui
-msgid "Game Boy _Color"
-msgstr "גיים בוי צבעוני"
-
-#: gtk/src/snes9x.ui
 msgid "Colorizes Game Boy Color carts. Mono-only carts are experimental — DMG-compatibility colorization is not implemented yet."
 msgstr "צובע קלטות של גיים בוי צבעוני. קלטות מונו (שחור-לבן) בלבד נמצאות במצב ניסיוני — צביעת תאימות ל-DMG טרם יושמה."
-
-#: gtk/src/snes9x.ui
-msgid "_Super Game Boy"
-msgstr "סופר גיים בוי"
-
-#: gtk/src/snes9x.ui
-msgid "Super Game Boy _2"
-msgstr "סופר גיים בוי 2"
-
-#: gtk/src/snes9x.ui
-msgid "Super Game Boy Co_lor (Experimental)"
-msgstr "סופר גיים בוי צבעוני (ניסיוני)"
 
 #: gtk/src/snes9x.ui
 msgid "A Super Game Boy 2 with a Game Boy Color inside: real Color graphics in the SGB border, with the cart's SGB sound and border packets. No such hardware exists; the SGB2 BIOS is patched in memory for it."
 msgstr "סופר גיים בוי 2 עם גיים בוי צבעוני בפנים: גרפיקת צבע אמיתית במסגרת ה-SGB, יחד עם צלילי ה-SGB וחבילות המסגרת (פאקטים של המסגרת) של הקלטת. חומרה כזו אינה קיימת; הביוס של SGB2 עובר טלאי  בזיכרון עבור כך."
 
 #: gtk/src/snes9x.ui
-msgid "_Automatic"
-msgstr "אוטומטי"
-
-#: gtk/src/snes9x.ui
-msgid "Voicer-_kun"
-msgstr "Voicer-_kun"
-
-#: gtk/src/snes9x.ui
-msgid "_Attach Audio CD…"
-msgstr "חיבור תקליטור _אודיו…"
-
-#: gtk/src/snes9x.ui
-msgid "_Eject Audio CD"
-msgstr "הוצאת תקליטור _אודיו"
-
-#: gtk/src/snes9x.ui
-msgid "_Input"
-msgstr "_קלט"
-
-#: gtk/src/snes9x.ui
-msgid "_Input Configuration..."
-msgstr "הגדרות _קלט…"
-
-#: gtk/src/snes9x.ui
-msgid "_Customize Hotkeys..."
-msgstr "התאמה אישית של מקשי _קיצור…"
-
-#: gtk/src/snes9x.ui
-msgid "Enable _Rumble (Shake)"
-msgstr "הפעלת _רטט (Shake)"
-
-#: gtk/src/snes9x.ui
-msgid "Use SNES _Joypad(s)"
-msgstr "שימוש בבקר(י) SNES"
-
-#: gtk/src/snes9x.ui
-msgid "Use SNES _Mouse"
-msgstr "שימוש בעכבר SNES"
-
-#: gtk/src/snes9x.ui
-msgid "Use Super _Scope"
-msgstr "שימוש ב-Super Scope"
-
-#: gtk/src/snes9x.ui
-msgid "_Enable"
-msgstr "הפעלה"
-
-#: gtk/src/snes9x.ui
-msgid "Show _Crosshair"
-msgstr "הצגת כוונת"
-
-#: gtk/src/snes9x.ui
-msgid "Use Super Multi_tap (5-player)"
-msgstr "שימוש ב-Super Multitap (5 שחקנים)"
-
-#: gtk/src/snes9x.ui
-msgid "Use Konami _Justifier"
-msgstr "שימוש ב-Konami Justifier"
-
-#: gtk/src/snes9x.ui
-msgid "Use Mouse in _alternate port"
-msgstr "שימוש בעכבר ביציאה חלופית"
-
-#: gtk/src/snes9x.ui
-msgid "Use Multitaps (_8-player)"
-msgstr "שימוש ב-Multitaps (8 שחקנים)"
-
-#: gtk/src/snes9x.ui
-msgid "Use _Dual Justifiers"
-msgstr "שימוש ב-Dual Justifiers"
-
-#: gtk/src/snes9x.ui
-msgid "Use M.A.C.S. _Rifle"
-msgstr "שימוש ברובה M.A.C.S"
-
-#: gtk/src/snes9x.ui
-msgid "_Sound"
-msgstr "סאונד"
-
-#: gtk/src/snes9x.ui
-msgid "_Channels"
-msgstr "ערוצים"
-
-#: gtk/src/snes9x.ui
-msgid "Channel _1"
-msgstr "ערוץ _1"
-
-#: gtk/src/snes9x.ui
-msgid "Channel _2"
-msgstr "ערוץ _2"
-
-#: gtk/src/snes9x.ui
-msgid "Channel _3"
-msgstr "ערוץ _3"
-
-#: gtk/src/snes9x.ui
-msgid "Channel _4"
-msgstr "ערוץ _4"
-
-#: gtk/src/snes9x.ui
-msgid "Channel _5"
-msgstr "ערוץ _5"
-
-#: gtk/src/snes9x.ui
-msgid "Channel _6"
-msgstr "ערוץ _6"
-
-#: gtk/src/snes9x.ui
-msgid "Channel _7"
-msgstr "ערוץ _7"
-
-#: gtk/src/snes9x.ui
-msgid "Channel _8"
-msgstr "ערוץ _8"
-
-#: gtk/src/snes9x.ui
-msgid "_Mute"
-msgstr "השתק"
-
-#: gtk/src/snes9x.ui
-msgid "Show Audio _Waveform"
-msgstr "הצגת גל שמע"
-
-#: gtk/src/snes9x.ui
-msgid "_Settings…"
-msgstr "_הגדרות…"
-
-#: gtk/src/snes9x.ui
-msgid "_Color Correction…"
-msgstr "_תיקון צבע…"
-
-#: gtk/src/snes9x.ui
-msgid "_Enabled"
-msgstr "_מופעל"
-
-#: gtk/src/snes9x.ui
-msgid "_Login..."
-msgstr "_התחברות..."
-
-#: gtk/src/snes9x.ui
-msgid "_Hardcore Mode"
-msgstr "_מצב הארדקור"
-
-#: gtk/src/snes9x.ui
-msgid "_Achievement List..."
-msgstr "_רשימת הישגים..."
-
-#: gtk/src/snes9x.ui
-msgid "_View Profile"
-msgstr "_צפה בפרופיל"
-
-#: gtk/src/snes9x.ui
 msgid ""
-"\n"
-"                              </object>\n"
+"</object>\n"
 "                              <packing>\n"
 "                                <property name=\"expand\">False"
-msgstr "\n                              </object>\n                              <packing>\n                                <property name=\"expand\">False"
+msgstr ""
+"</object>\n"
+"                              <packing>\n"
+"                                <property name=\"expand\">False"
 
 #: gtk/src/snes9x.ui
 msgid "Render the SNES colour‑math and transparency effects. Turn off only for troubleshooting."
@@ -6264,32 +5896,12 @@ msgid "Toggle Fast Forward"
 msgstr "הפעל/כבה הרצה מהירה"
 
 #: gtk/src/snes9x.ui
-msgid "Fast Forward"
-msgstr "הרצה מהירה"
-
-#: gtk/src/snes9x.ui
 msgid "Increment bank"
 msgstr "הגדל בנק"
 
 #: gtk/src/snes9x.ui
 msgid "Decrement bank"
 msgstr "הקטן בנק"
-
-#: gtk/src/snes9x.ui
-msgid "Save with preview"
-msgstr "שמור עם תצוגה מקדימה"
-
-#: gtk/src/snes9x.ui
-msgid "Load with preview"
-msgstr "טען עם תצוגה מקדימה"
-
-#: gtk/src/snes9x.ui
-msgid "Save to file"
-msgstr "שמור לקובץ"
-
-#: gtk/src/snes9x.ui
-msgid "Load from file"
-msgstr "טען מקובץ"
 
 #: gtk/src/snes9x.ui
 msgid "<b>Quick save state (current bank)</b>"
@@ -6303,57 +5915,9 @@ msgstr "<b>טעינת מצב מהירה (בנק נוכחי)</b>"
 msgid "<b>Select save slot (current bank)</b>"
 msgstr "<b>בחירת חריץ שמירה (בנק נוכחי)</b>"
 
-#: gtk/src/snes9x.ui
-msgid "Select slot 0"
-msgstr "בחר חריץ 0"
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 1"
-msgstr "בחר חריץ 1"
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 2"
-msgstr "בחר חריץ 2"
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 3"
-msgstr "בחר חריץ 3"
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 4"
-msgstr "בחר חריץ 4"
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 5"
-msgstr "בחר חריץ 5"
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 6"
-msgstr "בחר חריץ 6"
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 7"
-msgstr "בחר חריץ 7"
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 8"
-msgstr "בחר חריץ 8"
-
-#: gtk/src/snes9x.ui
-msgid "Select slot 9"
-msgstr "בחר חריץ 9"
-
 #: gtk/src/gtk_audio_waveform.cpp
-msgid "Save WAV file..."
-msgstr "שמור קובץ WAV..."
-
-#: gtk/src/gtk_audio_waveform.cpp
-msgid "_Cancel"
-msgstr "_ביטול"
-
-#: gtk/src/gtk_audio_waveform.cpp
-msgid "_Save"
-msgstr "_שמור"
+msgid "Save WAV file"
+msgstr "שמור קובץ WAV"
 
 #: gtk/src/gtk_audio_waveform.cpp
 msgid "WAV audio"
@@ -6364,68 +5928,30 @@ msgid "Couldn't save WAV file:"
 msgstr "לא ניתן לשמור את קובץ ה-WAV:"
 
 #: gtk/src/gtk_bios_manager.cpp
-msgid "Resolved BIOS: "
-msgstr "BIOS שזוהה: "
-
-#: gtk/src/gtk_bios_manager.cpp
-msgid "_OK"
-msgstr "_אישור"
-
-#: gtk/src/gtk_bios_manager.cpp
-msgid "Select…"
-msgstr "בחר…"
-
-#: gtk/src/gtk_bios_manager.cpp
 msgid "Select BIOS File"
 msgstr "בחר קובץ BIOS"
 
 #: gtk/src/gtk_bios_manager.cpp
-msgid "_Open"
-msgstr "_פתח"
+#: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
+msgid "Open"
+msgstr "פתח"
 
 #: gtk/src/gtk_cheat.cpp
 msgid "Added Codes"
 msgstr "קודים שנוספו"
 
 #: gtk/src/gtk_cheat.cpp
-msgid "Found and added codes from database: "
-msgstr "קודים שנמצאו ונוספו ממסד הנתונים: "
+msgid "Found and added codes from database:"
+msgstr "קודים שנמצאו ונוספו ממסד הנתונים:"
 
 #: gtk/src/gtk_control.cpp
 msgid "Rewind is not allowed in Hardcore mode"
 msgstr "הרצה לאחור אינה מותרת במצב הארדקור"
 
 #: gtk/src/gtk_movie.cpp
-msgid "Joypad {}"
-msgstr "שלט {}"
-
-#: gtk/src/gtk_movie.cpp
 msgid "SuperSnes9x Movie Files"
 msgstr "קובצי סרט של SuperSnes9x"
-
-#: gtk/src/gtk_movie.cpp
-msgid "_Browse…"
-msgstr "_עיון…"
-
-#: gtk/src/gtk_movie.cpp
-msgid "Current ROM: {}"
-msgstr "ROM נוכחי: {}"
-
-#: gtk/src/gtk_movie.cpp
-msgid "Movie's ROM: {}"
-msgstr "ה-ROM של הסרט: {}"
-
-#: gtk/src/gtk_movie.cpp
-msgid " <-- MISMATCH !!!"
-msgstr " <-- אי התאמה !!!"
-
-#: gtk/src/gtk_movie.cpp
-msgid "Path: {}"
-msgstr "נתיב: {}"
-
-#: gtk/src/gtk_retroachievements.cpp
-msgid "_Login"
-msgstr "_התחברות"
 
 #: gtk/src/gtk_retroachievements.cpp
 msgid ""
@@ -6466,12 +5992,12 @@ msgid "%s — %u of %u achievements, %u of %u points"
 msgstr "%s — %u מתוך %u הישגים, %u מתוך %u נקודות"
 
 #: gtk/src/gtk_retroachievements.cpp
-msgid "Logged in as "
-msgstr "מחובר בתור "
+msgid "Logged in as"
+msgstr "מחובר בתור"
 
 #: gtk/src/gtk_retroachievements.cpp
-msgid " - Hardcore"
-msgstr " - הארדקור"
+msgid "- Hardcore"
+msgstr "- הארדקור"
 
 #: gtk/src/gtk_retroachievements.cpp
 msgid "Not logged in"
@@ -6480,10 +6006,6 @@ msgstr "לא מחובר"
 #: gtk/src/gtk_retroachievements.cpp
 msgid "No game loaded"
 msgstr "לא נטען משחק"
-
-#: gtk/src/gtk_retroachievements.cpp
-msgid "_Close"
-msgstr "_סגור"
 
 #: gtk/src/gtk_retroachievements.cpp
 msgid "Title"
@@ -6506,8 +6028,8 @@ msgid "This action"
 msgstr "פעולה זו"
 
 #: gtk/src/gtk_retroachievements.cpp
-msgid " is not allowed while Hardcore mode is active."
-msgstr " אינה מותרת כשמצב הארדקור פעיל."
+msgid "is not allowed while Hardcore mode is active."
+msgstr "אינה מותרת כשמצב הארדקור פעיל."
 
 #: gtk/src/gtk_retroachievements.cpp
 msgid "RetroAchievements — Hardcore Mode"
@@ -6522,12 +6044,8 @@ msgstr ""
 "(ההתקדמות בהישגים בהפעלה זו תאבד.)"
 
 #: gtk/src/gtk_retroachievements.cpp
-msgid "_Logout "
-msgstr "_התנתקות "
-
-#: gtk/src/gtk_retroachievements.cpp
-msgid "_Logout"
-msgstr "_התנתקות"
+msgid "Logout"
+msgstr "התנתקות"
 
 #: gtk/src/gtk_retroachievements.cpp
 msgid "RetroAchievements — Login Failed"
@@ -6550,12 +6068,6 @@ msgid "Audio CD Images"
 msgstr "תמונות תקליטור שמע"
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid ""
-"This audio CD was not accepted:\n"
-"{}"
-msgstr "תקליטור השמע הזה לא התקבל:\n{}"
-
-#: gtk/src/gtk_s9xwindow.cpp
 msgid "Movie playback"
 msgstr "הפעלת סרט"
 
@@ -6568,24 +6080,22 @@ msgid "AVI Files"
 msgstr "קובצי AVI"
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid "Stop _AVI Recording"
-msgstr "עצור הקלטת _AVI"
+msgid "This archive holds MSU-1 audio data, but"
+msgstr "הארכיון הזה מכיל נתוני שמע של MSU-1, אבל"
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid "This archive holds MSU-1 audio data, but "
-msgstr "הארכיון הזה מכיל נתוני שמע של MSU-1, אבל "
+msgid ""
+"already exists, so it can't be renamed. Load that file instead, or unpack the archive and load the ROM from the folder."
+msgstr ""
+"כבר קיים, ולכן לא ניתן לשנות את שמו. טען את הקובץ הזה במקום, או חלץ את הארכיון וטען את ה-ROM מהתיקייה."
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid " already exists, so it can't be renamed. Load that file instead, or unpack the archive and load the ROM from the folder."
-msgstr " כבר קיים, ולכן לא ניתן לשנות את שמו. טען את הקובץ הזה במקום, או חלץ את הארכיון וטען את ה-ROM מהתיקייה."
+msgid "and load it?"
+msgstr "ולטעון אותו?"
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid " and load it?"
-msgstr " ולטעון אותו?"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Couldn't rename the archive: "
-msgstr "לא ניתן לשנות את שם הארכיון: "
+msgid "Couldn't rename the archive:"
+msgstr "לא ניתן לשנות את שם הארכיון:"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Loading save states"
@@ -6598,35 +6108,6 @@ msgstr "לא ניתן לשמור את קובץ ה-S-RAM:"
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Couldn't save Memory Pack file:"
 msgstr "לא ניתן לשמור את קובץ ה-Memory Pack:"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid " (Missing BIOS)"
-msgstr " (ביוס חסר)"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid " (Experimental)"
-msgstr " (ניסיוני)"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Bank #_{}"
-msgstr "בנק #_{}"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Slot #_{}"
-msgstr "חריץ #_{}"
-
-#: gtk/src/gtk_state_preview_dialog.cpp
-msgid "Bank #{}"
-msgstr "בנק #{}"
-
-#: gtk/src/gtk_state_preview_dialog.cpp
-msgid "Slot #{}"
-msgstr "חריץ #{}"
-
-# === Template entries added from snes9x.pot ===
-#: src/gtk_s9xwindow.cpp:839
-msgid "Open ROM Image"
-msgstr "פתח תמונת ROM"
 
 #: src/gtk_s9xwindow.cpp:850
 msgid "ROM Images"
@@ -6674,7 +6155,7 @@ msgstr "0 הרץ"
 
 #: src/snes9x.ui:9344
 msgid ""
-"  Snes9x – A Portable Super Nintendo Entertainment System™ Emulator\n"
+"Snes9x – A Portable Super Nintendo Entertainment System™ Emulator\n"
 "\n"
 "  Snes9x homepage: http://www.snes9x.com/\n"
 "  Snes9x source code: https://github.com/shanytc/snes9x/\n"
@@ -6700,9 +6181,36 @@ msgid ""
 "\n"
 "  Super NES and Super Nintendo Entertainment System are trademarks of\n"
 "  Nintendo Co., Limited and its subsidiary companies."
-msgstr "  Snes9x – A Portable Super Nintendo Entertainment System™ Emulator\n\n  Snes9x homepage: http://www.snes9x.com/\n  Snes9x source code: https://github.com/shanytc/snes9x/\n\n  Permission to use, copy, modify and/or distribute Snes9x in both binary\n  and source form, for non‑commercial purposes, is hereby granted without\n  fee, providing that this license information and copyright notice appear\n  with all copies and any derived work.\n\n  This software is provided ‘as‑is’, without any express or implied\n  warranty. In no event shall the authors be held liable for any damages\n  arising from the use of this software or it’s derivatives.\n\n  Snes9x is freeware for PERSONAL USE only. Commercial users should\n  seek permission of the copyright holders first. Commercial use includes,\n  but is not limited to, charging money for Snes9x or software derived from\n  Snes9x, including Snes9x or derivatives in commercial game bundles, and/or\n  using Snes9x as a promotion for your commercial product.\n\n  The copyright holders request that bug fixes and improvements to the code\n  should be forwarded to them so everyone can benefit from the modifications\n  in future versions.\n\n  Super NES and Super Nintendo Entertainment System are trademarks of\n  Nintendo Co., Limited and its subsidiary companies."
+msgstr ""
+"Snes9x – A Portable Super Nintendo Entertainment System™ Emulator\n"
+"\n"
+"  Snes9x homepage: http://www.snes9x.com/\n"
+"  Snes9x source code: https://github.com/shanytc/snes9x/\n"
+"\n"
+"  Permission to use, copy, modify and/or distribute Snes9x in both binary\n"
+"  and source form, for non‑commercial purposes, is hereby granted without\n"
+"  fee, providing that this license information and copyright notice appear\n"
+"  with all copies and any derived work.\n"
+"\n"
+"  This software is provided ‘as‑is’, without any express or implied\n"
+"  warranty. In no event shall the authors be held liable for any damages\n"
+"  arising from the use of this software or it’s derivatives.\n"
+"\n"
+"  Snes9x is freeware for PERSONAL USE only. Commercial users should\n"
+"  seek permission of the copyright holders first. Commercial use includes,\n"
+"  but is not limited to, charging money for Snes9x or software derived from\n"
+"  Snes9x, including Snes9x or derivatives in commercial game bundles, and/or\n"
+"  using Snes9x as a promotion for your commercial product.\n"
+"\n"
+"  The copyright holders request that bug fixes and improvements to the code\n"
+"  should be forwarded to them so everyone can benefit from the modifications\n"
+"  in future versions.\n"
+"\n"
+"  Super NES and Super Nintendo Entertainment System are trademarks of\n"
+"  Nintendo Co., Limited and its subsidiary companies."
 
 #: gtk/src/snes9x.ui
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "None"
 msgstr "ללא"
 
@@ -6727,6 +6235,7 @@ msgid "%1 finished"
 msgstr "%1 הסתיים"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "%1 minutes"
 msgstr "%1 דקות"
 
@@ -6739,6 +6248,7 @@ msgid "%1 resumed"
 msgstr "%1 חודש"
 
 #: qt/src/LuaScriptWindow.cpp
+#: win32/wlua.cpp
 msgid "%1 scripts running"
 msgstr "%1 סקריפטים פועלים"
 
@@ -6755,18 +6265,17 @@ msgid "%1 stopped with an error"
 msgstr "%1 נעצר עם שגיאה"
 
 #: qt/src/BarcodeBattlerDialog.cpp
+#: win32/wbarcodebattler.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "%1, from %2."
 msgstr "%1, מתוך %2."
-
-#: win32/wlua.cpp
-msgid "%d scripts running"
-msgstr "%d סקריפטים פועלים"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "%n digit(s); a barcode has 8, 12 or 13."
 msgstr "%n ספרות; לברקוד יש 8, 12 או 13."
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "(game not supported)"
 msgstr "(משחק לא נתמך)"
 
@@ -6847,14 +6356,17 @@ msgid "Add Breakpoint"
 msgstr "הוסף נקודת עצירה"
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Add Conditional Breakpoint"
 msgstr "הוסף נקודת עצירה מותנית"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Add Watch"
 msgstr "הוסף מעקב"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Always on Top"
 msgstr "תמיד עליון"
 
@@ -6863,6 +6375,7 @@ msgid "Any of these loads here. Each emulator reads only its own: BGB and mGBA t
 msgstr "כל אחד מאלה נטען כאן. כל אמולטור קורא רק את הפורמט שלו: BGB ו-mGBA ישמרו אז רק את ה-RAM, ו-VBA-M לא יטען את השמירה."
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "API Reference"
 msgstr "מדריך API"
 
@@ -6899,6 +6412,7 @@ msgid "Barcode:"
 msgstr "ברקוד:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Barcodes"
 msgstr "ברקודים"
 
@@ -6918,11 +6432,8 @@ msgstr "ברקודים: השתמש שוב בברקוד האחרון"
 msgid "Basics"
 msgstr "בסיסי"
 
-#: common/video/gb_ppu_viewer.cpp
-msgid "BG"
-msgstr "רקע"
-
 #: qt/src/TilemapViewerWindow.cpp
+#: win32/CTilemapViewerDlg.cpp
 msgid "BG%1 not valid in mode %2"
 msgstr "רקע %1 אינו תקף במצב %2"
 
@@ -6935,6 +6446,7 @@ msgid "Boot ROM"
 msgstr "זיכרון אתחול"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Boot ROMs"
 msgstr "זיכרון אתחולים"
 
@@ -6943,10 +6455,12 @@ msgid "break"
 msgstr "עצור"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Break"
 msgstr "עצור"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Break on Errors"
 msgstr "עצור כאשר יש שגיאות"
 
@@ -6971,14 +6485,17 @@ msgid "Camera:"
 msgstr "מצלמה:"
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Campus Challenge '92"
 msgstr "אתגר הקמפוס 92'"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Cartridge DIP Switches"
 msgstr "מתגי DIP של המחסנית"
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Cartridge DIP Switches (none on this board)"
 msgstr "מתגי DIP של מחסנית (אינם נמצאים בלוח זה)"
 
@@ -7031,6 +6548,7 @@ msgid "Check Play"
 msgstr "בדיקת משחק"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Clear Console"
 msgstr "נקנה מסך קומסולה"
 
@@ -7038,15 +6556,13 @@ msgstr "נקנה מסך קומסולה"
 msgid "Clear Recent Scripts"
 msgstr "מחק סקריפים שלאחרונה"
 
-#: win32/rsrc/snes9x.rc
-msgid "Clipping Windows"
-msgstr "חלונות קליפינג"
-
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Close Script"
 msgstr "סגור סקריפט"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Close Window"
 msgstr "סגור חלון"
 
@@ -7062,10 +6578,6 @@ msgstr "לוחות ארקייד מסחריים"
 msgid "Condition"
 msgstr "מצב"
 
-#: qt/src/LuaScriptWindow.cpp
-msgid "Condition:"
-msgstr "מצב:"
-
 #: win32/rsrc/snes9x.rc
 msgid "Configure BIOS files for system emulation. Nothing is searched for: an entry without a file runs its built-in, if it has one, or is unavailable."
 msgstr "הגדר קובצי BIOS עבור אמולציית מערכת. לא מתבצע חיפוש: ערך ללא קובץ מריץ את ה-BIOS המובנה שלו, אם קיים כזה, או שאינו זמין."
@@ -7074,15 +6586,12 @@ msgstr "הגדר קובצי BIOS עבור אמולציית מערכת. לא מת
 msgid "Connect first: Input > Barcodes > Connect."
 msgstr "התחבר תחילה: קלט > ברקודים > התחבר"
 
-#: win32/wlanguage.h
-msgid "Connect:"
-msgstr "התחבר:"
-
 #: qt/src/LuaScriptWindow.cpp
 msgid "Console"
 msgstr "מסך קונסולה"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Continue"
 msgstr "המשך"
 
@@ -7131,6 +6640,7 @@ msgid "Cx4"
 msgstr "Cx4"
 
 #: common/video/ppu_viewer.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Cyan"
 msgstr "כחול-ירוק"
 
@@ -7139,10 +6649,13 @@ msgid "Date"
 msgstr "תאריך"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Debug"
 msgstr "דיבאג"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Debug Menu"
 msgstr "תפריט דיבאג"
 
@@ -7215,30 +6728,27 @@ msgid "e.g. 4901234567894"
 msgstr "למשל 4901234567894"
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Edit Breakpoint"
 msgstr "ערוך נקודת עצירה"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Eject Disc"
 msgstr "הוצא דיסק"
-
-#: win32/wlanguage.h
-msgid "Eject Disc:"
-msgstr "הוצא דיסק:"
 
 #: win32/wlua.cpp
 msgid "Enable Breakpoint"
 msgstr "הפעל נקודת עצירה"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable Color Correction"
 msgstr "הפעלת תיקון צבע"
 
-#: qt/src/ColorCorrectionDialog.cpp
-msgid "Enable color correction"
-msgstr "הפעלת תיקון צבע"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "English"
 msgstr "אנגלית"
 
@@ -7247,6 +6757,7 @@ msgid "Enter a card's 13-digit (EAN-13), 12-digit (UPC-A) or 8-digit (EAN-8) bar
 msgstr "הזן ברקוד של קלף בן 13 ספרות (EAN-13), 12 ספרות (UPC-A) או 8 ספרות (EAN-8), בחר קלף מוכר, או קרא אותו במצלמה או מתמונה."
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "error:"
 msgstr "שגיאה:"
 
@@ -7255,6 +6766,7 @@ msgid "European Controller"
 msgstr "בקר אירופאי"
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Examples"
 msgstr "דוגמאות"
 
@@ -7282,23 +6794,22 @@ msgstr "הרצה מהירה"
 msgid "Fastest (less accurate)"
 msgstr "המהיר ביותר (פחות מדויק)"
 
-#: qt/src/LuaScriptWindow.cpp
-msgid "Find"
-msgstr "חיפוש"
-
 #: win32/wlua.cpp
 msgid "Find (or :line)"
 msgstr "חיפוש (או :שורה)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Find a card:"
 msgstr "חפש קלף:"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Find Next"
 msgstr "מצא הבא"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Find Previous"
 msgstr "מצא הקודם"
 
@@ -7327,6 +6838,7 @@ msgid "Frame time"
 msgstr "זמן פריים"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "From Image"
 msgstr "מתמונה"
 
@@ -7339,10 +6851,12 @@ msgid "Function"
 msgstr "פונקציה"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Game %1"
 msgstr "משחק %1"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Game %1 (%2)"
 msgstr "משחק %1 (%2)"
 
@@ -7367,40 +6881,23 @@ msgid "Game-specific"
 msgstr "ספציפי למשחק"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "GAME/TV Switch"
 msgstr "מתג GAME/TV"
-
-#: win32/wlanguage.h
-msgid "GAME/TV Switch:"
-msgstr "מתג GAME/TV:"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Globals"
 msgstr "משתנים גלובליים"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Go to Line"
 msgstr "מעבר לשורה"
 
 #: lua/lua_examples.cpp
 msgid "Graphics  PPU"
 msgstr "גרפיקה ו-PPU"
-
-#: win32/rsrc/snes9x.rc
-msgid "Graphics Layer 1"
-msgstr "שכבה גרפית 1"
-
-#: win32/rsrc/snes9x.rc
-msgid "Graphics Layer 2"
-msgstr "שכבה גרפית 2"
-
-#: win32/rsrc/snes9x.rc
-msgid "Graphics Layer 3"
-msgstr "שכבה גרפית 3"
-
-#: win32/rsrc/snes9x.rc
-msgid "Graphics Layer 4"
-msgstr "שכבה גרפית 4"
 
 #: biosmanager.cpp
 msgid "Handheld Systems"
@@ -7421,10 +6918,6 @@ msgstr "מציג הקסדצימלי"
 msgid "Hit Count"
 msgstr "מספר פגיעות"
 
-#: qt/src/LuaScriptWindow.cpp
-msgid "Hit count:"
-msgstr "מספר פגיעות:"
-
 #: win32/wlanguage.h
 msgid ""
 "Hold Stronger or Weaker to turn the dial; it stays where you leave it.\n"
@@ -7443,6 +6936,7 @@ msgid "How fast Legacy, Native and Firmware run"
 msgstr "מהירות הריצה של Legacy, Native ו-Firmware"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "HuC-3 clock format (Robopon, Pocket Family):"
 msgstr "פורמט שעון HuC-3 (Robopon, Pocket Family):"
 
@@ -7463,34 +6957,29 @@ msgid "Insert Coin (SFC-Box / NSS)"
 msgstr "הכנס מטבע (SFC-Box / NSS)"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Insert Coin (Slot 2)"
 msgstr "הכנס מטבע (חריץ 2)"
 
-#: win32/wlanguage.h
-msgid "Insert Coin (slot 2):"
-msgstr "הכנס מטבע (חריץ 2):"
-
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Insert Disc"
 msgstr "הכנס דיסק"
-
-#: win32/wlanguage.h
-msgid "Insert Disc:"
-msgstr "הכנס דיסק:"
 
 #: lua/lua_examples.cpp
 msgid "Instant Rewind"
 msgstr "הרצה לאחור מיידית"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Instructions"
 msgstr "הוראות"
 
-#: win32/wlanguage.h
-msgid "Instructions:"
-msgstr "הוראות:"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Japanese"
 msgstr "יפנית"
 
@@ -7519,6 +7008,7 @@ msgid "Key Switch Self Test:"
 msgstr "מתג מפתח – בדיקה עצמית:"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Keyswitch"
 msgstr "מתג מפתח"
 
@@ -7543,12 +7033,9 @@ msgid ""
 msgstr "Legacy (HLE): הקוד הישן ברמה גבוהה, בחלק מהמשחקים יש תקלות\nNative (LLE): השבב עצמו, מדויק, אין צורך בקובץ\nFirmware: השבב מריץ את הדאמפ שנבחר כאן, מדויק אך איטי יותר\nנכנס לתוקף בטעינה הבאה או באיפוס קשיח"
 
 #: qt/src/LuaScriptWindow.cpp
+#: win32/wlua.cpp
 msgid "Line %1, Col %2"
 msgstr "שורה %1, עמודה %2"
-
-#: win32/wlua.cpp
-msgid "Line %ld, Col %ld"
-msgstr "שורה %ld, עמודה %ld"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Line:"
@@ -7558,11 +7045,8 @@ msgstr "שורה:"
 msgid "Locals"
 msgstr "משתנים מקומיים"
 
-#: qt/src/LuaScriptWindow.cpp
-msgid "Location"
-msgstr "מיקום"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Lock Screen Resize"
 msgstr "נעילת שינוי גודל המסך"
 
@@ -7571,14 +7055,13 @@ msgid "Log Message"
 msgstr "הודעת יומן"
 
 #: qt/src/LuaScriptWindow.cpp
-msgid "Log message:"
-msgstr "הודעת יומן:"
-
-#: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Lua 5.4 Manual"
 msgstr "מדריך Lua 5.4"
 
 #: win32/wlua.cpp
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Lua Scripting"
 msgstr "סקריפטים ב-Lua"
 
@@ -7587,10 +7070,12 @@ msgid "Lua scripts (*.lua);;All files (*)"
 msgstr "סקריפטים של Lua (*.lua);;כל הקבצים (*)"
 
 #: common/video/ppu_viewer.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Magenta"
 msgstr "מג'נטה"
 
 #: lua/lua_examples.cpp
+#: win32/rsrc/snes9x.rc
 msgid "Memory"
 msgstr "זיכרון"
 
@@ -7651,14 +7136,17 @@ msgid "New"
 msgstr "חדש"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "New Script"
 msgstr "סקריפט חדש"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Nintendo Super System"
 msgstr "נינטנדו סופר סיסטם"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Nintendo Super System - cartridge for slot %1"
 msgstr "נינטנדו סופר סיסטם - קלטת עבור חריץ %1"
 
@@ -7739,6 +7227,7 @@ msgid "NSS: Service Credit"
 msgstr "NSS: קרדיט שירות"
 
 #: qt/src/GBViewerWindows.cpp
+#: gtk/src/gtk_gb_viewer.cpp
 msgid "OBP%1  %2"
 msgstr "OBP%1  %2"
 
@@ -7751,18 +7240,16 @@ msgid "ON"
 msgstr "פועל"
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "On Screen"
 msgstr "על המסך"
-
-#: qt/src/LuaScriptWindow.cpp
-msgid "Open"
-msgstr "פתח"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Open Lua Script"
 msgstr "פתח סקריפט Lua"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Operational Guide"
 msgstr "חוברת הפעלה"
 
@@ -7787,40 +7274,35 @@ msgid "Options opens the attendant setup menus, Self Test the self-test; OFF/ON/
 msgstr "Options פותח את תפריטי ההגדרה של המפעיל, Self Test את הבדיקה העצמית; OFF/ON/Check Play הם מצבי משחק; Power OFF מנתק את החשמל והחזרה מאתחלת את הקופסה."
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "OSD Backdrop"
 msgstr "רקע OSD"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "OSD Language"
 msgstr "שפת OSD"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Page Down"
 msgstr "עמוד למטה"
 
-#: win32/wlanguage.h
-msgid "Page Down:"
-msgstr "עמוד למטה:"
-
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Page Up"
 msgstr "עמוד למעלה"
-
-#: win32/wlanguage.h
-msgid "Page Up:"
-msgstr "עמוד למעלה:"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "Pal"
 msgstr "פלטה"
 
 #: qt/src/GBViewerWindows.cpp
+#: gtk/src/gtk_gb_viewer.cpp
 msgid "pal %1 bank %2  %3"
 msgstr "פלטה %1 בנק %2  %3"
-
-#: common/video/gb_ppu_viewer.cpp
-msgid "Palette"
-msgstr "פלטה"
 
 #: lua/lua_examples.cpp
 msgid "Palette Viewer"
@@ -7843,12 +7325,9 @@ msgid "paused"
 msgstr "הושהה"
 
 #: qt/src/LuaScriptWindow.cpp
+#: win32/wlua.cpp
 msgid "Paused at line %1 (%2)"
 msgstr "מושהה בשורה %1 (%2)"
-
-#: win32/wlua.cpp
-msgid "Paused at line %d (%s)"
-msgstr "מושהה בשורה %d (%s)"
 
 #: lua/lua_examples.cpp
 msgid "Paused Overlay"
@@ -7867,6 +7346,7 @@ msgid "Power OFF"
 msgstr "כיבוי"
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "PowerFest '94"
 msgstr "PowerFest '94"
 
@@ -7879,6 +7359,7 @@ msgid "Pri"
 msgstr "עדיפות"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Programming in Lua"
 msgstr "תכנות ב-Lua"
 
@@ -7887,10 +7368,13 @@ msgid "RAM Heat Map"
 msgstr "מפת חום של RAM"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Random"
 msgstr "אקראי"
 
 #: qt/src/BarcodeBattlerDialog.cpp
+#: win32/wbarcodebattler.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Read %1 from the %2."
 msgstr "%1 נקרא מתוך %2."
 
@@ -7899,6 +7383,7 @@ msgid "Read Barcode from Image"
 msgstr "קרא ברקוד מתמונה"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Real Time Clock"
 msgstr "שעון זמן אמת"
 
@@ -7907,10 +7392,12 @@ msgid "Realtime"
 msgstr "בזמן אמת"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Redo"
 msgstr "בצע שוב"
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Remove All Breakpoints"
 msgstr "הסר את כל נקודות העצירה"
 
@@ -7923,14 +7410,13 @@ msgid "Remove Watch"
 msgstr "הסר מעקב"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Reset Switch"
 msgstr "מתג איפוס"
 
-#: win32/wlanguage.h
-msgid "Reset Switch:"
-msgstr "מתג איפוס:"
-
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Reset Zoom"
 msgstr "אפס זום"
 
@@ -7939,14 +7425,13 @@ msgid "Restart"
 msgstr "הפעל מחדש"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Restart Game"
 msgstr "הפעל מחדש את המשחק"
 
-#: win32/wlanguage.h
-msgid "Restart Game:"
-msgstr "הפעל מחדש את המשחק:"
-
 #: win32/wlua.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Resume"
 msgstr "המשך"
 
@@ -7963,6 +7448,7 @@ msgid "Routine Profiler"
 msgstr "פרופיילר שגרות"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "RTC on: the cart's clock follows the PC's clock"
 msgstr "RTC פועל: השעון של הקלטת עוקב אחר שעון המחשב"
 
@@ -7987,6 +7473,7 @@ msgid "Satellaview / BS-X"
 msgstr "Satellaview / BS-X"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_bios_manager.cpp
 msgid "Save Changes"
 msgstr "שמור שינויים"
 
@@ -7999,10 +7486,12 @@ msgid "Save Lua Script"
 msgstr "שמור סקריפט Lua"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save RTC Separately (.rtc)"
 msgstr "שמור את ה-RTC בנפרד (.rtc)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Save RTC to Battery Save (.sav)"
 msgstr "שמור את ה-RTC בשמירת הסוללה (.sav)"
 
@@ -8023,22 +7512,24 @@ msgid "Savestates"
 msgstr "מצבים שמורים"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Scan"
 msgstr "סרוק"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Scan Barcode"
 msgstr "סרוק ברקוד"
 
-#: win32/wlanguage.h
-msgid "Scan Barcode:"
-msgstr "סרוק ברקוד:"
-
 #: qt/src/BarcodeBattlerDialog.cpp
+#: win32/wbarcodebattler.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Scanned %1."
 msgstr "%1 נסרק."
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_lua_window.cpp
 msgid "Script"
 msgstr "סקריפט"
 
@@ -8069,12 +7560,10 @@ msgid "Self Test"
 msgstr "בדיקה עצמית"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Service Credit"
 msgstr "קרדיט שירות"
-
-#: win32/wlanguage.h
-msgid "Service Credit:"
-msgstr "קרדיט שירות:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Session length, set on the board's DIP switches. Takes effect immediately, even mid-session."
@@ -8133,10 +7622,12 @@ msgid "SGB"
 msgstr "SGB"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Slot %1: Eject (%2)"
 msgstr "חריץ %1: הוצא (%2)"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Slot %1: Mount"
 msgstr "חריץ %1: הכנס"
 
@@ -8161,6 +7652,7 @@ msgid "SMW Info"
 msgstr "מידע SMW"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "SuperSnes9x Scripting Guide"
 msgstr "מדריך הסקריפטים של SuperSnes9x"
 
@@ -8198,6 +7690,7 @@ msgid "Sprite Boxes"
 msgstr "מסגרות ספרייטים"
 
 #: qt/src/SpriteViewerWindow.cpp
+#: win32/CSpriteViewerDlg.cpp
 msgid "Sprite Palette %1"
 msgstr "פלטת ספרייטים %1"
 
@@ -8210,10 +7703,7 @@ msgid "Sprites #2:"
 msgstr "ספרייטים #2:"
 
 #: win32/rsrc/snes9x.rc
-msgid "Sprites Layer"
-msgstr "שכבת ספרייטים"
-
-#: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Start Camera"
 msgstr "הפעל מצלמה"
 
@@ -8226,26 +7716,33 @@ msgid "step"
 msgstr "צעד"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Step Into"
 msgstr "צעד פנימה"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Step Out"
 msgstr "צעד החוצה"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Step Over"
 msgstr "צעד מעל"
 
 #: win32/wlanguage.h
+#: gtk/src/gtk_lua_window.cpp
 msgid "Stop"
 msgstr "עצור"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_lua_window.cpp
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Stop All Scripts"
 msgstr "עצור את כל הסקריפטים"
 
 #: qt/src/BarcodeBattlerDialog.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Stop Camera"
 msgstr "עצור מצלמה"
 
@@ -8254,6 +7751,7 @@ msgid "stopped"
 msgstr "נעצר"
 
 #: win32/wlua.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Stopped on an error:"
 msgstr "נעצר בשגיאה:"
 
@@ -8282,6 +7780,7 @@ msgid "Sunsoft Pachinko"
 msgstr "בקר הפאצ'ינקו של Sunsoft"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Super Disc"
 msgstr "סופר דיסק"
 
@@ -8298,6 +7797,7 @@ msgid "Super Disc: Insert Disc"
 msgstr "סופר דיסק: הכנס דיסק"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Super Famicom Box"
 msgstr "סופר פאמיקום בוקס"
 
@@ -8322,10 +7822,12 @@ msgid "Super Nintendo ROM Files (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *
 msgstr "קבצי ROM של סופר נינטנדו (*.sfc *.smc *.swc *.fig *.gd3 *.bs *.st *.bin *.cue *.iso)"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Switch %1"
 msgstr "מתג  %1"
 
 #: qt/src/EmuMainWindow.cpp
+#: win32/wsnes9x.cpp
 msgid "Switch %1 - %2"
 msgstr "מתג %1 - %2"
 
@@ -8406,6 +7908,7 @@ msgstr ""
 "זיכרון וידאו %3"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Time"
 msgstr "זמן"
 
@@ -8414,6 +7917,7 @@ msgid "Time in the chip"
 msgstr "זמן בתוך הצי'פ"
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Time Limit"
 msgstr "זמן מוגבל"
 
@@ -8422,6 +7926,7 @@ msgid "Time spent inside the chip over the same scenes, in millions of CPU clock
 msgstr "הזמן שנוצל בתוך השבב לאורך אותן סצנות, במיליוני מחזורי שעון של המעבד. ערך נמוך יותר מהיר יותר. נמדד במחשב אחד."
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Timer Display"
 msgstr "תצוגת טיימר"
 
@@ -8430,10 +7935,12 @@ msgid "Timing"
 msgstr "תזמון"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Toggle Breakpoint"
 msgstr "בורר נקודת עצירה"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Toggle Comment"
 msgstr "בורר תגובה"
 
@@ -8458,6 +7965,7 @@ msgid "Type a line number after the colon and press Enter"
 msgstr "הקלד מספר שורה אחרי הנקודתיים ולחץ על אנטר"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Undo"
 msgstr "בטל"
 
@@ -8470,26 +7978,29 @@ msgid "USA Controller"
 msgstr "בקר אמריקאי"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Use Last Barcode Again"
 msgstr "השתמש שוב בברקוד האחרון"
 
-#: win32/wlanguage.h
-msgid "Use Last Barcode Again:"
-msgstr "השתמש שוב בברקוד האחרון:"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Use Sunsoft Pachinko"
 msgstr "שימוש בבקר הפאצ'ינקו של Sunsoft"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "v1.00"
 msgstr "v1.00"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "v2.00"
 msgstr "v2.00"
 
 #: qt/src/BarcodeBattlerDialog.cpp
+#: win32/wbarcodebattler.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Valid %1 barcode."
 msgstr "ברקוד %1 תקין."
 
@@ -8514,6 +8025,7 @@ msgid "VRAM Tile Viewer"
 msgstr "זיכרון וידאו בתצוגת תמונה"
 
 #: qt/src/BarcodeBattlerDialog.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "Waiting for the camera"
 msgstr "מחכה למצלמה"
 
@@ -8530,6 +8042,7 @@ msgid "Widescreen"
 msgstr "מסך רחב"
 
 #: qt/src/EmuMainWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Window Title"
 msgstr "כותרת חלון"
 
@@ -8546,10 +8059,12 @@ msgid "ZIP Archive (*.zip)"
 msgstr "ארכיון ZIP ‏(*.zip)"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Zoom In"
 msgstr "זום קדימה"
 
 #: qt/src/LuaScriptWindow.cpp
+#: gtk/src/gtk_lua_window.cpp
 msgid "Zoom Out"
 msgstr "זום אחורה"
 
@@ -8557,35 +8072,15 @@ msgstr "זום אחורה"
 msgid "— %1 scripts running"
 msgstr "— %1 סקריפטים פועלים"
 
-#: gtk/src/gtk_gb_viewer.cpp
-msgid ""
-"\n"
-"OBP%1  %2"
-msgstr ""
-"\n"
-" פלטת אובייקטים %1  %2"
-
-#: gtk/src/gtk_gb_viewer.cpp
-msgid ""
-"\n"
-"pal %1 bank %2  %3"
-msgstr ""
-"\n"
-"פלטה %1 בנק %2  %3"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid " (game not supported)"
-msgstr " (משחק לא ניתמך)"
-
 #: gtk/src/gtk_s9xwindow.cpp
 msgid ""
-" holds MSU-1 audio data. SuperSnes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n"
+"holds MSU-1 audio data. SuperSnes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n"
 "\n"
-"Rename it to "
+"Rename it to"
 msgstr ""
-" מכיל נתוני שמע של MSU-1. SuperSnes9x יכול להזרים רצועות MSU-1 רק מתוך ארכיון שנקרא \".msu1\".\n"
+"מכיל נתוני שמע של MSU-1. SuperSnes9x יכול להזרים רצועות MSU-1 רק מתוך ארכיון שנקרא \".msu1\".\n"
 "\n"
-"שנה את שמו ל- "
+"שנה את שמו ל-"
 
 #: gtk/src/gtk_sprite_viewer.cpp
 msgid "#"
@@ -8629,225 +8124,13 @@ msgstr ""
 "גרסה: %s\n"
 "%s%s"
 
-#: gtk/src/snes9x.ui
-msgid "_Auto-Assign"
-msgstr "_שיוך אוטומטי"
-
-#: gtk/src/snes9x.ui
-msgid "_Barcodes"
-msgstr "_ברקודים"
-
 #: gtk/src/gtk_lua_window.cpp
-msgid "_Break"
-msgstr "_עצירה"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Campus Challenge '92"
-msgstr "_אתגר קמפוס 92'"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Close Script"
-msgstr "_סגור סקריפט"
-
-#: gtk/src/snes9x.ui
-msgid "_Connect"
-msgstr "_התחבר"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Continue"
-msgstr "_המשך"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Debug"
-msgstr "_דיבאג"
-
-#: gtk/src/snes9x.ui
-msgid "_Debug Menu"
-msgstr "_תפריט דיבאג"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Edit"
-msgstr "_עריכה"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Edit Breakpoint..."
-msgstr "_ערוך נקודת עצירה..."
-
-#: gtk/src/snes9x.ui
-msgid "_Eject Disc"
-msgstr "_הוצא דיסק"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_English"
-msgstr "_אנגלית"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Examples"
-msgstr "_דוגמאות"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Find..."
-msgstr "_מצא..."
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_GAME/TV Switch"
-msgstr "_משחק/בורר טלויזיה"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_GB-PPU"
-msgstr "_מעבד גרפי של גיים בוי"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Go"
-msgstr "_המשך"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Go to Line..."
-msgstr "_לך לשורה..."
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Help"
-msgstr "_עזרה"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_HuC-3 clock format (Robopon, Pocket Family):"
-msgstr "_פורמט שעון HuC-3 (Robopon, Pocket Family):"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Insert Coin"
-msgstr "_הכנס מטבע"
-
-#: gtk/src/snes9x.ui
-msgid "_Insert Disc…"
-msgstr "_הכנס דיסק…"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Japanese"
-msgstr "_יפנית"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Keyswitch"
-msgstr "_מתג"
-
-#: gtk/src/snes9x.ui
-msgid "_Lock Screen Resize"
-msgstr "_נעילת שינוי גודל המסך"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_New Script"
-msgstr "_סקריפט חדש"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Nintendo Super System"
-msgstr "_נינטנדו סופר סיסטם"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_None"
-msgstr "_כלום"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Open..."
-msgstr "_פתח..."
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Operational Guide"
-msgstr "_חוברת הפעלה"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_PowerFest '94"
-msgstr "_פאורפסט 94'"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Programming in Lua"
-msgstr "_תכנות ב Lua"
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "_Random"
-msgstr "_ראנדומלי"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Redo"
-msgstr "_החל שוב"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Remove All Breakpoints"
-msgstr "_מחק את כל נקודות העצירה"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Reset Switch"
-msgstr "_אפס מתג"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Reset Zoom"
-msgstr "_אפס זום"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Restart Game"
-msgstr "_אפס משחק"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Run"
-msgstr "_הרץ"
-
-#: gtk/src/snes9x.ui
-msgid "_S-PPU"
-msgstr "_מעבד וידאו של SNES"
-
-#: gtk/src/gtk_bios_manager.cpp
-msgid "_Save Changes"
-msgstr "_שמור שינויים"
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "_Scan"
-msgstr "_סרוק"
-
-#: gtk/src/snes9x.ui
-msgid "_Scan Barcode…"
-msgstr "סרוק ברקוד…"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Script"
-msgstr "_סקריפט"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Service Credit"
-msgstr "_קרדיט תחזוקה"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Stop"
-msgstr "_עצור"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Toggle Breakpoint"
-msgstr "_בורר נקודת עצירה"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "_Undo"
-msgstr "_בטל"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Window Title"
-msgstr "_כותרת חלון"
+msgid "Go"
+msgstr "המשך"
 
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "A barcode holds only digits."
 msgstr "ברקוד מכיל רק מספרים."
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Add _Watch"
-msgstr "הוסף _מעקב"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Add Conditional Breakpoint..."
-msgstr "הוסף נקודת עצירה אשר תלויה במצב..."
-
-#: gtk/src/snes9x.ui
-msgid "Always on _Top"
-msgstr "תמיד מעל"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "API _Reference"
-msgstr "_תיעוד API"
 
 #: gtk/src/snes9x.ui
 msgid "Arcade"
@@ -8861,61 +8144,21 @@ msgstr "Barcode Battler II מחובר ליציאה 2"
 msgid "Barcode Battler II disconnected"
 msgstr "Barcode Battler II מנותק"
 
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "BI_OS"
-msgstr "ביוס"
-
 #: gtk/src/snes9x.ui
 msgid "Bind the controller's D-pad, face buttons, L, R, Start and Select as SDL's controller database lays them out"
 msgstr "שייך את כיוון ה-D-pad, לחצני הפנים, L, R, Start ו-Select של הבקר לפי פריסת מסד הנתונים של בקרי SDL (או קשר את ה-D-pad, לחצני הפנים, L, R, Start ו-Select של הבקר כפי שהם מוגדרים במסד הנתונים של בקרי SDL"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Break on _Errors"
-msgstr "עצור כאשר יש שגיאות"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "C_lear Console"
-msgstr "ניקוי תצוגה"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Cartridge _DIP Switches"
-msgstr "_מתגי DIP של מחסנית"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Cartridge _DIP Switches (none on this board)"
-msgstr "_מתגי DIP של מחסנית (אינם קיימים בלוח זה)"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "CD Images"
 msgstr "תמונות דיסק"
 
-#: gtk/src/snes9x.ui
-msgid "Clipping _Windows"
-msgstr "_חלונות קליפינג"
-
 #: gtk/src/gtk_lua_window.cpp
-msgid "Close _Window"
-msgstr "סגור חלון"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Close _without Saving"
+msgid "Close without Saving"
 msgstr "סגור ללא שמירה"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Coin inserted"
 msgstr "מטבע הוכנס"
-
-#: biosmanager.cpp
-msgid "Commercial & Arcade Boards"
-msgstr "לוחות ארקייד מסחריים"
-
-#: biosmanager.cpp
-msgid "CoProcessors & Special Chips"
-msgstr "מעבדי עזר ושבבים ייעודיים"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Debug menu"
-msgstr "תפריט דיבאג"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Disc ejected"
@@ -8924,58 +8167,6 @@ msgstr "דיסק הוצא"
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Disc inserted"
 msgstr "דיסק הוכנס"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Edit Breakpoint..."
-msgstr "ערוך נקודת עצירה..."
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "error: "
-msgstr "שגיאה: "
-
-#: biosmanager.cpp
-msgid "Expansions & Peripherals"
-msgstr "הרחבות וציוד היקפי"
-
-#: gtk/src/gtk_sprite_viewer.cpp
-msgid "Export Selected to PNG..."
-msgstr "ייצא את הנבחר ל-PNG..."
-
-#: gtk/src/gtk_gb_viewer.cpp
-msgid "Export to PNG..."
-msgstr "ייצא ל-PNG..."
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Fin_d a card:"
-msgstr "_חפש קלף:"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Find _Next"
-msgstr "מצא _הבא"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Find Pre_vious"
-msgstr "מצא _קודם"
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "From _Image…"
-msgstr "_מתמונה…"
-
-#: gtk/src/snes9x.ui
-msgid "Graphics Layer _1"
-msgstr "שכבה גרפית _1"
-
-#: gtk/src/snes9x.ui
-msgid "Graphics Layer _2"
-msgstr "שכבה גרפית _2"
-
-#: gtk/src/snes9x.ui
-msgid "Graphics Layer _3"
-msgstr "שכבה גרפית _3"
-
-#: gtk/src/snes9x.ui
-msgid "Graphics Layer _4"
-msgstr "שכבה גרפית _4"
 
 #: gtk/src/gtk_preferences.cpp
 msgid ""
@@ -8986,21 +8177,9 @@ msgid ""
 "Connect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
 msgstr "החזק את \"חזק יותר\" או \"חלש יותר\" כדי לסובב את החוגה; היא נשארת היכן שעזבת אותה.\n\nהכדורים נורים בעוצמת החוגה, אלא אם \"עצור\" מוחזק. השתמש בשלט 1 לתפריטים.\n\nחבר אותו דרך קלט > שימוש בבקר הפאצ'ינקו של Sunsoft. משחקים מחפשים אותו כשהם עולים, לכן אפס את המשחק לאחר החיבור."
 
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "I_nstructions"
-msgstr "_הוראות"
-
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "Images"
 msgstr "תמונות"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Insert Coin (Slot _2)"
-msgstr "הכנס מטבע (חריץ _2)"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Lua 5.4 _Manual"
-msgstr "_מדריך Lua 5.4"
 
 #: gtk/src/gtk_lua_window.cpp
 msgid "Lua scripts"
@@ -9014,45 +8193,9 @@ msgstr "לא זוהה התקן"
 msgid "NSS Cartridges"
 msgstr "קלטות NSS"
 
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "On _Screen"
-msgstr "על ה_מסך"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Open _Recent"
-msgstr "פתח _אחרונים"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "OSD _Backdrop"
-msgstr "_רקע OSD"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "OSD _Language"
-msgstr "_שפת OSD"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Page _Down"
-msgstr "עמוד _למטה"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Page _Up"
-msgstr "עמוד _למעלה"
-
 #: gtk/src/gtk_ppu_viewer.cpp
 msgid "PNG Image"
 msgstr "תמונת PNG"
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Read {} from the {}."
-msgstr "{} נקרא מתוך {}."
-
-#: gtk/src/snes9x.ui
-msgid "Real Ti_me Clock"
-msgstr "שעון _זמן אמת"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "RTC _on: the cart's clock follows the PC's clock"
-msgstr "RTC _פועל: השעון של הקלטת עוקב אחר שעון המחשב"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "RTC off: the picked date and time stand in for the PC's clock"
@@ -9074,26 +8217,6 @@ msgstr "RTC: נשמר בנפרד (.rtc)"
 msgid "Running - %1 scripts running"
 msgstr "פועל - %1 סקריפטים פועלים"
 
-#: gtk/src/snes9x.ui
-msgid "S_prites Layer"
-msgstr "שכבת _ספרייטים"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Save _As..."
-msgstr "שמור _בשם..."
-
-#: gtk/src/snes9x.ui
-msgid "Save RTC Se_parately (.rtc)"
-msgstr "שמור את ה-RTC _בנפרד (.rtc)"
-
-#: gtk/src/snes9x.ui
-msgid "Save RTC to _Battery Save (.sav)"
-msgstr "שמור את ה-RTC בשמירת ה_סוללה (.sav)"
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Scanned {}."
-msgstr "{} נסרק."
-
 #: gtk/src/gtk_lua_window.cpp
 msgid "Script output. Double-click an error to jump to its line."
 msgstr "פלט הסקריפט. לחץ פעמיים על שגיאה כדי לקפוץ לשורה שלה."
@@ -9102,125 +8225,17 @@ msgstr "פלט הסקריפט. לחץ פעמיים על שגיאה כדי לקפ
 msgid "SFC-Box Cartridges"
 msgstr "קלטות SFC-Box"
 
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Show _Background"
-msgstr "הצג _רקע"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Show _Window"
-msgstr "הצג _חלון"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Show S_prites"
-msgstr "הצג _ספרייטים"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "SuperSnes9x _Scripting Guide"
-msgstr "_מדריך הסקריפטים של SuperSnes9x"
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Start _Camera"
-msgstr "הפעל _מצלמה"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Step _Into"
-msgstr "צעד _פנימה"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Step _Over"
-msgstr "צעד _מעל"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Step O_ut"
-msgstr "צעד _החוצה"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Stop _All Scripts"
-msgstr "עצור את כל הסקריפטים"
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Stop _Camera"
-msgstr "עצור _מצלמה"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Stopped on an error: "
-msgstr "נעצר בשגיאה: "
-
-#: gtk/src/snes9x.ui
-msgid "Super _Disc"
-msgstr "סופר _דיסק"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Super _Famicom Box"
-msgstr "סופר _פאמיקום בוקס"
-
 #: gtk/src/snes9x.ui
 msgid "The controller Auto-Assign maps onto this joypad"
 msgstr "הבקר ששיוך אוטומטי ממפה לשלט הזה"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Time _Limit"
-msgstr "_מגבלת זמן"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Time:"
-msgstr "זמן:"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Timer _Display"
-msgstr "_תצוגת טיימר"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Toggle _Comment"
-msgstr "הוסף/הסר _הערה"
 
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "Turn on Enable Video Camera and pick a camera in Options > Preferences > Display."
 msgstr "הפעל את \"הפעל מצלמת וידאו\" ובחר מצלמה תחת אפשרויות > העדפות > תצוגה."
 
-#: gtk/src/snes9x.ui
-msgid "Use _Last Barcode Again"
-msgstr "השתמש שוב בברקוד האחרון"
-
-#: gtk/src/snes9x.ui
-msgid "Use Sunsoft _Pachinko"
-msgstr "שימוש בבקר הפאצ'ינקו של Sunsoft"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "v_1.00"
-msgstr "v_1.00"
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "v_2.00"
-msgstr "v_2.00"
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Valid {} barcode."
-msgstr "ברקוד {} תקין."
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "Waiting for the camera…"
-msgstr "ממתין למצלמה…"
-
 #: gtk/src/gtk_sprite_viewer.cpp
 msgid "ZIP Archive"
 msgstr "ארכיון ZIP"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Zoom _In"
-msgstr "_הגדל תצוגה"
-
-#: gtk/src/gtk_lua_window.cpp
-msgid "Zoom _Out"
-msgstr "ה_קטן תצוגה"
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "{} digits; a barcode has 8, 12 or 13."
-msgstr "{} ספרות; לברקוד יש 8, 12 או 13."
-
-#: gtk/src/gtk_barcode_battler.cpp
-msgid "{}, from {}."
-msgstr "{}, מתוך {}."
 
 # === Added by i18n/extract_strings.py ===
 #: win32/rsrc/snes9x.rc
@@ -9252,10 +8267,6 @@ msgstr "מאחורי BG"
 #: common/video/layer_stack.cpp
 msgid "BG priority tiles"
 msgstr "אריחי BG בעדיפות"
-
-#: common/video/layer_stack.cpp
-msgid "BG1"
-msgstr "BG1"
 
 #: common/video/layer_stack.cpp
 msgid "BG1 high"
@@ -9306,17 +8317,24 @@ msgid "front"
 msgstr "מלפנים"
 
 #: qt/src/TilemapViewerWindow.cpp
+#: win32/CTilemapViewerDlg.cpp
 msgid ""
 "Layer stack  Mode %1\n"
 "BG%2 map  %3x%4 px\n"
 "Scroll %5,%6"
-msgstr "ערימת שכבות  מצב %1\nמפת BG%2  %3x%4 פיקסלים\nגלילה %5,%6"
+msgstr ""
+"ערימת שכבות  מצב %1\n"
+"מפת BG%2  %3x%4 פיקסלים\n"
+"גלילה %5,%6"
 
 #: qt/src/TilemapViewerWindow.cpp
+#: win32/CTilemapViewerDlg.cpp
 msgid ""
 "Layer stack  Mode 7\n"
 "%1x%2 px"
-msgstr "ערימת שכבות  מצב 7\n%1x%2 פיקסלים"
+msgstr ""
+"ערימת שכבות  מצב 7\n"
+"%1x%2 פיקסלים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Layer stack (drag to reorder)"
@@ -9380,12 +8398,9 @@ msgid "Could not write the profile to the Profiles folder."
 msgstr "לא ניתן לכתוב את הפרופיל לתיקיית הפרופילים."
 
 #: qt/src/LayerStackListWidget.cpp
+#: win32/CLayerStackList.cpp
 msgid "Delete the profile \"%1\"?"
 msgstr "למחוק את הפרופיל \"%1\"?"
-
-#: win32/CLayerStackList.cpp
-msgid "Delete the profile \"%s\"?"
-msgstr "למחוק את הפרופיל \"%s\"?"
 
 #: win32/CLayerStackList.cpp
 msgid "Layer stack"
@@ -9396,6 +8411,7 @@ msgid "Load"
 msgstr "טען"
 
 #: win32/wlanguage.h
+#: gtk/src/snes9x.ui
 msgid "Profiles"
 msgstr "פרופילים"
 
@@ -9407,10 +8423,6 @@ msgstr "הקלד קודם שם לפרופיל."
 msgid "In the config folder"
 msgstr "בתיקיית התצורה"
 
-#: gtk/src/snes9x.ui
-msgid "Profiles:"
-msgstr "פרופילים:"
-
 # === Added by i18n/extract_strings.py ===
 #: win32/rsrc/snes9x.rc
 msgid "Layer Stack Profile:"
@@ -9418,14 +8430,17 @@ msgstr "פרופיל ערימת שכבות:"
 
 # === Added by i18n/extract_strings.py ===
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Backdrop"
 msgstr "רקע אחורי"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Checkerboard"
 msgstr "לוח משבצות"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Chip Revision"
 msgstr "גרסת שבב"
 
@@ -9434,14 +8449,12 @@ msgid "Copy to Clipboard (Ctrl+C)"
 msgstr "העתק ללוח (Ctrl+C)"
 
 #: win32/wsnes9x.cpp
+#: qt/src/ColorCorrectionDialog.cpp
 msgid "Enable Color Correction (GBC LCD Colors)"
 msgstr "הפעלת תיקון צבע (צבעי מסך ה-LCD של GBC)"
 
-#: qt/src/ColorCorrectionDialog.cpp
-msgid "Enable color correction (GBC LCD colors)"
-msgstr "הפעלת תיקון צבע (צבעי מסך ה-LCD של GBC)"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Gambatte Tests"
 msgstr "בדיקות Gambatte"
 
@@ -9454,30 +8467,38 @@ msgid "Game Boy Color: CPU CGB B"
 msgstr "גיים בוי צבעוני: מעבד CGB B"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game Boy Color: CPU CGB C"
 msgstr "גיים בוי צבעוני: מעבד CGB C"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game Boy Color: CPU CGB D"
 msgstr "גיים בוי צבעוני: מעבד CGB D"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game Boy Color: CPU CGB E (default)"
 msgstr "גיים בוי צבעוני: מעבד CGB E (ברירת מחדל)"
 
 #: win32/rsrc/snes9x.rc
+#: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game Boy: Automatic (default)"
 msgstr "גיים בוי: אוטומטי (ברירת מחדל)"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game Boy: DMG-CPU-08"
 msgstr "גיים בוי: DMG-CPU-08"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Game's Own"
 msgstr "המקורי של המשחק"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_s9xwindow.cpp
 msgid "Green"
 msgstr "ירוק"
 
@@ -9498,18 +8519,22 @@ msgid "Rectangle Select (M): Ctrl+drag adds, Alt+drag removes"
 msgstr "בחירה מלבנית (M): Ctrl+גרירה מוסיף, Alt+גרירה מסיר"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Revision: E"
 msgstr "גרסה: E"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Down:"
 msgstr "הטיה למטה:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Left:"
 msgstr "הטיה שמאלה:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Right:"
 msgstr "הטיה ימינה:"
 
@@ -9518,6 +8543,7 @@ msgid "Tilt Sensitivity:"
 msgstr "רגישות הטיה:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Up:"
 msgstr "הטיה למעלה:"
 
@@ -9539,6 +8565,7 @@ msgid "The hotkey steps through the ticked colors in this order. Drag or use Up/
 msgstr "מקש הקיצור עובר בין הצבעים המסומנים לפי הסדר הזה. גרור או השתמש בלמעלה/למטה כדי לשנות את הסדר."
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Flip:"
 msgstr "היפוך הטיה:"
 
@@ -9547,6 +8574,7 @@ msgid "Tilt mode (GBC):"
 msgstr "מצב הטיה (GBC):"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Mode:"
 msgstr "מצב הטיה:"
 
@@ -9555,10 +8583,12 @@ msgid "Tilt sensitivity (GBC):"
 msgstr "רגישות הטיה (GBC):"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Sensitivity +:"
 msgstr "רגישות הטיה +:"
 
 #: win32/wlanguage.h
+#: qt/src/ShortcutsPanel.ui
 msgid "Tilt Sensitivity -:"
 msgstr "רגישות הטיה -:"
 
@@ -9587,31 +8617,6 @@ msgstr "בדיקת הטיה (GBC):"
 msgid "Tilt the controller."
 msgstr "הטה את הבקר."
 
-# === Added by i18n/extract_strings.py ===
-#: win32/wlanguage.h
-msgid "Cheat Editor:"
-msgstr "עורך צ'יטים:"
-
-#: win32/wlanguage.h
-msgid "Cheat Search:"
-msgstr "חיפוש צ'יטים:"
-
-#: win32/wlanguage.h
-msgid "GB Sprite Viewer:"
-msgstr "מציג ספרייטים של גיים בוי:"
-
-#: win32/wlanguage.h
-msgid "GB Tile Viewer:"
-msgstr "מציג אריחים של גיים בוי:"
-
-#: win32/wlanguage.h
-msgid "GB Tilemap Viewer:"
-msgstr "מציג מפות אריחים של גיים בוי:"
-
-#: win32/wlanguage.h
-msgid "Lua Scripting:"
-msgstr "סקריפטים ב-Lua:"
-
 #: win32/wlanguage.h
 msgid "Move Out of Tool Window"
 msgstr "הוצא מחלון הכלים"
@@ -9621,50 +8626,46 @@ msgid "Move to Tool Window"
 msgstr "העבר לחלון כלים"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window"
 msgstr "חלון כלים"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Tabs"
 msgstr "לשוניות חלון הכלים"
 
-#: win32/wlanguage.h
-msgid "Tool Window:"
-msgstr "חלון כלים:"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tools"
 msgstr "כלים"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "SNES Sprite Viewer"
 msgstr "מציג ספרייטים של SNES"
 
-#: win32/wlanguage.h
-msgid "SNES Sprite Viewer:"
-msgstr "מציג ספרייטים של SNES:"
-
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "SNES Tile Viewer"
 msgstr "מציג אריחים של SNES"
 
-#: win32/wlanguage.h
-msgid "SNES Tile Viewer:"
-msgstr "מציג אריחים של SNES:"
-
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "SNES Tilemap Viewer"
 msgstr "מציג מפות אריחים של SNES"
 
-#: win32/wlanguage.h
-msgid "SNES Tilemap Viewer:"
-msgstr "מציג מפות אריחים של SNES:"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Reopen Tool Window at Game Load"
 msgstr "פתח מחדש את חלון הכלים בטעינת משחק"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Always on Top"
 msgstr "חלון כלים תמיד עליון"
 
@@ -9704,70 +8705,6 @@ msgstr "כלים: מציג מפות אריחים של SNES"
 msgid "Tools: Tool Window"
 msgstr "כלים: חלון כלים"
 
-#: gtk/src/gtk_tool_windows.cpp
-msgid "_Cheat Editor..."
-msgstr "עורך צ'יטים..."
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "_Lua Scripting..."
-msgstr "סקריפטים ב-Lua..."
-
-#: gtk/src/snes9x.ui
-msgid "_Netplay"
-msgstr "_משחק רשת"
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "_Tools"
-msgstr "כלים"
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "GB Sp_rite Viewer..."
-msgstr "מציג ספרייטים של גיים בוי..."
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "GB T_ile Viewer..."
-msgstr "מציג אריחים של גיים בוי..."
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "GB Tilem_ap Viewer..."
-msgstr "מציג מפות אריחים של גיים בוי..."
-
-#: gtk/src/snes9x.ui
-msgid "Re_troAchievements"
-msgstr "_הישגי רטרו"
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Reopen Tool Window at _Game Load"
-msgstr "פתח מחדש את חלון הכלים בטעינת משחק"
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "SNES _Sprite Viewer..."
-msgstr "מציג ספרייטים של SNES..."
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "SNES _Tile Viewer..."
-msgstr "מציג אריחים של SNES..."
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "SNES Tile_map Viewer..."
-msgstr "מציג מפות אריחים של SNES..."
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Stop All Scri_pts"
-msgstr "עצור את כל הסקריפטים"
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Tool _Window"
-msgstr "חלון כלים"
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Tool Window Always _on Top"
-msgstr "חלון כלים תמיד עליון"
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Tool Window Ta_bs"
-msgstr "_לשוניות חלון הכלים"
-
 #: qt/src/HexEditorWindow.cpp
 msgid "Address: $%1"
 msgstr "כתובת: $%1"
@@ -9793,24 +8730,20 @@ msgid "Frozen"
 msgstr "קפוא"
 
 #: win32/CHexEditorDlg.cpp
+#: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_hex_editor.cpp
 msgid "Go To"
 msgstr "מעבר אל"
-
-#: win32/rsrc/snes9x.rc
-msgid "Go to:"
-msgstr "מעבר אל:"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Hex"
 msgstr "Hex"
 
 #: win32/rsrc/snes9x.rc
+#: win32/wlanguage.h
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Hex Editor"
 msgstr "עורך הקסדצימלי"
-
-#: win32/wlanguage.h
-msgid "Hex Editor:"
-msgstr "עורך הקסדצימלי:"
 
 #: memdomains.cpp
 msgid "High RAM"
@@ -9823,10 +8756,6 @@ msgstr "טקסט בצפיפות גבוהה"
 #: qt/src/HexEditorWindow.cpp
 msgid "Location: $%1"
 msgstr "מיקום: $%1"
-
-#: win32/rsrc/snes9x.rc
-msgid "Memory:"
-msgstr "זיכרון:"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Not found."
@@ -9845,12 +8774,9 @@ msgid "Save RAM"
 msgstr "Save RAM"
 
 #: qt/src/HexEditorWindow.cpp
+#: win32/CHexEditorDlg.cpp
 msgid "Selection: %1 bytes"
 msgstr "בחירה: %1 בתים"
-
-#: win32/CHexEditorDlg.cpp
-msgid "Selection: %u bytes"
-msgstr "בחירה: %u בתים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show characters"
@@ -9884,10 +8810,6 @@ msgstr "בטל הקפאה"
 msgid "Unfreeze All"
 msgstr "בטל את כל ההקפאות"
 
-#: win32/CHexEditorDlg.cpp
-msgid "Value:"
-msgstr "ערך:"
-
 #: qt/src/HexEditorWindow.cpp
 msgid "Value: $%1 (%2)"
 msgstr "ערך: $%1 (%2)"
@@ -9899,14 +8821,6 @@ msgstr "זיכרון וידאו"
 #: memdomains.cpp
 msgid "Work RAM"
 msgstr "Work RAM"
-
-#: gtk/src/gtk_hex_editor.cpp
-msgid "Go To..."
-msgstr "מעבר אל..."
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "He_x Editor..."
-msgstr "עורך הקסדצימלי..."
 
 # === Added by i18n/extract_strings.py ===
 #: qt/src/TilemapViewerWindow.cpp
@@ -10273,10 +9187,6 @@ msgstr "הצג את האריחים שמצוירים מלפנים (ביט העד�
 msgid "Show the values as the game changes them. Off: they stay as they are until Refresh."
 msgstr "הצג את הערכים בזמן שהמשחק משנה אותם. כבוי: הם נשארים כפי שהם עד רענון."
 
-#: win32/rsrc/snes9x.rc
-msgid "Show Tooltips"
-msgstr "הצג תיאורי כלים"
-
 #: win32/debug_viewer_marquee.cpp
 msgid "Snap to Grid (G): Rectangle Select and moves follow the tile grid"
 msgstr "הצמד לרשת (G): בחירה מלבנית והזזות עוקבות אחר רשת האריחים"
@@ -10366,14 +9276,12 @@ msgid "Tiles per row, 8 to 64."
 msgstr "אריחים לשורה, 8 עד 64."
 
 #: qt/src/ToolWindows.cpp
+#: win32/wlanguage.h
 msgid "Tool Window #%1"
 msgstr "חלון כלים #%1"
 
-#: win32/wlanguage.h
-msgid "Tool Window #%d"
-msgstr "חלון כלים #%d"
-
 #: win32/rsrc/snes9x.rc
+#: gtk/src/gtk_tool_windows.cpp
 msgid "Tool Window Manager"
 msgstr "מנהל חלונות כלים"
 
@@ -10461,10 +9369,6 @@ msgstr "צייר קווים בין האריחים. ייצוא משמיט אות�
 msgid "Redraw as the game runs. Off: the picture only changes when you press Refresh or change a setting."
 msgstr "צייר מחדש בזמן שהמשחק רץ. כבוי: התמונה משתנה רק כשלוחצים על רענון או משנים הגדרה."
 
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Tool Window Ma_nager..."
-msgstr "מנהל חלונות כלים..."
-
 #: gtk/src/gtk_cheat.cpp
 msgid "Turn every cheat off."
 msgstr "כבה את כל הצ'יטים."
@@ -10475,6 +9379,7 @@ msgstr "זום: כל פיקסל של התמונה מצויר גדול פי כמ�
 
 # === Added by i18n/extract_strings.py ===
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Rumble (Shake)"
 msgstr "רטט"
 
@@ -10483,16 +9388,14 @@ msgid "Single Window"
 msgstr "חלון בודד"
 
 #: win32/rsrc/snes9x.rc
+#: gtk/src/snes9x.ui
 msgid "Swap R/L Motors"
 msgstr "החלף בין מנוע ימין/שמאל"
 
 #: qt/src/ToolWindows.cpp
+#: win32/wlanguage.h
 msgid "Tabbed Window #%1"
 msgstr "חלון לשוניות #%1"
-
-#: win32/wlanguage.h
-msgid "Tabbed Window #%d"
-msgstr "חלון לשוניות #%d"
 
 #: win32/rsrc/snes9x.rc
 msgid "Test Rumble"
@@ -10500,12 +9403,9 @@ msgstr "בדוק רטט"
 
 # === Added by i18n/extract_strings.py ===
 #: win32/wbarcodebattler.cpp
+#: gtk/src/gtk_barcode_battler.cpp
 msgid "%d digits; a barcode has 8, 12 or 13."
 msgstr "%d ספרות; לברקוד יש 8, 12 או 13."
-
-#: win32/wbarcodebattler.cpp
-msgid "%ls, from %ls."
-msgstr "%ls, מתוך %ls."
 
 #: win32/wsnes9x.cpp
 msgid "(no log file)"
@@ -10520,20 +9420,13 @@ msgid "auto-fit"
 msgstr "התאמה אוטומטית"
 
 #: win32/wsnes9x.cpp
-msgid "Bank #%d"
-msgstr "בנק #%d"
-
-#: win32/wsnes9x.cpp
+#: qt/src/CheatSearchWindow.cpp
 msgid "Cheat Search - %s Results"
 msgstr "חיפוש צ'יטים - %s תוצאות"
 
 #: win32/wsnes9x.cpp
 msgid "Clear List"
 msgstr "נקה רשימה"
-
-#: win32/wlanguage.h
-msgid "Copy screenshot:"
-msgstr "העתק צילום מסך:"
 
 #: win32/wsnes9x.cpp
 msgid "Current:"
@@ -10615,29 +9508,13 @@ msgstr "פולס A (סוויפ)"
 msgid "pulse B"
 msgstr "פולס B"
 
-#: win32/wbarcodebattler.cpp
-msgid "Read %hs from the %s."
-msgstr "קרא %hs מתוך %s."
-
 #: win32/wsnes9x.cpp
 msgid "Refreshing server list"
 msgstr "מרענן את רשימת השרתים"
 
-#: win32/wlanguage.h
-msgid "Save screenshot:"
-msgstr "שמור צילום מסך:"
-
-#: win32/wbarcodebattler.cpp
-msgid "Scanned %hs."
-msgstr "נסרק %hs."
-
 #: win32/wsnes9x.cpp
 msgid "Server is RUNNING at %s:%d"
 msgstr "השרת פועל ב-%s:%d"
-
-#: win32/wsnes9x.cpp
-msgid "Server Name"
-msgstr "שם שרת"
 
 #: win32/wsnes9x.cpp
 msgid "SFC Box"
@@ -10646,10 +9523,6 @@ msgstr "SFC Box"
 #: win32/wsnes9x.cpp
 msgid "Single"
 msgstr "יחיד"
-
-#: win32/wsnes9x.cpp
-msgid "Slot #%d"
-msgstr "חריץ #%d"
 
 #: win32/wsnes9x.cpp
 msgid "sqrt"
@@ -10675,10 +9548,6 @@ msgstr "הפעל את 'הפעל מצלמת וידאו' ובחר מצלמה תח�
 msgid "Users"
 msgstr "משתמשים"
 
-#: win32/wbarcodebattler.cpp
-msgid "Valid %s barcode."
-msgstr "ברקוד %s תקין."
-
 #: win32/wsnes9x.cpp
 msgid "Version"
 msgstr "גרסה"
@@ -10686,11 +9555,6 @@ msgstr "גרסה"
 #: win32/wsnes9x.cpp
 msgid "wave"
 msgstr "גל"
-
-# === Added by i18n/extract_strings.py ===
-#: win32/wlanguage.h
-msgid "Auto-Save S-RAM:"
-msgstr "שמירה אוטומטית של S-RAM:"
 
 #: win32/wsnes9x.cpp
 msgid "Connected to server (%d users, %d games)"
@@ -10715,14 +9579,6 @@ msgstr "המשחק התחיל! משחק בתור שחקן %d"
 #: win32/wsnes9x.cpp
 msgid "Game starting! Player %d of %d (delay=%d)"
 msgstr "המשחק מתחיל! שחקן %d מתוך %d (השהיה=%d)"
-
-#: win32/wlanguage.h
-msgid "Skip at most:"
-msgstr "דלג לכל היותר:"
-
-#: win32/wlanguage.h
-msgid "Skip Rendering:"
-msgstr "דילוג על עיבוד:"
 
 # === Added by i18n/extract_strings.py ===
 #: win32/wsnes9x.cpp
@@ -10839,10 +9695,12 @@ msgid "32040 Hz is the SPC's own rate: SNES audio is passed through unresampled 
 msgstr "32040 הרץ הוא קצב הדגימה המקורי של שבב הסאונד: אודיו של SNES עובר ללא תת-דגימה ו-וינדוס מבצע את ההמרה במקומו. אודיו של גיים בוי אינו מפיק מכך כל תועלת."
 
 #: win32/wsnes9x.cpp
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Add Cheats"
 msgstr "הוסף צ'יטים"
 
 #: win32/wsnes9x.cpp
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Add to Watch"
 msgstr "הוסף למעקב"
 
@@ -10883,6 +9741,7 @@ msgid "Copied"
 msgstr "הועתק"
 
 #: win32/wsnes9x.cpp
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Copy Address"
 msgstr "העתק כתובת"
 
@@ -11062,24 +9921,13 @@ msgid "Pre-amp on the SPC side of the SGB mix, applied after its Volume percenta
 msgstr "הגברה מקדימה בצד המעבד סאונד במיקס של SGB, המיושמת לאחר אחוז הווליום שלו."
 
 #: win32/wsnes9x.cpp
-msgid "Remove all"
-msgstr "מחק הכל"
-
-#: win32/wsnes9x.cpp
+#: gtk/src/gtk_cheat_search.cpp
 msgid "Remove Selected"
 msgstr "מחק בחירה"
 
 #: win32/wsnes9x.cpp
 msgid "Resampler for SNES audio. Windowed-Sinc is cleaner on treble."
 msgstr "ריסמפלר לשמע של SNES. Windowed-Sinc נקי יותר בטרבל."
-
-#: win32/wsnes9x.cpp
-msgid "ROM"
-msgstr "ROM"
-
-#: win32/AcidTestsDlg.cpp
-msgid "Save baseline"
-msgstr "שמור בסיס השוואה"
 
 #: win32/wsnes9x.cpp
 msgid "Select a game to join."
@@ -11144,6 +9992,7 @@ msgid "SuperSnes9x: Unable to save file warning"
 msgstr "x: אזהרה - לא ניתן לשמור את הקובץ"
 
 #: win32/AcidTestsDlg.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Stopping"
 msgstr "עוצר"
 
@@ -11261,11 +10110,6 @@ msgid ""
 "You will not be able to use CG shaders in OpenGL mode."
 msgstr "מנהל ההתקן הגרפי של OpenGL אינו תומך ב-framebuffer objects.\nלא תוכל להשתמש בשיידרים של CG במצב OpenGL."
 
-# === Added by i18n/extract_strings.py ===
-#: win32/wsnes9x.cpp
-msgid "%d minutes"
-msgstr "%d דקות"
-
 #: win32/wsnes9x.cpp
 msgid "%s (loaded)"
 msgstr "%s (טעון)"
@@ -11286,10 +10130,6 @@ msgstr "טיימר %s:"
 msgid "[Hardcore]"
 msgstr "[הארדקור]"
 
-#: win32/CTilemapViewerDlg.cpp
-msgid "BG%d not valid in mode %d"
-msgstr "BG%d אינו תקף במצב %d"
-
 #: win32/CGBTilemapViewerDlg.cpp
 msgid ""
 "Cell %d,%d  map 0x%04X\n"
@@ -11305,10 +10145,6 @@ msgstr "תא %d,%d  מפה 0x%04X\nאריח %d  מאפיינים 0x%02X (פלט�
 #: win32/win32_display.cpp
 msgid "Couldn't load selected driver: %s. Trying %s."
 msgstr "לא ניתן לטעון את מנהל ההתקן שנבחר: %s. מנסה את %s."
-
-#: win32/wsnes9x.cpp
-msgid "Couldn't rename \"%s\". Check that the folder is writable."
-msgstr "לא ניתן לשנות את השם של \"%s\". ודא שהתיקייה ניתנת לכתיבה."
 
 #: win32/wsnes9x.cpp
 msgid ""
@@ -11350,35 +10186,15 @@ msgid ""
 msgstr "קובץ: %s\r\n%s"
 
 #: win32/wsnes9x.cpp
-msgid "Game %d"
-msgstr "משחק %d"
-
-#: win32/wsnes9x.cpp
-msgid "Game %d (%hs)"
-msgstr "משחק %d (%hs)"
-
-#: win32/wsnes9x.cpp
 msgid "Hosting '%s' at %s:%d"
 msgstr "מארח את '%s' בכתובת %s:%d"
-
-#: win32/CTilemapViewerDlg.cpp
-msgid ""
-"Layer stack  Mode %d\n"
-"BG%d map  %dx%d px\n"
-"Scroll %d,%d"
-msgstr "ערימת שכבות  מצב %d\nמפת BG%d  %dx%d פיקסלים\nגלילה %d,%d"
-
-#: win32/CTilemapViewerDlg.cpp
-msgid ""
-"Layer stack  Mode 7\n"
-"%dx%d px"
-msgstr "ערימת שכבות  מצב 7\n%dx%d פיקסלים"
 
 #: win32/wsnes9x.cpp
 msgid "Localhost"
 msgstr "מחשב מקומי"
 
 #: win32/wsnes9x.cpp
+#: qt/src/CheatSearchWindow.cpp
 msgid "Masked Addresses - %s"
 msgstr "כתובות מוסתרות - %s"
 
@@ -11398,10 +10214,6 @@ msgid ""
 "still want to play the movie?"
 msgstr "ה-ROM של הסרט: crc32=%08X, שם=%s\nה-ROM הנוכחי: crc32=%08X\n\nעדיין להפעיל את הסרט?"
 
-#: win32/wsnes9x.cpp
-msgid "Nintendo Super System - cartridge for slot %d"
-msgstr "נינטנדו סופר סיסטם - קלטת עבור חריץ %d"
-
 #: win32/COpenGL.cpp
 msgid ""
 "No vertex or fragment program in file:\n"
@@ -11418,25 +10230,11 @@ msgid ""
 "Address 0x%04X"
 msgstr "אריח נבחר #%d\nכתובת 0x%04X"
 
-#: win32/CVRAMViewerDlg.cpp
-msgid ""
-"Selected tile #%d\n"
-"Address 0x%06X"
-msgstr "אריח נבחר #%d\nכתובת 0x%06X"
-
 #: win32/COpenGL.cpp
 msgid ""
 "Shader language is <%s>, expected <GLSL> in file:\n"
 "%s"
 msgstr "שפת השיידר היא <%s>, צפויה <GLSL> בקובץ:\n%s"
-
-#: win32/wsnes9x.cpp
-msgid "Slot %d: Eject (%hs)"
-msgstr "חריץ %d: הוצא (%hs)"
-
-#: win32/wsnes9x.cpp
-msgid "Slot %d: Mount"
-msgstr "חריץ %d: הכנס"
 
 #: win32/CSpriteViewerDlg.cpp
 msgid ""
@@ -11464,29 +10262,11 @@ msgid ""
 "pal %d bank %d  %s%s%s"
 msgstr "ספרייט %d\nX %d Y %d (מסך %d,%d)\nאריח %d  דגלים 0x%02X\nפלטה %d בנק %d  %s%s%s"
 
-#: win32/CSpriteViewerDlg.cpp
-msgid "Sprite Palette %d"
-msgstr "פלטת ספרייטים %d"
-
-#: win32/wsnes9x.cpp
-msgid "Switch %d"
-msgstr "מתג %d"
-
-#: win32/wsnes9x.cpp
-msgid "Switch %d - %hs"
-msgstr "מתג %d - %hs"
-
 #: win32/wsnes9x.cpp
 msgid ""
 "The NetPlay server is requesting you load the following game:\n"
 " '%s'"
 msgstr "שרת משחק הרשת מבקש שתטען את המשחק הבא:\n '%s'"
-
-#: win32/wsnes9x.cpp
-msgid ""
-"This audio CD was not accepted:\n"
-"%hs"
-msgstr "תקליטור השמע הזה לא התקבל:\n%hs"
 
 #: win32/wsnes9x.cpp
 msgid ""
@@ -11542,6 +10322,7 @@ msgid "%1 baselines: %2%3"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "%1 of %2 tests shown (%3)"
 msgstr ""
 
@@ -11554,6 +10335,7 @@ msgid "%1 of %2 tests, against %3 baselines."
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "%1 tests loaded from %2"
 msgstr ""
 
@@ -11578,10 +10360,6 @@ msgid "(right motor)"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
-msgid "All files (*)"
-msgstr ""
-
-#: qt/src/AcidTestsWindow.cpp
 msgid "All models"
 msgstr ""
 
@@ -11594,6 +10372,7 @@ msgid "All suites"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "and %1 more"
 msgstr ""
 
@@ -11614,15 +10393,13 @@ msgid "boot ROMs"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Cancelled: %1/%2 passed so far (%3 failed, %4 info, %5 errors)"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Cannot load manifest: %1"
-msgstr ""
-
-#: qt/src/CheatSearchWindow.cpp
-msgid "Cheat Search - %1 Results"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
@@ -11666,19 +10443,12 @@ msgid "Failed"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "frame %1/%2"
-msgstr ""
-
-#: qt/src/AcidTestsWindow.cpp
-msgid "Frames"
 msgstr ""
 
 #: qt/src/EmulationPanel.cpp
 msgid "Game Boy Tilt"
-msgstr ""
-
-#: qt/src/AcidTestsWindow.cpp
-msgid "Game Boy: automatic (default)"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
@@ -11691,10 +10461,6 @@ msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
 msgid "JSON (*.json)"
-msgstr ""
-
-#: qt/src/CheatSearchWindow.cpp
-msgid "Masked Addresses - %1"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
@@ -11718,6 +10484,7 @@ msgid "n/a"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "No baselines in %1"
 msgstr ""
 
@@ -11766,6 +10533,7 @@ msgid "Replaces %1 frames."
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Replaces the existing index (%1)."
 msgstr ""
 
@@ -11778,10 +10546,12 @@ msgid "Result"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Revision: %1%2"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Revision: %1. Run to test it."
 msgstr ""
 
@@ -11790,10 +10560,12 @@ msgid "rumble sent"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Run Shown"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "running"
 msgstr ""
 
@@ -11814,10 +10586,12 @@ msgid "Saved %1 frames to %2"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Scanning baselines"
 msgstr ""
 
 #: qt/src/AcidTestsWindow.cpp
+#: gtk/src/gtk_acid_tests.cpp
 msgid "Scanning baselines... %1/%2"
 msgstr ""
 
@@ -11842,38 +10616,6 @@ msgid "Text file (*.txt);;All files (*)"
 msgstr ""
 
 #: qt/src/ShortcutsPanel.ui
-msgid "Tilt Down"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Flip"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Left"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Mode"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Right"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Sensitivity +"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Sensitivity -"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
-msgid "Tilt Up"
-msgstr ""
-
-#: qt/src/ShortcutsPanel.ui
 msgid "Tools: Cheat Search"
 msgstr ""
 
@@ -11890,19 +10632,7 @@ msgid "— results.txt written"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
-msgid " and %d more"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
 msgid "%d baseline(s): %s"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "%d frames"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "%d of %d tests shown (%s)"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
@@ -11910,151 +10640,7 @@ msgid "%d of %d tests, against %d baseline(s).\nPick one to show its frame in th
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
-msgid "%d tests loaded from %s"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
 msgid "%d/%d done, %d running on %d thread(s) — %.1fs"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "_Acid Tests..."
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Add"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Add Cheat"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Add Cheats"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Backdrop"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Clear"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Clear All"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Clear Watches"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Copy Address"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Cyan"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Diagnosis"
-msgstr ""
-
-#: gtk/src/gtk_preferences.cpp
-msgid "_Down"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Export..."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Find:"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "_Gambatte Tests..."
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Game's Own"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Load Watches"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Magenta"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Mask..."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Models: all"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Remove Selected"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Resume"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Rumble (Shake)"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Run All"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Run Shown"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Search"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Select"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Suites: all"
-msgstr ""
-
-#: gtk/src/snes9x.ui
-msgid "_Swap R/L Motors"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "_Threads:"
-msgstr ""
-
-#: gtk/src/gtk_preferences.cpp
-msgid "_Up"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "_Watch"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "Add C_heat"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "Add C_heats"
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "Add to _Watch"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
@@ -12063,34 +10649,6 @@ msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
 msgid "All files (*.*)"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Appl_y Cheats"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Boot _ROMs"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "C_heckerboard"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Cancelled: %d/%d passed so far (%d failed, %d info, %d errors)"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Cannot load manifest: %s"
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "Cheat Searc_h..."
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Chip _Revision"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
@@ -12109,44 +10667,12 @@ msgstr ""
 msgid "For gamepads wired the other way round: swaps the left and right motors for in-game rumble and the rumble tests."
 msgstr ""
 
-#: gtk/src/gtk_acid_tests.cpp
-msgid "frame %d/%d"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "G_reen"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Game Boy Color: CPU CGB _C"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Game Boy Color: CPU CGB _D"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Game Boy Color: CPU CGB _E (default)"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Game Boy: _Automatic (default)"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "Game Boy: DMG-CPU-_08"
-msgstr ""
-
 #: gtk/src/gtk_preferences.cpp
 msgid "How far the listed mode tilts the console, in percent of 1 g"
 msgstr ""
 
 #: gtk/src/gtk_preferences.cpp
 msgid "How fast fast-forward runs, at most. Unlimited runs as fast as the computer can."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "No baselines in %s"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
@@ -12157,28 +10683,8 @@ msgstr ""
 msgid "PAUSED"
 msgstr ""
 
-#: gtk/src/gtk_cheat_search.cpp
-msgid "Re_move Selected"
-msgstr ""
-
 #: gtk/src/gtk_acid_tests.cpp
-msgid "Re_scan"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Re_vision: %s%s"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Re_vision: E"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Replaces %d frame(s). "
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Replaces the existing index (%s)."
+msgid "Replaces %d frame(s)."
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
@@ -12186,43 +10692,7 @@ msgid "results.txt written"
 msgstr ""
 
 #: gtk/src/gtk_acid_tests.cpp
-msgid "Revision: %s. Run to test it."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "running..."
-msgstr ""
-
-#: gtk/src/gtk_cheat_search.cpp
-msgid "Sa_ve Watches"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Save _Baseline..."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
 msgid "Saved %d frame(s) to %s"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Scanning baselines..."
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Scanning baselines... %d/%d"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Sho_w: all"
-msgstr ""
-
-#: gtk/src/gtk_acid_tests.cpp
-msgid "Stopping..."
-msgstr ""
-
-#: gtk/src/gtk_tool_windows.cpp
-msgid "T_ests"
 msgstr ""
 
 #: gtk/src/gtk_preferences.cpp
@@ -12242,13 +10712,5 @@ msgid "Tilt keys for carts with a tilt sensor (Kirby Tilt 'n' Tumble, Command Ma
 msgstr ""
 
 #: gtk/src/gtk_preferences.cpp
-msgid "Toggle backdrop"
-msgstr ""
-
-#: gtk/src/gtk_preferences.cpp
 msgid "What tilts carts with a tilt sensor besides the tilt hotkeys: a gamepad's left stick or its motion sensor"
-msgstr ""
-
-#: gtk/src/gtk_s9xwindow.cpp
-msgid "_Language"
 msgstr ""

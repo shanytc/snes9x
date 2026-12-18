@@ -512,7 +512,6 @@ void Snes9xPreferences::connect_signals()
     get_object<Gtk::Button>("calibrate_button")->signal_pressed().connect(sigc::mem_fun(*this, &Snes9xPreferences::calibration_dialog));
     get_object<Gtk::HScale>("sound_input_rate")->signal_value_changed().connect(sigc::mem_fun(*this, &Snes9xPreferences::input_rate_changed));
     get_object<Gtk::HScale>("sound_input_rate")->signal_format_value().connect(sigc::mem_fun(*this, &Snes9xPreferences::format_sound_input_rate_value));
-    get_object<Gtk::Button>("about_button")->signal_clicked().connect(sigc::mem_fun(*this, &Snes9xPreferences::about_dialog));
     get_object<Gtk::ToggleButton>("auto_input_rate")->signal_toggled().connect([&] {
         auto toggle_button = get_object<Gtk::ToggleButton>("auto_input_rate");
         enable_widget("sound_input_rate_label", !toggle_button->get_active());
@@ -715,35 +714,6 @@ void Snes9xPreferences::update_gb_camera_enable_state()
     auto combo = get_object<Gtk::ComboBox>("gb_camera_combo");
     bool have_cameras = combo->get_model()->children().size() > 0;
     enable_widget("gb_camera_combo", get_check("gb_video_camera") && have_cameras);
-}
-
-void Snes9xPreferences::about_dialog()
-{
-    std::string version_string;
-    GtkBuilderWindow about_dialog("about_dialog");
-
-    ((version_string += _("SuperSnes9x version: ")) += VERSION_DISPLAY) += ", ";
-    ((version_string += _("GTK+ port version: ")) += SNES9X_GTK_VERSION) += "\n";
-    (version_string += SNES9X_GTK_AUTHORS) += "\n";
-    (version_string += _("English localization by Brandon Wright")) += "\n";
-
-    auto label = get_object<Gtk::Label>("version_string_label");
-    label->set_label(version_string);
-    label->set_justify(Gtk::JUSTIFY_LEFT);
-    about_dialog.show_widget("preferences_splash", false);
-
-    auto provider = Gtk::CssProvider::create();
-    provider->load_from_data("textview {"
-                             " font-family: \"monospace\";"
-                             " font-size: 8pt;"
-                             "}");
-    get_object<Gtk::TextView>("about_text_view")->reset_style();
-    get_object<Gtk::TextView>("about_text_view")->get_style_context()->add_provider(provider, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-
-    about_dialog.window->set_transient_for(*window.get());
-    about_dialog.window->set_modal();
-    Glib::RefPtr<Gtk::Dialog>::cast_static(about_dialog.window)->run();
-    about_dialog.window->hide();
 }
 
 void Snes9xPreferences::game_data_browse(const std::string &folder)

@@ -41,7 +41,6 @@ class Snes9xPreferences final : public GtkBuilderWindow
     bool key_released(GdkEventKey *event);
     void shader_select();
     void game_data_browse(const std::string &folder);
-    void about_dialog();
 
     Snes9xConfig *config;
     bool awaiting_key;

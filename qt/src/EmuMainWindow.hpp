@@ -40,6 +40,7 @@ class EmuMainWindow : public QMainWindow
     void applyResizeLock();
     void populateRecentlyUsed();
     void chooseState(bool save);
+    void showAboutDialog();
     void statePreviewDialog(bool save);
     void pauseContinue();
     bool isActivelyDrawing();

@@ -94,6 +94,7 @@ class Snes9xWindow : public GtkBuilderWindow
     void barcode_shortcut(int which);
     void update_barcode_menu();
     void show_rom_info();
+    void show_about_dialog();
     void show_color_correction_dialog();
 
     /* GTK-base-related functions */

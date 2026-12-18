@@ -44,6 +44,7 @@
 #include "common/desktop/xdg_app_icon.hpp"
 #endif
 #include "snes9x.h"
+#include "common/about_text.hpp"
 #include "common/video/screen_content.hpp"
 #ifdef RETROACHIEVEMENTS_SUPPORT
 #include "RAIntegrationQt.hpp"
@@ -2301,12 +2302,36 @@ void EmuMainWindow::createWidgets()
     menuBar()->addMenu(netplay_menu);
 #endif
 
+    // Help menu, as on win32.
+    auto help_menu = new QMenu(tr("&Help"));
+    auto about_item = help_menu->addAction(tr("&About..."));
+    connect(about_item, &QAction::triggered, this, [this] {
+        showAboutDialog();
+    });
+    menuBar()->addMenu(help_menu);
+
     setCoreActionsEnabled(false);
 
     if (app.config->main_window_width != 0 && app.config->main_window_height != 0)
         resize(app.config->main_window_width, app.config->main_window_height);
 
     setCentralWidget(new DefaultBackground(this));
+}
+
+// Help > About: win32's About box, in English as there but for its OK button.
+void EmuMainWindow::showAboutDialog()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(QStringLiteral("About SuperSnes9x"));
+    auto layout = new QVBoxLayout(&dialog);
+    auto view = new QPlainTextEdit(QString::fromStdString(S9xAboutText()));
+    view->setReadOnly(true);
+    layout->addWidget(view);
+    auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    layout->addWidget(buttons);
+    dialog.resize(560, 380);
+    dialog.exec();
 }
 
 QSize EmuMainWindow::sizeForMultiple(int multiple)

@@ -21,6 +21,7 @@
 #include "gtk_state_preview_dialog.h"
 
 #include "gtk_s9x.h"
+#include "common/about_text.hpp"
 #include "gtk_language.h"
 #include "gtk_bios_manager.h"
 #include "gtk_preferences.h"
@@ -692,6 +693,10 @@ void Snes9xWindow::connect_signals()
 
     get_object<Gtk::MenuItem>("rom_info_item")->signal_activate().connect([&] {
         show_rom_info();
+    });
+
+    get_object<Gtk::MenuItem>("about_item")->signal_activate().connect([&] {
+        show_about_dialog();
     });
 
     get_object<Gtk::MenuItem>("sync_clients_item")->signal_activate().connect([&] {
@@ -2795,6 +2800,27 @@ void Snes9xWindow::save_memory_pack()
 void Snes9xWindow::set_menu_item_selected(const char *name)
 {
     get_object<Gtk::CheckMenuItem>(name)->set_active(true);
+}
+
+// Help > About: win32's About box, in English as there but for its OK button.
+void Snes9xWindow::show_about_dialog()
+{
+    Gtk::Dialog dialog("About SuperSnes9x", *window.get(), true);
+    auto scrolled = Gtk::manage(new Gtk::ScrolledWindow());
+    scrolled->set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
+    scrolled->set_shadow_type(Gtk::SHADOW_IN);
+    auto view = Gtk::manage(new Gtk::TextView());
+    view->set_editable(false);
+    view->set_left_margin(4);
+    view->set_right_margin(4);
+    view->get_buffer()->set_text(S9xAboutText());
+    scrolled->add(*view);
+    dialog.get_content_area()->set_border_width(6);
+    dialog.get_content_area()->pack_start(*scrolled, true, true);
+    dialog.add_button(_("OK"), Gtk::RESPONSE_OK);
+    dialog.set_default_size(560, 380);
+    dialog.show_all();
+    dialog.run();
 }
 
 void Snes9xWindow::show_rom_info()

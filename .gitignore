@@ -529,3 +529,6 @@ Bios/
 tools/
 external/libco/
 xband/
+
+# Compiled translations: the apps read i18n/*.po through common/i18n_catalog
+*.mo

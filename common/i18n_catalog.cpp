@@ -297,9 +297,63 @@ Parts Split(const std::string &source, S9xI18nCatalog::Mnemonics m)
     return p;
 }
 
+// Whether s[b, e) (UTF-8) holds Hebrew, Arabic or another RTL script.
+bool HasRtl(const std::string &s, size_t b, size_t e)
+{
+    for (size_t i = b; i < e;)
+    {
+        unsigned char c = s[i];
+        unsigned cp = c;
+        int n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1;
+        if (n > 1 && i + n <= e)
+        {
+            cp = c & (0x7F >> n);
+            for (int k = 1; k < n; k++)
+                cp = (cp << 6) | (s[i + k] & 0x3F);
+        }
+        if ((cp >= 0x0590 && cp <= 0x08FF) || (cp >= 0xFB1D && cp <= 0xFDFF) || (cp >= 0xFE70 && cp <= 0xFEFF))
+            return true;
+        i += n;
+    }
+    return false;
+}
+
+// RLE..PDF around each line with RTL text: win32 controls lay text out left to right,
+// and Qt/GTK take a line's direction from its first letter, so "SNES ..." would read LTR.
+std::string EmbedRtlLines(const std::string &s)
+{
+    static const std::string rle = "\xE2\x80\xAB", pdf = "\xE2\x80\xAC";
+    std::string out;
+    size_t b = 0;
+    for (;;)
+    {
+        size_t e = s.find_first_of("\r\n", b);
+        if (e == std::string::npos)
+            e = s.size();
+        if (HasRtl(s, b, e))
+            out += rle + s.substr(b, e - b) + pdf;
+        else
+            out += s.substr(b, e - b);
+        if (e == s.size())
+            return out;
+        out += s[e];   // a line break ends an embedding, so each line gets its own
+        b = e + 1;
+    }
+}
+
+// The accelerator after a tab stays outside the embedding. File-dialog filters stay
+// as they are: Qt reads the "(*.ext)" patterns from the end of the string.
+std::string EmbedRtl(const std::string &s)
+{
+    if (s.find("(*") != std::string::npos)
+        return s;
+    size_t tab = s.find('\t');
+    return tab == std::string::npos ? EmbedRtlLines(s) : EmbedRtlLines(s.substr(0, tab)) + s.substr(tab);
+}
+
 std::string Assemble(const Parts &p, const std::string &translation)
 {
-    return p.lead + translation + p.ell + p.trail + p.tail;
+    return EmbedRtl(p.lead + translation + p.ell + p.trail + p.tail);
 }
 
 // A Plural-Forms expression (C syntax over n) evaluated for one n.

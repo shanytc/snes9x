@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: SuperSnes9x\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-10-29 23:56+0100\n"
-"PO-Revision-Date: 2026-12-17 23:27+0200\n"
+"PO-Revision-Date: 2026-12-18 10:31+0200\n"
 "Last-Translator: Gemini AI\n"
 "Language-Team: Hebrew\n"
 "Language: he\n"
@@ -1401,7 +1401,7 @@ msgstr "בייט 1"
 
 #: win32/rsrc/snes9x.rc
 msgid "1 frame"
-msgstr "פריים 1"
+msgstr "פריים אחד"
 
 #: win32/rsrc/snes9x.rc
 msgid "10x"
@@ -1453,7 +1453,7 @@ msgstr "2 בייטים"
 
 #: win32/rsrc/snes9x.rc
 msgid "2 frames"
-msgstr "2 פריימים"
+msgstr "שני פריימים"
 
 #: win32/rsrc/snes9x.rc
 msgid "208ms"
@@ -1473,7 +1473,7 @@ msgstr "3 בייטים"
 
 #: win32/rsrc/snes9x.rc
 msgid "3 frames"
-msgstr "3 פריימים"
+msgstr "שלושה פריימים"
 
 #: win32/rsrc/snes9x.rc
 msgid "30KHz"
@@ -1501,7 +1501,7 @@ msgstr "4 בייטים"
 
 #: win32/rsrc/snes9x.rc
 msgid "4 frames"
-msgstr "4 פריימים"
+msgstr "ארבעה פריימים"
 
 #: win32/rsrc/snes9x.rc
 msgid "44KHz"
@@ -1601,7 +1601,7 @@ msgstr "הוספת צ'יט"
 
 #: win32/rsrc/snes9x.rc
 msgid "Add SuperSnes9x to registry for supported file types"
-msgstr "הוספת SuperSnes9x לרישום (Registry) עבור סוגי קבצים נתמכים"
+msgstr "הוספת SuperSnes9x למערכת הרישום עבור סוגי קבצים נתמכים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Address"
@@ -3087,47 +3087,47 @@ msgstr "שניות לאחר השינוי האחרון (0 מבטל שמירה א�
 
 #: win32/rsrc/snes9x.rc
 msgid "SELECT"
-msgstr "SELECT"
+msgstr "בחר"
 
 #: win32/rsrc/snes9x.rc
 msgid "Select 0:"
-msgstr "בחירה 0:"
+msgstr "בחר 0:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Select 1:"
-msgstr "בחירה 1:"
+msgstr "בחר 1:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Select 2:"
-msgstr "בחירה 2:"
+msgstr "בחר 2:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Select 3:"
-msgstr "בחירה 3:"
+msgstr "בחר 3:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Select 4:"
-msgstr "בחירה 4:"
+msgstr "בחר 4:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Select 5:"
-msgstr "בחירה 5:"
+msgstr "בחר 5:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Select 6:"
-msgstr "בחירה 6:"
+msgstr "בחר 6:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Select 7:"
-msgstr "בחירה 7:"
+msgstr "בחר 7:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Select 8:"
-msgstr "בחירה 8:"
+msgstr "בחר 8:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Select 9:"
-msgstr "בחירה 9:"
+msgstr "בחר 9:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Select File"
@@ -3179,23 +3179,23 @@ msgstr "בחירת חריץ 9:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Send"
-msgstr "שליחה"
+msgstr "שלח"
 
 #: win32/rsrc/snes9x.rc
 msgid "Send ROM Image to Client on Connect"
-msgstr "שליחת אימג' ה-ROM ללקוח בעת החיבור"
+msgstr "שלח ה-ROM ללקוח בעת החיבור"
 
 #: win32/rsrc/snes9x.rc
 msgid "Send ROM Image to Clients"
-msgstr "שליחת אימג' ה-ROM ללקוחות"
+msgstr "שלח ה-ROM ללקוחות"
 
 #: win32/rsrc/snes9x.rc
 msgid "Send ROM Image to Clients Now"
-msgstr "שליחת אימג' ה-ROM ללקוחות כעת"
+msgstr "שלח ה-ROM ללקוחות כעת"
 
 #: win32/rsrc/snes9x.rc
 msgid "Separate Echo Buffer from RAM"
-msgstr "הפרדת באפר הדהוד (Echo) מה-RAM"
+msgstr "הפרדת חוצץ הדהוד מהזיכרון"
 
 #: win32/rsrc/snes9x.rc
 msgid "Server Address"
@@ -3239,7 +3239,7 @@ msgstr "מיקס SGB"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Audio Waveform"
-msgstr "הצגת צורת גל שמע (Waveform)"
+msgstr "פתי תצוגת גל שמע"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Background"
@@ -3275,7 +3275,7 @@ msgstr "הצגת ספרייטים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show viewport"
-msgstr "הצגת חלון תצוגה (Viewport)"
+msgstr "הצגת חלון תצוגה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Window"
@@ -3303,7 +3303,7 @@ msgstr "דילוג פריימים -:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Skip rendering"
-msgstr "דילוג על עיבוד (Rendering)"
+msgstr "דילוג על עיבוד הגרפיקה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Slot +:"
@@ -3319,7 +3319,7 @@ msgstr "אימג' SNES"
 
 #: win32/rsrc/snes9x.rc
 msgid "SuperSnes9x - Unable to Initialize XAudio2"
-msgstr "SuperSnes9x - לא ניתן לאתחל את XAudio2"
+msgstr "SuperSnes9x - לא ניתן לאתחל את ה- XAudio2"
 
 #: win32/wlanguage.h
 msgid "SuperSnes9x Cheat Error"
@@ -3359,11 +3359,11 @@ msgstr "מקור:"
 
 #: win32/rsrc/snes9x.rc
 msgid "SPC"
-msgstr "SPC"
+msgstr "מעבד האודיו"
 
 #: win32/wlanguage.h
 msgid "SPCs"
-msgstr "קבצי SPC"
+msgstr "קבצי מעבד האודיו"
 
 #: win32/wlanguage.h
 msgid "Speed +:"
@@ -3403,11 +3403,11 @@ msgstr "שכבת ספרייטים:"
 
 #: win32/wlanguage.h
 msgid "SRAM"
-msgstr "SRAM"
+msgstr "זיכרון סטאטי"
 
 #: win32/rsrc/snes9x.rc
 msgid "START"
-msgstr "START"
+msgstr "התחל"
 
 #: win32/rsrc/snes9x.rc
 msgid "Start Game"
@@ -3423,7 +3423,7 @@ msgstr "סטטי"
 
 #: win32/rsrc/snes9x.rc
 msgid "Status"
-msgstr "מצב (סטטוס)"
+msgstr "מצב"
 
 #: win32/rsrc/snes9x.rc
 msgid "Stretch Image"
@@ -3535,7 +3535,7 @@ msgstr "אריחים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Timeout:"
-msgstr "זמן קצוב (Timeout):"
+msgstr "זמן קצוב:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Toggle Achievements Images"
@@ -3659,7 +3659,7 @@ msgstr "עדכון"
 
 #: win32/rsrc/snes9x.rc
 msgid "Use CGRAM"
-msgstr "שימוש ב-CGRAM"
+msgstr "שימוש בזכרון גרפי"
 
 #: win32/rsrc/snes9x.rc
 msgid "Use DirectInput"
@@ -3687,7 +3687,7 @@ msgstr "שימוש במפצלים (עד 8 שחקנים)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Use Shader"
-msgstr "שימוש במצלל (Shader)"
+msgstr "שימוש בהצללה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Use SNES Joypad(s)"
@@ -5656,7 +5656,9 @@ msgstr "קובצי סרט של SuperSnes9x"
 msgid ""
 "Your password is only used to obtain a login token.\n"
 "It is never saved."
-msgstr "הסיסמה שלך משמשת רק לקבלת אסימון התחברות.\nהיא לעולם אינה נשמרת."
+msgstr ""
+"הסיסמה שלך משמשת רק לקבלת אסימון התחברות.\n"
+"היא לעולם אינה נשמרת."
 
 #: gtk/src/gtk_retroachievements.cpp
 msgid "Missable"
@@ -5783,10 +5785,8 @@ msgid "This archive holds MSU-1 audio data, but"
 msgstr "הארכיון הזה מכיל נתוני שמע של MSU-1, אבל"
 
 #: gtk/src/gtk_s9xwindow.cpp
-msgid ""
-"already exists, so it can't be renamed. Load that file instead, or unpack the archive and load the ROM from the folder."
-msgstr ""
-"כבר קיים, ולכן לא ניתן לשנות את שמו. טען את הקובץ הזה במקום, או חלץ את הארכיון וטען את ה-ROM מהתיקייה."
+msgid "already exists, so it can't be renamed. Load that file instead, or unpack the archive and load the ROM from the folder."
+msgstr "כבר קיים, ולכן לא ניתן לשנות את שמו. טען את הקובץ הזה במקום, או חלץ את הארכיון וטען את ה-ROM מהתיקייה."
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "and load it?"
@@ -5802,7 +5802,7 @@ msgstr "טעינת מצבים שמורים"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Couldn't save S-RAM file:"
-msgstr "לא ניתן לשמור את קובץ ה-S-RAM:"
+msgstr "לא ניתן לשמור את קובץ הזיכרון הסטטי:"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Couldn't save Memory Pack file:"
@@ -5927,7 +5927,10 @@ msgid ""
 "\"%1\" holds MSU-1 audio data. SuperSnes9x can only stream MSU-1 tracks out of an archive named \".msu1\".\n"
 "\n"
 "Rename it to \"%2\" and load it?"
-msgstr "\"%1\" מכיל נתוני שמע של MSU-1. SuperSnes9x יכול להזרים רצועות MSU-1 רק מארכיון בשם \".msu1\".\n\nלשנות את שמו ל-\"%2\" ולטעון אותו?"
+msgstr ""
+"\"%1\" מכיל נתוני שמע של MSU-1. SuperSnes9x יכול להזרים רצועות MSU-1 רק מארכיון בשם \".msu1\".\n"
+"\n"
+"לשנות את שמו ל-\"%2\" ולטעון אותו?"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "\"%1\" not found"
@@ -6267,7 +6270,7 @@ msgstr "הגדר קובצי BIOS עבור אמולציית מערכת. לא מת
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "Connect first: Input > Barcodes > Connect."
-msgstr "התחבר תחילה: קלט > ברקודים > התחבר"
+msgstr "התחבר תחילה: קלט > ברקודים > התחבר."
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Console"
@@ -6570,7 +6573,10 @@ msgid ""
 "has changes that aren't saved.\n"
 "\n"
 "Save them before closing?"
-msgstr "יש שינויים שלא נשמרו.\n\nלשמור אותם לפני הסגירה?"
+msgstr ""
+"יש שינויים שלא נשמרו.\n"
+"\n"
+"לשמור אותם לפני הסגירה?"
 
 #: lua/lua_examples.cpp
 msgid "Hex Viewer"
@@ -6587,7 +6593,12 @@ msgid ""
 "Balls launch at the dial's strength unless Stop is held. Use Joypad #1 for the menus.\n"
 "\n"
 "Connect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
-msgstr "החזק את \"חזק יותר\" או \"חלש יותר\" כדי לסובב את החוגה; היא נשארת היכן שעזבת אותה.\n\nהכדורים נורים בעוצמת החוגה, אלא אם \"עצור\" מוחזק. השתמש בשלט #1 לתפריטים.\n\nחבר אותו דרך קלט > שימוש בבקר הפאצ'ינקו של Sunsoft. משחקים מחפשים אותו כשהם עולים, לכן אפס את המשחק לאחר החיבור."
+msgstr ""
+"החזק את \"חזק יותר\" או \"חלש יותר\" כדי לסובב את החוגה; היא נשארת היכן שעזבת אותה.\n"
+"\n"
+"הכדורים נורים בעוצמת החוגה, אלא אם \"עצור\" מוחזק. השתמש בשלט #1 לתפריטים.\n"
+"\n"
+"חבר אותו דרך קלט > שימוש בבקר הפאצ'ינקו של Sunsoft. משחקים מחפשים אותו כשהם עולים, לכן אפס את המשחק לאחר החיבור."
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "Hold the barcode up to the camera, straight and in focus."
@@ -6683,7 +6694,11 @@ msgid ""
 "Native (LLE): the chip itself, exact, no file needed\n"
 "Firmware: the chip running the dump picked here, exact but slower\n"
 "Takes effect at the next load or hard reset"
-msgstr "Legacy (HLE): הקוד הישן ברמה גבוהה, בחלק מהמשחקים יש תקלות\nNative (LLE): השבב עצמו, מדויק, אין צורך בקובץ\nFirmware: השבב מריץ את הדאמפ שנבחר כאן, מדויק אך איטי יותר\nנכנס לתוקף בטעינה הבאה או באיפוס קשיח"
+msgstr ""
+"Legacy (HLE): הקוד הישן ברמה גבוהה, בחלק מהמשחקים יש תקלות\n"
+"Native (LLE): השבב עצמו, מדויק, אין צורך בקובץ\n"
+"Firmware: השבב מריץ את הדאמפ שנבחר כאן, מדויק אך איטי יותר\n"
+"נכנס לתוקף בטעינה הבאה או באיפוס קשיח"
 
 #: qt/src/LuaScriptWindow.cpp
 msgid "Line %1, Col %2"
@@ -6743,7 +6758,11 @@ msgid ""
 "%4x%5 tiles  %6x%7 px\n"
 "Map @ %8\n"
 "Tiles @ %9"
-msgstr "מצב %1  BG%2  %3bpp\n%4x%5 אריחים  %6x%7 פיקסלים\nמפה @ %8\nאריחים @ %9"
+msgstr ""
+"מצב %1  BG%2  %3bpp\n"
+"%4x%5 אריחים  %6x%7 פיקסלים\n"
+"מפה @ %8\n"
+"אריחים @ %9"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Mode 7"
@@ -6983,7 +7002,7 @@ msgstr "כיבוי"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "PowerFest '94"
-msgstr "PowerFest '94"
+msgstr "פאורפסט 94'"
 
 #: lua/lua_examples.cpp
 msgid "PPU State"
@@ -6999,7 +7018,7 @@ msgstr "תכנות ב-Lua"
 
 #: lua/lua_examples.cpp
 msgid "RAM Heat Map"
-msgstr "מפת חום של RAM"
+msgstr "מפת חום של הזיכרון"
 
 #: win32/rsrc/snes9x.rc
 msgid "Random"
@@ -7165,7 +7184,9 @@ msgstr "בחר פלטה מוכנה"
 msgid ""
 "Selected tile #%1\n"
 "Address %2"
-msgstr "אריח נבחר #%1\nכתובת %2"
+msgstr ""
+"אריח נבחר #%1\n"
+"כתובת %2"
 
 #: win32/rsrc/snes9x.rc
 msgid "Self Test"
@@ -7249,7 +7270,7 @@ msgstr "חריץ 2: הכנס"
 
 #: win32/wsnes9x.cpp
 msgid "Slow (chip accurate)"
-msgstr "איטי (מדויק לשבב)"
+msgstr "איטי (כמו השבב בדיוק)"
 
 #: qt/src/DisplayPanel.ui
 msgid "Smooth the rotated and scaled Mode 7 backgrounds (F-Zero, Super Mario Kart, Pilotwings) by blending neighbouring pixels. A real SNES draws them blocky."
@@ -7283,14 +7304,23 @@ msgid ""
 "tile %6\n"
 "pal %7  pri %8\n"
 "flags %9"
-msgstr "ספרייט #%1\nגודל %2x%3\nמיקום (%4,%5)\nאריח %6\nפלטה %7  עדיפות %8\nדגלים %9"
+msgstr ""
+"ספרייט #%1\n"
+"גודל %2x%3\n"
+"מיקום (%4,%5)\n"
+"אריח %6\n"
+"פלטה %7  עדיפות %8\n"
+"דגלים %9"
 
 #: qt/src/GBViewerWindows.cpp
 msgid ""
 "Sprite %1\n"
 "X %2 Y %3 (screen %4,%5)\n"
 "Tile %6  flags %7"
-msgstr "ספרייט %1\nX %2 Y %3 (מסך %4,%5)\nאריח %6  דגלים %7"
+msgstr ""
+"ספרייט %1\n"
+"X %2 Y %3 (מסך %4,%5)\n"
+"אריח %6  דגלים %7"
 
 #: lua/lua_examples.cpp
 msgid "Sprite Boxes"
@@ -7751,7 +7781,12 @@ msgid ""
 "Balls launch at the dial's strength unless Stop is held. Use Joypad 1 for the menus.\n"
 "\n"
 "Connect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
-msgstr "החזק את \"חזק יותר\" או \"חלש יותר\" כדי לסובב את החוגה; היא נשארת היכן שעזבת אותה.\n\nהכדורים נורים בעוצמת החוגה, אלא אם \"עצור\" מוחזק. השתמש בשלט 1 לתפריטים.\n\nחבר אותו דרך קלט > שימוש בבקר הפאצ'ינקו של Sunsoft. משחקים מחפשים אותו כשהם עולים, לכן אפס את המשחק לאחר החיבור."
+msgstr ""
+"החזק את \"חזק יותר\" או \"חלש יותר\" כדי לסובב את החוגה; היא נשארת היכן שעזבת אותה.\n"
+"\n"
+"הכדורים נורים בעוצמת החוגה, אלא אם \"עצור\" מוחזק. השתמש בשלט 1 לתפריטים.\n"
+"\n"
+"חבר אותו דרך קלט > שימוש בבקר הפאצ'ינקו של Sunsoft. משחקים מחפשים אותו כשהם עולים, לכן אפס את המשחק לאחר החיבור."
 
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "Images"
@@ -7897,13 +7932,18 @@ msgid ""
 "Layer stack  Mode %1\n"
 "BG%2 map  %3x%4 px\n"
 "Scroll %5,%6"
-msgstr "ערימת שכבות  מצב %1\nמפת BG%2  %3x%4 פיקסלים\nגלילה %5,%6"
+msgstr ""
+"ערימת שכבות  מצב %1\n"
+"מפת BG%2  %3x%4 פיקסלים\n"
+"גלילה %5,%6"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid ""
 "Layer stack  Mode 7\n"
 "%1x%2 px"
-msgstr "ערימת שכבות  מצב 7\n%1x%2 פיקסלים"
+msgstr ""
+"ערימת שכבות  מצב 7\n"
+"%1x%2 פיקסלים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Layer stack (drag to reorder)"
@@ -8276,7 +8316,7 @@ msgstr "עורך הקסדצימלי"
 
 #: memdomains.cpp
 msgid "High RAM"
-msgstr "High RAM"
+msgstr "זיכרון גבוה"
 
 #: win32/rsrc/snes9x.rc
 msgid "High-density text"
@@ -8300,7 +8340,7 @@ msgstr "לקריאה בלבד"
 
 #: memdomains.cpp
 msgid "Save RAM"
-msgstr "Save RAM"
+msgstr "שמור זיכרון"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Selection: %1 bytes"
@@ -8320,7 +8360,7 @@ msgstr "SPC RAM"
 
 #: memdomains.cpp
 msgid "Sprite RAM"
-msgstr "RAM ספרייטים"
+msgstr "זיכרון ספרייטים"
 
 #: win32/CHexEditorDlg.cpp
 msgid "Text"
@@ -8348,7 +8388,7 @@ msgstr "זיכרון וידאו"
 
 #: memdomains.cpp
 msgid "Work RAM"
-msgstr "Work RAM"
+msgstr "זיכרון עבודה"
 
 # === Added by i18n/extract_strings.py ===
 #: qt/src/TilemapViewerWindow.cpp
@@ -8865,7 +8905,7 @@ msgstr "היכן האריחים מתחילים ב-VRAM, בהקסדצימלי."
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Which memory to show: the running game's RAM, ROM, video memory and more."
-msgstr "איזה זיכרון להציג: ה-RAM, ה-ROM, זיכרון הווידאו ועוד של המשחק הפועל."
+msgstr "איזה זיכרון להציג: הזיכרון של המשחק, ה-ROM, זיכרון הווידאו ועוד."
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Which of the Game Boy Color's 8 palettes, 0-7."
@@ -9039,7 +9079,7 @@ msgstr "השרת פועל ב-%s:%d"
 
 #: win32/wsnes9x.cpp
 msgid "SFC Box"
-msgstr "SFC Box"
+msgstr "סופר פאמיקום בוקס"
 
 #: win32/wsnes9x.cpp
 msgid "Single"
@@ -9506,7 +9546,7 @@ msgstr "דרייבר תצוגה של SuperSnes9x"
 
 #: win32/wsnes9x.cpp
 msgid "SuperSnes9x: Unable to save file warning"
-msgstr "x: אזהרה - לא ניתן לשמור את הקובץ"
+msgstr "SuperSnes9x - לא ניתן לשמור את הקובץ"
 
 #: win32/AcidTestsDlg.cpp
 msgid "Stopping"
@@ -9514,7 +9554,7 @@ msgstr "עוצר"
 
 #: win32/wsnes9x.cpp
 msgid "SuperSnes9x - Change .exe Icon"
-msgstr "SuperSnes9x - שינוי אייקון ‎הרצה."
+msgstr "SuperSnes9x - שינוי אייקון ‎הרצה"
 
 #: win32/wsnes9x.cpp
 msgid "Support the hi-res mode that a few games use, otherwise render them in low-res"
@@ -9532,7 +9572,9 @@ msgstr "הקובץ כבר קיים. לדרוס אותו?"
 msgid ""
 "The CG runtime is unavailable, CG shaders will not run.\n"
 "Consult the SuperSnes9x readme for information on how to obtain the runtime."
-msgstr "סביבת הריצה של CG אינה זמינה, שיידרים של CG לא יפעלו.\nעיין בקובץ ה-readme של SuperSnes9x כדי לדעת איך להשיג אותה."
+msgstr ""
+"סביבת הריצה של CG אינה זמינה, שיידרים של CG לא יפעלו.\n"
+"עיין בקובץ ה-readme של SuperSnes9x כדי לדעת איך להשיג אותה."
 
 #: win32/wsnes9x.cpp
 msgid ""
@@ -9545,7 +9587,16 @@ msgid ""
 "from the Settings Dialog available from the Options menu.\n"
 "\n"
 "The default save folder is called Saves, if no value is set."
-msgstr "התיקייה שבה SuperSnes9x שומר את קבצי ה-SRAM ואת מצבי השמירה\n(קבצי freeze) מוגדרת כרגע לתיקייה\nלקריאה בלבד.\n\nאם לא תשנה את תיקיית השמירה, SuperSnes9x לא יוכל\nלשמור את ההתקדמות שלך במשחק הזה. שנה את התיקייה\nבחלון ההגדרות שבתפריט אפשרויות.\n\nאם לא הוגדר ערך, תיקיית השמירה המוגדרת כברירת מחדל נקראת Saves."
+msgstr ""
+"התיקייה שבה SuperSnes9x שומר את קבצי ה-SRAM ואת מצבי השמירה\n"
+"(קבצי freeze) מוגדרת כרגע לתיקייה\n"
+"לקריאה בלבד.\n"
+"\n"
+"אם לא תשנה את תיקיית השמירה, SuperSnes9x לא יוכל\n"
+"לשמור את ההתקדמות שלך במשחק הזה. שנה את התיקייה\n"
+"בחלון ההגדרות שבתפריט אפשרויות.\n"
+"\n"
+"אם לא הוגדר ערך, תיקיית השמירה המוגדרת כברירת מחדל נקראת Saves."
 
 #: win32/wsnes9x.cpp
 msgid "This device reports no rumble support."
@@ -9610,7 +9661,12 @@ msgid ""
 "so it shows in Explorer, on shortcuts and the\n"
 "taskbar. SuperSnes9x will restart to apply.\n"
 "When unchecked, only the in-app icon changes."
-msgstr "כשמסומן, בחירת לוגו גם דורסת\nאת הסמל המוטמע בקובץ ה-.exe של SuperSnes9x בדיסק,\nכך שהוא מוצג בסייר, בקיצורי דרך ובשורת\nהמשימות. SuperSnes9x יופעל מחדש כדי להחיל זאת.\nכשלא מסומן, רק הסמל בתוך התוכנה משתנה."
+msgstr ""
+"כשמסומן, בחירת לוגו גם דורסת\n"
+"את הסמל המוטמע בקובץ ה-.exe של SuperSnes9x בדיסק,\n"
+"כך שהוא מוצג בסייר, בקיצורי דרך ובשורת\n"
+"המשימות. SuperSnes9x יופעל מחדש כדי להחיל זאת.\n"
+"כשלא מסומן, רק הסמל בתוך התוכנה משתנה."
 
 #: win32/wsnes9x.cpp
 msgid "Windowed-Sinc"
@@ -9624,7 +9680,9 @@ msgstr "XAudio2"
 msgid ""
 "Your OpenGL graphics driver does not support framebuffer objects.\n"
 "You will not be able to use CG shaders in OpenGL mode."
-msgstr "מנהל ההתקן הגרפי של OpenGL אינו תומך ב-framebuffer objects.\nלא תוכל להשתמש בשיידרים של CG במצב OpenGL."
+msgstr ""
+"מנהל ההתקן הגרפי של OpenGL אינו תומך ב-framebuffer objects.\n"
+"לא תוכל להשתמש בשיידרים של CG במצב OpenGL."
 
 #: win32/wsnes9x.cpp
 msgid "%s (loaded)"
@@ -9650,13 +9708,17 @@ msgstr "[הארדקור]"
 msgid ""
 "Cell %d,%d  map 0x%04X\n"
 "Tile %d"
-msgstr "תא %d,%d  מפה 0x%04X\nאריח %d"
+msgstr ""
+"תא %d,%d  מפה 0x%04X\n"
+"אריח %d"
 
 #: win32/CGBTilemapViewerDlg.cpp
 msgid ""
 "Cell %d,%d  map 0x%04X\n"
 "Tile %d  attr 0x%02X (pal %d bank %d)"
-msgstr "תא %d,%d  מפה 0x%04X\nאריח %d  מאפיינים 0x%02X (פלטה %d בנק %d)"
+msgstr ""
+"תא %d,%d  מפה 0x%04X\n"
+"אריח %d  מאפיינים 0x%02X (פלטה %d בנק %d)"
 
 #: win32/win32_display.cpp
 msgid "Couldn't load selected driver: %s. Trying %s."
@@ -9668,7 +9730,11 @@ msgid ""
 "\n"
 "stage: %s\n"
 "error: %lu"
-msgstr "לא ניתן לעדכן את סמל התוכנה בדיסק.\n\nשלב: %s\nשגיאה: %lu"
+msgstr ""
+"לא ניתן לעדכן את סמל התוכנה בדיסק.\n"
+"\n"
+"שלב: %s\n"
+"שגיאה: %lu"
 
 #: win32/wsnes9x.cpp
 msgid ""
@@ -9677,7 +9743,12 @@ msgid ""
 "SuperSnes9x may be in a write-protected folder (such as Program Files), or another program (e.g. antivirus) is holding the file. Move it to a writable location or run it as administrator, then try again.\n"
 "\n"
 "(stage: %s, error %lu)"
-msgstr "לא ניתן לעדכן את סמל התוכנה בדיסק.\n\nייתכן ש-SuperSnes9x נמצא בתיקייה מוגנת מכתיבה (כמו Program Files), או שתוכנה אחרת (למשל אנטי-וירוס) מחזיקה את הקובץ. העבר אותו למיקום שניתן לכתוב בו או הפעל אותו כמנהל, ונסה שוב.\n\n(שלב: %s, שגיאה %lu)"
+msgstr ""
+"לא ניתן לעדכן את סמל התוכנה בדיסק.\n"
+"\n"
+"ייתכן ש-SuperSnes9x נמצא בתיקייה מוגנת מכתיבה (כמו Program Files), או שתוכנה אחרת (למשל אנטי-וירוס) מחזיקה את הקובץ. העבר אותו למיקום שניתן לכתוב בו או הפעל אותו כמנהל, ונסה שוב.\n"
+"\n"
+"(שלב: %s, שגיאה %lu)"
 
 #: win32/wsnes9x.cpp
 msgid "Curr. Value"
@@ -9687,19 +9758,25 @@ msgstr "ערך נוכחי"
 msgid ""
 "Error loading GLSL shader file:\n"
 "%s"
-msgstr "שגיאה בטעינת קובץ שיידר GLSL:\n%s"
+msgstr ""
+"שגיאה בטעינת קובץ שיידר GLSL:\n"
+"%s"
 
 #: win32/COpenGL.cpp
 msgid ""
 "Error loading root element from file:\n"
 "%s"
-msgstr "שגיאה בטעינת אלמנט השורש מהקובץ:\n%s"
+msgstr ""
+"שגיאה בטעינת אלמנט השורש מהקובץ:\n"
+"%s"
 
 #: win32/wsnes9x.cpp
 msgid ""
 "File: %s\r\n"
 "%s"
-msgstr "קובץ: %s\r\n%s"
+msgstr ""
+"קובץ: %s\r\n"
+"%s"
 
 #: win32/wsnes9x.cpp
 msgid "Hosting '%s' at %s:%d"
@@ -9719,7 +9796,11 @@ msgid ""
 "%dx%d tiles  %dx%d px\n"
 "Map @ 0x%04X\n"
 "Tiles @ 0x%04X"
-msgstr "מצב %d  BG%d  %dbpp\n%dx%d אריחים  %dx%d פיקסלים\nמפה @ 0x%04X\nאריחים @ 0x%04X"
+msgstr ""
+"מצב %d  BG%d  %dbpp\n"
+"%dx%d אריחים  %dx%d פיקסלים\n"
+"מפה @ 0x%04X\n"
+"אריחים @ 0x%04X"
 
 #: win32/wsnes9x.cpp
 msgid ""
@@ -9727,13 +9808,19 @@ msgid ""
 "Current ROM: crc32=%08X\n"
 "\n"
 "still want to play the movie?"
-msgstr "ה-ROM של הסרט: crc32=%08X, שם=%s\nה-ROM הנוכחי: crc32=%08X\n\nעדיין להפעיל את הסרט?"
+msgstr ""
+"ה-ROM של הסרט: crc32=%08X, שם=%s\n"
+"ה-ROM הנוכחי: crc32=%08X\n"
+"\n"
+"עדיין להפעיל את הסרט?"
 
 #: win32/COpenGL.cpp
 msgid ""
 "No vertex or fragment program in file:\n"
 "%s"
-msgstr "אין תוכנית vertex או fragment בקובץ:\n%s"
+msgstr ""
+"אין תוכנית vertex או fragment בקובץ:\n"
+"%s"
 
 #: win32/wsnes9x.cpp
 msgid "Prev. Value"
@@ -9743,13 +9830,17 @@ msgstr "ערך קודם"
 msgid ""
 "Selected tile #%d\n"
 "Address 0x%04X"
-msgstr "אריח נבחר #%d\nכתובת 0x%04X"
+msgstr ""
+"אריח נבחר #%d\n"
+"כתובת 0x%04X"
 
 #: win32/COpenGL.cpp
 msgid ""
 "Shader language is <%s>, expected <GLSL> in file:\n"
 "%s"
-msgstr "שפת השיידר היא <%s>, צפויה <GLSL> בקובץ:\n%s"
+msgstr ""
+"שפת השיידר היא <%s>, צפויה <GLSL> בקובץ:\n"
+"%s"
 
 #: win32/CSpriteViewerDlg.cpp
 msgid ""
@@ -9759,7 +9850,13 @@ msgid ""
 "tile 0x%03X\n"
 "pal %d  pri %d\n"
 "flags %s%s"
-msgstr "ספרייט #%d\nגודל %dx%d\nמיקום (%d,%d)\nאריח 0x%03X\nפלטה %d  עדיפות %d\nדגלים %s%s"
+msgstr ""
+"ספרייט #%d\n"
+"גודל %dx%d\n"
+"מיקום (%d,%d)\n"
+"אריח 0x%03X\n"
+"פלטה %d  עדיפות %d\n"
+"דגלים %s%s"
 
 #: win32/CGBSpriteViewerDlg.cpp
 msgid ""
@@ -9767,7 +9864,11 @@ msgid ""
 "X %d Y %d (screen %d,%d)\n"
 "Tile %d  flags 0x%02X\n"
 "OBP%d  %s%s%s"
-msgstr "ספרייט %d\nX %d Y %d (מסך %d,%d)\nאריח %d  דגלים 0x%02X\nOBP%d  %s%s%s"
+msgstr ""
+"ספרייט %d\n"
+"X %d Y %d (מסך %d,%d)\n"
+"אריח %d  דגלים 0x%02X\n"
+"OBP%d  %s%s%s"
 
 #: win32/CGBSpriteViewerDlg.cpp
 msgid ""
@@ -9775,13 +9876,19 @@ msgid ""
 "X %d Y %d (screen %d,%d)\n"
 "Tile %d  flags 0x%02X\n"
 "pal %d bank %d  %s%s%s"
-msgstr "ספרייט %d\nX %d Y %d (מסך %d,%d)\nאריח %d  דגלים 0x%02X\nפלטה %d בנק %d  %s%s%s"
+msgstr ""
+"ספרייט %d\n"
+"X %d Y %d (מסך %d,%d)\n"
+"אריח %d  דגלים 0x%02X\n"
+"פלטה %d בנק %d  %s%s%s"
 
 #: win32/wsnes9x.cpp
 msgid ""
 "The NetPlay server is requesting you load the following game:\n"
 " '%s'"
-msgstr "שרת משחק הרשת מבקש שתטען את המשחק הבא:\n '%s'"
+msgstr ""
+"שרת משחק הרשת מבקש שתטען את המשחק הבא:\n"
+" '%s'"
 
 #: win32/wsnes9x.cpp
 msgid ""
@@ -9790,13 +9897,20 @@ msgid ""
 "\n"
 "The code was made for a different revision of the game and\n"
 "will have no effect here. It may work on another dump."
-msgstr "קוד ה-Game Genie הזה אינו תואם ל-ROM הטעון:\nהוא מצפה לבית %02X בכתובת %04X, אבל ב-ROM הזה יש %02X.\n\nהקוד נוצר עבור גרסה אחרת של המשחק\nולא תהיה לו השפעה כאן. ייתכן שיעבוד על דאמפ אחר."
+msgstr ""
+"קוד ה-Game Genie הזה אינו תואם ל-ROM הטעון:\n"
+"הוא מצפה לבית %02X בכתובת %04X, אבל ב-ROM הזה יש %02X.\n"
+"\n"
+"הקוד נוצר עבור גרסה אחרת של המשחק\n"
+"ולא תהיה לו השפעה כאן. ייתכן שיעבוד על דאמפ אחר."
 
 #: win32/CGBTileViewerDlg.cpp
 msgid ""
 "Tile #%d  bank %d\n"
 "VRAM 0x%04X"
-msgstr "אריח #%d  בנק %d\nVRAM 0x%04X"
+msgstr ""
+"אריח #%d  בנק %d\n"
+"VRAM 0x%04X"
 
 #: win32/wsnes9x.cpp
 msgid "Unsupported mode selected"
@@ -9806,7 +9920,9 @@ msgstr "נבחר מצב שאינו נתמך"
 msgid ""
 "Your host name is: %s\n"
 "Your port number is: %d"
-msgstr "שם המארח שלך הוא: %s\nמספר הפורט שלך הוא: %d"
+msgstr ""
+"שם המארח שלך הוא: %s\n"
+"מספר הפורט שלך הוא: %d"
 
 # === Added by i18n/extract_strings.py ===
 #: win32/wsnes9x.cpp

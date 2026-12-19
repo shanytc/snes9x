@@ -59,6 +59,13 @@ class CheatSearchWindow : public QWidget
     /* A game was loaded: the next opening starts a new search from its RAM. */
     static void gameLoaded();
 
+    /* The Hex Editor's Add Watch: `size` bytes at cheat-search address `flat` on the game
+     * screen (format 1 unsigned, 2 signed, 3 hex); false: all slots are in use. */
+    static bool addWatchAt(EmuApplication *app, int flat, int size, int format);
+    /* The Hex Editor's Add Cheat: Cheat Details for `size` bytes at cheat address
+     * `address`, which hold `value` now. */
+    static void addCheatDialog(QWidget *parent, EmuApplication *app, uint32_t address, int size, uint32_t value);
+
     // For the model.
     int addressAt(int row) const { return row >= 0 && row < (int)addrs.size() ? addrs[row] : -1; }
     int resultCount() const { return (int)addrs.size(); }
@@ -108,7 +115,7 @@ class CheatSearchWindow : public QWidget
     void showContextMenu(const QPoint &pos);
     void findAddress(const QString &text);
     void sortBy(int column);
-    void refreshCheatEditors();
+    static void refreshCheatEditors();
 
     EmuMainWindow *main_window;
     EmuApplication *app;

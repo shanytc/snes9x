@@ -166,6 +166,8 @@ GBTileViewerWindow::GBTileViewerWindow(EmuMainWindow *parent, EmuApplication *ap
                            QStringLiteral("gb_tiles.png"));
 
     state.show_grid = prefs->grid;
+    if (prefs->background >= 0 && prefs->background < gv::kMapBackgroundCount)
+        state.background = prefs->background;
     auto grid_check = new QCheckBox(tr("Show Grid"));
     grid_check->setChecked(state.show_grid);
     connect(grid_check, &QCheckBox::toggled, this, [this, prefs](bool checked) {
@@ -227,6 +229,19 @@ GBTileViewerWindow::GBTileViewerWindow(EmuMainWindow *parent, EmuApplication *ap
     });
     setControlTip(width_spin, tr("Tiles per row, 8 to 32."));
     form->addWidget(width_spin, row++, 1);
+
+    form->addWidget(new QLabel(tr("Background:")), row, 0);
+    auto background_combo = new QComboBox;
+    for (int i = 0; i < gv::kMapBackgroundCount; i++)
+        background_combo->addItem(tr(gv::map_background_name(i)));
+    background_combo->setCurrentIndex(state.background);
+    connect(background_combo, &QComboBox::currentIndexChanged, this, [this, prefs](int index) {
+        state.background = index;
+        prefs->background = index;
+        refresh();
+    });
+    setControlTip(background_combo, tr("Palette: color 0 as the game shows it. A key color replaces color 0; Transparent exports as see-through PNG pixels."));
+    form->addWidget(background_combo, row++, 1, 1, 3);
     side->addLayout(form);
 
     tile_info = addInfoLabel(side);
@@ -258,8 +273,10 @@ void GBTileViewerWindow::showTileInfo()
 
 void GBTileViewerWindow::refresh()
 {
-    runOnCore([&] { gv::render_tiles(state, picture); });
+    pv::Pixel fill = 0;
+    runOnCore([&] { fill = gv::render_tiles(state, picture); });
     canvas->setImage(picture);
+    canvas->setBackgroundAround(QColor::fromRgb(fill));
 }
 
 pv::Image GBTileViewerWindow::exportPicture()
@@ -268,7 +285,7 @@ pv::Image GBTileViewerWindow::exportPicture()
     pv::Image exported;
     gv::TileViewerState without_grid = state;
     without_grid.show_grid = false;
-    runOnCore([&] { gv::render_tiles(without_grid, exported); });
+    runOnCore([&] { gv::render_tiles(without_grid, exported, true); }); // Transparent: alpha 0
     return exported;
 }
 
@@ -419,8 +436,8 @@ gv::TilemapViewerState GBTilemapViewerWindow::shownState() const
     return shown;
 }
 
-void GBTilemapViewerWindow::renderMap(pv::Image &out, bool for_export, bool overlays,
-                                      const layerstack::Order *rows)
+pv::Pixel GBTilemapViewerWindow::renderMap(pv::Image &out, bool for_export, bool overlays,
+                                           const layerstack::Order *rows)
 {
     if (!stack)
     {
@@ -430,8 +447,7 @@ void GBTilemapViewerWindow::renderMap(pv::Image &out, bool for_export, bool over
             plain.show_grid = false;
             plain.show_viewport = false;
         }
-        gv::render_tilemap(plain, out, for_export);
-        return;
+        return gv::render_tilemap(plain, out, for_export);
     }
 
     layerstack::GbParams params;
@@ -439,13 +455,15 @@ void GBTilemapViewerWindow::renderMap(pv::Image &out, bool for_export, bool over
     params.key_color0 = state.background != gv::kMapBackgroundPalette;
     params.background = pv::viewer_bg_color(
         params.key_color0 ? state.background - 1 : pv::kViewerBgTransparent, for_export);
+    const pv::Pixel fill = pv::viewer_bg_color(
+        params.key_color0 ? state.background - 1 : pv::kViewerBgTransparent, false);
     layerstack::render_gb(params, rows ? *rows : order, stack_canvas);
     out.pixels = stack_canvas.pixels;
     out.width = stack_canvas.width;
     out.height = stack_canvas.height;
 
     if (!overlays)
-        return;
+        return fill;
     if (state.show_grid)
         draw_map_grid(out);
     if (state.show_viewport)
@@ -454,6 +472,7 @@ void GBTilemapViewerWindow::renderMap(pv::Image &out, bool for_export, bool over
         S9xSGBGetPpuRegs(&r);
         outline_viewport(out, r.scx, r.scy);
     }
+    return fill;
 }
 
 void GBTilemapViewerWindow::refresh()
@@ -461,8 +480,9 @@ void GBTilemapViewerWindow::refresh()
     gv::TilemapCell cell;
     std::vector<int> hardware;
     int profile_system = layerstack::kProfileGb;
+    pv::Pixel fill = 0;
     runOnCore([&] {
-        renderMap(picture, false, true);
+        fill = renderMap(picture, false, true);
         hardware = layerstack::gb_hardware_rows();
         profile_system = layerstack::gb_profile_system();
         if (cell_x >= 0)
@@ -471,6 +491,7 @@ void GBTilemapViewerWindow::refresh()
     stack_list->sync(hardware, 0);
     stack_list->setProfileSystem(profile_system);
     canvas->setImage(picture);
+    canvas->setBackgroundAround(QColor::fromRgb(fill));
     showCellInfo(cell);
 }
 
@@ -576,6 +597,8 @@ void GBSpriteViewerWindow::refresh()
         s = gv::sprite_info(state.selected);
     });
     canvas->setImage(picture);
+    // Around the picture too: its background (Transparent's dark grey on screen).
+    canvas->setBackgroundAround(QColor::fromRgb(pv::viewer_bg_color(state.background, false)));
 
     if (!s.valid)
     {

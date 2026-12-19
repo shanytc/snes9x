@@ -6,6 +6,7 @@
 #include <string>
 
 #include "EmuConfig.hpp"
+#include "common/video/layer_3d.hpp"
 
 class Snes9xController
 {
@@ -98,6 +99,18 @@ class Snes9xController
 
     std::function<void(uint16_t *, int, int, int, double)> screen_output_function = nullptr;
     std::function<void(int16_t *, int)> sound_output_function = nullptr;
+
+    /* View > 3D, win32's Video > 3D: the layers stacked in 3D in place of the picture.
+     * set3DView and presentAgain on the emulation thread; the rest from anywhere. */
+    bool set3DView(bool on);
+    bool view3D() const;
+    void set3DFrames(bool on); // the planes' outlines and names
+    bool view3DFrames() const;
+    void set3DDepth(bool on); // Enable Depth: each layer a box, its pixels standing out
+    bool view3DDepth() const;
+    void change3DView(const std::function<void(layer3d::View &)> &change);
+    void presentAgain();       // paused: the stack, or the picture, shown again as things are now
+    std::function<float(int, int)> par_3d = nullptr; // how wide a w x h frame's pixel shows
 
     bool active = false;
 

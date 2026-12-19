@@ -1,8 +1,12 @@
 #include "HexEditorWindow.hpp"
+#include "CheatSearchWindow.hpp"
 #include "ToolWindows.hpp"
 #include "EmuApplication.hpp"
 #include "EmuConfig.hpp"
 #include "memdomains.h"
+#ifdef RETROACHIEVEMENTS_SUPPORT
+#include "retroachievements.h"
+#endif
 
 #include <QApplication>
 #include <QCheckBox>
@@ -680,6 +684,29 @@ void HexView::contextMenuEvent(QContextMenuEvent *event)
     freeze->setEnabled(writable && size);
     unfreeze->setEnabled(writable && size);
     copy_action->setEnabled(size != 0);
+
+    // The selected 1-4 bytes as a cheat (Cheat Editor) or a watch (on the game screen).
+    const uint32_t first = selectionFirst(), last = selectionLast();
+    const int bytes = size && last - first < 4 && last < size ? (int)(last - first + 1) : 0;
+    uint32_t cheat_at = 0;
+    bool can_cheat = false;
+    int watch_flat = -1;
+    if (bytes)
+        onCore([&] {
+            const S9xMemDomain *d = liveDomain();
+            can_cheat = S9xMemCheatAddress(system, d, first, bytes, &cheat_at);
+            watch_flat = S9xMemCheatFlat(system, d, first, bytes);
+        });
+#ifdef RETROACHIEVEMENTS_SUPPORT
+    if (RA_IsHardcoreModeActive())
+        can_cheat = false;
+#endif
+    menu.addSeparator();
+    auto add_cheat = menu.addAction(tr("Add Cheat..."));
+    auto add_watch = menu.addAction(tr("Add Watch"));
+    add_cheat->setEnabled(can_cheat && on_add_cheat);
+    add_watch->setEnabled(watch_flat >= 0 && on_add_watch);
+
     auto chosen = menu.exec(event->globalPos());
     if (chosen == freeze)
         freezeSelection(true);
@@ -691,6 +718,16 @@ void HexView::contextMenuEvent(QContextMenuEvent *event)
         copySelection();
     else if (chosen == go_to && on_goto)
         on_goto();
+    else if (chosen == add_cheat)
+    {
+        const std::vector<uint8_t> held = readRange(first, bytes);
+        uint32_t value = 0;
+        for (size_t i = 0; i < held.size() && i < 4; i++)
+            value |= (uint32_t)held[i] << (8 * i);
+        on_add_cheat(cheat_at, bytes, value);
+    }
+    else if (chosen == add_watch && !on_add_watch(watch_flat, bytes))
+        setMessage(tr("All 16 watches are in use. Clear Watches in Cheat Search frees them."));
 }
 
 /* ---- HexEditorWindow ----------------------------------------------------- */
@@ -773,6 +810,12 @@ HexEditorWindow::HexEditorWindow(EmuMainWindow *parent, EmuApplication *app_)
 
     view = new HexView;
     view->run_on_core = [this](const std::function<void()> &f) { runOnCore(f); };
+    view->on_add_cheat = [this](uint32_t address, int size, uint32_t value) {
+        CheatSearchWindow::addCheatDialog(this, app, address, size, value);
+    };
+    view->on_add_watch = [this](int flat, int size) {
+        return CheatSearchWindow::addWatchAt(app, flat, size, 3); // hex
+    };
     view->on_status = [this] { showStatus(); };
     view->on_goto = [this] {
         goto_edit->setFocus();

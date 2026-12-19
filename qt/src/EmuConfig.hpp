@@ -93,6 +93,7 @@ struct EmuConfig
         bool layer_stack;
         bool copy_highlighted;
         bool overlay;        // screen outline / viewport
+        int panel_width = -1; // SNES Tilemap Viewer: its info panel's width, 0 hidden, -1 as made
     };
     ViewerPrefs viewers[num_viewers] = {
         { 3, false, 0, 0, false, false, false },    // SNES Tile Viewer
@@ -419,7 +420,7 @@ struct EmuConfig
     // Game Boy tilt keys, the BIOS Manager, the coin-op front panels, the
     // Super Disc's Insert/Eject, the barcode readers and the Tools menu's
     // windows last.
-    static const int num_shortcuts = 124;
+    static const int num_shortcuts = 128;
 
     /* Save states are organized in banks of slots, as on win32. The state
      * file extension is the flat index, bank * save_slots_per_bank + slot. */

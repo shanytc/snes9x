@@ -47,6 +47,13 @@
 #include <climits>
 #include <functional>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 static_assert(ToolWindows::Count == EmuConfig::num_tools, "EmuConfig::tools has a slot per tool");
 static_assert(EmuConfig::max_tool_windows == 8, "ToolWindows::kMaxHosts");
 
@@ -216,6 +223,21 @@ TipFilter *tip_filter()
 {
     static TipFilter *filter = new TipFilter(qApp);
     return filter;
+}
+
+// A taskbar button even while owned (kept above the game window), as win32 gives it.
+void keepTaskbarButton(QWidget *w)
+{
+#ifdef Q_OS_WIN
+    if (!w || !w->isWindow() || !w->parentWidget())
+        return;
+    HWND hwnd = (HWND)w->winId();
+    const LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+    if (!(ex & WS_EX_APPWINDOW))
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex | WS_EX_APPWINDOW);
+#else
+    (void)w; // X11 window managers decide for transient windows themselves
+#endif
 }
 
 } // namespace
@@ -627,20 +649,34 @@ ToolWindows::Instance *ToolWindows::openIn(Host *h, int t, bool activate)
 }
 
 // A Tool Window with its tools: `clicked` (-1: none) whatever, the rest when they can show something.
+// The front tab comes in first and shows; the rest dock behind it, the window shown once.
 void ToolWindows::openHost(Host *h, int clicked, bool activate)
 {
-    const std::vector<int> tools = h->tools;
+    std::vector<int> tools = h->tools;
+    const int want = clicked >= 0 ? clicked : h->front;
+    auto front = std::find(tools.begin(), tools.end(), want);
+    if (front != tools.end())
+        std::rotate(tools.begin(), front, front + 1);
+    h->batch = true;
+    bool shown = h->window && h->window->isVisible();
     for (int t : tools)
     {
         if (t != clicked && !opensQuietly(t))
             continue;
         if (openIn(h, t, false))
             dropTool(h->pending, t);
+        if (!shown && h->window && h->tabs && h->tabs->count())
+        {
+            shown = true;
+            bringUp(h->window, activate);
+        }
     }
+    h->batch = false;
     if (!h->window || !h->tabs)
         return;
-    if (Instance *f = find(clicked >= 0 ? clicked : h->front, h))
+    if (Instance *f = find(want, h))
         h->tabs->setCurrentWidget(f->widget);
+    updateHostTitle(h);
     bringUp(h->window, activate);
 }
 
@@ -710,7 +746,13 @@ void ToolWindows::openPending()
     }
     for (auto &h : hosts)
     {
-        const std::vector<int> waiting = h->pending;
+        // Its front tab first, shown; the rest dock behind it.
+        std::vector<int> waiting = h->pending;
+        auto first = std::find(waiting.begin(), waiting.end(), h->front);
+        if (first != waiting.end())
+            std::rotate(waiting.begin(), first, first + 1);
+        h->batch = true;
+        bool shown = h->window && h->window->isVisible();
         for (int t : waiting)
         {
             if (!available(t))
@@ -719,10 +761,17 @@ void ToolWindows::openPending()
             if (opensQuietly(t) && hasTool(h->tools, t))
                 openIn(h.get(), t, false);
             opened = true;
+            if (!shown && h->window && h->tabs && h->tabs->count())
+            {
+                shown = true;
+                bringUp(h->window, false);
+            }
         }
+        h->batch = false;
         if (h->tabs)
             if (Instance *f = find(h->front, h.get()))
                 h->tabs->setCurrentWidget(f->widget);
+        updateHostTitle(h.get());
     }
     if (opened && front)
         front->activateWindow(); // the game keeps the keyboard
@@ -736,6 +785,7 @@ void ToolWindows::ensureHost(Host *h, QWidget *first)
     w->setAttribute(Qt::WA_DeleteOnClose);
     w->setWindowTitle(hostName(h));
     w->setWindowIcon(main_window->windowIcon());
+    w->installEventFilter(this); // its shows: a taskbar button while owned
     QPointer<QWidget> self = w;
     // The Host is looked up by its window each time: the manager may have removed it.
     w->on_close = [this, self] {
@@ -754,7 +804,10 @@ void ToolWindows::ensureHost(Host *h, QWidget *first)
     connect(tab_widget->tabBar(), &QTabBar::tabMoved, this, [this, self] {
         Host *host = hostOfWindow(self);
         if (host && !moving && !host->closing)
+        {
             saveTabOrder(host);
+            order_dirty = true; // written to the config file when the tab is let go
+        }
     });
     tab_widget->tabBar()->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(tab_widget->tabBar(), &QWidget::customContextMenuRequested, this, [this, self](const QPoint &position) {
@@ -763,7 +816,10 @@ void ToolWindows::ensureHost(Host *h, QWidget *first)
     });
     connect(tab_widget, &QTabWidget::currentChanged, this, [this, self] {
         Host *host = hostOfWindow(self);
-        if (!host || moving || host->closing || !host->tabs)
+        if (!host || host->closing || !host->tabs)
+            return;
+        updateHostTitle(host);
+        if (moving)
             return;
         if (Instance *s = instanceOf(host->tabs->currentWidget()))
             host->front = s->tool;
@@ -847,6 +903,9 @@ void ToolWindows::dock(Instance *s, Host *h, bool activate)
     }
     if (activate || tabs->count() == 1)
         tabs->setCurrentWidget(w);
+    updateHostTitle(h);
+    if (h->batch)
+        return; // the opener brings it up once its front tab is in
     bringUp(h->window, activate);
 }
 
@@ -888,6 +947,10 @@ void ToolWindows::closeHostIfEmpty(Host *h)
 
 void ToolWindows::hostClosing(Host *h)
 {
+    // The tab in front as the user left it, before tabs start leaving.
+    if (h->tabs && !h->closing)
+        if (Instance *s = instanceOf(h->tabs->currentWidget()))
+            h->front = s->tool;
     h->closing = true;
     // A tool that hides on close leaves first; the rest go down with the Tool Window.
     for (auto &s : instances)
@@ -904,9 +967,6 @@ void ToolWindows::hostClosing(Host *h)
         h->width = h->window->width();
         h->height = h->window->height();
     }
-    if (h->tabs)
-        if (Instance *s = instanceOf(h->tabs->currentWidget()))
-            h->front = s->tool;
     storeHosts();
 }
 
@@ -999,6 +1059,17 @@ void ToolWindows::saveTabOrder(Host *h)
     storeHosts();
 }
 
+// Its caption: the tab in front, else its name.
+void ToolWindows::updateHostTitle(Host *h)
+{
+    if (!h->window)
+        return;
+    Instance *s = h->tabs ? instanceOf(h->tabs->currentWidget()) : nullptr;
+    const QString title = s ? tabText(s->tool) : hostName(h);
+    if (h->window->windowTitle() != title)
+        h->window->setWindowTitle(title);
+}
+
 void ToolWindows::cycleTabs(Host *h, int step)
 {
     QTabWidget *tabs = h->tabs;
@@ -1040,6 +1111,12 @@ bool ToolWindows::tabBarEvent(Host *h, QEvent *event)
         }
         break;
     case QEvent::MouseButtonRelease:
+        if (order_dirty)
+        {
+            // A drag reordered the tabs: kept now, not only at exit.
+            order_dirty = false;
+            app->config->saveFile(EmuConfig::findConfigFile());
+        }
         if (drag_host == h)
         {
             auto mouse = static_cast<QMouseEvent *>(event);
@@ -1071,6 +1148,11 @@ bool ToolWindows::eventFilter(QObject *object, QEvent *event)
         if (h->tabs && object == h->tabs->tabBar())
             return tabBarEvent(h.get(), event);
 
+    if (event->type() == QEvent::Show)
+    {
+        keepTaskbarButton(qobject_cast<QWidget *>(object));
+        return false;
+    }
     if (event->type() != QEvent::Hide || event->spontaneous())
         return false;
     auto w = qobject_cast<QWidget *>(object);
@@ -1335,8 +1417,7 @@ void ToolWindows::manager()
         }
     removed.clear();
     for (auto &h : hosts)
-        if (h->window)
-            h->window->setWindowTitle(hostName(h.get()));
+        updateHostTitle(h.get());
     storeHosts();
 }
 

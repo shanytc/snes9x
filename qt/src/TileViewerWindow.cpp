@@ -33,7 +33,10 @@ QString hex(uint32_t value, int digits)
 TileViewerWindow::TileViewerWindow(EmuMainWindow *parent, EmuApplication *app_)
     : PPUViewerWindow(parent, app_, tr("SNES Tile Viewer"))
 {
-    state.show_grid = app->config->viewers[EmuConfig::eViewerTile].grid;
+    const auto &prefs = app->config->viewers[EmuConfig::eViewerTile];
+    state.show_grid = prefs.grid;
+    if (prefs.background >= 0 && prefs.background < pv::kTilemapBackgroundCount)
+        state.background = prefs.background;
     createWidgets();
     resize(700, 620);
     refresh();
@@ -196,6 +199,21 @@ void TileViewerWindow::createWidgets()
     setControlTip(cgram_check, tr("Color the tiles with the game's palette (CGRAM). Off: shades of grey, handy when the palette is black."));
     side->addWidget(cgram_check);
 
+    auto background_row = new QHBoxLayout;
+    background_row->addWidget(new QLabel(tr("Background:")));
+    auto background_combo = new QComboBox;
+    for (int i = 0; i < pv::kTilemapBackgroundCount; i++)
+        background_combo->addItem(tr(pv::tilemap_background_name(i)));
+    background_combo->setCurrentIndex(state.background);
+    connect(background_combo, &QComboBox::currentIndexChanged, this, [this](int index) {
+        state.background = index;
+        app->config->viewers[EmuConfig::eViewerTile].background = index;
+        rerender();
+    });
+    setControlTip(background_combo, tr("What shows where a tile has no pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."));
+    background_row->addWidget(background_combo, 1);
+    side->addLayout(background_row);
+
     auto palette_box = new QGroupBox(tr("Palette (click to select offset)"));
     auto palette_layout = new QVBoxLayout(palette_box);
     palette_view = new PPUPaletteView;
@@ -321,12 +339,14 @@ void TileViewerWindow::gotoBaseAddress(int which)
 void TileViewerWindow::rerender()
 {
     pv::Pixel palette[256];
+    pv::Pixel fill = 0;
     runOnCore([&] {
-        pv::render_tiles(state, picture);
+        fill = pv::render_tiles(state, picture);
         pv::snapshot_palette(palette);
     });
 
     canvas->setImage(picture);
+    canvas->setBackgroundAround(QColor::fromRgb(fill));
     palette_view->setPalette(palette);
     palette_view->setSelected(state.palette_offset);
 }
@@ -335,13 +355,15 @@ void TileViewerWindow::refresh()
 {
     uint32_t addresses[pv::kBaseAddressCount];
     pv::Pixel palette[256];
+    pv::Pixel fill = 0;
     runOnCore([&] {
-        pv::render_tiles(state, picture);
+        fill = pv::render_tiles(state, picture);
         pv::base_addresses(addresses);
         pv::snapshot_palette(palette);
     });
 
     canvas->setImage(picture);
+    canvas->setBackgroundAround(QColor::fromRgb(fill));
     palette_view->setPalette(palette);
     palette_view->setSelected(state.palette_offset);
 
@@ -356,6 +378,6 @@ pv::Image TileViewerWindow::exportPicture()
     pv::Image exported;
     pv::TileViewerState without_grid = state;
     without_grid.show_grid = false;
-    runOnCore([&] { pv::render_tiles(without_grid, exported); });
+    runOnCore([&] { pv::render_tiles(without_grid, exported, true); }); // Transparent: alpha 0
     return exported;
 }

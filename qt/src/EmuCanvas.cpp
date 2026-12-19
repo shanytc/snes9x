@@ -89,6 +89,22 @@ void EmuCanvas::throttle()
     throttle_object.wait_for_frame_and_rebase_time();
 }
 
+float EmuCanvas::pixelAspect(int w, int h)
+{
+    if (!config.scale_image || w <= 0 || h <= 0)
+        return 1.0f;
+    double shape;
+    if (config.maintain_aspect_ratio)
+    {
+        int num, den;
+        S9xQtDisplayAspect(&config, &num, &den);
+        shape = (double)num / den;
+    }
+    else
+        shape = height() > 0 ? (double)width() / height() : (double)w / h;
+    return (float)(shape / ((double)w / h));
+}
+
 QRect EmuCanvas::applyAspect(const QRect &viewport)
 {
     if (!config.scale_image)

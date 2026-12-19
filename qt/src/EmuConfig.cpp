@@ -156,6 +156,12 @@ static const char *shortcut_names[] =
     "ToolHexEditor",
     "ToolLuaScripting",
     "ToolWindow",
+    // View > Show Input, win32's Show pressed keys.
+    "ShowInput",
+    // View > 3D Display: Enable, Toggle Backgrounds OSD, Reset View.
+    "View3D",
+    "View3DOSD",
+    "View3DReset",
 };
 
 static const char *default_controller_keys[] =
@@ -286,7 +292,11 @@ static const char *default_controller_keys[] =
     "", //    Tools: GB Sprite Viewer
     "", //    Tools: Hex Editor
     "", //    Tools: Lua Scripting
-    ""  //    Tools: Tool Window
+    "", //    Tools: Tool Window
+    "", //    Show Input
+    "", //    3D Display: Enable
+    "", //    3D Display: Toggle Backgrounds OSD
+    ""  //    3D Display: Reset View
 };
 
 static_assert(std::size(shortcut_names) == EmuConfig::num_shortcuts &&
@@ -851,8 +861,9 @@ void EmuConfig::config(const std::string &filename, bool write)
             Int(key + "Zoom", p.zoom, "Zoom, 1-9");
             if (v != eViewerSprite && v != eViewerGBSprite)
                 Bool(key + "Grid", p.grid, "true to show the tile grid");
-            if (v == eViewerTilemap || v == eViewerSprite || v == eViewerGBTilemap || v == eViewerGBSprite)
-                Int(key + "Background", p.background, "The Background list's entry, counted from 0");
+            Int(key + "Background", p.background, "The Background list's entry, counted from 0");
+            if (v == eViewerTilemap)
+                Int(key + "PanelWidth", p.panel_width, "The info panel's width in pixels left of the map: 0 hidden, -1 as made");
             Int(key + "RefreshRate", p.rate_ms, rate);
             if (v == eViewerTilemap || v == eViewerGBTilemap)
             {

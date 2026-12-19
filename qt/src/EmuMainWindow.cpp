@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <QTimer>
 #include <QMenu>
 #include <QMenuBar>
@@ -65,6 +66,7 @@
 #include "BiosManagerDialog.hpp"
 #include "EmuPoTranslator.hpp"
 #include "EmuSettingsWindow.hpp"
+#include "Snes9xController.hpp"
 #include "memmap.h"
 #include "display.h"
 #include "msu1.h"
@@ -2114,6 +2116,54 @@ void EmuMainWindow::createWidgets()
 
     view_menu->addSeparator();
 
+    // win32's Video > Show Input: the pressed buttons on screen.
+    auto show_input_item = view_menu->addAction(tr("Show &Input"));
+    show_input_item->setCheckable(true);
+    connect(show_input_item, &QAction::triggered, this, [this] { toggleInputDisplay(); });
+
+    view_menu->addSeparator();
+
+    /* View > 3D, win32's Video > 3D: Enable switches between the stacked layers and
+     * the flat picture. The checks keep the menu open, the picture following each click. */
+    auto view3d_menu = view_menu->addMenu(tr("&3D Display"));
+    auto view3d_enable = view3d_menu->addAction(tr("&Enable"));
+    view3d_enable->setCheckable(true);
+    auto view3d_depth = view3d_menu->addAction(tr("Enable &Depth"));
+    view3d_depth->setCheckable(true);
+    auto view3d_frames = view3d_menu->addAction(tr("Toggle &Backgrounds OSD"));
+    view3d_frames->setCheckable(true);
+    view3d_menu->addSeparator();
+    auto view3d_reset = view3d_menu->addAction(tr("&Reset View"));
+    view3d_menu->installEventFilter(new StayOpenMenuFilter(view3d_menu));
+    auto sync_3d = [this, view3d_enable, view3d_depth, view3d_frames, view3d_reset] {
+        view3d_enable->setChecked(app.core->view3D());
+        view3d_depth->setChecked(app.core->view3DDepth());
+        view3d_depth->setEnabled(app.core->view3D());
+        view3d_frames->setChecked(app.core->view3DFrames());
+        view3d_reset->setEnabled(app.core->view3D());
+        view3d_enable->setText(withShortcut(tr("&Enable"), "View3D"));
+        view3d_frames->setText(withShortcut(tr("Toggle &Backgrounds OSD"), "View3DOSD"));
+        view3d_reset->setText(withShortcut(tr("&Reset View"), "View3DReset"));
+    };
+    connect(view3d_enable, &QAction::triggered, this, [this, sync_3d](bool checked) {
+        set3DView(checked);
+        sync_3d();
+    });
+    connect(view3d_frames, &QAction::triggered, this, [this, sync_3d](bool checked) {
+        set3DFrames(checked);
+        sync_3d();
+    });
+    connect(view3d_depth, &QAction::triggered, this, [this, sync_3d](bool checked) {
+        app.core->set3DDepth(checked);
+        if (app.core->view3D())
+            show3DChange();
+        sync_3d();
+    });
+    connect(view3d_reset, &QAction::triggered, this, [this] { reset3DView(); });
+    connect(view3d_menu, &QMenu::aboutToShow, this, sync_3d);
+
+    view_menu->addSeparator();
+
     auto color_correction_item = view_menu->addAction(tr("&Color Correction..."));
     connect(color_correction_item, &QAction::triggered, [&] {
         ColorCorrectionDialog dialog(&app, this);
@@ -2121,9 +2171,11 @@ void EmuMainWindow::createWidgets()
     });
 
     connect(view_menu, &QMenu::aboutToShow, this,
-            [this, always_on_top_item, lock_resize_item, set_size_actions] {
+            [this, always_on_top_item, lock_resize_item, set_size_actions, show_input_item] {
         always_on_top_item->setChecked(app.config->always_on_top);
         lock_resize_item->setChecked(app.config->lock_screen_resize);
+        show_input_item->setChecked(app.config->show_pressed_keys);
+        show_input_item->setText(withShortcut(tr("Show &Input"), "ShowInput"));
         // Tick the Set Size the window currently has. Measured off the window
         // rather than remembered, so dragging the frame to any other size, or
         // loading content whose picture is a different size, simply leaves
@@ -2886,6 +2938,11 @@ bool EmuMainWindow::eventFilter(QObject *watched, QEvent *event)
 {
     if (watched == canvas)
     {
+        if (view3DMouse(event)) // View > 3D has the canvas mouse while on
+        {
+            event->accept();
+            return true;
+        }
         if (event->type() == QEvent::Resize)
         {
             app.emu_thread->runOnThread([&] {
@@ -3177,8 +3234,160 @@ void EmuMainWindow::updatePortConfigurationMenu()
     }
 }
 
+// A menu entry's text with its shortcut's first binding: shortcuts can be rebound.
+QString EmuMainWindow::withShortcut(const QString &text, const char *shortcut)
+{
+    for (int i = 0; i < EmuConfig::num_shortcuts; i++)
+    {
+        if (strcmp(EmuConfig::getShortcutNames()[i], shortcut) != 0)
+            continue;
+        for (int b = 0; b < EmuConfig::allowed_bindings; b++)
+        {
+            auto &binding = app.config->binding.shortcuts[i * EmuConfig::allowed_bindings + b];
+            if (binding.type != EmuBinding::None)
+                return text + QStringLiteral("\t") + QString::fromStdString(binding.to_string());
+        }
+    }
+    return text;
+}
+
+void EmuMainWindow::toggleInputDisplay()
+{
+    const bool on = !app.config->show_pressed_keys;
+    app.config->show_pressed_keys = on;
+    app.emu_thread->runOnThread([on] {
+        Settings.DisplayPressedKeys = on ? 2 : 0;
+        S9xSetInfoString(on ? "Input display enabled." : "Input display disabled.");
+    });
+    if (g_emu_settings_window) // the General panel's box follows
+        g_emu_settings_window->general_panel->checkBox_show_pressed_keys->setChecked(on);
+}
+
+// Running, the next frame shows a change; paused, nothing else would.
+void EmuMainWindow::show3DChange()
+{
+    if (app.isPaused())
+        app.emu_thread->runOnThread([this] { app.core->presentAgain(); });
+}
+
+void EmuMainWindow::set3DView(bool on)
+{
+    if (on && mouse_grabbed) // the mouse turns the stack now
+        toggleMouseGrab();
+    bool done = false;
+    app.emu_thread->runOnThread([&] {
+        done = app.core->set3DView(on);
+        if (done)
+            S9xSetInfoString(on ? "3D View: drag turns, right-drag moves, wheel zooms, Ctrl+wheel spreads, double-click resets."
+                                : "3D View off.");
+    }, true);
+    view3d_drag = 0;
+    if (done)
+        show3DChange();
+}
+
+void EmuMainWindow::reset3DView()
+{
+    app.core->change3DView([](layer3d::View &v) { v = layer3d::DefaultView(); });
+    if (app.core->view3D())
+        show3DChange();
+}
+
+void EmuMainWindow::set3DFrames(bool on)
+{
+    app.core->set3DFrames(on);
+    if (app.core->view3D())
+        show3DChange();
+}
+
+// Left drag turns the stack, right or middle drag moves it, the wheel zooms, Ctrl+wheel
+// spreads it, a double-click puts the view back. None of it reaches the SNES mouse or gun.
+bool EmuMainWindow::view3DMouse(QEvent *event)
+{
+    if (!app.core->view3D())
+        return false;
+    switch (event->type())
+    {
+    case QEvent::MouseButtonDblClick:
+        if (static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton)
+        {
+            view3d_drag = 0;
+            reset3DView();
+        }
+        return true;
+    case QEvent::MouseButtonPress:
+    {
+        auto mouse = static_cast<QMouseEvent *>(event);
+        if (mouse->button() == Qt::LeftButton)
+            view3d_drag = 1;
+        else if (mouse->button() == Qt::RightButton || mouse->button() == Qt::MiddleButton)
+            view3d_drag = 2;
+        view3d_last = mouse->position();
+        return true;
+    }
+    case QEvent::MouseButtonRelease:
+        if (!static_cast<QMouseEvent *>(event)->buttons())
+            view3d_drag = 0;
+        return true;
+    case QEvent::MouseMove:
+    {
+        if (!cursor_visible && canvas)
+        {
+            canvas->setCursor(QCursor(Qt::ArrowCursor));
+            cursor_visible = true;
+        }
+        mouse_timer.start();
+        auto mouse = static_cast<QMouseEvent *>(event);
+        if (!view3d_drag || !mouse->buttons())
+        {
+            view3d_drag = 0;
+            return true;
+        }
+        const QPointF at = mouse->position();
+        const int dx = (int)std::lround(at.x() - view3d_last.x());
+        const int dy = (int)std::lround(at.y() - view3d_last.y());
+        if (!dx && !dy)
+            return true;
+        view3d_last = QPointF(view3d_last.x() + dx, view3d_last.y() + dy);
+        const int w = canvas ? canvas->width() : width(), h = canvas ? canvas->height() : height();
+        const int drag = view3d_drag;
+        app.core->change3DView([drag, dx, dy, w, h](layer3d::View &v) {
+            if (drag == 1)
+                layer3d::Rotate(v, dx, dy);
+            else
+                layer3d::Pan(v, dx, dy, w, h);
+        });
+        show3DChange();
+        return true;
+    }
+    case QEvent::Wheel:
+    {
+        auto wheel = static_cast<QWheelEvent *>(event);
+        view3d_wheel += wheel->angleDelta().y();
+        const int notches = view3d_wheel / 120;
+        view3d_wheel -= notches * 120;
+        if (notches)
+        {
+            const bool spread = wheel->modifiers() & Qt::ControlModifier;
+            app.core->change3DView([spread, notches](layer3d::View &v) {
+                if (spread)
+                    layer3d::Spread(v, notches);
+                else
+                    layer3d::Zoom(v, notches);
+            });
+            show3DChange();
+        }
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
 void EmuMainWindow::toggleMouseGrab()
 {
+    if (!mouse_grabbed && app.core->view3D()) // View > 3D has the mouse
+        return;
     mouse_grabbed = !mouse_grabbed;
 
     if (mouse_grabbed)

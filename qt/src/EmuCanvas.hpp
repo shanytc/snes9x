@@ -39,6 +39,8 @@ class EmuCanvas : public QWidget
     }
 
     QRect applyAspect(const QRect &viewport);
+    // How wide a pixel of a w x h frame shows next to its height, as applyAspect draws it (View > 3D).
+    float pixelAspect(int w, int h);
 
     struct Parameter
     {

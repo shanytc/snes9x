@@ -407,6 +407,8 @@ list(APPEND QT_GUI_SOURCES
     ../common/video/gb_ppu_viewer.hpp
     ../common/video/layer_stack.cpp
     ../common/video/layer_stack.hpp
+    ../common/video/layer_3d.cpp
+    ../common/video/layer_3d.hpp
     ../common/recording/avi_writer.cpp
     ../common/recording/avi_writer.hpp
     ../common/recording/avi_recorder.cpp

@@ -78,6 +78,13 @@ class EmuMainWindow : public QMainWindow
     QWidget *existingLuaWindow();       // null until then
     // A Tools menu shortcut (ToolWindows' table names them).
     void toolShortcut(const std::string &name);
+    // View > Show Input and its shortcut: the pressed buttons on screen.
+    void toggleInputDisplay();
+    QString withShortcut(const QString &text, const char *shortcut);
+    // View > 3D: the layers stacked in 3D in place of the picture.
+    void set3DView(bool on);
+    void reset3DView();
+    void set3DFrames(bool on);
     void runLuaScript(const std::string &path);
     // The Lua debugger stopped a script (or let it go on); the editor shows it.
     void luaDebugStopped(int script, bool stopped);
@@ -108,6 +115,12 @@ class EmuMainWindow : public QMainWindow
     int currentSizeMultiple();
     // Resize past a Lock Screen Resize, which only takes away the drag border.
     void resizeLocked(const QSize &size);
+    // View > 3D: the canvas mouse turns, moves and zooms the stack; true: the event is taken.
+    bool view3DMouse(QEvent *event);
+    void show3DChange(); // paused: the change drawn now
+    int view3d_drag = 0; // 1 turning, 2 moving
+    QPointF view3d_last;
+    int view3d_wheel = 0;
 
     static const size_t recent_menu_size = 10;
 

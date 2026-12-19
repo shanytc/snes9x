@@ -5,6 +5,7 @@
 #include "ToolWindows.hpp"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QDialog>
@@ -58,6 +59,25 @@ std::set<int> s_masked;
 // The game the search state belongs to.
 std::string s_game_key;
 std::vector<QPointer<CheatSearchWindow>> s_windows;
+// Prev. Value: what the last search compared against (RAM, SRAM, IRAM), as the base
+// moves on to that search's values. Empty: the base itself.
+std::vector<uint8_t> s_prev_shown[3];
+// Curr. Value follows the game; off, it shows the values of the last search.
+bool s_live_values = true;
+
+// Emulation thread: the base the search just compared against, kept for Prev. Value.
+void KeepPrev()
+{
+    s_prev_shown[0].assign(Cheat.CWRAM, Cheat.CWRAM + (Cheat.RAM ? Cheat.ram_size : 0));
+    s_prev_shown[1].assign(Cheat.CSRAM, Cheat.CSRAM + (Cheat.SRAM ? Cheat.sram_size : 0));
+    s_prev_shown[2].assign(Cheat.CIRAM, Cheat.CIRAM + (Cheat.IRAM ? Cheat.iram_size : 0));
+}
+
+void ClearPrev()
+{
+    for (auto &v : s_prev_shown)
+        v.clear();
+}
 
 // win32's ScanAddress: "s"/"i" prefix for SRAM / I-RAM, an optional 0x, hex.
 template <typename IntType>
@@ -214,6 +234,28 @@ void CopyWatchedMemory()
         if (source)
             memcpy(Cheat.CWatchRAM + address, source, watches[i].size);
     }
+}
+
+// Emulation thread: a watch of `size` bytes at cheat-search address `flat`; false: no slot free.
+bool PutWatch(int flat, int size, int format)
+{
+    const unsigned int max_watches = sizeof(watches) / sizeof(*watches);
+    const uint32_t address = flat + 0x7E0000;
+    unsigned int i;
+    for (i = 0; i < max_watches; i++)
+        if (!watches[i].on || watches[i].address == address)
+            break;
+    if (i >= max_watches)
+        return false;
+    watches[i].on = true;
+    watches[i].size = size;
+    watches[i].format = format;
+    watches[i].address = address;
+    watches[i].buf[0] = '\0';
+    WatchName(watches[i].desc, sizeof watches[i].desc, address, flat);
+    // win32 shows watches by default; here nothing else turns the list on.
+    Settings.DisplayWatchedAddresses = TRUE;
+    return true;
 }
 
 void StartWatchUpdates(EmuApplication *app)
@@ -609,6 +651,7 @@ CheatSearchWindow::CheatSearchWindow(EmuMainWindow *main_window_, EmuApplication
     view->setColumnWidth(1, 150);
     view->setWordWrap(false);
     view->setContextMenuPolicy(Qt::CustomContextMenu);
+    view->setTabKeyNavigation(false); // Tab moves on to the next control, as in win32's dialog
     view->setMinimumSize(300, 220);
     view->on_find = [this](const QString &text) { findAddress(text); };
     view->on_delete = [this] { maskSelected(); clearSelection(); };
@@ -706,9 +749,17 @@ CheatSearchWindow::CheatSearchWindow(EmuMainWindow *main_window_, EmuApplication
     bottom->addWidget(ok_button);
     bottom->addWidget(cancel_button);
 
+    auto live_check = new QCheckBox(tr("Update current values"));
+    live_check->setChecked(s_live_values);
+    connect(live_check, &QCheckBox::toggled, this, [this](bool on) {
+        s_live_values = on;
+        model->valuesChanged();
+    });
+
     auto outer = new QVBoxLayout(this);
     outer->addLayout(top, 1);
     outer->addLayout(groups);
+    outer->addWidget(live_check);
     outer->addLayout(bottom);
 
     setControlTip(view, tr("The addresses that still match the searches so far."));
@@ -730,6 +781,7 @@ CheatSearchWindow::CheatSearchWindow(EmuMainWindow *main_window_, EmuApplication
     setControlTip(data_size[3], tr("Values of four bytes."));
     setControlTip(data_type[0], tr("Read values as 0 and up."));
     setControlTip(data_type[1], tr("Read values as negative or positive."));
+    setControlTip(live_check, tr("Keep Curr. Value up to date as the game runs. Off: it shows the values of the last search."));
 
     // As win32's dialog comes up: the last choices, Less Than and Previous Value at first.
     comparison[s_comp_type]->setChecked(true);
@@ -786,7 +838,10 @@ CheatSearchWindow::CheatSearchWindow(EmuMainWindow *main_window_, EmuApplication
     // Opened with no search yet: compare against RAM as it is now.
     checkGame();
     if (!s_narrowed)
+    {
         onCore([] { S9xStartCheatSearch(&Cheat); });
+        ClearPrev();
+    }
     takeSnapshot();
     buildIndex();
     if (s_sort_column >= 0)
@@ -801,7 +856,8 @@ CheatSearchWindow::CheatSearchWindow(EmuMainWindow *main_window_, EmuApplication
 
     // The values in view follow the game; a sorted list is sorted again.
     connect(&timer, &QTimer::timeout, this, [this] {
-        if (!isVisible() || window()->isMinimized() || !app->isCoreActive() || S9xLuaDebugStoppedScript())
+        if (!s_live_values || !isVisible() || window()->isMinimized() || !app->isCoreActive() ||
+            S9xLuaDebugStoppedScript())
             return;
         checkGame();
         takeSnapshot();
@@ -839,6 +895,7 @@ void CheatSearchWindow::gameLoaded()
 {
     s_narrowed = false;
     s_game_key.clear();
+    ClearPrev();
 }
 
 void CheatSearchWindow::onCore(const std::function<void()> &function)
@@ -862,6 +919,7 @@ void CheatSearchWindow::checkGame()
         return;
     s_narrowed = false;
     onCore([] { S9xStartCheatSearch(&Cheat); });
+    ClearPrev();
     takeSnapshot();
     buildIndex();
     if (s_sort_column >= 0)
@@ -906,13 +964,19 @@ bool CheatSearchWindow::addressLive(int addr) const
     return snap.have_iram && (addr - 0x30000) + byte_sz < (int)snap.iram_size;
 }
 
+// Curr. Value: the game's, or with live values off the last search's. Prev. Value: what
+// the last search compared against, else (none kept there) the base.
 int CheatSearchWindow::valueOf(int addr, bool current) const
 {
-    if (current && !addressLive(addr))
+    const bool live = current && s_live_values;
+    if (live && !addressLive(addr))
         return 0;
-    const std::vector<uint8_t> &ram = current ? snap.ram : snap.cram;
-    const std::vector<uint8_t> &sram = current ? snap.sram : snap.csram;
-    const std::vector<uint8_t> &iram = current ? snap.iram : snap.ciram;
+    const int region = addr < 0x20000 ? 0 : addr < 0x30000 ? 1 : 2;
+    const int offset = addr - (region == 0 ? 0 : region == 1 ? 0x20000 : 0x30000);
+    const bool kept = !current && offset + (int)s_bytes < (int)s_prev_shown[region].size();
+    const std::vector<uint8_t> &ram = live ? snap.ram : kept ? s_prev_shown[0] : snap.cram;
+    const std::vector<uint8_t> &sram = live ? snap.sram : kept ? s_prev_shown[1] : snap.csram;
+    const std::vector<uint8_t> &iram = live ? snap.iram : kept ? s_prev_shown[2] : snap.ciram;
     int q = 0;
     for (int r = 0; r <= (int)s_bytes; r++)
     {
@@ -1093,8 +1157,10 @@ void CheatSearchWindow::search()
         onCore([comp, bytes, is_signed] { S9xSearchForChange(&Cheat, comp, bytes, is_signed, FALSE); });
 
     s_narrowed = true;
-    // "Prev. Value" becomes what the values are now.
+    // The next search compares against the values now; Prev. Value keeps showing
+    // what this one compared against.
     onCore([] {
+        KeepPrev();
         if (Cheat.RAM && Cheat.ram_size)
             memcpy(Cheat.CWRAM, Cheat.RAM, Cheat.ram_size);
         if (Cheat.SRAM && Cheat.sram_size)
@@ -1109,6 +1175,7 @@ void CheatSearchWindow::search()
 void CheatSearchWindow::resetSearch()
 {
     onCore([] { S9xStartCheatSearch(&Cheat); });
+    ClearPrev();
     s_narrowed = false;
     s_sort_column = -1;
     s_sort_ascending = true;
@@ -1186,27 +1253,42 @@ void CheatSearchWindow::addWatch()
     const int watch_size = s_bytes + 1;
     const int format = s_val_type;
     onCore([selected, watch_size, format] {
-        const unsigned int max_watches = sizeof(watches) / sizeof(*watches);
         for (int flat : selected)
-        {
-            const uint32_t address = flat + 0x7E0000;
-            unsigned int i;
-            for (i = 0; i < max_watches; i++)
-                if (!watches[i].on || watches[i].address == address)
-                    break;
-            if (i >= max_watches)
+            if (!PutWatch(flat, watch_size, format))
                 break; // no more watch slots
-            watches[i].on = true;
-            watches[i].size = watch_size;
-            watches[i].format = format;
-            watches[i].address = address;
-            watches[i].buf[0] = '\0';
-            WatchName(watches[i].desc, sizeof watches[i].desc, address, flat);
-        }
-        // win32 shows watches by default; here nothing else turns the list on.
-        Settings.DisplayWatchedAddresses = TRUE;
     });
     StartWatchUpdates(app);
+}
+
+bool CheatSearchWindow::addWatchAt(EmuApplication *app, int flat, int size, int format)
+{
+    bool put = false;
+    if (app->emu_thread)
+        app->emu_thread->runOnThread([&] { put = PutWatch(flat, size, format); }, true);
+    else
+        put = PutWatch(flat, size, format);
+    if (put)
+        StartWatchUpdates(app);
+    return put;
+}
+
+void CheatSearchWindow::addCheatDialog(QWidget *parent, EmuApplication *app, uint32_t address, int size,
+                                       uint32_t value)
+{
+    CheatFromSearchDialog dialog(parent, address, value, value, size, 3); // hex
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const std::string name = dialog.name, code = dialog.code;
+    auto add = [name, code] {
+        const int index = S9xAddCheatGroup(name, code);
+        if (index >= 0)
+            S9xEnableCheatGroup(index);
+    };
+    if (app->emu_thread)
+        app->emu_thread->runOnThread(add, true);
+    else
+        add();
+    refreshCheatEditors();
 }
 
 void CheatSearchWindow::clearWatches()
@@ -1324,6 +1406,7 @@ void CheatSearchWindow::acceptAndClose()
         if (Cheat.IRAM && Cheat.iram_size)
             memcpy(Cheat.CIRAM, Cheat.IRAM, Cheat.iram_size);
     });
+    ClearPrev();
     close();
 }
 

@@ -80,6 +80,7 @@ class ToolWindows : public QObject
         QPointer<QWidget> window;
         QPointer<QTabWidget> tabs;
         bool closing = false;
+        bool batch = false;        // opening several tabs: none comes forward until all are in
     };
 
     // One open copy of a tool: its own window, or a tab of a Tool Window.
@@ -138,6 +139,7 @@ class ToolWindows : public QObject
     void tabMenu(Host *h, const QPoint &position);
     void cycleTabs(Host *h, int step);
     void saveTabOrder(Host *h);
+    void updateHostTitle(Host *h);
     bool anyHost() const;
     bool tabBarEvent(Host *h, QEvent *event);
 
@@ -154,4 +156,5 @@ class ToolWindows : public QObject
     Host *drag_host = nullptr;
     QPoint drag_from;
     bool drag_far = false;
+    bool order_dirty = false;     // a tab moved: the config file is written when it is let go
 };

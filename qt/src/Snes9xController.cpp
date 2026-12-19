@@ -5,7 +5,9 @@
 #include "fscompat.h"
 #include <filesystem>
 #include <algorithm>
+#include <atomic>
 #include <cstring>
+#include <mutex>
 namespace fs = std::filesystem;
 
 #include "snes9x.h"
@@ -561,6 +563,161 @@ void Snes9xController::updateSoundBufferLevel(int empty, int total)
     S9xUpdateDynamicRate(empty, total);
 }
 
+/* ---- View > 3D ----------------------------------------------------------- */
+
+namespace {
+
+std::atomic<bool> s_view3d{ false };
+std::atomic<bool> s_view3d_frames{ false };  // Toggle Backgrounds OSD
+std::atomic<bool> s_view3d_depth{ false };  // Enable Depth: each layer a box
+std::mutex s_view3d_mutex;                  // the view: the mouse turns it on the UI thread
+layer3d::View s_view3d_view = layer3d::DefaultView();
+std::vector<uint16_t> s_view3d_buffer;      // as GFX.ScreenBuffer: room above for the overscan offset
+
+// The picture last handed to the canvas, to show again when 3D goes off while paused.
+struct ShownFrame
+{
+    uint16_t *data = nullptr;
+    int width = 0, height = 0, pitch = 0;
+    double rate = 60.0;
+};
+ShownFrame s_game_frame;
+// The last frame went out as the stack: GFX.Screen holds the game's, not yet reshaped.
+bool s_last_was_3d = false;
+
+// The frame, through the software filter for its size, to the canvas; what it was handed.
+// The filters can only grow the image, so `filter_buffer` sized for the largest frame
+// seen so far is never shrunk: the canvas may draw from it again.
+ShownFrame Display(uint16_t *data, int width, int height, int pitch, int filter, double frame_rate,
+                   std::vector<uint16_t> &filter_buffer)
+{
+    auto &display = Snes9xController::get()->screen_output_function;
+    if (filter != 0)
+    {
+        int filtered_width = width;
+        int filtered_height = height;
+        S9xSoftwareFilterScale(filter, filtered_width, filtered_height);
+        if (filter_buffer.size() < (size_t)filtered_width * filtered_height)
+            filter_buffer.resize(filtered_width * filtered_height);
+
+        S9xApplySoftwareFilter(filter,
+                               (uint8_t *)data, pitch,
+                               (uint8_t *)filter_buffer.data(), filtered_width * 2,
+                               width, height);
+        display(filter_buffer.data(), filtered_width, filtered_height, filtered_width * 2, frame_rate);
+        return { filter_buffer.data(), filtered_width, filtered_height, filtered_width * 2, frame_rate };
+    }
+    display(data, width, height, pitch, frame_rate);
+    return { data, width, height, pitch, frame_rate };
+}
+
+// The layers stacked in 3D in place of the picture, OSD over them; false: show the picture.
+bool Present3D()
+{
+    auto controller = Snes9xController::get();
+    if (!s_view3d || !controller->screen_output_function || Settings.StopEmulation ||
+        !LayerCapture.Valid || s_view3d_buffer.empty())
+        return false;
+
+    // Twice the picture's own size, so it fills the same frame on screen.
+    const int w = (SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2;
+    const int h = (Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2;
+    uint16_t *dst = &s_view3d_buffer[GFX.RealPPL * 32];
+    layer3d::View view;
+    {
+        std::lock_guard<std::mutex> lock(s_view3d_mutex);
+        view = s_view3d_view;
+    }
+    const float par = controller->par_3d ? controller->par_3d(w, h) : 1.0f;
+    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par, s_view3d_frames, s_view3d_depth))
+        return false;
+
+    // The OSD draws into GFX.Screen at IPPU's size: lent the 3D frame's while it draws.
+    if (Settings.AutoDisplayMessages)
+    {
+        uint16 *screen = GFX.Screen;
+        const int rw = IPPU.RenderedScreenWidth, rh = IPPU.RenderedScreenHeight;
+        GFX.Screen = dst;
+        IPPU.RenderedScreenWidth = w;
+        IPPU.RenderedScreenHeight = h;
+        S9xDisplayMessages(dst, GFX.RealPPL, w, h, 1);
+        GFX.Screen = screen;
+        IPPU.RenderedScreenWidth = rw;
+        IPPU.RenderedScreenHeight = rh;
+    }
+
+    // Twice the picture's size: the hi-res frames' filter, as win32 picks.
+    static std::vector<uint16_t> filter_buffer;
+    Display(dst, w, h, GFX.Pitch, controller->software_filter_hires, Settings.PAL ? 50.0 : 60.098813,
+            filter_buffer);
+    return true;
+}
+
+} // namespace
+
+bool Snes9xController::set3DView(bool on)
+{
+    if (on == s_view3d)
+        return true;
+    if (on)
+    {
+        if (!S9xSetLayerCapture(TRUE))
+            return false;
+        // Kept once made: the canvas may still be showing it after 3D goes off.
+        if (s_view3d_buffer.empty())
+            s_view3d_buffer.assign(GFX.ScreenBuffer.size(), 0);
+        S9xCaptureLayersStill(); // shown at once, not from the next frame on
+    }
+    else
+        S9xSetLayerCapture(FALSE);
+    s_view3d = on;
+    return true;
+}
+
+bool Snes9xController::view3D() const
+{
+    return s_view3d;
+}
+
+void Snes9xController::set3DFrames(bool on)
+{
+    s_view3d_frames = on;
+}
+
+bool Snes9xController::view3DFrames() const
+{
+    return s_view3d_frames;
+}
+
+void Snes9xController::set3DDepth(bool on)
+{
+    s_view3d_depth = on;
+}
+
+bool Snes9xController::view3DDepth() const
+{
+    return s_view3d_depth;
+}
+
+void Snes9xController::change3DView(const std::function<void(layer3d::View &)> &change)
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    change(s_view3d_view);
+}
+
+void Snes9xController::presentAgain()
+{
+    if (!active || Settings.StopEmulation || !Settings.Paused || !screen_output_function)
+        return;
+    if (Present3D())
+        s_last_was_3d = true;
+    else if (s_last_was_3d) // the game's frame never went out: through the usual path now
+        S9xDeinitUpdate(IPPU.RenderedScreenWidth, IPPU.RenderedScreenHeight);
+    else if (s_game_frame.data)
+        screen_output_function(s_game_frame.data, s_game_frame.width, s_game_frame.height,
+                               s_game_frame.pitch, s_game_frame.rate);
+}
+
 bool8 S9xDeinitUpdate(int width, int height)
 {
     if (S9xAcidSgbChild)
@@ -616,6 +773,11 @@ bool8 S9xDeinitUpdate(int width, int height)
     if (!Settings.Paused)
         S9xAVICaptureFrame(screen_view, GFX.Pitch, width, height);
 
+    // View > 3D: the layers stacked in 3D take the picture's place.
+    s_last_was_3d = Present3D();
+    if (s_last_was_3d)
+        return true;
+
     auto controller = Snes9xController::get();
     auto hires_effect = controller->high_resolution_effect;
     // "Hi-res" is a frame drawn at two pixels per SNES column, whatever the
@@ -654,28 +816,8 @@ bool8 S9xDeinitUpdate(int width, int height)
         !S9xSoftwareFilterBlendsHires(filter))
         S9xBlendHires(screen_view, GFX.Pitch, width, height);
 
-    if (filter != 0)
-    {
-        // The filters can only grow the image, so the scratch buffer sized for
-        // the largest frame seen so far is never shrunk.
-        static std::vector<uint16_t> filter_buffer;
-
-        int filtered_width = width;
-        int filtered_height = height;
-        S9xSoftwareFilterScale(filter, filtered_width, filtered_height);
-        if (filter_buffer.size() < (size_t)filtered_width * filtered_height)
-            filter_buffer.resize(filtered_width * filtered_height);
-
-        S9xApplySoftwareFilter(filter,
-                               (uint8_t *)screen_view, GFX.Pitch,
-                               (uint8_t *)filter_buffer.data(), filtered_width * 2,
-                               width, height);
-        display(filter_buffer.data(), filtered_width, filtered_height, filtered_width * 2, frame_rate);
-        return true;
-    }
-
-    display(screen_view, width, height, GFX.Pitch, frame_rate);
-
+    static std::vector<uint16_t> filter_buffer;
+    s_game_frame = Display(screen_view, width, height, GFX.Pitch, filter, frame_rate, filter_buffer);
     return true;
 }
 

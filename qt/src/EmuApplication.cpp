@@ -202,6 +202,9 @@ void EmuApplication::startGame()
             window->output((uint8_t *)data, width, height, QImage::Format_RGB16, stride_bytes, frame_rate);
         }
     };
+    core->par_3d = [&](int width, int height) {
+        return window->canvas ? window->canvas->pixelAspect(width, height) : 1.0f;
+    };
 
     updateSettings();
     updateBindings();
@@ -826,6 +829,22 @@ void EmuApplication::handleBinding(const std::string &name, bool pressed)
     else if (pressed && name.compare(0, 4, "Tool") == 0)
     {
         window->toolShortcut(name);
+    }
+    else if (pressed && name == "ShowInput")
+    {
+        window->toggleInputDisplay();
+    }
+    else if (pressed && name == "View3D")
+    {
+        window->set3DView(!core->view3D());
+    }
+    else if (pressed && name == "View3DOSD")
+    {
+        window->set3DFrames(!core->view3DFrames());
+    }
+    else if (pressed && name == "View3DReset")
+    {
+        window->reset3DView();
     }
     else if (pressed && name.compare(0, 7, "GBModel") == 0)
     {

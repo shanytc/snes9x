@@ -235,6 +235,7 @@ struct S9xViewerPrefs
     bool stack;             // Layer stack on
     bool copy_highlighted;  // Copy / Export take only the highlighted stack rows
     bool overlay;           // viewport / screen outline
+    int panel_width;        // the Tilemap Viewer's panel, as its bar left it; -1: its own width
 };
 S9xViewerPrefs &S9xViewerPref(int viewer);
 const std::vector<ToolConfigItem> &S9xViewerConfigItems();

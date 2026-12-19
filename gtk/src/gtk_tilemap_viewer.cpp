@@ -65,8 +65,11 @@ class Snes9xTilemapViewer : public PPUViewerWindow
     bool stack = false; // Layer stack: every layer, in `order`
     layerstack::Order order{ layerstack::kSnesRowCount };
     layerstack::Canvas stack_canvas;
+    pv::Pixel stack_fill = 0xFF000000u; // the stack's background on screen
 
-    Gtk::Box outer{ Gtk::ORIENTATION_HORIZONTAL, 8 };
+    // The bar between the panel and the map narrows the panel, to nothing if dragged that far.
+    Gtk::Paned outer{ Gtk::ORIENTATION_HORIZONTAL };
+    Gtk::ScrolledWindow side_scroller;
     Gtk::Box side{ Gtk::ORIENTATION_VERTICAL, 6 };
     Gtk::ComboBoxText zoom_combo;
     Gtk::CheckButton grid_check{ _("Show Grid") };
@@ -295,8 +298,29 @@ Snes9xTilemapViewer::Snes9xTilemapViewer()
     side.pack_start(info_label, Gtk::PACK_SHRINK);
 
     side.set_size_request(280, -1);
+    side.set_margin_end(8);
     outer.set_border_width(6);
-    outer.pack_start(side, Gtk::PACK_SHRINK);
+    // Clipped, not scrolled, across: the bar can take the panel down to nothing.
+    side_scroller.set_policy(Gtk::POLICY_EXTERNAL, Gtk::POLICY_AUTOMATIC);
+    side_scroller.set_propagate_natural_width(true);
+    side_scroller.add(side);
+    outer.pack1(side_scroller, false, true);
+    if (pref.panel_width >= 0)
+        outer.set_position(pref.panel_width);
+    // Kept when the user moves the bar (set from the config or by GTK itself: not mapped or not set).
+    outer.property_position().signal_changed().connect([this] {
+        if (outer.get_mapped() && outer.property_position_set())
+            S9xViewerPref(S9X_VIEWER_TILEMAP).panel_width = outer.get_position();
+    });
+    // A double-click on the bar brings the whole panel back, as on win32.
+    outer.signal_button_press_event().connect([this](GdkEventButton *event) {
+        auto handle = outer.get_handle_window();
+        if (event->type != GDK_2BUTTON_PRESS || event->button != 1 || !handle || event->window != handle->gobj())
+            return false;
+        outer.property_position_set() = false;
+        S9xViewerPref(S9X_VIEWER_TILEMAP).panel_width = -1;
+        return true;
+    }, false);
 
     auto canvas_frame = Gtk::manage(new Gtk::Frame(_("Tilemap")));
     canvas.signal_menu_requested.connect(
@@ -306,7 +330,7 @@ Snes9xTilemapViewer::Snes9xTilemapViewer()
     canvas_frame->add(canvas.attach_tools(*this, scroller, zoom_combo,
                                           [this](pv::Image &out) { render_export(out); },
                                           "Tilemap Viewer", "tilemap.png"));
-    outer.pack_start(*canvas_frame, Gtk::PACK_EXPAND_WIDGET);
+    outer.pack2(*canvas_frame, true, false);
 
     auto export_item = Gtk::manage(new Gtk::MenuItem(_("Export to PNG..."), true));
     export_item->signal_activate().connect([this] { canvas.export_picture(); });
@@ -417,6 +441,7 @@ int Snes9xTilemapViewer::render_stack(pv::Image &out, bool for_export)
     params.base_bg = state.bg;
     params.palette = palette;
     params.background = pv::tilemap_background_color(state.background, palette, for_export);
+    stack_fill = pv::tilemap_background_color(state.background, palette, false);
     const int base = for_export && stack_list.copy_highlighted()
                          ? layerstack::render_snes(params, stack_list.highlighted_order(), stack_canvas)
                          : layerstack::render_snes(params, order, stack_canvas);
@@ -439,6 +464,7 @@ void Snes9xTilemapViewer::rerender()
         canvas.set_grid_cell(cell);
         if (state.show_grid)
             draw_grid(picture, cell);
+        canvas.set_background(stack_fill);   // around the map too
         canvas.set_image(picture);
         seed_automatic_fields(pv::resolve_tilemap(state));
 
@@ -454,7 +480,7 @@ void Snes9xTilemapViewer::rerender()
     }
 
     pv::TilemapInfo info;
-    pv::render_tilemap(state, picture, &info);
+    canvas.set_background(pv::render_tilemap(state, picture, &info));   // around the map too
 
     canvas.set_grid_cell(info.mode7 ? 8 : info.tile_size);
     canvas.set_image(picture);

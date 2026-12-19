@@ -11,6 +11,7 @@
 #include "gtk_display.h"
 #include "gtk_display_driver.h"
 #include "gtk_display_driver_gtk.h"
+#include "gtk_3d_view.h"
 
 #include "snes9x.h"
 #include "gfx.h"
@@ -882,6 +883,29 @@ void S9xQueryDrivers()
 #endif
 }
 
+// A finished frame to the driver, through the software filter in effect (active_filter).
+static void present_frame(uint16_t *view, int width, int height, int pitch)
+{
+    if (active_filter > 0)
+    {
+        int scaled_width = width;
+        int scaled_height = height;
+
+        apply_filter_scale(scaled_width, scaled_height);
+
+        if ((int)scaled_image.size() < (scaled_width * scaled_height * 2))
+        {
+            scaled_image.resize(scaled_width * scaled_height * 2);
+        }
+
+        S9xFilter((uint8_t *)view, pitch * 2, &scaled_image[0], scaled_width * 2, width, height);
+        driver->update((uint16_t *)&scaled_image[0], width, height, scaled_width);
+        return;
+    }
+
+    driver->update(view, width, height, pitch);
+}
+
 bool8 S9xDeinitUpdate(int width, int height)
 {
     if (S9xAcidSgbChild) // an Acid Tests SGB child shows nothing
@@ -936,6 +960,18 @@ bool8 S9xDeinitUpdate(int width, int height)
     if (!Settings.Paused && !NetPlay.Paused)
         S9xAVICaptureFrame(screen_view, GFX.Pitch, width, height);
 
+    // View -> 3D: the layers stacked in 3D take the game frame's place on screen.
+    {
+        uint16_t *frame;
+        int frame_width, frame_height, frame_pitch;
+        if (S9x3DViewFrame(&frame, &frame_width, &frame_height, &frame_pitch))
+        {
+            active_filter = gui_config->hires_scale_method;   // twice the picture's size, as hi-res
+            present_frame(frame, frame_width, frame_height, frame_pitch);
+            return true;
+        }
+    }
+
     /* "Hi-res" is a frame drawn at two pixels per SNES column, whatever the
        column count is - widescreen adds columns without doubling them. */
     const bool native_hires = (width > S9xWideWidth());
@@ -972,25 +1008,7 @@ bool8 S9xDeinitUpdate(int width, int height)
         native_hires && double_width && active_filter != FILTER_NTSC)
         S9xBlendHires(screen_view, GFX.Pitch, width, height);
 
-    if (active_filter > 0)
-    {
-        int scaled_width = width;
-        int scaled_height = height;
-
-        apply_filter_scale(scaled_width, scaled_height);
-
-        if ((int)scaled_image.size() < (scaled_width * scaled_height * 2))
-        {
-            scaled_image.resize(scaled_width * scaled_height * 2);
-        }
-
-        S9xFilter((uint8_t *)screen_view, GFX.Pitch, &scaled_image[0], scaled_width * 2, width, height);
-        driver->update((uint16_t *)&scaled_image[0], width, height, scaled_width);
-
-        return true;
-    }
-
-    driver->update(screen_view, width, height, GFX.RealPPL);
+    present_frame(screen_view, width, height, GFX.RealPPL);
 
     return true;
 }

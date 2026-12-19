@@ -326,6 +326,8 @@ list(APPEND SOURCES
     src/gtk_lua_window.cpp
     src/gtk_lua_window.h
     src/gtk_tool_windows.cpp
+    src/gtk_3d_view.cpp
+    src/gtk_3d_view.h
     src/gtk_hex_editor.cpp
     src/gtk_hex_editor.h
     src/gtk_language.cpp
@@ -353,6 +355,8 @@ list(APPEND SOURCES
     ../common/video/gb_ppu_viewer.hpp
     ../common/video/layer_stack.cpp
     ../common/video/layer_stack.hpp
+    ../common/video/layer_3d.cpp
+    ../common/video/layer_3d.hpp
     ../common/recording/avi_writer.cpp
     ../common/recording/avi_writer.hpp
     ../common/recording/avi_recorder.cpp

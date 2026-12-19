@@ -15,6 +15,7 @@
 #include "gtk_control.h"
 #include "gtk_file.h"
 #include "gtk_tool_windows.h"
+#include "gtk_3d_view.h"
 
 #include "snes9x.h"
 #include "controls.h"
@@ -79,6 +80,10 @@ const BindingLink b_links[] =
         { "toggle_backdrop",       "ToggleBackdrop"    },
         { "b_screenshot",          "Screenshot"        },
         { "b_fullscreen",          "GTK_fullscreen"    },
+        { "b_show_input",          "GTK_show_input"    },
+        { "b_3d_enable",           "GTK_3d_enable"     },
+        { "b_3d_osd",              "GTK_3d_osd"        },
+        { "b_3d_reset",            "GTK_3d_reset"      },
         { "b_state_save_current",  "GTK_state_save_current" },
         { "b_state_load_current",  "GTK_state_load_current" },
         { "b_state_increment_save","GTK_state_increment_save" },
@@ -209,11 +214,11 @@ const int b_breaks[] =
         12, /* End of main buttons */
         24, /* End of turbo/sticky buttons */
         35, /* End of base emulator buttons */
-        43, /* End of Graphic options */
-        85, /* End of save/load states */
-        94, /* End of sound buttons */
-        110, /* End of miscellaneous buttons */
-        118, /* End of Game Boy tilt */
+        47, /* End of Graphic options */
+        89, /* End of save/load states */
+        98, /* End of sound buttons */
+        114, /* End of miscellaneous buttons */
+        122, /* End of Game Boy tilt */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT - 3, /* End of arcade front panels */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT, /* End of barcodes */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS, /* End of tools */
@@ -821,6 +826,14 @@ void S9xHandlePortCommand(s9xcommand_t cmd, int16 data1, int16 data2)
             S9xApplyCommand(S9xGetCommandT(command), 1, 0);
             top_level->redraw_if_paused();
         }
+        else if (cmd.port[0] == PORT_SHOW_INPUT)
+            top_level->toggle_input_display();
+        else if (cmd.port[0] == PORT_3D_ENABLE)
+            S9xSet3DView(!S9x3DViewOn());
+        else if (cmd.port[0] == PORT_3D_OSD)
+            S9xSet3DViewFrames(!S9x3DViewFrames());
+        else if (cmd.port[0] == PORT_3D_RESET)
+            S9xReset3DView();
         else if (cmd.port[0] >= PORT_GB_TILT0 && cmd.port[0] <= PORT_GB_TILT_MODE)
             tilt_key(cmd.port[0] - PORT_GB_TILT0, true);
         else if (cmd.port[0] == PORT_REWIND)
@@ -1132,6 +1145,22 @@ s9xcommand_t S9xGetPortCommandT(const char *name)
     else if (!strcasecmp(name, "GTK_quit"))
     {
         cmd.port[0] = PORT_QUIT;
+    }
+    else if (!strcasecmp(name, "GTK_show_input"))
+    {
+        cmd.port[0] = PORT_SHOW_INPUT;
+    }
+    else if (!strcasecmp(name, "GTK_3d_enable"))
+    {
+        cmd.port[0] = PORT_3D_ENABLE;
+    }
+    else if (!strcasecmp(name, "GTK_3d_osd"))
+    {
+        cmd.port[0] = PORT_3D_OSD;
+    }
+    else if (!strcasecmp(name, "GTK_3d_reset"))
+    {
+        cmd.port[0] = PORT_3D_RESET;
     }
     else if (!strcasecmp(name, "GTK_swap_controllers"))
     {

@@ -2197,12 +2197,12 @@ const RateOption kRates[] = {
 constexpr int kRateCount = sizeof(kRates) / sizeof(kRates[0]);
 
 S9xViewerPrefs viewer_prefs[S9X_VIEWER_COUNT] = {
-    { 3, false, 0, 0, false, false, false },     // SNES Tile Viewer
-    { 1, false, 0, 0, false, false, false },     // SNES Tilemap Viewer
-    { 1, false, 0, 1000, false, false, true },   // SNES Sprite Viewer: screen outline
-    { 3, false, 0, 0, false, false, false },     // GB Tile Viewer
-    { 1, false, 0, 0, false, false, true },      // GB Tilemap Viewer: viewport
-    { 1, false, 0, 0, false, false, true },      // GB Sprite Viewer: screen
+    { 3, false, 0, 0, false, false, false, -1 },     // SNES Tile Viewer
+    { 1, false, 0, 0, false, false, false, -1 },     // SNES Tilemap Viewer
+    { 1, false, 0, 1000, false, false, true, -1 },   // SNES Sprite Viewer: screen outline
+    { 3, false, 0, 0, false, false, false, -1 },     // GB Tile Viewer
+    { 1, false, 0, 0, false, false, true, -1 },      // GB Tilemap Viewer: viewport
+    { 1, false, 0, 0, false, false, true, -1 },      // GB Sprite Viewer: screen
 };
 
 } // namespace
@@ -2252,12 +2252,10 @@ const std::vector<ToolConfigItem> &S9xViewerConfigItems()
         const std::string key = keys[v];
         const bool sprite = v == S9X_VIEWER_SPRITE || v == S9X_VIEWER_GB_SPRITE;
         const bool tilemap = v == S9X_VIEWER_TILEMAP || v == S9X_VIEWER_GB_TILEMAP;
-        const bool tiles = v == S9X_VIEWER_TILE || v == S9X_VIEWER_GB_TILE;
         items.push_back({ key + "Zoom", &p.zoom, nullptr, "Zoom, 1-9" });
         if (!sprite)
             items.push_back({ key + "Grid", nullptr, &p.grid, "true to show the tile grid" });
-        if (!tiles)
-            items.push_back({ key + "Background", &p.background, nullptr, "The Background list's entry, from 0" });
+        items.push_back({ key + "Background", &p.background, nullptr, "The Background list's entry, from 0" });
         items.push_back({ key + "RefreshRate", &p.rate_ms, nullptr, rate });
         if (tilemap)
         {
@@ -2265,6 +2263,9 @@ const std::vector<ToolConfigItem> &S9xViewerConfigItems()
             items.push_back({ key + "CopyHighlightedLayers", nullptr, &p.copy_highlighted,
                               "true for Copy and Export to take only the Layer stack's highlighted rows" });
         }
+        if (v == S9X_VIEWER_TILEMAP)
+            items.push_back({ key + "PanelWidth", &p.panel_width, nullptr,
+                              "Width of the panel left of the map, as its bar was dragged; -1 = its own width" });
         if (v == S9X_VIEWER_SPRITE)
             items.push_back({ key + "ScreenOutline", nullptr, &p.overlay, "true to outline the visible screen" });
         else if (v == S9X_VIEWER_GB_TILEMAP)

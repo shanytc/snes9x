@@ -36,6 +36,7 @@
 #include "gtk_ppu_viewer.h"
 #include "gtk_lua_window.h"
 #include "gtk_tool_windows.h"
+#include "gtk_3d_view.h"
 #include "lua/lua_engine.h"
 #include "common/audio/audio_waveform.hpp"
 #include "common/desktop/xdg_app_icon.hpp"
@@ -356,6 +357,9 @@ void Snes9xWindow::connect_signals()
     drawing_area->signal_button_press_event().connect(sigc::mem_fun(*this, &Snes9xWindow::button_press));
     drawing_area->signal_button_release_event().connect(sigc::mem_fun(*this, &Snes9xWindow::button_release));
     drawing_area->signal_motion_notify_event().connect(sigc::mem_fun(*this, &Snes9xWindow::motion_notify));
+    // View -> 3D zooms and spreads its stack with the wheel.
+    drawing_area->add_events(Gdk::SCROLL_MASK);
+    drawing_area->signal_scroll_event().connect([](GdkEventScroll *event) { return S9x3DViewScroll(event); });
 
     get_object<Gtk::MenuItem>("continue_item")->signal_activate().connect([&] {
         unpause_from_user();
@@ -734,10 +738,51 @@ void Snes9xWindow::connect_signals()
         apply_resize_lock();
     });
 
+    // win32's Video->Show Input; the hotkey shows as its accelerator.
+    auto show_input_item = get_object<Gtk::CheckMenuItem>("show_input_item");
+    show_input_item->signal_toggled().connect([this] {
+        if (!syncing_menu)
+            toggle_input_display();
+    });
+
+    // win32's Video->3D: Enable and Toggle Backgrounds OSD flip in place, the menu staying open.
+    auto view_3d_enable = get_object<Gtk::CheckMenuItem>("view_3d_enable_item");
+    view_3d_enable->signal_toggled().connect([this, view_3d_enable] {
+        if (syncing_menu)
+            return;
+        S9xSet3DView(view_3d_enable->get_active());
+        syncing_menu = true;
+        view_3d_enable->set_active(S9x3DViewOn());   // the capture may not have started
+        syncing_menu = false;
+        get_object<Gtk::MenuItem>("view_3d_reset_item")->set_sensitive(S9x3DViewOn());
+        get_object<Gtk::MenuItem>("view_3d_depth_item")->set_sensitive(S9x3DViewOn());
+    });
+    keep_menu_open_on_toggle(view_3d_enable.get());
+    auto view_3d_depth = get_object<Gtk::CheckMenuItem>("view_3d_depth_item");
+    view_3d_depth->signal_toggled().connect([this, view_3d_depth] {
+        if (!syncing_menu)
+            S9xSet3DViewDepth(view_3d_depth->get_active());
+    });
+    keep_menu_open_on_toggle(view_3d_depth.get());
+    auto view_3d_osd = get_object<Gtk::CheckMenuItem>("view_3d_osd_item");
+    view_3d_osd->signal_toggled().connect([this, view_3d_osd] {
+        if (!syncing_menu)
+            S9xSet3DViewFrames(view_3d_osd->get_active());
+    });
+    keep_menu_open_on_toggle(view_3d_osd.get());
+    keep_menu_open_on_enter(get_object<Gtk::Menu>("view_3d_menu").get());
+    get_object<Gtk::MenuItem>("view_3d_reset_item")->signal_activate().connect([] { S9xReset3DView(); });
+
     get_object<Gtk::Menu>("view_menu_menu")->signal_show().connect([this] {
         syncing_menu = true;
         get_object<Gtk::CheckMenuItem>("always_on_top_item")->set_active(config->always_on_top);
         get_object<Gtk::CheckMenuItem>("lock_screen_resize_item")->set_active(config->lock_screen_resize);
+        get_object<Gtk::CheckMenuItem>("show_input_item")->set_active(Settings.DisplayPressedKeys != 0);
+        get_object<Gtk::CheckMenuItem>("view_3d_enable_item")->set_active(S9x3DViewOn());
+        get_object<Gtk::CheckMenuItem>("view_3d_osd_item")->set_active(S9x3DViewFrames());
+        get_object<Gtk::MenuItem>("view_3d_reset_item")->set_sensitive(S9x3DViewOn());
+        get_object<Gtk::CheckMenuItem>("view_3d_depth_item")->set_active(S9x3DViewDepth());
+        get_object<Gtk::MenuItem>("view_3d_depth_item")->set_sensitive(S9x3DViewOn());
 
         int current = current_size_multiple();
         for (int i = 1; i <= 10; i++)
@@ -1071,6 +1116,9 @@ void Snes9xWindow::connect_signals()
 
 bool Snes9xWindow::button_press(GdkEventButton *event)
 {
+    if (S9x3DViewButton(event))   // View -> 3D takes the mouse while on
+        return true;
+
     if (!S9xIsMousePluggedIn() && event->button == 3)
     {
         get_object<Gtk::Menu>("view_menu_menu")->popup_at_pointer(nullptr);
@@ -1084,6 +1132,9 @@ bool Snes9xWindow::button_press(GdkEventButton *event)
 
 bool Snes9xWindow::button_release(GdkEventButton *event)
 {
+    if (S9x3DViewButton(event))
+        return true;
+
     S9xReportButton(BINDING_MOUSE_BUTTON0 + event->button - 1, false);
 
     return false;
@@ -1091,6 +1142,9 @@ bool Snes9xWindow::button_release(GdkEventButton *event)
 
 bool Snes9xWindow::motion_notify(GdkEventMotion *event)
 {
+    if (S9x3DViewMotion(event))
+        return true;
+
     if (!config->rom_loaded || last_width <= 0 || last_height <= 0)
         return false;
 
@@ -1435,6 +1489,12 @@ static void keep_menu_open_on_enter(Gtk::Menu *menu)
         gtk_check_menu_item_set_active(check, !gtk_check_menu_item_get_active(check));
         return true;
     }, false);
+}
+
+void Snes9xWindow::toggle_input_display()
+{
+    Settings.DisplayPressedKeys = Settings.DisplayPressedKeys ? 0 : 2;
+    S9xSetInfoString(Settings.DisplayPressedKeys ? _("Input display enabled.") : _("Input display disabled."));
 }
 
 void Snes9xWindow::redraw_if_paused()
@@ -3935,6 +3995,10 @@ void Snes9xWindow::update_accelerators()
         { "reset_item", "SoftReset" },
         { "hard_reset_item", "Reset" },
         { "exit_item", "GTK_quit" },
+        { "show_input_item", "GTK_show_input" },
+        { "view_3d_enable_item", "GTK_3d_enable" },
+        { "view_3d_osd_item", "GTK_3d_osd" },
+        { "view_3d_reset_item", "GTK_3d_reset" },
         // Special UI assignment
         { "hide_ui", "Escape Key" }
     };

@@ -96,6 +96,8 @@ class Snes9xWindow : public GtkBuilderWindow
     void show_rom_info();
     void show_about_dialog();
     void show_color_correction_dialog();
+    // View -> Show Input and its hotkey: the pressed buttons on screen.
+    void toggle_input_display();
 
     /* GTK-base-related functions */
     void show();

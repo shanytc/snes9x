@@ -554,6 +554,9 @@ struct SCustomKeys {
 	SCustomKey GBTiltSens[2];        // tilt sensitivity up, down
 	SCustomKey GBTiltMode;           // keys only -> analog stick -> motion controls
 	SCustomKey Tools[TOOL_HOTKEY_SLOTS];  // tool_windows.cpp's tools, then its Tool Window
+	SCustomKey View3D;               // Video > 3D Display: Enable, Toggle Backgrounds OSD, Reset View
+	SCustomKey View3DOSD;
+	SCustomKey View3DReset;
 };
 
 struct SCustomKeyExtra {
@@ -636,6 +639,9 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra GBTiltSens[2];
 	SCustomKeyExtra GBTiltMode;
 	SCustomKeyExtra Tools[TOOL_HOTKEY_SLOTS];
+	SCustomKeyExtra View3D;
+	SCustomKeyExtra View3DOSD;
+	SCustomKeyExtra View3DReset;
 };
 
 struct SJoypad {

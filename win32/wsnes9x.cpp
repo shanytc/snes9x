@@ -1889,6 +1889,24 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 			ToggleInputDisplay();
 			hitHotKey = true;
 		}
+		// Video > 3D Display: the two switches fire once per press, not on the key's repeat.
+		if(HKmatch(View3D))
+		{
+			if (LinkHotkeyPressEdge (wParam))
+				Toggle3DView();
+			hitHotKey = true;
+		}
+		if(HKmatch(View3DOSD))
+		{
+			if (LinkHotkeyPressEdge (wParam))
+				WinSet3DViewFrames(!Win3DViewFrames());
+			hitHotKey = true;
+		}
+		if(HKmatch(View3DReset))
+		{
+			WinReset3DView();
+			hitHotKey = true;
+		}
 		if(HKmatch(SaveScreenShot))
 		{
 			WinSaveScreenshotHotkey();
@@ -2730,7 +2748,7 @@ static bool MenuLayerToggle (UINT id)
 {
 	return (id >= ID_DEBUG_SHOW_BG1 && id <= ID_DEBUG_SHOW_SPRITES) || id == ID_DEBUG_CLIPWINDOWS ||
 	       (id >= ID_DEBUG_GB_SHOW_BG && id <= ID_DEBUG_GB_SHOW_OBJ) ||
-	       id == ID_VIDEO_3DVIEW || id == ID_VIDEO_3D_OSD;
+	       id == ID_VIDEO_3DVIEW || id == ID_VIDEO_3D_OSD || id == ID_VIDEO_3D_DEPTH;
 }
 
 static void MenuToggleLayerInPlace (UINT id)
@@ -3632,6 +3650,9 @@ LRESULT CALLBACK WinProc(
 			break;
 		case ID_VIDEO_3D_OSD:
 			WinSet3DViewFrames(!Win3DViewFrames());
+			break;
+		case ID_VIDEO_3D_DEPTH:
+			WinSet3DViewDepth(!Win3DViewDepth());
 			break;
 		case ID_VIDEO_3D_RESET:
 			WinReset3DView();
@@ -7202,18 +7223,23 @@ static void CheckMenuStates ()
 
 	mii.fState = Settings.DisplayPressedKeys ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_VIDEO_SHOWINPUT, FALSE, &mii);
-	{
-		// The hotkey can be rebound, so its name is filled in here.
+
+	// These hotkeys can be rebound, so their names are filled in here.
+	auto withHotkey = [](UINT id, const TCHAR *label, const SCustomKey &hk) {
 		char key[128];
-		TranslateHotkey(CustomKeys.ShowPressed.key, CustomKeys.ShowPressed.modifiers, key);
-		std::wstring text = _L(TEXT("Show &Input"));
+		TranslateHotkey(hk.key, hk.modifiers, key);
+		std::wstring text = _L(label);
 		if (*key)
 			text += std::wstring(L"\t") + (wchar_t *)Utf8ToWide(key);
 		MENUITEMINFO ti = { sizeof(ti) };
 		ti.fMask = MIIM_STRING;
 		ti.dwTypeData = (LPTSTR)text.c_str();
-		SetMenuItemInfo (GUI.hMenu, ID_VIDEO_SHOWINPUT, FALSE, &ti);
-	}
+		SetMenuItemInfo (GUI.hMenu, id, FALSE, &ti);
+	};
+	withHotkey(ID_VIDEO_SHOWINPUT, TEXT("Show &Input"), CustomKeys.ShowPressed);
+	withHotkey(ID_VIDEO_3DVIEW, TEXT("&Enable"), CustomKeys.View3D);
+	withHotkey(ID_VIDEO_3D_OSD, TEXT("Toggle &Backgrounds OSD"), CustomKeys.View3DOSD);
+	withHotkey(ID_VIDEO_3D_RESET, TEXT("&Reset View"), CustomKeys.View3DReset);
 
 	mii.fState = Win3DView() ? MFS_CHECKED : MFS_UNCHECKED;
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3DVIEW, FALSE, &mii);
@@ -7221,6 +7247,8 @@ static void CheckMenuStates ()
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_OSD, FALSE, &mii);
 	mii.fState = Win3DView() ? MFS_ENABLED : MFS_GRAYED;
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_RESET, FALSE, &mii);
+	mii.fState = (Win3DView() ? MFS_ENABLED : MFS_GRAYED) | (Win3DViewDepth() ? MFS_CHECKED : MFS_UNCHECKED);
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_DEPTH, FALSE, &mii);
 
 	mii.fState = (Settings.Paused && !Settings.StopEmulation) ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_FILE_PAUSE, FALSE, &mii);
@@ -19626,7 +19654,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.ScopeTurbo,  &CustomKeysExtra.ScopeTurbo,  HOTKEYS_LABEL_3_13 },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
-    // Tab 3: Display (15 items in 2 columns of 9 + 6)
+    // Tab 3: Display (18 items in 2 columns of 9)
     {
         // Column 1
         { &CustomKeys.BGL1,              &CustomKeysExtra.BGL1,              HOTKEYS_LABEL_2_1 },
@@ -19645,7 +19673,9 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.ShowPressed,       &CustomKeysExtra.ShowPressed,       HOTKEYS_LABEL_2_12 },
         { &CustomKeys.FrameCount,        &CustomKeysExtra.FrameCount,        HOTKEYS_LABEL_2_13 },
         { &CustomKeys.ReadOnly,          &CustomKeysExtra.ReadOnly,          HOTKEYS_LABEL_2_14 },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { &CustomKeys.View3D,            &CustomKeysExtra.View3D,            HOTKEYS_3D_ENABLE },
+        { &CustomKeys.View3DOSD,         &CustomKeysExtra.View3DOSD,         HOTKEYS_3D_OSD },
+        { &CustomKeys.View3DReset,       &CustomKeysExtra.View3DReset,       HOTKEYS_3D_RESET },
     },
     // Tab 4: SFC Box front-panel controls. Always visible; the hotkeys
     // themselves only act while a Super Famicom Box cart/BIOS is loaded.

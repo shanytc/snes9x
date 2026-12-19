@@ -151,6 +151,9 @@ Nintendo is a trademark.")
 #define HOTKEYS_LABEL_4_12 TEXT("Load from file:")
 
 #define HOTKEYS_SWITCH_ASPECT_RATIO TEXT("Switch aspect Ratio:")
+#define HOTKEYS_3D_ENABLE TEXT("Toggle 3D Display:")
+#define HOTKEYS_3D_OSD TEXT("3D Backgrounds OSD:")
+#define HOTKEYS_3D_RESET TEXT("3D Reset View:")
 #define HOTKEYS_INSERT_COIN TEXT("Insert Coin:")
 // Emulation -> Nintendo Super System, the arcade cabinet's front panel. Same
 // 72-DLU statics as the rest, so the tab name carries the context.

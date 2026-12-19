@@ -1912,9 +1912,10 @@ BEGIN
         MENUITEM "Show Frame &Number",          ID_VIDEO_SHOWFRAMENUMBER,MFT_STRING,MFS_ENABLED
         MENUITEM "Show &Input",                 ID_VIDEO_SHOWINPUT,MFT_STRING,MFS_ENABLED
         MENUITEM MFT_SEPARATOR
-        POPUP "&3D",                            0,MFT_STRING,MFS_ENABLED
+        POPUP "&3D Display",                    0,MFT_STRING,MFS_ENABLED
         BEGIN
             MENUITEM "&Enable",                     ID_VIDEO_3DVIEW,MFT_STRING,MFS_ENABLED
+            MENUITEM "Enable &Depth",               ID_VIDEO_3D_DEPTH,MFT_STRING,MFS_ENABLED
             MENUITEM "Toggle &Backgrounds OSD",     ID_VIDEO_3D_OSD,MFT_STRING,MFS_ENABLED
             MENUITEM MFT_SEPARATOR
             MENUITEM "&Reset View",                 ID_VIDEO_3D_RESET,MFT_STRING,MFS_ENABLED

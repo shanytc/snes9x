@@ -91,7 +91,8 @@ static void CheckOverscanOffset()
 // ------------------------------------------------------------ Video > 3D View
 
 static bool s_view3D = false;
-static bool s_view3DFrames = true;   // Toggle Backgrounds OSD: the planes' outlines and names
+static bool s_view3DFrames = false;   // Toggle Backgrounds OSD: the planes' outlines and names
+static bool s_view3DDepth = false;   // Enable Depth: each layer a box
 static layer3d::View s_view = layer3d::DefaultView();
 static std::vector<uint16> s_buffer3D;   // as GFX.ScreenBuffer: room above for the overscan offset
 
@@ -128,7 +129,7 @@ static bool Render3D()
 	const int w = (SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2;
 	const int h = (Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2;
 	uint16 *dst = &s_buffer3D[GFX.RealPPL * 32];
-	if (!layer3d::Render(s_view, dst, GFX.RealPPL, w, h, Par3D(w, h), s_view3DFrames))
+	if (!layer3d::Render(s_view, dst, GFX.RealPPL, w, h, Par3D(w, h), s_view3DFrames, s_view3DDepth))
 		return false;
 
 	// The OSD, the filter choice and the drivers take the frame from GFX.Screen and its
@@ -199,6 +200,18 @@ bool Win3DViewFrames()
 void WinSet3DViewFrames(bool on)
 {
 	s_view3DFrames = on;
+	if (s_view3D)
+		Show3DChange();
+}
+
+bool Win3DViewDepth()
+{
+	return s_view3DDepth;
+}
+
+void WinSet3DViewDepth(bool on)
+{
+	s_view3DDepth = on;
 	if (s_view3D)
 		Show3DChange();
 }

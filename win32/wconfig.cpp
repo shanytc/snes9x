@@ -1335,6 +1335,7 @@ void WinRegisterConfigItems()
 	ADD(GBTiltFlip);
 	ADDN(GBTiltSens[0],GBTiltSensUp); ADDN(GBTiltSens[1],GBTiltSensDown);
 	ADD(GBTiltMode);
+	ADD(View3D); ADD(View3DOSD); ADD(View3DReset);
 #undef ADD
 #undef ADDN
 
@@ -1385,6 +1386,7 @@ void WinRegisterConfigItems()
 	ADDXALL(GBTiltFlip);
 	ADDXALLN(GBTiltSens[0],GBTiltSensUp); ADDXALLN(GBTiltSens[1],GBTiltSensDown);
 	ADDXALL(GBTiltMode);
+	ADDXALL(View3D); ADDXALL(View3DOSD); ADDXALL(View3DReset);
 #undef ADDX
 #undef ADDXN
 #undef ADDXALL

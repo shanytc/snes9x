@@ -25,6 +25,8 @@ bool WinSet3DView(bool on);
 void WinReset3DView();    // straight on, as when first switched on
 bool Win3DViewFrames();   // its planes' outlines and names (Toggle Backgrounds OSD)
 void WinSet3DViewFrames(bool on);
+bool Win3DViewDepth();    // Enable Depth: each layer a box, its pixels standing out
+void WinSet3DViewDepth(bool on);
 bool Win3DViewMouse(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 void S9xSetWinPixelFormat ();
 void SwitchToGDI();

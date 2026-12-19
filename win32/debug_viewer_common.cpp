@@ -613,3 +613,9 @@ uint32 ViewerBgBGRA(int vbg, bool forExport) {
     }
     return forExport ? 0x00000000u : 0xFF303030u;
 }
+
+void FillViewerBackground(HDC dc, const RECT &rc, uint32 bgra) {
+    HBRUSH brush = CreateSolidBrush(RGB((bgra >> 16) & 0xFF, (bgra >> 8) & 0xFF, bgra & 0xFF));
+    FillRect(dc, &rc, brush);
+    DeleteObject(brush);
+}

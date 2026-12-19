@@ -1099,6 +1099,7 @@ void WinRegisterConfigItems()
 	AddBoolC("SnapToGrid", ViewerMarqueeSnap(), false, "true for the viewers' Snap to Grid: the Rectangle Select takes whole tiles");
 	AddIntC("TileViewer:Zoom", ViewerPref(VP_TILE).zoom, 3, "SNES Tile Viewer zoom, 1-9");
 	AddBoolC("TileViewer:Grid", ViewerPref(VP_TILE).grid, false, "true to show the tile grid");
+	AddIntC("TileViewer:Background", ViewerPref(VP_TILE).bg, 0, "0=backdrop (color 0), 1=transparent, 2=magenta, 3=cyan, 4=white, 5=black");
 	AddIntC("TileViewer:RefreshRate", ViewerPref(VP_TILE).rateMs, 0, VIEWER_RATE_COMMENT);
 	AddIntC("TilemapViewer:Zoom", ViewerPref(VP_TILEMAP).zoom, 1, "SNES Tilemap Viewer zoom, 1-9");
 	AddBoolC("TilemapViewer:Grid", ViewerPref(VP_TILEMAP).grid, false, "true to show the tile grid");
@@ -1112,6 +1113,7 @@ void WinRegisterConfigItems()
 	AddBoolC("SpriteViewer:ScreenOutline", ViewerPref(VP_SPRITE).overlay, true, "true to outline the visible screen");
 	AddIntC("GBTileViewer:Zoom", ViewerPref(VP_GB_TILE).zoom, 3, "GB Tile Viewer zoom, 1-9");
 	AddBoolC("GBTileViewer:Grid", ViewerPref(VP_GB_TILE).grid, false, "true to show the tile grid");
+	AddIntC("GBTileViewer:Background", ViewerPref(VP_GB_TILE).bg, 0, "0=palette, 1=transparent, 2=magenta, 3=cyan, 4=white, 5=black");
 	AddIntC("GBTileViewer:RefreshRate", ViewerPref(VP_GB_TILE).rateMs, 0, VIEWER_RATE_COMMENT);
 	AddIntC("GBTilemapViewer:Zoom", ViewerPref(VP_GB_TILEMAP).zoom, 1, "GB Tilemap Viewer zoom, 1-9");
 	AddBoolC("GBTilemapViewer:Grid", ViewerPref(VP_GB_TILEMAP).grid, false, "true to show the tile grid");

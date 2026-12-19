@@ -27,6 +27,8 @@
 #include "COpenGL.h"
 #include "CVulkan.h"
 #include "IS9xDisplayOutput.h"
+#include "../common/video/layer_3d.hpp"
+#include <windowsx.h>
 
 #include "../filter/hq2x.h"
 #include "../filter/2xsai.h"
@@ -86,6 +88,208 @@ static void CheckOverscanOffset()
 	Src.Surface = (BYTE*)(GFX.Screen + lines_to_skip * (int)GFX.RealPPL);
 }
 
+// ------------------------------------------------------------ Video > 3D View
+
+static bool s_view3D = false;
+static bool s_view3DFrames = true;   // Toggle Backgrounds OSD: the planes' outlines and names
+static layer3d::View s_view = layer3d::DefaultView();
+static std::vector<uint16> s_buffer3D;   // as GFX.ScreenBuffer: room above for the overscan offset
+
+bool Win3DView()
+{
+	return s_view3D;
+}
+
+// A pixel of the 3D frame's shape on screen, as CalculateDisplayRect will show it.
+static float Par3D(int w, int h)
+{
+	if (!GUI.Stretch)
+		return 1.0f;
+	unsigned int cw, ch;
+	if (GUI.AspectRatio)
+		WinGetContentSize(&cw, &ch);
+	else
+	{
+		RECT r;
+		GetClientRect(g_hWndRender ? g_hWndRender : GUI.hWnd, &r);
+		cw = r.right;
+		ch = r.bottom;
+	}
+	return (cw && ch) ? ((float)cw / ch) / ((float)w / h) : 1.0f;
+}
+
+// The layers stacked in 3D in place of the picture, OSD over them; false: show the picture.
+static bool Render3D()
+{
+	if (Settings.StopEmulation || !LayerCapture.Valid || s_buffer3D.empty())
+		return false;
+
+	// Twice the picture's own size, so it fills the same frame on screen.
+	const int w = (SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2;
+	const int h = (Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2;
+	uint16 *dst = &s_buffer3D[GFX.RealPPL * 32];
+	if (!layer3d::Render(s_view, dst, GFX.RealPPL, w, h, Par3D(w, h), s_view3DFrames))
+		return false;
+
+	// The OSD, the filter choice and the drivers take the frame from GFX.Screen and its
+	// size from IPPU: lent the 3D frame's while it is shown, the game's given back after.
+	uint16 *screen = GFX.Screen;
+	const int rw = IPPU.RenderedScreenWidth, rh = IPPU.RenderedScreenHeight;
+	GFX.Screen = dst;
+	IPPU.RenderedScreenWidth = w;
+	IPPU.RenderedScreenHeight = h;
+
+	if (Settings.AutoDisplayMessages)
+		S9xDisplayMessages(dst, GFX.RealPPL, w, h, 1);
+	SelectRenderMethod();
+	SSurface frame = Src;
+	frame.Surface = (BYTE *)dst;
+	frame.Pitch = GFX.Pitch;
+	frame.Width = w;
+	frame.Height = h;
+	S9xDisplayOutput->Render(frame);
+
+	GFX.Screen = screen;
+	IPPU.RenderedScreenWidth = rw;
+	IPPU.RenderedScreenHeight = rh;
+	return true;
+}
+
+// Running, the next frame shows a change; paused or stopped, nothing else would.
+static void Show3DChange()
+{
+	if (Settings.Paused || Settings.ForcedPause || Settings.StopEmulation)
+		WinRefreshDisplay();
+}
+
+bool WinSet3DView(bool on)
+{
+	if (on == s_view3D)
+		return true;
+	if (on)
+	{
+		if (!S9xSetLayerCapture(TRUE))
+			return false;
+		s_buffer3D.assign(GFX.ScreenBuffer.size(), 0);
+		S9xCaptureLayersStill();   // shown at once, not from the next frame on
+	}
+	else
+	{
+		S9xSetLayerCapture(FALSE);
+		s_buffer3D.clear();
+		s_buffer3D.shrink_to_fit();
+	}
+	s_view3D = on;
+	Show3DChange();
+	return true;
+}
+
+void WinReset3DView()
+{
+	s_view = layer3d::DefaultView();
+	if (s_view3D)
+		Show3DChange();
+}
+
+bool Win3DViewFrames()
+{
+	return s_view3DFrames;
+}
+
+void WinSet3DViewFrames(bool on)
+{
+	s_view3DFrames = on;
+	if (s_view3D)
+		Show3DChange();
+}
+
+// The mouse turns (left drag), moves (right or middle drag), zooms (wheel) and spreads
+// (Ctrl+wheel) the stack; a double-click puts the view back. True: the message is taken.
+bool Win3DViewMouse(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+	static int drag = 0, lastX = 0, lastY = 0, wheel = 0;
+	static DWORD lastClick = 0;
+	static POINT clickAt = {};
+
+	if (!s_view3D)
+		return false;
+
+	switch (msg)
+	{
+		case WM_LBUTTONDOWN:
+		case WM_RBUTTONDOWN:
+		case WM_MBUTTONDOWN:
+		{
+			const int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
+			if (msg == WM_LBUTTONDOWN)
+			{
+				const DWORD now = GetMessageTime();
+				if (lastClick && now - lastClick <= GetDoubleClickTime() &&
+				    abs(x - clickAt.x) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 &&
+				    abs(y - clickAt.y) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2)
+				{
+					lastClick = 0;
+					drag = 0;
+					WinReset3DView();
+					return true;
+				}
+				lastClick = now;
+				clickAt = { x, y };
+			}
+			drag = msg == WM_LBUTTONDOWN ? 1 : 2;
+			lastX = x;
+			lastY = y;
+			SetCapture(hWnd);
+			return true;
+		}
+		case WM_MOUSEMOVE:
+		{
+			SetCursor(GUI.Arrow);
+			GUI.CursorTimer = 60;
+			if (!drag)
+				return true;
+			const int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
+			if (drag == 1)
+				layer3d::Rotate(s_view, x - lastX, y - lastY);
+			else
+			{
+				RECT r;
+				GetClientRect(hWnd, &r);
+				layer3d::Pan(s_view, x - lastX, y - lastY, r.right, r.bottom);
+			}
+			lastX = x;
+			lastY = y;
+			Show3DChange();
+			return true;
+		}
+		case WM_LBUTTONUP:
+		case WM_RBUTTONUP:
+		case WM_MBUTTONUP:
+			drag = 0;
+			if (GetCapture() == hWnd)
+				ReleaseCapture();
+			return true;
+		case WM_CAPTURECHANGED:
+			drag = 0;
+			return false;
+		case WM_MOUSEWHEEL:
+		{
+			wheel += GET_WHEEL_DELTA_WPARAM(wParam);
+			const int notches = wheel / WHEEL_DELTA;
+			wheel -= notches * WHEEL_DELTA;
+			if (!notches)
+				return true;
+			if (GET_KEYSTATE_WPARAM(wParam) & MK_CONTROL)
+				layer3d::Spread(s_view, notches);
+			else
+				layer3d::Zoom(s_view, notches);
+			Show3DChange();
+			return true;
+		}
+	}
+	return false;
+}
+
 /*  WinRefreshDisplay
 repeats the last rendered frame
 */
@@ -98,7 +302,8 @@ void WinRefreshDisplay(void)
 
 	SelectRenderMethod ();
 
-	S9xDisplayOutput->Render(Src);
+	if (!s_view3D || !Render3D())
+		S9xDisplayOutput->Render(Src);
 	GUI.FlipCounter++;
 }
 

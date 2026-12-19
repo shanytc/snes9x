@@ -38,6 +38,9 @@ struct VRAMState {
     int  widthTiles;         // tiles per row (8..64)
     int  zoom;               // 1..9
     bool showGrid;
+    int  bgType;             // 0 = backdrop (CGRAM 0), else 1 + ViewerBgColor
+    uint32 fillColor;        // the background on screen, around the tiles too
+    bool exporting;          // a Transparent background draws as alpha 0
     bool useCGRAM;
     bool autoUpdate;
     int  rateMs;             // auto update rate, 0 = every frame
@@ -246,9 +249,10 @@ void RedrawTiles(HWND hDlg) {
     st->curSrcW = pxW;
     st->curSrcH = pxH;
 
-    // Background = palette[0] so index-0 pixels fall through to the backdrop.
-    uint32 bg = pal[0];
+    // Index-0 pixels show the background: palette[0] (the backdrop) or a key colour.
+    uint32 bg = st->bgType == 0 ? pal[0] : ViewerBgBGRA(st->bgType - 1, st->exporting);
     for (int i = 0; i < kSrcMax * kSrcMax; ++i) st->tileBits[i] = bg;
+    st->fillColor = st->bgType == 0 ? pal[0] : ViewerBgBGRA(st->bgType - 1, false);
 
     int total = ((pxH / 8) / bandRows) * tpb;
     if (total > maxT) total = maxT;
@@ -365,7 +369,7 @@ void HandleDrawItem(HWND hDlg, DRAWITEMSTRUCT *dis) {
     int h = dis->rcItem.bottom - dis->rcItem.top;
 
     if (dis->CtlID == IDC_VRAMV_CANVAS && st->tileBmp) {
-        FillRect(dis->hDC, &dis->rcItem, (HBRUSH)GetStockObject(BLACK_BRUSH));
+        FillViewerBackground(dis->hDC, dis->rcItem, st->fillColor);
         int scale = st->zoom < 1 ? 1 : st->zoom;
         int srcW = w / scale;
         int srcH = h / scale;
@@ -457,6 +461,11 @@ void PopulateBitDepth(HWND hCombo) {
     SendMessage(hCombo, CB_SETCURSEL, BD_4BPP, 0);
 }
 
+void PopulateBg(HWND hCombo) {
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Backdrop (Color 0)")));
+    AddViewerBgColors(hCombo);
+}
+
 void PopulateLayout(HWND hCombo) {
     SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("Normal")));
     SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(_T("8x16 (same line)")));
@@ -532,7 +541,9 @@ void ExportTilesToPng(HWND hDlg) {
 
     bool savedGrid = st->showGrid;
     st->showGrid = false;
+    st->exporting = true;
     RedrawTiles(hDlg); // rewrite st->tileBits without the grid
+    st->exporting = false;
 
     int w = st->curSrcW, h = st->curSrcH;
     TCHAR path[MAX_PATH];
@@ -564,7 +575,9 @@ void WithExportPicture(HWND hDlg, const ViewerPictureUse &use) {
 
     bool savedGrid = st->showGrid;
     st->showGrid = false;
+    st->exporting = true;
     RedrawTiles(hDlg);
+    st->exporting = false;
     use(ViewerPicture{ st->curSrcW, st->curSrcH, kSrcMax, st->tileBits });
     st->showGrid = savedGrid;
     RedrawTiles(hDlg);
@@ -601,6 +614,7 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         st->widthTiles = 16;
         st->zoom = pref.zoom >= 1 && pref.zoom <= 9 ? pref.zoom : 3;
         st->showGrid = pref.grid;
+        st->fillColor = 0xFF000000u;
         st->useCGRAM = true;
         st->autoUpdate = true;
         st->rateMs = ViewerRateNearest(pref.rateMs);
@@ -618,6 +632,9 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         PopulateSource(GetDlgItem(hDlg, IDC_VRAMV_SOURCE));
         PopulateBitDepth(GetDlgItem(hDlg, IDC_VRAMV_BITDEPTH));
         PopulateLayout(GetDlgItem(hDlg, IDC_VRAMV_LAYOUT));
+        PopulateBg(GetDlgItem(hDlg, IDC_VRAMV_BGCOLOR));
+        st->bgType = ViewerPrefComboIndex(GetDlgItem(hDlg, IDC_VRAMV_BGCOLOR), pref.bg);
+        SendDlgItemMessage(hDlg, IDC_VRAMV_BGCOLOR, CB_SETCURSEL, st->bgType, 0);
         FillViewerRateCombo(GetDlgItem(hDlg, IDC_VRAMV_RATE), st->rateMs);
         SendDlgItemMessage(hDlg, IDC_VRAMV_ZOOM, CB_SETCURSEL, st->zoom - 1, 0);
         CheckDlgButton(hDlg, IDC_VRAMV_SHOWGRID, st->showGrid ? BST_CHECKED : BST_UNCHECKED);
@@ -723,6 +740,16 @@ INT_PTR CALLBACK DlgVRAMViewer(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         case IDC_VRAMV_USECGRAM:
             st->useCGRAM = (IsDlgButtonChecked(hDlg, IDC_VRAMV_USECGRAM) == BST_CHECKED);
             RedrawTiles(hDlg);
+            return TRUE;
+
+        case IDC_VRAMV_BGCOLOR:
+            if (code == CBN_SELCHANGE) {
+                int sel = (int)SendDlgItemMessage(hDlg, IDC_VRAMV_BGCOLOR, CB_GETCURSEL, 0, 0);
+                if (sel >= 0) {
+                    st->bgType = ViewerPref(VP_TILE).bg = sel;
+                    RedrawTiles(hDlg);
+                }
+            }
             return TRUE;
 
         case IDC_VRAMV_BITDEPTH:

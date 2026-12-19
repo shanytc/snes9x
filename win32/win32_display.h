@@ -19,6 +19,13 @@
 #define IS_SLASH(x) ((x) == TEXT('\\') || (x) == TEXT('/'))
 
 void WinRefreshDisplay(void);
+// Video > 3D View: the layers stacked in 3D in place of the picture; the mouse turns them.
+bool Win3DView();
+bool WinSet3DView(bool on);
+void WinReset3DView();    // straight on, as when first switched on
+bool Win3DViewFrames();   // its planes' outlines and names (Toggle Backgrounds OSD)
+void WinSet3DViewFrames(bool on);
+bool Win3DViewMouse(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 void S9xSetWinPixelFormat ();
 void SwitchToGDI();
 void SaveMainWinPos();

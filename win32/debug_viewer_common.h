@@ -67,6 +67,8 @@ enum ViewerBgColor {
 };
 void AddViewerBgColors(HWND hCombo);
 uint32 ViewerBgBGRA(int vbg, bool forExport);
+// Fills a canvas with a BGRA colour, so the area around the picture matches its background.
+void FillViewerBackground(HDC dc, const RECT &rc, uint32 bgra);
 
 // Viewer registry: per-frame pump from the main emulation loop posts
 // WM_USER_VIEWER_REFRESH to every registered dialog whose auto-update is on.

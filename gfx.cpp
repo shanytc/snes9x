@@ -51,6 +51,9 @@ static void DrawBackgroundOffsetMosaic (int, uint8, uint8, int);
 static inline void DrawBackgroundMode7 (int, void (*DrawMath) (uint32, uint32, int), void (*DrawNomath) (uint32, uint32, int), int);
 static inline void DrawBackdrop (void);
 static inline void RenderScreen (bool8);
+static void StartLayerCapture (void);
+static void CaptureLayers (void);
+static void FinishLayerCapture (void);
 static uint16 get_crosshair_color (uint8);
 static void S9xDisplayStringType (const char *, int, int, bool, int);
 
@@ -615,6 +618,9 @@ static void rerender_line_span (int line, int x0, int x1)
 	uint32	zrow = line * GFX.PPL + ((GFX.DoInterlace && S9xInterlaceField()) ? GFX.RealPPL : 0);
 	memset(GFX.ZBuffer + zrow, 0, IPPU.RenderedScreenWidth);
 	memset(GFX.SubZBuffer + zrow, 0, IPPU.RenderedScreenWidth);
+	if (LayerCapture.On)   // 3D View's layers are drawn again with it
+		for (int l = 0; l < S9X_LAYER_COUNT; l++)
+			memset(LayerCapture.Depth[l] + line * GFX.PPL, 0, IPPU.RenderedScreenWidth);
 
 	IPPU.PreviousLine = line;
 	IPPU.CurrentLine  = line + 1;
@@ -944,6 +950,8 @@ void S9xStartScreenRefresh (void)
 
 		memset(GFX.ZBuffer, 0, GFX.ScreenSize);
 		memset(GFX.SubZBuffer, 0, GFX.ScreenSize);
+		if (LayerCapture.On)
+			StartLayerCapture();
 	}
 
 	if (++IPPU.FrameCount == (uint32)Memory.ROMFramesPerSecond)
@@ -1241,6 +1249,8 @@ void S9xEndScreenRefresh (void)
 	if (IPPU.RenderThisFrame)
 	{
 		FLUSH_REDRAW();
+		if (LayerCapture.On)
+			FinishLayerCapture();
 
 		// SGB BIOS-mode custom-border overlay. FLUSH_REDRAW above
 		// finalized the SNES PPU output (including the SGB2 BIOS's
@@ -1579,35 +1589,14 @@ void RenderLine (uint8 C)
 	}
 }
 
-static inline void RenderScreen (bool8 sub)
+// The layers in BGActive onto GFX.S / GFX.DB / GFX.Clip as set; without math, each pixel as it is.
+static inline void DrawLayers (bool8 sub, bool8 math, uint8 BGActive, int D)
 {
-	uint8	BGActive;
-	int		D;
-
-	if (!sub)
-	{
-		GFX.S = GFX.Screen;
-		if (GFX.DoInterlace && S9xInterlaceField())
-			GFX.S += GFX.RealPPL;
-		GFX.DB = GFX.ZBuffer;
-		GFX.Clip = IPPU.Clip[0];
-		BGActive = Memory.FillRAM[0x212c] & ~Settings.BG_Forced & ~WideDisabledLayers();
-		D = 32;
-	}
-	else
-	{
-		GFX.S = GFX.SubScreen;
-		GFX.DB = GFX.SubZBuffer;
-		GFX.Clip = IPPU.Clip[1];
-		BGActive = Memory.FillRAM[0x212d] & ~Settings.BG_Forced & ~WideDisabledLayers();
-		D = (Memory.FillRAM[0x2130] & 2) << 4; // 'do math' depth flag
-	}
-
 	if (BGActive & 0x10)
 	{
 		BG.TileAddress = PPU.OBJNameBase;
 		BG.NameSelect = PPU.OBJNameSelect;
-		BG.EnableMath = !sub && (Memory.FillRAM[0x2131] & 0x10);
+		BG.EnableMath = math && (Memory.FillRAM[0x2131] & 0x10);
 		BG.StartPalette = 128;
 		S9xSelectTileConverter(4, FALSE, sub, FALSE);
 		S9xSelectTileRenderers(PPU.BGMode, sub, TRUE);
@@ -1621,7 +1610,7 @@ static inline void RenderScreen (bool8 sub)
 		if (BGActive & (1 << n)) \
 		{ \
 			BG.StartPalette = pal; \
-			BG.EnableMath = !sub && (Memory.FillRAM[0x2131] & (1 << n)); \
+			BG.EnableMath = math && (Memory.FillRAM[0x2131] & (1 << n)); \
 			BG.TileSizeH = (!hires && PPU.BG[n].BGSize) ? 16 : 8; \
 			BG.TileSizeV = (PPU.BG[n].BGSize) ? 16 : 8; \
 			S9xSelectTileConverter(depth, hires, sub, PPU.BGMosaic[n]); \
@@ -1687,13 +1676,13 @@ static inline void RenderScreen (bool8 sub)
 		case 7:
 			if (BGActive & 0x01)
 			{
-				BG.EnableMath = !sub && (Memory.FillRAM[0x2131] & 1);
+				BG.EnableMath = math && (Memory.FillRAM[0x2131] & 1);
 				DrawBackgroundMode7(0, GFX.DrawMode7BG1Math, GFX.DrawMode7BG1Nomath, D);
 			}
 
 			if ((Memory.FillRAM[0x2133] & 0x40) && (BGActive & 0x02))
 			{
-				BG.EnableMath = !sub && (Memory.FillRAM[0x2131] & 2);
+				BG.EnableMath = math && (Memory.FillRAM[0x2131] & 2);
 				DrawBackgroundMode7(1, GFX.DrawMode7BG2Math, GFX.DrawMode7BG2Nomath, D);
 			}
 
@@ -1701,10 +1690,228 @@ static inline void RenderScreen (bool8 sub)
 	}
 
 	#undef DO_BG
+}
+
+static inline void RenderScreen (bool8 sub)
+{
+	uint8	BGActive;
+	int		D;
+
+	if (!sub)
+	{
+		GFX.S = GFX.Screen;
+		if (GFX.DoInterlace && S9xInterlaceField())
+			GFX.S += GFX.RealPPL;
+		GFX.DB = GFX.ZBuffer;
+		GFX.Clip = IPPU.Clip[0];
+		BGActive = Memory.FillRAM[0x212c] & ~Settings.BG_Forced & ~WideDisabledLayers();
+		D = 32;
+	}
+	else
+	{
+		GFX.S = GFX.SubScreen;
+		GFX.DB = GFX.SubZBuffer;
+		GFX.Clip = IPPU.Clip[1];
+		BGActive = Memory.FillRAM[0x212d] & ~Settings.BG_Forced & ~WideDisabledLayers();
+		D = (Memory.FillRAM[0x2130] & 2) << 4; // 'do math' depth flag
+	}
+
+	DrawLayers(sub, !sub, BGActive, D);
 
 	BG.EnableMath = !sub && (Memory.FillRAM[0x2131] & 0x20);
 
 	DrawBackdrop();
+}
+
+// ------------------------------------------------------------ 3D View's layers
+
+struct SLayerCapture	LayerCapture;
+
+static void FreeLayerCapture (void)
+{
+	for (int l = 0; l < S9X_LAYER_COUNT; l++)
+	{
+		free(LayerCapture.Pixels[l]);
+		free(LayerCapture.Depth[l]);
+		LayerCapture.Pixels[l] = NULL;
+		LayerCapture.Depth[l] = NULL;
+	}
+	LayerCapture.On = LayerCapture.Valid = FALSE;
+}
+
+bool8 S9xSetLayerCapture (bool8 on)
+{
+	if (!on)
+	{
+		FreeLayerCapture();
+		return (TRUE);
+	}
+	if (LayerCapture.On)
+		return (TRUE);
+
+	for (int l = 0; l < S9X_LAYER_COUNT; l++)
+	{
+		LayerCapture.Pixels[l] = (uint16 *) calloc(GFX.ScreenSize, sizeof(uint16));
+		LayerCapture.Depth[l]  = (uint8 *)  calloc(GFX.ScreenSize, 1);
+		if (!LayerCapture.Pixels[l] || !LayerCapture.Depth[l])
+		{
+			FreeLayerCapture();
+			return (FALSE);
+		}
+	}
+	LayerCapture.Drawn = LayerCapture.Dirty = LayerCapture.Shown = 0;
+	LayerCapture.Rendering = LayerCapture.Valid = FALSE;
+	memset(LayerCapture.Recent, 0, sizeof(LayerCapture.Recent));
+	LayerCapture.On = TRUE;
+	return (TRUE);
+}
+
+static void StartLayerCapture (void)
+{
+	for (int l = 0; l < S9X_LAYER_COUNT; l++)   // a layer that drew nothing has nothing to clear
+		if (LayerCapture.Dirty & (1 << l))
+			memset(LayerCapture.Depth[l], 0, GFX.ScreenSize);
+	LayerCapture.Dirty = LayerCapture.Drawn = 0;
+	LayerCapture.Rendering = FALSE;
+}
+
+// The lines just drawn, again one layer at a time: main or sub screen, each with its own windows.
+static void CaptureLayers (void)
+{
+	const uint8		onMain = Memory.FillRAM[0x212c], onSub = Memory.FillRAM[0x212d];
+	const uint8		active = (onMain | onSub) & ~Settings.BG_Forced & ~WideDisabledLayers();
+	const uint32	field = (GFX.DoInterlace && S9xInterlaceField()) ? GFX.RealPPL : 0;
+
+	LayerCapture.Rendering = TRUE;
+	for (int l = 0; l < S9X_LAYER_COUNT; l++)
+	{
+		const uint8	bit = 1 << l;   // BG1-4, OBJ and the backdrop: $212c's bits, then the colour window's
+		if (l != S9X_LAYER_BACKDROP && !(active & bit))
+			continue;
+		GFX.S = LayerCapture.Pixels[l] + field;
+		GFX.DB = LayerCapture.Depth[l];
+		GFX.Clip = IPPU.Clip[(l == S9X_LAYER_BACKDROP || (onMain & bit)) ? 0 : 1];
+		if (l == S9X_LAYER_BACKDROP)
+		{
+			S9xSelectTileRenderers(PPU.BGMode, FALSE, FALSE);
+			BG.EnableMath = FALSE;
+			DrawBackdrop();
+		}
+		else
+			DrawLayers(FALSE, FALSE, bit, 32);
+		LayerCapture.Drawn |= bit;
+	}
+	LayerCapture.Dirty |= LayerCapture.Drawn;
+}
+
+// The layer that drew a main-screen pixel at depth z (the depths above), in the BG mode on screen.
+static int LayerOfDepth (uint8 z)
+{
+	static const uint8	depths[8][4][2] = {   // BG1-4's high and low priority
+		{ { 15, 11 }, { 14, 10 }, { 7, 3 }, { 6, 2 } }, { { 15, 11 }, { 14, 10 }, { 7, 3 }, { 0, 0 } },
+		{ { 15,  7 }, { 11,  3 }, { 0, 0 }, { 0, 0 } }, { { 15,  7 }, { 11,  3 }, { 0, 0 }, { 0, 0 } },
+		{ { 15,  7 }, { 11,  3 }, { 0, 0 }, { 0, 0 } }, { { 15,  7 }, { 11,  3 }, { 0, 0 }, { 0, 0 } },
+		{ { 15,  7 }, {  0,  0 }, { 0, 0 }, { 0, 0 } }, { {  7,  7 }, { 11,  3 }, { 0, 0 }, { 0, 0 } } };
+
+	if (z == 1)
+		return (S9X_LAYER_BACKDROP);
+	const int	rel = z - 32;
+	if (rel == 4 || rel == 8 || rel == 12 || rel == 16)
+		return (S9X_LAYER_OBJ);
+	for (int bg = 0; bg < 4; bg++)
+	{
+		int	hi = depths[PPU.BGMode & 7][bg][0];
+		if (PPU.BGMode == 1 && bg == 2 && PPU.BG3Priority)
+			hi = 17;
+		if (hi && (rel == hi || rel == depths[PPU.BGMode & 7][bg][1]))
+			return (bg);
+	}
+	return (-1);
+}
+
+void S9xCaptureLayersStill (void)
+{
+	// The Game Boy core draws its own picture: no S-PPU layers to take.
+	if (!LayerCapture.On || Settings.StopEmulation || (Settings.SuperGameBoy && !Settings.SGB_BIOSModeActive) ||
+	    IPPU.RenderedScreenWidth <= 0 || IPPU.RenderedScreenHeight <= 0)
+		return;
+
+	// Taken from the finished frame, so each line as it was drawn (a redraw would have the
+	// registers as they stand now): the main screen's pixels onto the planes their depths name,
+	// the sub screen's (blended in by colour math) onto theirs, and each line's backdrop.
+	SLayerCapture	&c = LayerCapture;
+	const int		width = IPPU.RenderedScreenWidth;
+	const int		height = IPPU.DoubleHeightPixels ? IPPU.RenderedScreenHeight >> 1 : IPPU.RenderedScreenHeight;
+	const uint32	field = (GFX.DoInterlace && S9xInterlaceField()) ? GFX.RealPPL : 0;
+	auto			put = [&c, field](int l, uint32 off, uint8 z, uint16 colour) {
+		c.Pixels[l][off + field] = colour;
+		c.Depth[l][off] = z;
+		c.Drawn |= 1 << l;
+	};
+
+	StartLayerCapture();
+	for (int y = 0; y < height; y++)
+	{
+		const uint16	b = y < 240 ? line_backdrop[y] : PPU.CGDATA[0];
+		uint8			rr = IPPU.XB[b & 0x1f], gg = IPPU.XB[(b >> 5) & 0x1f], bb = IPPU.XB[(b >> 10) & 0x1f];
+		S9xApplyColorAdjustments(rr, gg, bb, 0x1f);
+		const uint16	backdrop = BUILD_PIXEL(rr, gg, bb);
+
+		for (int x = 0; x < width; x++)
+		{
+			const uint32	off = y * GFX.PPL + x;
+			const uint8		zm = GFX.ZBuffer[off];
+			if (!zm)   // a blanked line
+				continue;
+			put(S9X_LAYER_BACKDROP, off, 1, backdrop);
+			const int	lm = LayerOfDepth(zm);
+			if (lm >= 0 && lm != S9X_LAYER_BACKDROP)
+				put(lm, off, zm, GFX.Screen[off + field]);
+			uint8		zs = GFX.SubZBuffer[off];   // cleared each frame: only this frame's
+			if (zs > 1 && zs < 32)
+				zs += 32;   // drawn without the math flag's depth step
+			const int	ls = LayerOfDepth(zs);
+			if (ls >= 0 && ls != S9X_LAYER_BACKDROP && ls != lm)
+				put(ls, off, zs, GFX.SubScreen[off]);
+		}
+	}
+	c.Dirty |= c.Drawn;
+	c.Rendering = TRUE;
+	FinishLayerCapture();
+}
+
+static void FinishLayerCapture (void)
+{
+	SLayerCapture	&c = LayerCapture;
+
+	c.Valid   = c.Rendering;
+	c.Width   = IPPU.RenderedScreenWidth;
+	c.Height  = IPPU.DoubleHeightPixels ? IPPU.RenderedScreenHeight >> 1 : IPPU.RenderedScreenHeight;
+	c.Columns = IPPU.DoubleWidthPixels ? c.Width >> 1 : c.Width;
+	c.PPL     = GFX.PPL;
+	c.Field   = (GFX.DoInterlace && S9xInterlaceField()) ? GFX.RealPPL : 0;
+	if (!c.Drawn)   // a wholly blanked frame keeps the planes, empty, so fades don't flash them
+		return;
+	c.Shown = c.Drawn;
+
+	// The depths each layer drew at are its planes; one not drawn at again stays two seconds,
+	// so the stack doesn't shift as sprites of one priority come and go.
+	for (int l = 0; l < S9X_LAYER_COUNT; l++)
+	{
+		uint8	seen[64] = {};
+		if (c.Drawn & (1 << l))
+			for (int y = 0; y < c.Height; y++)
+			{
+				const uint8	*z = c.Depth[l] + y * c.PPL;
+				for (int x = 0; x < c.Width; x++)
+					seen[z[x] & 63] = 1;
+			}
+		for (int z = 1; z < 64; z++)
+			if (seen[z])
+				c.Recent[l][z] = 120;
+			else if (c.Recent[l][z])
+				c.Recent[l][z]--;
+	}
 }
 
 void S9xUpdateScreen (void)
@@ -1747,6 +1954,19 @@ void S9xUpdateScreen (void)
 					*q = *(q + 1) = *p;
 			}
 
+			if (LayerCapture.On)   // 3D View's layers widen with it
+				for (int l = 0; l < S9X_LAYER_COUNT; l++)
+					for (uint32 y = 0; y < GFX.StartY; y++)
+					{
+						uint16	*p = LayerCapture.Pixels[l] + y * GFX.PPL;
+						uint8	*z = LayerCapture.Depth[l] + y * GFX.PPL;
+						for (int x = width - 1; x >= 0; x--)
+						{
+							p[x * 2] = p[x * 2 + 1] = p[x];
+							z[x * 2] = z[x * 2 + 1] = z[x];
+						}
+					}
+
 			IPPU.DoubleWidthPixels = TRUE;
 			IPPU.RenderedScreenWidth = width << 1;
 		}
@@ -1760,6 +1980,14 @@ void S9xUpdateScreen (void)
 
 			for (int32 y = (int32) GFX.StartY - 2; y >= 0; y--)
 				memmove(GFX.Screen + (y + 1) * GFX.PPL, GFX.Screen + y * GFX.RealPPL, GFX.PPL * sizeof(uint16));
+
+			if (LayerCapture.On)   // 3D View reads line y at y * PPL now
+				for (int l = 0; l < S9X_LAYER_COUNT; l++)
+					for (int32 y = (int32) GFX.StartY - 1; y > 0; y--)
+					{
+						memmove(LayerCapture.Pixels[l] + y * GFX.PPL, LayerCapture.Pixels[l] + y * GFX.RealPPL, GFX.RealPPL * sizeof(uint16));
+						memmove(LayerCapture.Depth[l] + y * GFX.PPL, LayerCapture.Depth[l] + y * GFX.RealPPL, GFX.RealPPL);
+					}
 		}
 
 		if ((Memory.FillRAM[0x2130] & 0x30) != 0x30 && (Memory.FillRAM[0x2131] & 0x3f))
@@ -1772,9 +2000,14 @@ void S9xUpdateScreen (void)
 			RenderScreen(TRUE);
 
 		RenderScreen(FALSE);
+
+		if (LayerCapture.On)
+			CaptureLayers();
 	}
 	else
 	{
+		if (LayerCapture.On)
+			LayerCapture.Rendering = TRUE;   // a blanked line leaves 3D View's layers empty there
 		const uint16	black = BUILD_PIXEL(0, 0, 0);
 
 		GFX.S = GFX.Screen + GFX.StartY * GFX.PPL;
@@ -3170,6 +3403,38 @@ static void VariableDisplayChar(int x, int y, uint8 c, bool monospace = false, i
 					*s = (*s & 0xe79c) >> 2;
 			}
 		}
+	}
+}
+
+void S9xDrawText (uint16 *screen, int ppl, int width, int height, int x, int y, const char *text, uint16 colour)
+{
+	for (; *text; text++)
+	{
+		const uint8	c = (uint8) *text;
+		if (c < 32 || c > 127)
+			continue;
+		const int	cindex = c - 32;
+		const int	cwidth = CharWidth(c);
+		const int	line = (cindex >> 4) * font_height;
+		const int	offset = (cindex & 15) * font_width + var8x10font_kern[cindex][0];
+
+		for (int h = 0; h < font_height; h++)
+		{
+			if (y + h < 0 || y + h >= height)
+				continue;
+			uint16	*s = screen + (y + h) * ppl;
+			for (int w = 0; w < cwidth; w++)
+			{
+				if (x + w < 0 || x + w >= width)
+					continue;
+				const char	px = var8x10font[line + h][offset + w];
+				if (px == '#')
+					s[x + w] = colour;
+				else if (px == '.')
+					s[x + w] = 0;
+			}
+		}
+		x += cwidth - 1;
 	}
 }
 

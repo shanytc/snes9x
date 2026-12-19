@@ -43,4 +43,10 @@ int S9xMemFrozenCount (void);
 void S9xMemClearFreezes (void);
 void S9xMemApplyFreezes (void);	// the frontend calls it after each emulated frame
 
+// The Hex Editor's Add Watch / Add Cheat, for `size` bytes from `address` of `domain`.
+// Where they sit in the cheat search's memory (WRAM, SRAM, then I-RAM/HRAM); -1: not one run of it.
+int S9xMemCheatFlat (int system, const S9xMemDomain *domain, uint32 address, int size);
+// Their cheat address (on the SNES bus any address, ROM included); false: no cheat can go there.
+bool S9xMemCheatAddress (int system, const S9xMemDomain *domain, uint32 address, int size, uint32 *cheat);
+
 #endif

@@ -46,9 +46,11 @@ struct TileViewerState
     int palette_mode = kPalAuto;
     int palette_index = 0; // 0..7
     bool show_grid = false;
+    int background = 0;    // the Tilemap Viewer's list: 0 palette colour 0, else key colour N - 1
 };
 
-void render_tiles(const TileViewerState &state, Image &out);
+/* These return the colour to fill around the picture on screen: its background. */
+Pixel render_tiles(const TileViewerState &state, Image &out, bool for_export = false);
 int tile_at_pixel(const TileViewerState &state, int x, int y); // -1 off the tiles
 uint16_t tile_address(int tile); // its address in the GB memory map
 
@@ -74,7 +76,7 @@ struct TilemapViewerState
     bool show_viewport = true; // the 160x144 screen the map is scrolled to
 };
 
-void render_tilemap(const TilemapViewerState &state, Image &out, bool for_export = false);
+Pixel render_tilemap(const TilemapViewerState &state, Image &out, bool for_export = false);
 
 struct TilemapCell
 {

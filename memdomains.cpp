@@ -7,6 +7,7 @@
 // Memory domains (see memdomains.h): moved here from the Lua memory API so the
 // Hex Editor reads and writes memory the same way.
 
+#include <cstring>
 #include <map>
 #include <tuple>
 
@@ -16,6 +17,7 @@
 #include "ppu.h"
 #include "apu/apu.h"
 #include "sgb/sgb.h"
+#include "cheats.h"
 
 namespace
 {
@@ -335,4 +337,70 @@ void S9xMemApplyFreezes (void)
 		if (d.write && address < d.size())
 			d.write(address, f.second);
 	}
+}
+
+//------------------------------------------------------------------------------
+// The Hex Editor's cheats and watches
+
+namespace
+{
+
+// Where one byte sits in the cheat search's memory; -1: elsewhere.
+int CheatFlatOf (int system, const S9xMemDomain *d, uint32 at)
+{
+	const bool gb = system == S9X_MEM_GB;
+	if (gb != S9xCheatsGBMode())	// the cheats are the other system's (SGB BIOS: the GB game's)
+		return -1;
+	int flat = -1;
+	if (!strcmp(d->name, "wram"))
+		flat = (int) at;
+	else if (!strcmp(d->name, "sram"))
+		flat = 0x20000 + (int) at;
+	else if (gb && !strcmp(d->name, "hram"))
+		flat = 0x30000 + (int) at;
+	else if (!strcmp(d->name, "bus"))
+	{
+		if (gb)
+			flat = S9xCheatGBToFlat(at);
+		else if ((at >> 16) == 0x7E || (at >> 16) == 0x7F)
+			flat = (int) (at - 0x7E0000);
+		else if (!(at & 0x400000) && (at & 0xFFFF) < 0x2000)	// WRAM's low mirror
+			flat = (int) (at & 0x1FFF);
+	}
+	if (flat < 0)
+		return -1;
+	if (flat < 0x20000)
+		return flat < (int) Cheat.ram_size ? flat : -1;
+	if (flat < 0x30000)
+		return flat - 0x20000 < (int) Cheat.sram_size ? flat : -1;
+	return flat - 0x30000 < (int) Cheat.iram_size ? flat : -1;
+}
+
+}	// namespace
+
+int S9xMemCheatFlat (int system, const S9xMemDomain *domain, uint32 address, int size)
+{
+	if (!domain || Settings.StopEmulation)
+		return -1;
+	const int flat = CheatFlatOf(system, domain, address);
+	for (int i = 1; i < size && flat >= 0; i++)
+		if (CheatFlatOf(system, domain, address + i) != flat + i)
+			return -1;
+	return flat;
+}
+
+bool S9xMemCheatAddress (int system, const S9xMemDomain *domain, uint32 address, int size, uint32 *cheat)
+{
+	if (!domain || Settings.StopEmulation)
+		return false;
+	if (system == S9X_MEM_SNES && !S9xCheatsGBMode() && !strcmp(domain->name, "bus"))
+	{
+		*cheat = address;	// any S-CPU address, ROM included
+		return (address & 0xFFFF) + size <= 0x10000;
+	}
+	const int flat = S9xMemCheatFlat(system, domain, address, size);
+	if (flat < 0)
+		return false;
+	*cheat = S9xCheatFlatToAddress(flat);
+	return true;
 }

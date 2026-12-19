@@ -19,7 +19,6 @@
 #include "rsrc/resource.h"
 #include "../snes9x.h"
 #include "../memdomains.h"
-#include "../cheats.h"
 #ifdef RETROACHIEVEMENTS_SUPPORT
 #include "../retroachievements.h"
 #endif
@@ -585,66 +584,16 @@ int CheatBytes(uint32 *at)
 	return hi - lo < 4 && hi < G().size ? (int)(hi - lo + 1) : 0;
 }
 
-// Where a shown byte sits in the cheat search's memory (WRAM, SRAM, then I-RAM/HRAM); -1: elsewhere.
-int CheatFlatOf(uint32 at)
-{
-	const S9xMemDomain *d = Current();
-	if (!d || Settings.StopEmulation)
-		return -1;
-	const bool gb = G().system == S9X_MEM_GB;
-	if (gb != S9xCheatsGBMode())   // the cheats are the other system's (SGB BIOS: the GB game's)
-		return -1;
-	int flat = -1;
-	if (!strcmp(d->name, "wram"))
-		flat = (int)at;
-	else if (!strcmp(d->name, "sram"))
-		flat = 0x20000 + (int)at;
-	else if (gb && !strcmp(d->name, "hram"))
-		flat = 0x30000 + (int)at;
-	else if (!strcmp(d->name, "bus"))
-	{
-		if (gb)
-			flat = S9xCheatGBToFlat(at);
-		else if ((at >> 16) == 0x7E || (at >> 16) == 0x7F)
-			flat = (int)(at - 0x7E0000);
-		else if (!(at & 0x400000) && (at & 0xFFFF) < 0x2000)   // WRAM's low mirror
-			flat = (int)(at & 0x1FFF);
-	}
-	if (flat < 0)
-		return -1;
-	if (flat < 0x20000)
-		return flat < (int)Cheat.ram_size ? flat : -1;
-	if (flat < 0x30000)
-		return flat - 0x20000 < (int)Cheat.sram_size ? flat : -1;
-	return flat - 0x30000 < (int)Cheat.iram_size ? flat : -1;
-}
-
 // `size` bytes from `at` as one run of the cheat search's memory; -1: not.
 int CheatFlat(uint32 at, int size)
 {
-	const int flat = CheatFlatOf(at);
-	for (int i = 1; i < size && flat >= 0; i++)
-		if (CheatFlatOf(at + i) != flat + i)
-			return -1;
-	return flat;
+	return S9xMemCheatFlat(G().system, Current(), at, size);
 }
 
 // The cheat address of `size` bytes from `at`; false: no cheat can go there.
 bool CheatAddress(uint32 at, int size, uint32 *address)
 {
-	const S9xMemDomain *d = Current();
-	if (!d || Settings.StopEmulation)
-		return false;
-	if (G().system == S9X_MEM_SNES && !S9xCheatsGBMode() && !strcmp(d->name, "bus"))
-	{
-		*address = at;   // any S-CPU address, ROM included
-		return (at & 0xFFFF) + size <= 0x10000;
-	}
-	const int flat = CheatFlat(at, size);
-	if (flat < 0)
-		return false;
-	*address = S9xCheatFlatToAddress(flat);
-	return true;
+	return S9xMemCheatAddress(G().system, Current(), at, size, address);
 }
 
 void ContextMenu(HWND w, int x, int y)

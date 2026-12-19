@@ -101,13 +101,15 @@ struct TileViewerState
     bool show_grid = false;
     bool use_cgram = true; // false draws a grayscale ramp instead
     int palette_offset = 0; // 0..255, the CGRAM index a tile's colour 0 maps to
+    int background = 0; // the Tilemap Viewer's list: 0 backdrop, else key colour N - 1
 };
 
 /* Tallest canvas render_tiles will produce, in pixels; a 24-bit source at
  * 2bpp would otherwise ask for half a gigabyte of tiles. */
 constexpr int kTileCanvasMaxHeight = 2048;
 
-void render_tiles(const TileViewerState &state, Image &out);
+/* Returns the colour to fill around the picture on screen: its background. */
+Pixel render_tiles(const TileViewerState &state, Image &out, bool for_export = false);
 
 int tile_bytes(int bit_depth);      // 16 / 32 / 64, or 128 for Mode 7
 int tile_colors(int bit_depth);     // 4 / 16 / 256
@@ -206,8 +208,9 @@ struct TilemapInfo
 };
 
 TilemapInfo resolve_tilemap(const TilemapViewerState &state);
-void render_tilemap(const TilemapViewerState &state, Image &out, TilemapInfo *info,
-                    bool for_export = false);
+/* Returns the colour to fill around the picture on screen: its background. */
+Pixel render_tilemap(const TilemapViewerState &state, Image &out, TilemapInfo *info,
+                     bool for_export = false);
 int tilemap_bit_depth_index(int bpp); // 2/4/8 -> kTilemapBpp2/4/8
 
 /* ---- Sprite Viewer ------------------------------------------------------- */

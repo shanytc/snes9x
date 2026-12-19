@@ -169,7 +169,7 @@ struct Host {
 	HWND wnd = NULL, tabs = NULL;
 	bool fresh = false;          // just made, not placed yet
 	bool closing = false;
-	bool batch = false;          // opening several tabs: none is shown until all are in
+	bool batch = false;          // tabs coming in behind the one in front: none is selected
 };
 
 // A tool in no Tool Window has its own window.
@@ -325,6 +325,15 @@ void BringUp(HWND w, bool activate)
 		ShowWindow(w, activate ? SW_SHOW : SW_SHOWNA);
 	if (activate)
 		SetForegroundWindow(w);
+}
+
+// Kept off screen by the compositor (Windows 8+), though shown: it can be painted before it is seen.
+void Cloak(HWND w, BOOL on)
+{
+	typedef HRESULT(WINAPI * SetAttr)(HWND, DWORD, LPCVOID, DWORD);
+	static const SetAttr set = (SetAttr)GetProcAddress(LoadLibrary(TEXT("dwmapi")), "DwmSetWindowAttribute");
+	if (set)
+		set(w, 13 /* DWMWA_CLOAK */, &on, sizeof(on));
 }
 
 void CopyIcons(HWND w)
@@ -765,21 +774,45 @@ Instance *OpenIn(Host *h, int t, bool activate)
 void SelectTab(Instance *s);
 void ShowFront(Host *h, int want, bool activate);
 
+// Tools ts into Tool Window h, `want` first: up at once, with the rest docked behind it. False: none docked.
+bool DockTools(Host *h, std::vector<int> ts, int want, bool activate)
+{
+	auto it = std::find(ts.begin(), ts.end(), want);
+	if (it != ts.end())
+		std::rotate(ts.begin(), it, it + 1);
+	bool docked = false, up = h->wnd && IsWindowVisible(h->wnd);
+	h->batch = true;
+	for (int t : ts)
+	{
+		if (!OpenIn(h, t, false))
+			continue;
+		h->pending.erase(std::remove(h->pending.begin(), h->pending.end(), t), h->pending.end());
+		docked = true;
+		if (!up && h->wnd)
+		{
+			Cloak(h->wnd, TRUE);   // first seen whole, painted now and not after the other tabs are made
+			ShowFront(h, want, activate);
+			RedrawWindow(h->wnd, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
+			Cloak(h->wnd, FALSE);
+			up = true;
+		}
+	}
+	h->batch = false;
+	if (docked && h->wnd)
+		ShowFront(h, want, activate);
+	return docked;
+}
+
 // A Tool Window with its tools: `clicked` (-1: none) whatever, the rest when they can show something.
 void OpenHost(Host *h, int clicked, bool activate)
 {
-	const std::vector<int> tools = h->tools;
-	h->batch = true;   // one tab shown at the end, not each as it comes in
-	for (int t : tools)
-	{
-		if (t != clicked && !OpensQuietly(t))
-			continue;
-		if (OpenIn(h, t, false))
-			h->pending.erase(std::remove(h->pending.begin(), h->pending.end(), t), h->pending.end());
-	}
-	h->batch = false;
-	if (h->wnd)
-		ShowFront(h, clicked >= 0 ? clicked : h->front, activate);
+	std::vector<int> ts;
+	for (int t : h->tools)
+		if (t == clicked || OpensQuietly(t))
+			ts.push_back(t);
+	const int want = clicked >= 0 ? clicked : h->front;
+	if (!DockTools(h, ts, want, activate) && h->wnd)
+		ShowFront(h, want, activate);
 }
 
 // A tool's menu entry or hotkey: every Tool Window it is in, else its own window.
@@ -1043,15 +1076,19 @@ LRESULT CALLBACK TabsProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_P
 				if (Host *to = DropHost(h))
 					if (s)
 						MoveTo(s, to, true);
+				WinSaveConfigFile();   // the new order kept now, not only at a normal exit
 			}
 		}
 		break;
 	case WM_CAPTURECHANGED:
 		if (s_dragTab >= 0)
 		{
-			if (s_dragMoved)
-				SaveTabOrder(h);
 			s_dragTab = -1;
+			if (s_dragMoved)
+			{
+				SaveTabOrder(h);
+				WinSaveConfigFile();
+			}
 		}
 		break;
 	case WM_NCDESTROY:
@@ -1075,7 +1112,10 @@ void InsertTab(Instance *s)
 	item.mask = TCIF_TEXT | TCIF_PARAM;
 	item.pszText = &text[0];
 	item.lParam = (LPARAM)s;
+	Instance *sel = SelectedInstance(h);
 	TabCtrl_InsertItem(h->tabs, at, &item);
+	if (sel)
+		TabCtrl_SetCurSel(h->tabs, TabIndexOf(sel));   // a tab put before it leaves the same one in front
 }
 
 void RemoveTab(Instance *s)
@@ -1087,7 +1127,7 @@ void RemoveTab(Instance *s)
 	const bool selected = TabCtrl_GetCurSel(h->tabs) == i;
 	TabCtrl_DeleteItem(h->tabs, i);
 	const int count = TabCount(h);
-	if (selected && count)
+	if (selected && count && !h->closing)   // closing: no tab shown just to go, the one in front kept
 	{
 		TabCtrl_SetCurSel(h->tabs, (std::min)(i, count - 1));
 		ShowSelected(h);
@@ -1343,7 +1383,11 @@ void Dock(Instance *s, Host *h, bool activate)
 		LayoutHost(h);
 	}
 	if (h->batch)
-		return;   // the opener shows its front tab once all are in
+	{
+		if (IsWindowVisible(h->wnd))
+			UpdateWindow(h->tabs);   // its tab shows as it comes in
+		return;
+	}
 	SelectTab(s);
 	BringUp(h->wnd, activate);
 }
@@ -1550,21 +1594,17 @@ void OpenPending()
 	for (auto &h : s_hosts)
 	{
 		const std::vector<int> waiting = h->pending;
-		bool docked = false;
-		h->batch = true;   // one tab shown at the end, not each as it comes in
+		std::vector<int> ts;
 		for (int t : waiting)
 		{
 			if (!Available(t))
 				continue;
 			h->pending.erase(std::remove(h->pending.begin(), h->pending.end(), t), h->pending.end());
 			if (OpensQuietly(t) && InHost(h.get(), t))
-				docked = OpenIn(h.get(), t, false) != nullptr || docked;
+				ts.push_back(t);
 			opened = true;
 		}
-		h->batch = false;
-		if (docked)
-			ShowFront(h.get(), h->front, false);
-		else if (h->wnd)
+		if (!DockTools(h.get(), ts, h->front, false) && h->wnd)
 			if (Instance *f = FindInstance(h->front, h.get()))
 				SelectTab(f);
 	}

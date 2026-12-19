@@ -1472,6 +1472,13 @@ static void ToggleInputDisplay ()
 		S9xMessage(S9X_INFO, S9X_MOVIE_INFO, INPUT_INFO_DISPLAY_DISABLED);
 }
 
+// Video > 3D View: on, the picture's layers stacked in 3D; off, the picture as ever.
+static void Toggle3DView ()
+{
+	if (WinSet3DView(!Win3DView()))
+		S9xMessage(S9X_INFO, S9X_MOVIE_INFO, Win3DView() ? VIDEO_INFO_3D_VIEW_ON : VIDEO_INFO_3D_VIEW_OFF);
+}
+
 int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 {
 	auto MatchesAnyBinding = [](WPARAM wParam, WORD primary, const WORD* extra) -> bool {
@@ -2716,13 +2723,14 @@ static void MenuToggleBarcodeInPlace (void)
 }
 
 // The S-PPU and GB-PPU layer switches toggle in place too, so several can be flipped
-// in one visit to the menu.
-static HMENU s_sppu_hmenu = NULL, s_gbppu_hmenu = NULL;
+// in one visit to the menu; so do Video > 3D's, the picture following each click.
+static HMENU s_sppu_hmenu = NULL, s_gbppu_hmenu = NULL, s_3d_hmenu = NULL;
 
 static bool MenuLayerToggle (UINT id)
 {
 	return (id >= ID_DEBUG_SHOW_BG1 && id <= ID_DEBUG_SHOW_SPRITES) || id == ID_DEBUG_CLIPWINDOWS ||
-	       (id >= ID_DEBUG_GB_SHOW_BG && id <= ID_DEBUG_GB_SHOW_OBJ);
+	       (id >= ID_DEBUG_GB_SHOW_BG && id <= ID_DEBUG_GB_SHOW_OBJ) ||
+	       id == ID_VIDEO_3DVIEW || id == ID_VIDEO_3D_OSD;
 }
 
 static void MenuToggleLayerInPlace (UINT id)
@@ -2735,7 +2743,7 @@ static void MenuToggleLayerInPlace (UINT id)
 // A click (or Enter) on a layer switch in either PPU popup: true when it was taken.
 static bool MenuLayerFilter (const MSG *msg)
 {
-	const HMENU menus[2] = { s_sppu_hmenu, s_gbppu_hmenu };
+	const HMENU menus[3] = { s_sppu_hmenu, s_gbppu_hmenu, s_3d_hmenu };
 	for (HMENU m : menus)
 	{
 		if (!m)
@@ -2814,6 +2822,8 @@ LRESULT CALLBACK WinProc(
 #ifdef NETPLAY_SUPPORT
     TCHAR hostname [100];
 #endif
+	if (Win3DViewMouse(hWnd, uMsg, wParam, lParam))   // 3D View has the mouse while on
+		return 0;
     switch (uMsg)
     {
 	case WM_CREATE:
@@ -3616,6 +3626,15 @@ LRESULT CALLBACK WinProc(
 			break;
 		case ID_VIDEO_SHOWINPUT:
 			ToggleInputDisplay();
+			break;
+		case ID_VIDEO_3DVIEW:
+			Toggle3DView();
+			break;
+		case ID_VIDEO_3D_OSD:
+			WinSet3DViewFrames(!Win3DViewFrames());
+			break;
+		case ID_VIDEO_3D_RESET:
+			WinReset3DView();
 			break;
 		case ID_VIDEO_COLORCORRECTION:
 			if (s_hColorDlg)
@@ -4446,6 +4465,7 @@ LRESULT CALLBACK WinProc(
 		s_barcodes_hmenu = MenuPopupWith (GUI.hMenu, ID_INPUT_BARCODE_CONNECT);
 		s_sppu_hmenu  = MenuPopupWith (GUI.hMenu, ID_DEBUG_SHOW_BG1);
 		s_gbppu_hmenu = MenuPopupWith (GUI.hMenu, ID_DEBUG_GB_SHOW_BG);
+		s_3d_hmenu    = MenuPopupWith (GUI.hMenu, ID_VIDEO_3DVIEW);
 		S9xSetPause (PAUSE_MENU);
 		CheckMenuStates ();
 		HookDipMenu(Settings.NSS);
@@ -7194,6 +7214,13 @@ static void CheckMenuStates ()
 		ti.dwTypeData = (LPTSTR)text.c_str();
 		SetMenuItemInfo (GUI.hMenu, ID_VIDEO_SHOWINPUT, FALSE, &ti);
 	}
+
+	mii.fState = Win3DView() ? MFS_CHECKED : MFS_UNCHECKED;
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3DVIEW, FALSE, &mii);
+	mii.fState = Win3DViewFrames() ? MFS_CHECKED : MFS_UNCHECKED;
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_OSD, FALSE, &mii);
+	mii.fState = Win3DView() ? MFS_ENABLED : MFS_GRAYED;
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_RESET, FALSE, &mii);
 
 	mii.fState = (Settings.Paused && !Settings.StopEmulation) ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_FILE_PAUSE, FALSE, &mii);

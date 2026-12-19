@@ -315,6 +315,19 @@ void CDirect3D::Render(SSurface Src)
 
 		RenderMethod (Src, Dst, &dstRect);
 
+		// A frame smaller than the last (hires to lores, 3D View off) leaves the last one's
+		// pixels beside it, which bilinear filtering reads at its edges: cleared.
+		const unsigned int w = (unsigned int)dstRect.right, h = (unsigned int)dstRect.bottom;
+		if (w < afterRenderWidth || h < afterRenderHeight)
+			for (unsigned int y = 0; y < afterRenderHeight && y < quadTextureSize; y++)
+			{
+				unsigned char *row = Dst.Surface + y * Dst.Pitch;
+				if (y >= h)
+					memset(row, 0, afterRenderWidth * 2);
+				else if (w < afterRenderWidth)
+					memset(row + w * 2, 0, (afterRenderWidth - w) * 2);
+			}
+
 		drawSurface->UnlockRect(0);
 	}
 

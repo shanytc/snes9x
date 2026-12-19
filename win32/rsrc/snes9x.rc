@@ -1912,6 +1912,14 @@ BEGIN
         MENUITEM "Show Frame &Number",          ID_VIDEO_SHOWFRAMENUMBER,MFT_STRING,MFS_ENABLED
         MENUITEM "Show &Input",                 ID_VIDEO_SHOWINPUT,MFT_STRING,MFS_ENABLED
         MENUITEM MFT_SEPARATOR
+        POPUP "&3D",                            0,MFT_STRING,MFS_ENABLED
+        BEGIN
+            MENUITEM "&Enable",                     ID_VIDEO_3DVIEW,MFT_STRING,MFS_ENABLED
+            MENUITEM "Toggle &Backgrounds OSD",     ID_VIDEO_3D_OSD,MFT_STRING,MFS_ENABLED
+            MENUITEM MFT_SEPARATOR
+            MENUITEM "&Reset View",                 ID_VIDEO_3D_RESET,MFT_STRING,MFS_ENABLED
+        END
+        MENUITEM MFT_SEPARATOR
         MENUITEM "&Color Correction...",        ID_VIDEO_COLORCORRECTION,MFT_STRING,MFS_ENABLED
         MENUITEM MFT_SEPARATOR
         MENUITEM "&Display Configuration...\tAlt+F5", ID_OPTIONS_DISPLAY,MFT_STRING,MFS_ENABLED

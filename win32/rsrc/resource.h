@@ -569,6 +569,9 @@
 #define ID_VIDEO_SHOWFRAMERATE          40168
 #define ID_VIDEO_SHOWFRAMENUMBER        40197
 #define ID_VIDEO_SHOWINPUT              44581
+#define ID_VIDEO_3DVIEW                 44582
+#define ID_VIDEO_3D_OSD                 44583
+#define ID_VIDEO_3D_RESET               44584
 #define ID_VIDEO_ALWAYSONTOP            40216
 #define ID_VIDEO_LOCKRESIZE             40217
 #define ID_WINDOW_SIZE_1X               40169
@@ -1150,7 +1153,7 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        206
-#define _APS_NEXT_COMMAND_VALUE         44582
+#define _APS_NEXT_COMMAND_VALUE         44585
 #define _APS_NEXT_CONTROL_VALUE         3754
 #define _APS_NEXT_SYMED_VALUE           101
 #endif

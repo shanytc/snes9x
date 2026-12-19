@@ -236,6 +236,36 @@ void S9xGraphicsScreenResize (void);
 // called automatically unless Settings.AutoDisplayMessages is false
 void S9xDisplayMessages (uint16 *, int, int, int, int);
 
+// Video > 3D View: while on, each layer is also drawn on its own, without colour math, for the
+// frontend to stack in depth. The emulation and the picture it shows are untouched.
+enum { S9X_LAYER_BG1, S9X_LAYER_BG2, S9X_LAYER_BG3, S9X_LAYER_BG4, S9X_LAYER_OBJ, S9X_LAYER_BACKDROP, S9X_LAYER_COUNT };
+struct SLayerCapture
+{
+	bool8	On;
+	uint16	*Pixels[S9X_LAYER_COUNT];	// laid out as GFX.Screen
+	uint8	*Depth[S9X_LAYER_COUNT];	// as GFX.ZBuffer: 0 where the layer drew nothing
+	uint8	Drawn;						// the frame being drawn: its layers so far, a bit each
+	uint8	Dirty;						// layers whose Depth needs clearing for the next frame
+	bool8	Rendering;					// the frame being drawn comes from the SNES PPU
+	// The last whole frame:
+	bool8	Valid;
+	uint8	Shown;						// its layers, a bit each (1 << S9X_LAYER_*)
+	int		Width, Height;				// pixels across, lines (one field when interlaced)
+	int		Columns;					// Width in SNES pixels (half of it in hires)
+	int		PPL;						// a line's step in Pixels and Depth
+	int		Field;						// Pixels lines start this much further on (odd field)
+	// The depths (gfx.cpp's, the hardware's order) each layer drew at, its priority planes:
+	// frames left until one not drawn at again is let go.
+	uint8	Recent[S9X_LAYER_COUNT][64];
+};
+extern struct SLayerCapture LayerCapture;
+bool8 S9xSetLayerCapture (bool8 on);
+// The frame on screen split by the layer each pixel came from: 3D View's picture until the
+// next frame when switched on with the game waiting (paused, in a menu).
+void S9xCaptureLayersStill (void);
+// Text in the OSD font, into a buffer laid out as GFX.Screen with `ppl` pixels a line.
+void S9xDrawText (uint16 *screen, int ppl, int width, int height, int x, int y, const char *text, uint16 colour);
+
 // external port interface which must be implemented or initialised for each port
 bool8 S9xGraphicsInit (void);
 void S9xGraphicsDeinit (void);

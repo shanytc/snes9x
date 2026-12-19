@@ -541,6 +541,8 @@ Nintendo is a trademark.")
 
 #define INPUT_INFO_DISPLAY_ENABLED "Input display enabled."
 #define INPUT_INFO_DISPLAY_DISABLED "Input display disabled."
+#define VIDEO_INFO_3D_VIEW_ON "3D View: drag turns, right-drag moves, wheel zooms, Ctrl+wheel spreads, double-click resets."
+#define VIDEO_INFO_3D_VIEW_OFF "3D View off."
 
 #define FILE_INFO_AVI_FILE_TYPE TEXT("AVI file")
 #define FILE_INFO_TXT_FILE_TYPE TEXT("Text file")

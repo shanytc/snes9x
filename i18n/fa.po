@@ -9645,3 +9645,77 @@ msgstr ""
 #: win32/wsnes9x.cpp
 msgid "Grayscale (high contrast)"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wlanguage.h
+msgid "3D Backgrounds OSD:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "3D Display"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "3D Display: Reset View"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "3D Display: Toggle Backgrounds OSD"
+msgstr ""
+
+#: win32/wlanguage.h
+msgid "3D Reset View:"
+msgstr ""
+
+#: gtk/src/gtk_3d_view.cpp
+msgid "3D View off."
+msgstr ""
+
+#: gtk/src/gtk_3d_view.cpp
+msgid "3D View: drag turns, right-drag moves, wheel zooms, Ctrl+wheel spreads, double-click resets."
+msgstr ""
+
+#: win32/CHexEditorDlg.cpp
+msgid "All 16 watches are in use. Clear Watches in Cheat Search frees them."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Enable Depth"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "Input display disabled."
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "Input display enabled."
+msgstr ""
+
+#: qt/src/CheatSearchWindow.cpp
+msgid "Keep Curr. Value up to date as the game runs. Off: it shows the values of the last search."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Reset View"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Show Input"
+msgstr ""
+
+#: qt/src/ShortcutsPanel.ui
+msgid "Toggle 3D Display"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Toggle Backgrounds OSD"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Update current values"
+msgstr ""
+
+#: qt/src/TileViewerWindow.cpp
+msgid "What shows where a tile has no pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."
+msgstr ""

@@ -2743,13 +2743,48 @@ static void MenuToggleBarcodeInPlace (void)
 // The S-PPU and GB-PPU layer switches toggle in place too, so several can be flipped
 // in one visit to the menu; so do Video > 3D's, the picture following each click.
 static HMENU s_sppu_hmenu = NULL, s_gbppu_hmenu = NULL, s_3d_hmenu = NULL;
+static HMENU s_3dshape_hmenu = NULL, s_3dstereo_hmenu = NULL, s_3dmotion_hmenu = NULL;
+
+// Video > 3D Display's switches by menu item; null: not one of them.
+typedef bool layer3d::Options::*Switch3DFlag;
+static Switch3DFlag Switch3D (UINT id)
+{
+	switch (id)
+	{
+		case ID_VIDEO_3D_SHADOWS:    return &layer3d::Options::shadows;
+		case ID_VIDEO_3D_GAMELIGHTS: return &layer3d::Options::gameLights;
+		case ID_VIDEO_3D_OCCLUSION:  return &layer3d::Options::occlusion;
+		case ID_VIDEO_3D_DIORAMA:    return &layer3d::Options::diorama;
+		case ID_VIDEO_3D_TILTSHIFT:  return &layer3d::Options::tiltShift;
+		case ID_VIDEO_3D_HAZE:       return &layer3d::Options::haze;
+		case ID_VIDEO_3D_TURNTABLE:  return &layer3d::Options::turntable;
+		case ID_VIDEO_3D_LEANMOUSE:  return &layer3d::Options::leanMouse;
+		case ID_VIDEO_3D_SWAY:       return &layer3d::Options::sway;
+		case ID_VIDEO_3D_LEANSCROLL: return &layer3d::Options::leanScroll;
+		case ID_VIDEO_3D_LEANTILT:   return &layer3d::Options::leanTilt;
+		case ID_VIDEO_3D_MODE7:      return &layer3d::Options::mode7Floor;
+		case ID_VIDEO_3D_PAINTER:    return &layer3d::Options::painter;
+		default:                     return nullptr;
+	}
+}
+
+static bool Shape3DItem (UINT id)
+{
+	return id >= ID_VIDEO_3D_SHAPE_FIRST && id < ID_VIDEO_3D_SHAPE_FIRST + layer3d::kShapeCount;
+}
+
+static bool Stereo3DItem (UINT id)
+{
+	return id >= ID_VIDEO_3D_STEREO_FIRST && id < ID_VIDEO_3D_STEREO_FIRST + layer3d::kStereoCount;
+}
 
 static bool MenuLayerToggle (UINT id)
 {
 	return (id >= ID_DEBUG_SHOW_BG1 && id <= ID_DEBUG_SHOW_SPRITES) || id == ID_DEBUG_CLIPWINDOWS ||
 	       (id >= ID_DEBUG_GB_SHOW_BG && id <= ID_DEBUG_GB_SHOW_OBJ) ||
 	       id == ID_VIDEO_3DVIEW || id == ID_VIDEO_3D_OSD || id == ID_VIDEO_3D_DEPTH ||
-	       id == ID_VIDEO_3D_SMOOTH || id == ID_VIDEO_3D_AA;
+	       id == ID_VIDEO_3D_SMOOTH || id == ID_VIDEO_3D_AA || Switch3D (id) || Shape3DItem (id) ||
+	       Stereo3DItem (id) || id == ID_VIDEO_3D_GAMESETTINGS;
 }
 
 static void MenuToggleLayerInPlace (UINT id)
@@ -2762,7 +2797,7 @@ static void MenuToggleLayerInPlace (UINT id)
 // A click (or Enter) on a layer switch in either PPU popup: true when it was taken.
 static bool MenuLayerFilter (const MSG *msg)
 {
-	const HMENU menus[3] = { s_sppu_hmenu, s_gbppu_hmenu, s_3d_hmenu };
+	const HMENU menus[6] = { s_sppu_hmenu, s_gbppu_hmenu, s_3d_hmenu, s_3dshape_hmenu, s_3dstereo_hmenu, s_3dmotion_hmenu };
 	for (HMENU m : menus)
 	{
 		if (!m)
@@ -3661,6 +3696,44 @@ LRESULT CALLBACK WinProc(
 		case ID_VIDEO_3D_AA:
 			WinSet3DViewAntiAlias(!Win3DViewAntiAlias());
 			break;
+		case ID_VIDEO_3D_SHADOWS:
+		case ID_VIDEO_3D_GAMELIGHTS:
+		case ID_VIDEO_3D_OCCLUSION:
+		case ID_VIDEO_3D_DIORAMA:
+		case ID_VIDEO_3D_TILTSHIFT:
+		case ID_VIDEO_3D_HAZE:
+		case ID_VIDEO_3D_TURNTABLE:
+		case ID_VIDEO_3D_LEANMOUSE:
+		case ID_VIDEO_3D_SWAY:
+		case ID_VIDEO_3D_LEANSCROLL:
+		case ID_VIDEO_3D_LEANTILT:
+		case ID_VIDEO_3D_MODE7:
+		case ID_VIDEO_3D_PAINTER:
+			WinSet3DSwitch(Switch3D(LOWORD(wParam)), !Win3DSwitch(Switch3D(LOWORD(wParam))));
+			break;
+		case ID_VIDEO_3D_SHAPE_FIRST:
+		case ID_VIDEO_3D_SHAPE_FIRST + 1:
+		case ID_VIDEO_3D_SHAPE_FIRST + 2:
+			WinSet3DShape(LOWORD(wParam) - ID_VIDEO_3D_SHAPE_FIRST);
+			break;
+		case ID_VIDEO_3D_STEREO_FIRST:
+		case ID_VIDEO_3D_STEREO_FIRST + 1:
+		case ID_VIDEO_3D_STEREO_FIRST + 2:
+		case ID_VIDEO_3D_STEREO_FIRST + 3:
+			WinSet3DStereo(LOWORD(wParam) - ID_VIDEO_3D_STEREO_FIRST);
+			break;
+		case ID_VIDEO_3D_CLEARPAINT:
+			Win3DClearPaint();
+			break;
+		case ID_VIDEO_3D_GAMESETTINGS:
+			WinSet3DGameSettings(!Win3DGameSettings());
+			break;
+		case ID_VIDEO_3D_SAVEGIF:
+			Win3DSaveTurntable(hWnd);
+			break;
+		case ID_VIDEO_3D_EXPORT:
+			Win3DExportModel(hWnd);
+			break;
 		case ID_VIDEO_3D_RESET:
 			WinReset3DView();
 			break;
@@ -4497,6 +4570,9 @@ LRESULT CALLBACK WinProc(
 		s_sppu_hmenu  = MenuPopupWith (GUI.hMenu, ID_DEBUG_SHOW_BG1);
 		s_gbppu_hmenu = MenuPopupWith (GUI.hMenu, ID_DEBUG_GB_SHOW_BG);
 		s_3d_hmenu    = MenuPopupWith (GUI.hMenu, ID_VIDEO_3DVIEW);
+		s_3dshape_hmenu  = MenuPopupWith (GUI.hMenu, ID_VIDEO_3D_SHAPE_FIRST);
+		s_3dstereo_hmenu = MenuPopupWith (GUI.hMenu, ID_VIDEO_3D_STEREO_FIRST);
+		s_3dmotion_hmenu = MenuPopupWith (GUI.hMenu, ID_VIDEO_3D_LEANMOUSE);
 		S9xSetPause (PAUSE_MENU);
 		CheckMenuStates ();
 		HookDipMenu(Settings.NSS);
@@ -7267,6 +7343,27 @@ static void CheckMenuStates ()
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_SMOOTH, FALSE, &mii);
 	mii.fState = (Win3DView() ? MFS_ENABLED : MFS_GRAYED) | (Win3DViewAntiAlias() ? MFS_CHECKED : MFS_UNCHECKED);
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_AA, FALSE, &mii);
+	for (UINT id = ID_VIDEO_3D_SHADOWS; id <= ID_VIDEO_3D_EXPORT; id++)   // the rest: greyed with 3D off
+	{
+		bool on = false;
+		if (Switch3D (id))
+			on = Win3DSwitch (Switch3D (id));
+		else if (Shape3DItem (id))
+			on = Win3DShape () == (int) (id - ID_VIDEO_3D_SHAPE_FIRST);
+		else if (Stereo3DItem (id))
+			on = Win3DStereo () == (int) (id - ID_VIDEO_3D_STEREO_FIRST);
+		else if (id == ID_VIDEO_3D_GAMESETTINGS)
+			on = Win3DGameSettings ();
+		const bool needsGame = id == ID_VIDEO_3D_CLEARPAINT || id == ID_VIDEO_3D_GAMESETTINGS || id == ID_VIDEO_3D_SAVEGIF ||
+		                       id == ID_VIDEO_3D_EXPORT;
+		mii.fState = (Win3DView () && !(needsGame && Settings.StopEmulation) ? MFS_ENABLED : MFS_GRAYED) |
+		             (on ? MFS_CHECKED : MFS_UNCHECKED);
+		SetMenuItemInfo (GUI.hMenu, id, FALSE, &mii);
+	}
+	CheckMenuRadioItem (GUI.hMenu, ID_VIDEO_3D_SHAPE_FIRST, ID_VIDEO_3D_SHAPE_FIRST + layer3d::kShapeCount - 1,   // bullets
+	                    ID_VIDEO_3D_SHAPE_FIRST + Win3DShape (), MF_BYCOMMAND);
+	CheckMenuRadioItem (GUI.hMenu, ID_VIDEO_3D_STEREO_FIRST, ID_VIDEO_3D_STEREO_FIRST + layer3d::kStereoCount - 1,
+	                    ID_VIDEO_3D_STEREO_FIRST + Win3DStereo (), MF_BYCOMMAND);
 
 	mii.fState = (Settings.Paused && !Settings.StopEmulation) ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_FILE_PAUSE, FALSE, &mii);

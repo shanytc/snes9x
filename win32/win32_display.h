@@ -32,6 +32,17 @@ bool Win3DViewSmooth();   // Apply Smoothing: outlines rounded, pixel steps stra
 void WinSet3DViewSmooth(bool on);
 bool Win3DViewAntiAlias();   // Apply AntiAliasing: the edges between surfaces smoothed
 void WinSet3DViewAntiAlias(bool on);
+bool Win3DSwitch(bool layer3d::Options::*flag);   // the other switches (Shadows, Diorama Mode, Motion...)
+void WinSet3DSwitch(bool layer3d::Options::*flag, bool on);
+int Win3DShape();                         // Shape (an amount: this game's when it has its own)
+void WinSet3DShape(int shape);
+int Win3DStereo();                        // Stereo 3D
+void WinSet3DStereo(int mode);
+bool Win3DGameSettings();                 // Per-Game Settings
+void WinSet3DGameSettings(bool on);
+void Win3DClearPaint();                   // Clear Painted Tiles
+void Win3DSaveTurntable(HWND owner);      // Save Turntable GIF...
+void Win3DExportModel(HWND owner);        // Export 3D Model...
 layer3d::Options &Win3DOptions();         // the menu's switches and the Settings dialog's amounts
 void Win3DSettingsDialog(HWND parent);    // Video > 3D Display > Settings..., modeless
 HWND Win3DSettingsWindow();               // that dialog while it is open, for its keyboard

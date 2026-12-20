@@ -28,6 +28,10 @@
 #include "CVulkan.h"
 #include "IS9xDisplayOutput.h"
 #include "../common/video/layer_3d.hpp"
+#include "../fscompat.h"
+#include "../display.h"
+#include "wlanguage.h"
+#include "SDLInput.h"
 #include "rsrc/resource.h"
 #include <commctrl.h>
 #include <tchar.h>
@@ -173,6 +177,8 @@ static void Show3DChange()
 		WinRefreshDisplay();
 }
 
+static void Run3DTimer(bool on);
+
 bool WinSet3DView(bool on)
 {
 	if (on == s_view3D)
@@ -191,6 +197,7 @@ bool WinSet3DView(bool on)
 		s_buffer3D.shrink_to_fit();
 	}
 	s_view3D = on;
+	Run3DTimer(on);
 	Show3DChange();
 	return true;
 }
@@ -263,9 +270,162 @@ void WinSet3DViewAntiAlias(bool on)
 	Sync3DSettings();
 }
 
+bool Win3DSwitch(bool layer3d::Options::*flag)
+{
+	return s_options.*flag;
+}
+
+void WinSet3DSwitch(bool layer3d::Options::*flag, bool on)
+{
+	s_options.*flag = on;
+	if (flag == &layer3d::Options::painter && on)
+		S9xSetInfoString(VIDEO_INFO_3D_PAINTER);
+	if (s_view3D)
+		Show3DChange();
+	Sync3DSettings();
+}
+
+int Win3DShape()
+{
+	return layer3d::Resolve(s_options).shape;
+}
+
+void WinSet3DShape(int shape)
+{
+	layer3d::Options edited = layer3d::Resolve(s_options);   // an amount: this game's when it has its own
+	edited.shape = shape;
+	layer3d::Store(s_options, edited);
+	if (s_view3D)
+		Show3DChange();
+	Sync3DSettings();
+}
+
+int Win3DStereo()
+{
+	return s_options.stereo;
+}
+
+void WinSet3DStereo(int mode)
+{
+	s_options.stereo = mode;
+	if (s_view3D)
+		Show3DChange();
+	Sync3DSettings();
+}
+
+bool Win3DGameSettings()
+{
+	return layer3d::HasGameSettings();
+}
+
+void WinSet3DGameSettings(bool on)
+{
+	layer3d::SetGameSettings(on, s_options);
+	if (s_view3D)
+		Show3DChange();
+	Sync3DSettings();
+}
+
+void Win3DClearPaint()
+{
+	layer3d::ClearPaint();
+	if (s_view3D)
+		Show3DChange();
+}
+
 layer3d::Options &Win3DOptions()
 {
 	return s_options;
+}
+
+// The save dialog for an export; false when cancelled. path: UTF-8.
+static bool Ask3DFile(HWND owner, const TCHAR *filter, const TCHAR *ext, const char *suffix, std::string &path)
+{
+	TCHAR file[MAX_PATH] = {};
+	const std::string name = S9xBasenameNoExt(Memory.ROMFilename) + suffix;
+	lstrcpyn(file, _tFromChar(name.c_str()), MAX_PATH);
+	OPENFILENAME ofn = { sizeof(ofn) };
+	ofn.hwndOwner = owner;
+	ofn.lpstrFilter = filter;
+	ofn.lpstrFile = file;
+	ofn.nMaxFile = MAX_PATH;
+	ofn.lpstrInitialDir = S9xGetDirectoryT(SCREENSHOT_DIR);
+	ofn.lpstrDefExt = ext;
+	ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+	if (!GetSaveFileName(&ofn))
+		return false;
+	path = _tToChar(file);
+	return true;
+}
+
+// Paused while asked, so the frame saved is the one shown.
+void Win3DSaveTurntable(HWND owner)
+{
+	if (!s_view3D || Settings.StopEmulation)
+		return;
+	std::string path;
+	S9xSetPause(PAUSE_FREEZE_FILE);
+	const bool asked = Ask3DFile(owner, TEXT("Animated GIF\0*.gif\0\0"), TEXT("gif"), "-turntable.gif", path);
+	if (asked)
+	{
+		float par, aspect;
+		Shape3D((SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2, (Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2, &par, &aspect);
+		HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
+		const bool ok = layer3d::SaveTurntable(path.c_str(), s_view, s_options, aspect);
+		SetCursor(old);
+		if (ok)
+			S9xSetInfoString(VIDEO_INFO_3D_GIF_SAVED);
+		else
+			MessageBox(owner, VIDEO_3D_SAVE_FAILED, TEXT("SuperSnes9x"), MB_OK | MB_ICONWARNING);
+	}
+	S9xClearPause(PAUSE_FREEZE_FILE);
+}
+
+void Win3DExportModel(HWND owner)
+{
+	if (!s_view3D || Settings.StopEmulation)
+		return;
+	std::string path;
+	S9xSetPause(PAUSE_FREEZE_FILE);
+	const bool asked = Ask3DFile(owner, TEXT("Wavefront OBJ (*.obj)\0*.obj\0STL (*.stl)\0*.stl\0\0"), TEXT("obj"), "-3d.obj", path);
+	if (asked)
+	{
+		float par, aspect;
+		Shape3D((SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2, (Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2, &par, &aspect);
+		HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
+		const bool ok = layer3d::ExportModel(path.c_str(), s_options, aspect);
+		SetCursor(old);
+		if (ok)
+			S9xSetInfoString(VIDEO_INFO_3D_MODEL_SAVED);
+		else
+			MessageBox(owner, VIDEO_3D_SAVE_FAILED, TEXT("SuperSnes9x"), MB_OK | MB_ICONWARNING);
+	}
+	S9xClearPause(PAUSE_FREEZE_FILE);
+}
+
+// While 3D is on, about 30 times a second: the pad's tilt read, and paused, the picture redrawn
+// as long as it moves by itself.
+static const UINT_PTR kAnimate3DTimer = 0x3D3D;
+static void CALLBACK Animate3D(HWND, UINT, UINT_PTR, DWORD)
+{
+	if (!s_view3D)
+		return;
+	if (s_options.leanTilt)
+	{
+		float x = 0.0f, y = 0.0f;
+		const bool have = SDLInput_GetTiltMotion(&x, &y);
+		layer3d::SetTilt(x, y, have);
+	}
+	if (layer3d::Animating(s_options))
+		Show3DChange();
+}
+
+static void Run3DTimer(bool on)
+{
+	if (on)
+		SetTimer(GUI.hWnd, kAnimate3DTimer, 33, Animate3D);
+	else
+		KillTimer(GUI.hWnd, kAnimate3DTimer);
 }
 
 // ------------------------------------------------------------ Video > 3D Display > Settings...
@@ -277,80 +437,179 @@ HWND Win3DSettingsWindow()
 	return s_3dSettings;
 }
 
-// The sliders and their numbers as the options stand.
+// The sliders, their numbers and the switches as the options stand; the amounts this game's
+// when it has its own.
 static void Show3DSettings(HWND dlg)
 {
+	const layer3d::Options a = layer3d::Resolve(s_options);
 	auto show = [dlg](int slider, int label, int value, const TCHAR *unit) {
 		SendDlgItemMessage(dlg, slider, TBM_SETPOS, TRUE, value);
 		TCHAR text[16];
 		_stprintf(text, TEXT("%d%s"), value, unit);
 		SetDlgItemText(dlg, label, text);
 	};
+	auto check = [dlg](int id, bool on) { CheckDlgButton(dlg, id, on ? BST_CHECKED : BST_UNCHECKED); };
+	auto enable = [dlg](int id, bool on) { EnableWindow(GetDlgItem(dlg, id), on); };
 	for (int l = 0; l < layer3d::kLayers; l++)
-		show(IDC_3D_DEPTH_FIRST + l, IDC_3D_DEPTH_VAL_FIRST + l, s_options.layerDepth[l], TEXT(""));
-	show(IDC_3D_SOLIDTILES, IDC_3D_SOLIDTILES_VAL, s_options.solidTiles, TEXT("%"));
-	show(IDC_3D_ROUNDNESS, IDC_3D_ROUNDNESS_VAL, s_options.roundness, TEXT(""));
-	CheckDlgButton(dlg, IDC_3D_TILES, s_options.tiles ? BST_CHECKED : BST_UNCHECKED);
-	CheckDlgButton(dlg, IDC_3D_APPLYDEPTH, s_options.depth ? BST_CHECKED : BST_UNCHECKED);
-	CheckDlgButton(dlg, IDC_3D_APPLYSMOOTH, s_options.smooth ? BST_CHECKED : BST_UNCHECKED);
-	CheckDlgButton(dlg, IDC_3D_APPLYAA, s_options.antialias ? BST_CHECKED : BST_UNCHECKED);
+		show(IDC_3D_DEPTH_FIRST + l, IDC_3D_DEPTH_VAL_FIRST + l, a.layerDepth[l], TEXT(""));
+	show(IDC_3D_SOLIDTILES, IDC_3D_SOLIDTILES_VAL, a.solidTiles, TEXT("%"));
+	show(IDC_3D_ROUNDNESS, IDC_3D_ROUNDNESS_VAL, a.roundness, TEXT(""));
+	show(IDC_3D_LIGHTDIR, IDC_3D_LIGHTDIR_VAL, a.lightDirection, TEXT("\xb0"));
+	show(IDC_3D_LIGHTHEIGHT, IDC_3D_LIGHTHEIGHT_VAL, a.lightHeight, TEXT("\xb0"));
+	show(IDC_3D_SHADOWTILT, IDC_3D_SHADOWTILT_VAL, a.shadowTilt, TEXT("\xb0"));
+	for (int l = 0; l < layer3d::kLayers - 1; l++)   // the backdrop casts none
+		show(IDC_3D_SHADOW_FIRST + l, IDC_3D_SHADOW_VAL_FIRST + l, a.layerShadow[l], TEXT("%"));
+	show(IDC_3D_BLUR, IDC_3D_BLUR_VAL, a.blur, TEXT(""));
+	show(IDC_3D_HAZE, IDC_3D_HAZE_VAL, a.hazeAmount, TEXT("%"));
+	show(IDC_3D_EYE, IDC_3D_EYE_VAL, a.eyeDistance, TEXT(""));
+	SendDlgItemMessage(dlg, IDC_3D_SHAPE, CB_SETCURSEL, a.shape, 0);
+	SendDlgItemMessage(dlg, IDC_3D_STEREO, CB_SETCURSEL, s_options.stereo, 0);
+	check(IDC_3D_TILES, a.tiles);
+	check(IDC_3D_APPLYDEPTH, s_options.depth);
+	check(IDC_3D_APPLYSMOOTH, s_options.smooth);
+	check(IDC_3D_APPLYAA, s_options.antialias);
+	check(IDC_3D_APPLYSHADOWS, s_options.shadows);
+	check(IDC_3D_APPLYTILT, s_options.tiltShift);
+	check(IDC_3D_APPLYHAZE, s_options.haze);
+	check(IDC_3D_GAMEONLY, layer3d::HasGameSettings());
 	// A switched-off feature's amounts are greyed.
 	for (int l = 0; l < layer3d::kLayers; l++)
 	{
-		EnableWindow(GetDlgItem(dlg, IDC_3D_DEPTH_FIRST + l), s_options.depth);
-		EnableWindow(GetDlgItem(dlg, IDC_3D_DEPTH_VAL_FIRST + l), s_options.depth);
+		enable(IDC_3D_DEPTH_FIRST + l, s_options.depth);
+		enable(IDC_3D_DEPTH_VAL_FIRST + l, s_options.depth);
 	}
-	EnableWindow(GetDlgItem(dlg, IDC_3D_TILES), s_options.depth);
-	EnableWindow(GetDlgItem(dlg, IDC_3D_SOLIDTILES), s_options.depth && s_options.tiles);
-	EnableWindow(GetDlgItem(dlg, IDC_3D_SOLIDTILES_VAL), s_options.depth && s_options.tiles);
-	EnableWindow(GetDlgItem(dlg, IDC_3D_ROUNDNESS), s_options.smooth);
-	EnableWindow(GetDlgItem(dlg, IDC_3D_ROUNDNESS_VAL), s_options.smooth);
+	enable(IDC_3D_TILES, s_options.depth);
+	enable(IDC_3D_SOLIDTILES, s_options.depth && a.tiles);
+	enable(IDC_3D_SOLIDTILES_VAL, s_options.depth && a.tiles);
+	enable(IDC_3D_SHAPE, s_options.depth);
+	enable(IDC_3D_ROUNDNESS, s_options.smooth);
+	enable(IDC_3D_ROUNDNESS_VAL, s_options.smooth);
+	for (int id : { IDC_3D_LIGHTDIR, IDC_3D_LIGHTDIR_VAL, IDC_3D_LIGHTHEIGHT, IDC_3D_LIGHTHEIGHT_VAL, IDC_3D_SHADOWTILT, IDC_3D_SHADOWTILT_VAL })
+		enable(id, s_options.shadows);
+	for (int l = 0; l < layer3d::kLayers - 1; l++)
+	{
+		enable(IDC_3D_SHADOW_FIRST + l, s_options.shadows);
+		enable(IDC_3D_SHADOW_VAL_FIRST + l, s_options.shadows);
+	}
+	enable(IDC_3D_BLUR, s_options.tiltShift);
+	enable(IDC_3D_BLUR_VAL, s_options.tiltShift);
+	enable(IDC_3D_HAZE, s_options.haze);
+	enable(IDC_3D_HAZE_VAL, s_options.haze);
+	enable(IDC_3D_EYE, s_options.stereo != layer3d::kStereoOff);
+	enable(IDC_3D_EYE_VAL, s_options.stereo != layer3d::kStereoOff);
+	enable(IDC_3D_GAMEONLY, !Settings.StopEmulation);
 }
 
 static INT_PTR CALLBACK Dlg3DSettings(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+	auto range = [dlg](int id, int lo, int hi, int page) {
+		SendDlgItemMessage(dlg, id, TBM_SETRANGE, FALSE, MAKELPARAM(lo, hi));
+		if (page)
+			SendDlgItemMessage(dlg, id, TBM_SETPAGESIZE, 0, page);
+	};
+	auto pos = [dlg](int id) { return (int)SendDlgItemMessage(dlg, id, TBM_GETPOS, 0, 0); };
+	auto checked = [dlg](int id) { return IsDlgButtonChecked(dlg, id) == BST_CHECKED; };
 	switch (msg)
 	{
 	case WM_INITDIALOG:
 		LocalizeDialog(dlg);
 		for (int l = 0; l < layer3d::kLayers; l++)
-			SendDlgItemMessage(dlg, IDC_3D_DEPTH_FIRST + l, TBM_SETRANGE, FALSE, MAKELPARAM(layer3d::kLayerDepthMin, layer3d::kLayerDepthMax));
-		SendDlgItemMessage(dlg, IDC_3D_SOLIDTILES, TBM_SETRANGE, FALSE, MAKELPARAM(layer3d::kSolidTilesMin, layer3d::kSolidTilesMax));
-		SendDlgItemMessage(dlg, IDC_3D_SOLIDTILES, TBM_SETPAGESIZE, 0, 25);
-		SendDlgItemMessage(dlg, IDC_3D_ROUNDNESS, TBM_SETRANGE, FALSE, MAKELPARAM(layer3d::kRoundnessMin, layer3d::kRoundnessMax));
+			range(IDC_3D_DEPTH_FIRST + l, layer3d::kLayerDepthMin, layer3d::kLayerDepthMax, 0);
+		range(IDC_3D_SOLIDTILES, layer3d::kSolidTilesMin, layer3d::kSolidTilesMax, 25);
+		range(IDC_3D_ROUNDNESS, layer3d::kRoundnessMin, layer3d::kRoundnessMax, 0);
+		range(IDC_3D_LIGHTDIR, layer3d::kLightDirectionMin, layer3d::kLightDirectionMax, 15);
+		range(IDC_3D_LIGHTHEIGHT, layer3d::kLightHeightMin, layer3d::kLightHeightMax, 5);
+		range(IDC_3D_SHADOWTILT, layer3d::kShadowTiltMin, layer3d::kShadowTiltMax, 10);
+		for (int l = 0; l < layer3d::kLayers - 1; l++)
+			range(IDC_3D_SHADOW_FIRST + l, layer3d::kShadowStrengthMin, layer3d::kShadowStrengthMax, 10);
+		range(IDC_3D_BLUR, layer3d::kBlurMin, layer3d::kBlurMax, 0);
+		range(IDC_3D_HAZE, layer3d::kHazeAmountMin, layer3d::kHazeAmountMax, 10);
+		range(IDC_3D_EYE, layer3d::kEyeDistanceMin, layer3d::kEyeDistanceMax, 0);
+		for (const TCHAR *s : { SETTINGS_3D_SHAPE_SLABS, SETTINGS_3D_SHAPE_CLAY, SETTINGS_3D_SHAPE_VOXELS })
+			SendDlgItemMessage(dlg, IDC_3D_SHAPE, CB_ADDSTRING, 0, (LPARAM)s);
+		for (const TCHAR *s : { SETTINGS_3D_STEREO_OFF, SETTINGS_3D_STEREO_ANAGLYPH, SETTINGS_3D_STEREO_SBS, SETTINGS_3D_STEREO_CROSS })
+			SendDlgItemMessage(dlg, IDC_3D_STEREO, CB_ADDSTRING, 0, (LPARAM)s);
 		Show3DSettings(dlg);
 		return TRUE;
 	case WM_HSCROLL:   // a slider moved: the picture follows at once
+	{
+		layer3d::Options edited = layer3d::Resolve(s_options);
 		for (int l = 0; l < layer3d::kLayers; l++)
-			s_options.layerDepth[l] = (int)SendDlgItemMessage(dlg, IDC_3D_DEPTH_FIRST + l, TBM_GETPOS, 0, 0);
-		s_options.solidTiles = (int)SendDlgItemMessage(dlg, IDC_3D_SOLIDTILES, TBM_GETPOS, 0, 0);
-		s_options.roundness = (int)SendDlgItemMessage(dlg, IDC_3D_ROUNDNESS, TBM_GETPOS, 0, 0);
+			edited.layerDepth[l] = pos(IDC_3D_DEPTH_FIRST + l);
+		edited.solidTiles = pos(IDC_3D_SOLIDTILES);
+		edited.roundness = pos(IDC_3D_ROUNDNESS);
+		edited.lightDirection = pos(IDC_3D_LIGHTDIR);
+		edited.lightHeight = pos(IDC_3D_LIGHTHEIGHT);
+		edited.shadowTilt = pos(IDC_3D_SHADOWTILT);
+		for (int l = 0; l < layer3d::kLayers - 1; l++)
+			edited.layerShadow[l] = pos(IDC_3D_SHADOW_FIRST + l);
+		edited.blur = pos(IDC_3D_BLUR);
+		edited.hazeAmount = pos(IDC_3D_HAZE);
+		edited.eyeDistance = pos(IDC_3D_EYE);
+		layer3d::Store(s_options, edited);
 		Show3DSettings(dlg);
 		if (s_view3D)
 			Show3DChange();
 		return TRUE;
+	}
 	case WM_COMMAND:
 		switch (LOWORD(wParam))
 		{
 		case IDC_3D_TILES:
-			s_options.tiles = IsDlgButtonChecked(dlg, IDC_3D_TILES) == BST_CHECKED;
+		{
+			layer3d::Options edited = layer3d::Resolve(s_options);
+			edited.tiles = checked(IDC_3D_TILES);
+			layer3d::Store(s_options, edited);
 			break;
+		}
+		case IDC_3D_SHAPE:
+			if (HIWORD(wParam) != CBN_SELCHANGE)
+				return FALSE;
+			WinSet3DShape((int)SendDlgItemMessage(dlg, IDC_3D_SHAPE, CB_GETCURSEL, 0, 0));
+			return TRUE;
+		case IDC_3D_STEREO:
+			if (HIWORD(wParam) != CBN_SELCHANGE)
+				return FALSE;
+			WinSet3DStereo((int)SendDlgItemMessage(dlg, IDC_3D_STEREO, CB_GETCURSEL, 0, 0));
+			return TRUE;
 		case IDC_3D_APPLYDEPTH:   // the menu's switches: the same as there, the dialog following
-			WinSet3DViewDepth(IsDlgButtonChecked(dlg, IDC_3D_APPLYDEPTH) == BST_CHECKED);
+			WinSet3DViewDepth(checked(IDC_3D_APPLYDEPTH));
 			return TRUE;
 		case IDC_3D_APPLYSMOOTH:
-			WinSet3DViewSmooth(IsDlgButtonChecked(dlg, IDC_3D_APPLYSMOOTH) == BST_CHECKED);
+			WinSet3DViewSmooth(checked(IDC_3D_APPLYSMOOTH));
 			return TRUE;
 		case IDC_3D_APPLYAA:
-			WinSet3DViewAntiAlias(IsDlgButtonChecked(dlg, IDC_3D_APPLYAA) == BST_CHECKED);
+			WinSet3DViewAntiAlias(checked(IDC_3D_APPLYAA));
+			return TRUE;
+		case IDC_3D_APPLYSHADOWS:
+			WinSet3DSwitch(&layer3d::Options::shadows, checked(IDC_3D_APPLYSHADOWS));
+			return TRUE;
+		case IDC_3D_APPLYTILT:
+			WinSet3DSwitch(&layer3d::Options::tiltShift, checked(IDC_3D_APPLYTILT));
+			return TRUE;
+		case IDC_3D_APPLYHAZE:
+			WinSet3DSwitch(&layer3d::Options::haze, checked(IDC_3D_APPLYHAZE));
+			return TRUE;
+		case IDC_3D_GAMEONLY:
+			WinSet3DGameSettings(checked(IDC_3D_GAMEONLY));
 			return TRUE;
 		case IDC_3D_DEFAULTS:   // the amounts only: the menu's switches stay as they are
 		{
 			const layer3d::Options defaults;
-			s_options.tiles = defaults.tiles;
-			std::copy(defaults.layerDepth, defaults.layerDepth + layer3d::kLayers, s_options.layerDepth);
-			s_options.solidTiles = defaults.solidTiles;
-			s_options.roundness = defaults.roundness;
+			layer3d::Options edited = layer3d::Resolve(s_options);
+			edited.tiles = defaults.tiles;
+			std::copy(defaults.layerDepth, defaults.layerDepth + layer3d::kLayers, edited.layerDepth);
+			edited.solidTiles = defaults.solidTiles;
+			edited.roundness = defaults.roundness;
+			edited.shape = defaults.shape;
+			edited.lightDirection = defaults.lightDirection;
+			edited.lightHeight = defaults.lightHeight;
+			std::copy(defaults.layerShadow, defaults.layerShadow + layer3d::kLayers, edited.layerShadow);
+			edited.shadowTilt = defaults.shadowTilt;
+			edited.blur = defaults.blur;
+			edited.hazeAmount = defaults.hazeAmount;
+			edited.eyeDistance = defaults.eyeDistance;
+			layer3d::Store(s_options, edited);
 			break;
 		}
 		case IDOK:
@@ -364,6 +623,10 @@ static INT_PTR CALLBACK Dlg3DSettings(HWND dlg, UINT msg, WPARAM wParam, LPARAM 
 		if (s_view3D)
 			Show3DChange();
 		return TRUE;
+	case WM_ACTIVATE:   // back from elsewhere: another game's own amounts, maybe
+		if (LOWORD(wParam) != WA_INACTIVE)
+			Show3DSettings(dlg);
+		return FALSE;
 	case WM_CLOSE:
 		DestroyWindow(dlg);
 		return TRUE;
@@ -385,16 +648,25 @@ void Win3DSettingsDialog(HWND parent)
 }
 
 // The mouse turns (left drag), moves (right or middle drag), zooms (wheel) and spreads
-// (Ctrl+wheel) the stack; a double-click puts the view back. True: the message is taken.
+// (Ctrl+wheel) the stack; a double-click puts the view back. With the Tile Painter on, a click
+// that doesn't move paints: left raises, right lowers, middle changes the shape. Every move tells
+// the renderer where the pointer is. True: the message is taken.
 bool Win3DViewMouse(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	static int drag = 0, lastX = 0, lastY = 0, wheel = 0;
 	static DWORD lastClick = 0;
-	static POINT clickAt = {};
+	static POINT clickAt = {}, pressAt = {};
+	static bool moved = false, tracking = false;
 
 	if (!s_view3D)
 		return false;
 
+	auto fraction = [hWnd](int x, int y, float *fx, float *fy) {
+		RECT r;
+		GetClientRect(hWnd, &r);
+		*fx = r.right > 0 ? (float)x / r.right : 0.5f;
+		*fy = r.bottom > 0 ? (float)y / r.bottom : 0.5f;
+	};
 	switch (msg)
 	{
 		case WM_LBUTTONDOWN:
@@ -402,7 +674,7 @@ bool Win3DViewMouse(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		case WM_MBUTTONDOWN:
 		{
 			const int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
-			if (msg == WM_LBUTTONDOWN)
+			if (msg == WM_LBUTTONDOWN && !s_options.painter)
 			{
 				const DWORD now = GetMessageTime();
 				if (lastClick && now - lastClick <= GetDoubleClickTime() &&
@@ -420,6 +692,8 @@ bool Win3DViewMouse(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 			drag = msg == WM_LBUTTONDOWN ? 1 : 2;
 			lastX = x;
 			lastY = y;
+			pressAt = { x, y };
+			moved = false;
 			SetCapture(hWnd);
 			return true;
 		}
@@ -427,9 +701,25 @@ bool Win3DViewMouse(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		{
 			SetCursor(GUI.Arrow);
 			GUI.CursorTimer = 60;
-			if (!drag)
-				return true;
 			const int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
+			if (!tracking)   // told when it leaves
+			{
+				TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, hWnd, 0 };
+				tracking = TrackMouseEvent(&tme) != FALSE;
+			}
+			float fx, fy;
+			fraction(x, y, &fx, &fy);
+			layer3d::SetPointer(fx, fy, true);
+			if (!drag)
+			{
+				if (s_options.painter || s_options.leanMouse)
+					Show3DChange();
+				return true;
+			}
+			// Painting, a click only turns into a drag past 3 pixels.
+			if (s_options.painter && !moved && abs(x - pressAt.x) <= 3 && abs(y - pressAt.y) <= 3)
+				return true;
+			moved = true;
 			if (drag == 1)
 				layer3d::Rotate(s_view, x - lastX, y - lastY);
 			else
@@ -443,9 +733,22 @@ bool Win3DViewMouse(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 			Show3DChange();
 			return true;
 		}
+		case WM_MOUSELEAVE:
+			tracking = false;
+			layer3d::SetPointer(0.0f, 0.0f, false);
+			if (s_options.painter || s_options.leanMouse)
+				Show3DChange();
+			return true;
 		case WM_LBUTTONUP:
 		case WM_RBUTTONUP:
 		case WM_MBUTTONUP:
+			if (drag && s_options.painter && !moved)
+			{
+				float fx, fy;
+				fraction(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), &fx, &fy);
+				if (layer3d::Paint(fx, fy, msg == WM_LBUTTONUP ? 1 : msg == WM_RBUTTONUP ? -1 : 0))
+					Show3DChange();
+			}
 			drag = 0;
 			if (GetCapture() == hWnd)
 				ReleaseCapture();

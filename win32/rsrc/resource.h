@@ -576,6 +576,25 @@
 #define ID_VIDEO_3D_SMOOTH              44586
 #define ID_VIDEO_3D_SETTINGS            44587
 #define ID_VIDEO_3D_AA                  44588
+#define ID_VIDEO_3D_SHADOWS             44589
+#define ID_VIDEO_3D_GAMELIGHTS          44590
+#define ID_VIDEO_3D_OCCLUSION           44591
+#define ID_VIDEO_3D_DIORAMA             44592
+#define ID_VIDEO_3D_TILTSHIFT           44593
+#define ID_VIDEO_3D_HAZE                44594
+#define ID_VIDEO_3D_TURNTABLE           44595
+#define ID_VIDEO_3D_SHAPE_FIRST         44596   // Slabs, Clay, Voxels: 44596-44598
+#define ID_VIDEO_3D_STEREO_FIRST        44599   // Off, Red/Cyan, Side by Side, Cross-Eye: 44599-44602
+#define ID_VIDEO_3D_LEANMOUSE           44603
+#define ID_VIDEO_3D_SWAY                44604
+#define ID_VIDEO_3D_LEANSCROLL          44605
+#define ID_VIDEO_3D_LEANTILT            44606
+#define ID_VIDEO_3D_MODE7               44607
+#define ID_VIDEO_3D_PAINTER             44608
+#define ID_VIDEO_3D_CLEARPAINT          44609
+#define ID_VIDEO_3D_GAMESETTINGS        44610
+#define ID_VIDEO_3D_SAVEGIF             44611
+#define ID_VIDEO_3D_EXPORT              44612
 #define ID_VIDEO_ALWAYSONTOP            40216
 #define ID_VIDEO_LOCKRESIZE             40217
 #define ID_WINDOW_SIZE_1X               40169
@@ -964,6 +983,26 @@
 #define IDC_3D_APPLYDEPTH               3772   // the menu's switches, in the dialog too
 #define IDC_3D_APPLYSMOOTH              3773
 #define IDC_3D_APPLYAA                  3774
+#define IDC_3D_SHAPE                    3775
+#define IDC_3D_APPLYSHADOWS             3776
+#define IDC_3D_LIGHTDIR                 3777
+#define IDC_3D_LIGHTDIR_VAL             3778
+#define IDC_3D_LIGHTHEIGHT              3779
+#define IDC_3D_LIGHTHEIGHT_VAL          3780
+#define IDC_3D_SHADOWTILT               3781
+#define IDC_3D_SHADOWTILT_VAL           3782
+#define IDC_3D_APPLYTILT                3783
+#define IDC_3D_BLUR                     3784
+#define IDC_3D_BLUR_VAL                 3785
+#define IDC_3D_APPLYHAZE                3786
+#define IDC_3D_HAZE                     3787
+#define IDC_3D_HAZE_VAL                 3788
+#define IDC_3D_STEREO                   3789
+#define IDC_3D_EYE                      3790
+#define IDC_3D_EYE_VAL                  3791
+#define IDC_3D_GAMEONLY                 3792
+#define IDC_3D_SHADOW_FIRST             3793   // BG1-4, sprites: 3793-3797
+#define IDC_3D_SHADOW_VAL_FIRST         3798   // their numbers: 3798-3802
 // Viewers' Rate combos and the stacks' Copy-highlighted checks.
 #define IDC_VRAMV_RATE                  3312
 #define IDC_TMV_RATE                    3313
@@ -1170,8 +1209,8 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        207
-#define _APS_NEXT_COMMAND_VALUE         44589
-#define _APS_NEXT_CONTROL_VALUE         3775
+#define _APS_NEXT_COMMAND_VALUE         44613
+#define _APS_NEXT_CONTROL_VALUE         3803
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

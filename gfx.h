@@ -262,6 +262,14 @@ struct SLayerCapture
 	uint16	HOfs[4][SNES_HEIGHT_EXTENDED + 1], VOfs[4][SNES_HEIGHT_EXTENDED + 1];
 	uint8	BigTiles[4][SNES_HEIGHT_EXTENDED + 1];
 	uint8	Mode[SNES_HEIGHT_EXTENDED + 1];
+	// Tile Painter: each line's tile maps and tile data; Game Lights: $212c/d, $2130/1;
+	// Mode 7 Floor: each line's matrix row (map step a screen pixel across).
+	uint16	SCBase[4][SNES_HEIGHT_EXTENDED + 1], NameBase[4][SNES_HEIGHT_EXTENDED + 1];
+	uint8	SCSize[4][SNES_HEIGHT_EXTENDED + 1];
+	uint8	MainOn[SNES_HEIGHT_EXTENDED + 1], SubOn[SNES_HEIGHT_EXTENDED + 1];
+	uint8	MathCtl[SNES_HEIGHT_EXTENDED + 1], MathSel[SNES_HEIGHT_EXTENDED + 1];
+	int16	M7A[SNES_HEIGHT_EXTENDED + 1], M7C[SNES_HEIGHT_EXTENDED + 1];
+	uint32	Serial;						// counts the frames taken
 };
 extern struct SLayerCapture LayerCapture;
 bool8 S9xSetLayerCapture (bool8 on);

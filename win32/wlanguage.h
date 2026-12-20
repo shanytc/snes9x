@@ -546,6 +546,17 @@ Nintendo is a trademark.")
 #define INPUT_INFO_DISPLAY_DISABLED "Input display disabled."
 #define VIDEO_INFO_3D_VIEW_ON "3D View: drag turns, right-drag moves, wheel zooms, Ctrl+wheel spreads, double-click resets."
 #define VIDEO_INFO_3D_VIEW_OFF "3D View off."
+#define VIDEO_INFO_3D_PAINTER "Tile Painter: click raises a tile, right-click lowers it, middle-click changes its shape."
+#define VIDEO_INFO_3D_GIF_SAVED "Turntable GIF saved."
+#define VIDEO_INFO_3D_MODEL_SAVED "3D model exported."
+#define VIDEO_3D_SAVE_FAILED TEXT("The file couldn't be written.")
+#define SETTINGS_3D_SHAPE_SLABS TEXT("Slabs")
+#define SETTINGS_3D_SHAPE_CLAY TEXT("Clay")
+#define SETTINGS_3D_SHAPE_VOXELS TEXT("Voxels")
+#define SETTINGS_3D_STEREO_OFF TEXT("Off")
+#define SETTINGS_3D_STEREO_ANAGLYPH TEXT("Red/Cyan Glasses")
+#define SETTINGS_3D_STEREO_SBS TEXT("Side by Side")
+#define SETTINGS_3D_STEREO_CROSS TEXT("Cross-Eye")
 
 #define FILE_INFO_AVI_FILE_TYPE TEXT("AVI file")
 #define FILE_INFO_TXT_FILE_TYPE TEXT("Text file")

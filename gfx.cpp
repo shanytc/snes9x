@@ -1775,16 +1775,27 @@ static void StartLayerCapture (void)
 	LayerCapture.Rendering = FALSE;
 }
 
-// Line y's BG tile grid as the PPU stands now, for depth by tile.
+// Line y's BG tile grid, for depth by tile: its scroll and Mode 7 matrix as the line began
+// (LineData, LineMatrixData), the rest as the PPU stands now.
 static void NoteTileGrid (uint32 y)
 {
+	const bool kept = y < 240;
 	for (int bg = 0; bg < 4; bg++)
 	{
-		LayerCapture.HOfs[bg][y] = PPU.BG[bg].HOffset;
-		LayerCapture.VOfs[bg][y] = PPU.BG[bg].VOffset;
+		LayerCapture.HOfs[bg][y] = kept ? LineData[y].BG[bg].HOffset : PPU.BG[bg].HOffset;
+		LayerCapture.VOfs[bg][y] = kept ? (uint16) (LineData[y].BG[bg].VOffset - 1) : PPU.BG[bg].VOffset;
 		LayerCapture.BigTiles[bg][y] = PPU.BG[bg].BGSize;
+		LayerCapture.SCBase[bg][y] = PPU.BG[bg].SCBase;
+		LayerCapture.NameBase[bg][y] = PPU.BG[bg].NameBase;
+		LayerCapture.SCSize[bg][y] = (uint8) PPU.BG[bg].SCSize;
 	}
 	LayerCapture.Mode[y] = PPU.BGMode;
+	LayerCapture.MainOn[y] = Memory.FillRAM[0x212c];
+	LayerCapture.SubOn[y] = Memory.FillRAM[0x212d];
+	LayerCapture.MathCtl[y] = Memory.FillRAM[0x2130];
+	LayerCapture.MathSel[y] = Memory.FillRAM[0x2131];
+	LayerCapture.M7A[y] = kept ? LineMatrixData[y].MatrixA : PPU.MatrixA;
+	LayerCapture.M7C[y] = kept ? LineMatrixData[y].MatrixC : PPU.MatrixC;
 }
 
 // The lines just drawn, again one layer at a time: main or sub screen, each with its own windows.
@@ -1867,7 +1878,7 @@ void S9xCaptureLayersStill (void)
 	StartLayerCapture();
 	for (int y = 0; y < height; y++)
 	{
-		if (y <= SNES_HEIGHT_EXTENDED)   // each line's grid is gone: the registers as they stand
+		if (y <= SNES_HEIGHT_EXTENDED)   // each line's grid, from what the lines kept as they began
 			NoteTileGrid(y);
 		const uint16	b = y < 240 ? line_backdrop[y] : PPU.CGDATA[0];
 		uint8			rr = IPPU.XB[b & 0x1f], gg = IPPU.XB[(b >> 5) & 0x1f], bb = IPPU.XB[(b >> 10) & 0x1f];
@@ -1907,6 +1918,7 @@ static void FinishLayerCapture (void)
 	c.Columns = IPPU.DoubleWidthPixels ? c.Width >> 1 : c.Width;
 	c.PPL     = GFX.PPL;
 	c.Field   = (GFX.DoInterlace && S9xInterlaceField()) ? GFX.RealPPL : 0;
+	c.Serial++;
 	if (!c.Drawn)   // a wholly blanked frame keeps the planes, empty, so fades don't flash them
 		return;
 	c.Shown = c.Drawn;

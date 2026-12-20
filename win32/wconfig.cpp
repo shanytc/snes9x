@@ -954,6 +954,18 @@ void WinRegisterConfigItems()
 	AddBoolC("3DDisplay:DepthByTile", Win3DOptions().tiles, true, "true to make solid tiles and bigger sprites stand out further under Apply Depth");
 	AddIntC("3DDisplay:SolidTiles", Win3DOptions().solidTiles, 200, "a solid tile's thickness with DepthByTile, in percent of its layer's (100-400)");
 	AddIntC("3DDisplay:Roundness", Win3DOptions().roundness, 4, "Apply Smoothing's corner rounding, in quarter pixels (1-12)");
+	AddIntC("3DDisplay:Shape", Win3DOptions().shape, 0, "the layers' shape under Apply Depth: 0 slabs, 1 clay, 2 voxels");
+	AddIntC("3DDisplay:LightDirection", Win3DOptions().lightDirection, 315, "where the light comes from, in degrees clockwise from straight above (0-359)");
+	AddIntC("3DDisplay:LightHeight", Win3DOptions().lightHeight, 60, "how high the light is over the layers, in degrees (10-80)");
+	AddIntC("3DDisplay:BG1Shadow", Win3DOptions().layerShadow[0], 50, "how dark BG1's shadow is under Apply Shadows, in percent (0-100, 0 none)");
+	AddIntC("3DDisplay:BG2Shadow", Win3DOptions().layerShadow[1], 50, "how dark BG2's shadow is under Apply Shadows, in percent (0-100, 0 none)");
+	AddIntC("3DDisplay:BG3Shadow", Win3DOptions().layerShadow[2], 50, "how dark BG3's shadow is under Apply Shadows, in percent (0-100, 0 none)");
+	AddIntC("3DDisplay:BG4Shadow", Win3DOptions().layerShadow[3], 50, "how dark BG4's shadow is under Apply Shadows, in percent (0-100, 0 none)");
+	AddIntC("3DDisplay:SpritesShadow", Win3DOptions().layerShadow[4], 50, "how dark the sprites' shadow is under Apply Shadows, in percent (0-100, 0 none)");
+	AddIntC("3DDisplay:ShadowTilt", Win3DOptions().shadowTilt, 0, "shadows leaned back from the foot of each shape, in degrees: 0 on the layers behind, 90 on the ground (0-90)");
+	AddIntC("3DDisplay:TiltShiftBlur", Win3DOptions().blur, 4, "Apply Tilt-Shift's blur (1-10)");
+	AddIntC("3DDisplay:Haze", Win3DOptions().hazeAmount, 50, "Apply Haze's strength, in percent (0-100)");
+	AddIntC("3DDisplay:EyeDistance", Win3DOptions().eyeDistance, 6, "Stereo 3D's distance between the eyes (1-20)");
 	AddIntC("Window:Width", GUI.window_size.right, 512, "256=1x, 512=2x, 768=3x, 1024=4x, etc. (usually)");
 	AddIntC("Window:Height", GUI.window_size.bottom, 448, "224=1x, 448=2x, 672=3x,  896=4x, etc. (usually)");
 	AddIntC("Window:Left", GUI.window_size.left, 0, "in pixels from left edge of screen");

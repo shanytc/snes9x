@@ -426,6 +426,11 @@ bool EmuConfig::setDefaults(int section)
         bilinear_mode7 = false;
         widescreen = 0;
         high_resolution_effect = eLeaveAlone;
+        for (int &depth : view3d_layer_depth)
+            depth = 8;
+        view3d_depth_by_tile = true;
+        view3d_solid_tiles = 200;
+        view3d_roundness = 4;
 
         software_filter = {};
         software_filter_hires = {};
@@ -939,6 +944,15 @@ void EmuConfig::config(const std::string &filename, bool write)
     Bool("BlendHiRes", blend_hires, "Horizontally blend hi-res (512-wide) frames so games that alternate columns for a transparency effect look as intended with filters that do not account for this");
     Int("Widescreen", widescreen, "Widescreen width for supported games, in extra columns per side: 0 (none), 48 (352 wide, 16:9), 64 (384, 2:1), 96 (448, experimental), 112 (480, experimental). The patch is applied in memory only");
     Enum("HighResolutionEffect", high_resolution_effect, { "LeaveAlone", "ScaleDown", "ScaleUp" }, "How to handle hi-res (512-wide) frames: LeaveAlone, ScaleDown, or ScaleUp");
+    Int("3DDisplayBG1Depth", view3d_layer_depth[0], "View > 3D Display: BG1's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Int("3DDisplayBG2Depth", view3d_layer_depth[1], "View > 3D Display: BG2's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Int("3DDisplayBG3Depth", view3d_layer_depth[2], "View > 3D Display: BG3's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Int("3DDisplayBG4Depth", view3d_layer_depth[3], "View > 3D Display: BG4's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Int("3DDisplaySpritesDepth", view3d_layer_depth[4], "View > 3D Display: the sprites' thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Int("3DDisplayBackdropDepth", view3d_layer_depth[5], "View > 3D Display: the backdrop's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Bool("3DDisplayDepthByTile", view3d_depth_by_tile, "View > 3D Display: give solid tiles and bigger sprites more depth under Apply Depth");
+    Int("3DDisplaySolidTiles", view3d_solid_tiles, "View > 3D Display: a solid tile's thickness with depth by tile, in percent of its layer's (100-400)");
+    Int("3DDisplayRoundness", view3d_roundness, "View > 3D Display: Apply Smoothing's corner rounding, in quarter pixels (1-12)");
 
     String("SoftwareFilter", software_filter, "Software scaling filter name, e.g. \"HQ2x\" or \"Blargg's NTSC (Composite)\"; empty means none");
     String("SoftwareFilterHiRes", software_filter_hires, "Software scaling filter used for hi-res (512-wide or interlaced) frames; empty means none");

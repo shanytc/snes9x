@@ -22,6 +22,8 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
+#include <QPushButton>
+#include <QSlider>
 #include <QSpinBox>
 #include <QTextEdit>
 #include <QVBoxLayout>
@@ -2132,17 +2134,23 @@ void EmuMainWindow::createWidgets()
     view3d_depth->setCheckable(true);
     auto view3d_smooth = view3d_menu->addAction(tr("Apply &Smoothing"));
     view3d_smooth->setCheckable(true);
+    auto view3d_aa = view3d_menu->addAction(tr("Apply &AntiAliasing"));
+    view3d_aa->setCheckable(true);
     auto view3d_frames = view3d_menu->addAction(tr("Toggle &Backgrounds OSD"));
     view3d_frames->setCheckable(true);
     view3d_menu->addSeparator();
     auto view3d_reset = view3d_menu->addAction(tr("&Reset View"));
+    auto view3d_settings_item = view3d_menu->addAction(tr("Se&ttings..."));
+    connect(view3d_settings_item, &QAction::triggered, this, [this] { open3DSettings(); });
     view3d_menu->installEventFilter(new StayOpenMenuFilter(view3d_menu));
-    auto sync_3d = [this, view3d_enable, view3d_depth, view3d_smooth, view3d_frames, view3d_reset] {
+    auto sync_3d = [this, view3d_enable, view3d_depth, view3d_smooth, view3d_aa, view3d_frames, view3d_reset] {
         view3d_enable->setChecked(app.core->view3D());
         view3d_depth->setChecked(app.core->view3DDepth());
         view3d_depth->setEnabled(app.core->view3D());
         view3d_smooth->setChecked(app.core->view3DSmooth());
         view3d_smooth->setEnabled(app.core->view3D());
+        view3d_aa->setChecked(app.core->view3DAntiAlias());
+        view3d_aa->setEnabled(app.core->view3D());
         view3d_frames->setChecked(app.core->view3DFrames());
         view3d_reset->setEnabled(app.core->view3D());
         view3d_enable->setText(withShortcut(tr("&Enable"), "View3D"));
@@ -2162,12 +2170,21 @@ void EmuMainWindow::createWidgets()
         if (app.core->view3D())
             show3DChange();
         sync_3d();
+        sync3DSettings();
     });
     connect(view3d_smooth, &QAction::triggered, this, [this, sync_3d](bool checked) {
         app.core->set3DSmooth(checked);
         if (app.core->view3D())
             show3DChange();
         sync_3d();
+        sync3DSettings();
+    });
+    connect(view3d_aa, &QAction::triggered, this, [this, sync_3d](bool checked) {
+        app.core->set3DAntiAlias(checked);
+        if (app.core->view3D())
+            show3DChange();
+        sync_3d();
+        sync3DSettings();
     });
     connect(view3d_reset, &QAction::triggered, this, [this] { reset3DView(); });
     connect(view3d_menu, &QMenu::aboutToShow, this, sync_3d);
@@ -3301,6 +3318,165 @@ void EmuMainWindow::reset3DView()
     app.core->change3DView([](layer3d::View &v) { v = layer3d::DefaultView(); });
     if (app.core->view3D())
         show3DChange();
+}
+
+// win32's IDD_3D_SETTINGS: Apply Depth, Smoothing and AntiAliasing as the menu has them, and the
+// amounts they use, each change shown at once; the amounts are kept in the config.
+void EmuMainWindow::open3DSettings()
+{
+    if (view3d_settings)
+    {
+        view3d_settings->raise();
+        view3d_settings->activateWindow();
+        return;
+    }
+    auto dialog = new QDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(tr("3D Display Settings"));
+    view3d_settings = dialog;
+
+    auto layout = new QVBoxLayout(dialog);
+    struct Row
+    {
+        QSlider *slider;
+        QLabel *label, *value;
+        bool percent;
+    };
+    auto addRow = [](QGridLayout *grid, int row, const QString &text, int lo, int hi, bool percent) {
+        auto label = new QLabel(text);
+        label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        auto slider = new QSlider(Qt::Horizontal);
+        slider->setRange(lo, hi);
+        slider->setMinimumWidth(180);
+        auto value = new QLabel;
+        value->setMinimumWidth(40);
+        value->setAlignment(Qt::AlignCenter);
+        grid->addWidget(label, row, 0);
+        grid->addWidget(slider, row, 1);
+        grid->addWidget(value, row, 2);
+        return Row{ slider, label, value, percent };
+    };
+
+    // A depth for each layer, as gfx.h orders them: BG1-4, the sprites, the backdrop.
+    auto depth_box = new QGroupBox(tr("Depth"));
+    auto depth_grid = new QGridLayout(depth_box);
+    auto depth_on = new QCheckBox(tr("Apply &Depth"));
+    depth_grid->addWidget(depth_on, 0, 0, 1, 3);
+    const QString names[layer3d::kLayers] = { tr("BG1:"), tr("BG2:"), tr("BG3:"), tr("BG4:"), tr("Sprites:"), tr("Backdrop:") };
+    std::vector<Row> layers;
+    for (int l = 0; l < layer3d::kLayers; l++)
+        layers.push_back(addRow(depth_grid, l + 1, names[l], layer3d::kLayerDepthMin, layer3d::kLayerDepthMax, false));
+    auto tiles = new QCheckBox(tr("Depth by tile and sprite"));
+    depth_grid->addWidget(tiles, layer3d::kLayers + 1, 0, 1, 3);
+    Row solid = addRow(depth_grid, layer3d::kLayers + 2, tr("Solid tiles:"), layer3d::kSolidTilesMin, layer3d::kSolidTilesMax, true);
+    layout->addWidget(depth_box);
+
+    auto smooth_box = new QGroupBox(tr("Smoothing"));
+    auto smooth_grid = new QGridLayout(smooth_box);
+    auto smooth_on = new QCheckBox(tr("Apply &Smoothing"));
+    smooth_grid->addWidget(smooth_on, 0, 0, 1, 3);
+    Row round = addRow(smooth_grid, 1, tr("Roundness:"), layer3d::kRoundnessMin, layer3d::kRoundnessMax, false);
+    layout->addWidget(smooth_box);
+
+    auto aa_on = new QCheckBox(tr("Apply &AntiAliasing"));
+    layout->addWidget(aa_on);
+
+    auto buttons = new QHBoxLayout;
+    auto defaults = new QPushButton(tr("&Defaults"));
+    auto close = new QPushButton(tr("&Close"));
+    close->setDefault(true);
+    buttons->addWidget(defaults);
+    buttons->addStretch();
+    buttons->addWidget(close);
+    layout->addLayout(buttons);
+
+    // The controls as the config and the switches stand, without echoing changes back while
+    // they are set; a switched-off feature's amounts greyed.
+    auto show = [this, layers, solid, round, tiles, depth_on, smooth_on, aa_on] {
+        const EmuConfig &c = *app.config;
+        auto set = [](const Row &row, int value, bool enabled) {
+            QSignalBlocker quiet(row.slider);
+            row.slider->setValue(value);
+            row.value->setText(QString::number(row.slider->value()) + (row.percent ? "%" : ""));
+            for (QWidget *w : { (QWidget *)row.slider, (QWidget *)row.label, (QWidget *)row.value })
+                w->setEnabled(enabled);
+        };
+        auto check = [](QCheckBox *box, bool on, bool enabled) {
+            QSignalBlocker quiet(box);
+            box->setChecked(on);
+            box->setEnabled(enabled);
+        };
+        const bool depth = app.core->view3DDepth(), smooth = app.core->view3DSmooth();
+        check(depth_on, depth, true);
+        check(smooth_on, smooth, true);
+        check(aa_on, app.core->view3DAntiAlias(), true);
+        check(tiles, c.view3d_depth_by_tile, depth);
+        for (int l = 0; l < layer3d::kLayers; l++)
+            set(layers[l], c.view3d_layer_depth[l], depth);
+        set(solid, c.view3d_solid_tiles, depth && c.view3d_depth_by_tile);
+        set(round, c.view3d_roundness, smooth);
+    };
+    view3d_settings_sync = show;
+    connect(dialog, &QObject::destroyed, this, [this] { view3d_settings_sync = nullptr; });
+
+    // The config into the renderer, the picture following at once.
+    auto apply = [this, show] {
+        const EmuConfig &c = *app.config;
+        layer3d::Options amounts;
+        std::copy(c.view3d_layer_depth, c.view3d_layer_depth + layer3d::kLayers, amounts.layerDepth);
+        amounts.tiles = c.view3d_depth_by_tile;
+        amounts.solidTiles = c.view3d_solid_tiles;
+        amounts.roundness = c.view3d_roundness;
+        app.core->set3DAmounts(amounts);
+        show();
+        if (app.core->view3D())
+            show3DChange();
+    };
+    // A switch ticked here does what the menu's does.
+    auto toggle = [this, show](void (Snes9xController::*set)(bool), bool on) {
+        (app.core->*set)(on);
+        if (app.core->view3D())
+            show3DChange();
+        show();
+    };
+    connect(depth_on, &QCheckBox::toggled, this, [toggle](bool on) { toggle(&Snes9xController::set3DDepth, on); });
+    connect(smooth_on, &QCheckBox::toggled, this, [toggle](bool on) { toggle(&Snes9xController::set3DSmooth, on); });
+    connect(aa_on, &QCheckBox::toggled, this, [toggle](bool on) { toggle(&Snes9xController::set3DAntiAlias, on); });
+    for (int l = 0; l < layer3d::kLayers; l++)
+        connect(layers[l].slider, &QSlider::valueChanged, this, [this, apply, l](int value) {
+            app.config->view3d_layer_depth[l] = value;
+            apply();
+        });
+    connect(solid.slider, &QSlider::valueChanged, this, [this, apply](int value) {
+        app.config->view3d_solid_tiles = value;
+        apply();
+    });
+    connect(round.slider, &QSlider::valueChanged, this, [this, apply](int value) {
+        app.config->view3d_roundness = value;
+        apply();
+    });
+    connect(tiles, &QCheckBox::toggled, this, [this, apply](bool on) {
+        app.config->view3d_depth_by_tile = on;
+        apply();
+    });
+    connect(defaults, &QPushButton::clicked, this, [this, apply] {   // the amounts only, not the switches
+        const layer3d::Options d;
+        std::copy(d.layerDepth, d.layerDepth + layer3d::kLayers, app.config->view3d_layer_depth);
+        app.config->view3d_depth_by_tile = d.tiles;
+        app.config->view3d_solid_tiles = d.solidTiles;
+        app.config->view3d_roundness = d.roundness;
+        apply();
+    });
+    connect(close, &QPushButton::clicked, dialog, &QDialog::close);
+
+    show();
+    dialog->show();
+}
+
+void EmuMainWindow::sync3DSettings()
+{
+    if (view3d_settings && view3d_settings_sync)
+        view3d_settings_sync();
 }
 
 void EmuMainWindow::set3DFrames(bool on)

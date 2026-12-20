@@ -163,6 +163,12 @@ struct EmuConfig
     bool blend_hires;
     // Smooth Mode 7 by blending texels (Settings.BilinearMode7, display only).
     bool bilinear_mode7;
+    // View > 3D Display > Settings...: each layer's depth (BG1-4, sprites, backdrop), depth by
+    // tile and sprite, solid tiles' depth in percent, Apply Smoothing's roundness (layer3d::Options).
+    int view3d_layer_depth[6];
+    bool view3d_depth_by_tile;
+    int view3d_solid_tiles;
+    int view3d_roundness;
     // Widescreen for a supported game, as extra columns per side; 0 is none.
     int widescreen;
     enum HighResolutionEffect

@@ -180,6 +180,19 @@ void Snes9xController::updateSettings(EmuConfig *config)
     Settings.DisplayFrameRate = config->show_frame_rate;
 
     Settings.DisplayPressedKeys = config->show_pressed_keys;
+    {
+        // View > 3D Display > Settings...: the amounts, kept to their ranges.
+        layer3d::Options amounts;
+        for (int l = 0; l < layer3d::kLayers; l++)
+            amounts.layerDepth[l] = config->view3d_layer_depth[l] =
+                std::clamp(config->view3d_layer_depth[l], layer3d::kLayerDepthMin, layer3d::kLayerDepthMax);
+        amounts.tiles = config->view3d_depth_by_tile;
+        amounts.solidTiles = config->view3d_solid_tiles =
+            std::clamp(config->view3d_solid_tiles, layer3d::kSolidTilesMin, layer3d::kSolidTilesMax);
+        amounts.roundness = config->view3d_roundness =
+            std::clamp(config->view3d_roundness, layer3d::kRoundnessMin, layer3d::kRoundnessMax);
+        set3DAmounts(amounts);
+    }
 
     Settings.DisplayIndicators = config->show_indicators;
 
@@ -568,11 +581,9 @@ void Snes9xController::updateSoundBufferLevel(int empty, int total)
 namespace {
 
 std::atomic<bool> s_view3d{ false };
-std::atomic<bool> s_view3d_frames{ false };  // Toggle Backgrounds OSD
-std::atomic<bool> s_view3d_depth{ false };  // Apply Depth: each layer a box
-std::atomic<bool> s_view3d_smooth{ false }; // Apply Smoothing: outlines rounded
-std::mutex s_view3d_mutex;                  // the view: the mouse turns it on the UI thread
+std::mutex s_view3d_mutex;                  // the view and the options: changed on the UI thread
 layer3d::View s_view3d_view = layer3d::DefaultView();
+layer3d::Options s_view3d_options;          // the menu's switches and the Settings dialog's amounts
 std::vector<uint16_t> s_view3d_buffer;      // as GFX.ScreenBuffer: room above for the overscan offset
 
 // The picture last handed to the canvas, to show again when 3D goes off while paused.
@@ -625,14 +636,16 @@ bool Present3D()
     const int h = (Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2;
     uint16_t *dst = &s_view3d_buffer[GFX.RealPPL * 32];
     layer3d::View view;
+    layer3d::Options options;
     {
         std::lock_guard<std::mutex> lock(s_view3d_mutex);
         view = s_view3d_view;
+        options = s_view3d_options;
     }
     float par = 1.0f, aspect = (float)w / h;
     if (controller->shape_3d)
         controller->shape_3d(w, h, &par, &aspect);
-    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par, aspect, s_view3d_frames, s_view3d_depth, s_view3d_smooth))
+    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par, aspect, options))
         return false;
 
     // The OSD draws into GFX.Screen at IPPU's size: lent the 3D frame's while it draws.
@@ -686,32 +699,65 @@ bool Snes9xController::view3D() const
 
 void Snes9xController::set3DFrames(bool on)
 {
-    s_view3d_frames = on;
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    s_view3d_options.frames = on;
 }
 
 bool Snes9xController::view3DFrames() const
 {
-    return s_view3d_frames;
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_options.frames;
 }
 
 void Snes9xController::set3DDepth(bool on)
 {
-    s_view3d_depth = on;
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    s_view3d_options.depth = on;
 }
 
 bool Snes9xController::view3DDepth() const
 {
-    return s_view3d_depth;
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_options.depth;
 }
 
 void Snes9xController::set3DSmooth(bool on)
 {
-    s_view3d_smooth = on;
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    s_view3d_options.smooth = on;
 }
 
 bool Snes9xController::view3DSmooth() const
 {
-    return s_view3d_smooth;
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_options.smooth;
+}
+
+void Snes9xController::set3DAntiAlias(bool on)
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    s_view3d_options.antialias = on;
+}
+
+bool Snes9xController::view3DAntiAlias() const
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_options.antialias;
+}
+
+void Snes9xController::set3DAmounts(const layer3d::Options &amounts)
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    std::copy(amounts.layerDepth, amounts.layerDepth + layer3d::kLayers, s_view3d_options.layerDepth);
+    s_view3d_options.tiles = amounts.tiles;
+    s_view3d_options.solidTiles = amounts.solidTiles;
+    s_view3d_options.roundness = amounts.roundness;
+}
+
+layer3d::Options Snes9xController::view3DOptions() const
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_options;
 }
 
 void Snes9xController::change3DView(const std::function<void(layer3d::View &)> &change)

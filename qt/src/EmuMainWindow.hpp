@@ -1,6 +1,7 @@
 #ifndef __EMU_MAIN_WINDOW_HPP
 #define __EMU_MAIN_WINDOW_HPP
 
+#include <functional>
 #include <QAction>
 #include <QMainWindow>
 #include <QPointer>
@@ -84,6 +85,8 @@ class EmuMainWindow : public QMainWindow
     // View > 3D: the layers stacked in 3D in place of the picture.
     void set3DView(bool on);
     void reset3DView();
+    void open3DSettings(); // View > 3D Display > Settings..., non-modal
+    void sync3DSettings(); // that dialog, if open, follows the menu's Apply switches
     void set3DFrames(bool on);
     void runLuaScript(const std::string &path);
     // The Lua debugger stopped a script (or let it go on); the editor shows it.
@@ -130,6 +133,8 @@ class EmuMainWindow : public QMainWindow
     // The Tools menu's windows; a child of this window.
     ToolWindows *tools = nullptr;
     QPointer<LuaScriptWindow> lua_window;
+    QPointer<QDialog> view3d_settings;
+    std::function<void()> view3d_settings_sync; // the open dialog's checks and greying, from the core
 
     bool manual_pause = false;
     bool focus_pause = false;

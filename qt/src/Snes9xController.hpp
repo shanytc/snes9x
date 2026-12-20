@@ -111,6 +111,12 @@ class Snes9xController
     bool view3DDepth() const;
     void set3DSmooth(bool on); // Apply Smoothing: outlines rounded, pixel steps straightened
     bool view3DSmooth() const;
+    void set3DAntiAlias(bool on); // Apply AntiAliasing: the edges between surfaces smoothed
+    bool view3DAntiAlias() const;
+    // The Settings dialog's amounts (layerDepth[], tiles, solidTiles, roundness); the menu's
+    // switches in `amounts` are left alone.
+    void set3DAmounts(const layer3d::Options &amounts);
+    layer3d::Options view3DOptions() const;
     void change3DView(const std::function<void(layer3d::View &)> &change);
     void presentAgain();       // paused: the stack, or the picture, shown again as things are now
     // How wide a w x h 3D frame's pixel shows, and the flat picture's shape.

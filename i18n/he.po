@@ -9952,6 +9952,10 @@ msgstr ""
 msgid "3D Display"
 msgstr ""
 
+#: win32/rsrc/snes9x.rc
+msgid "3D Display Settings"
+msgstr ""
+
 #: qt/src/ShortcutsPanel.ui
 msgid "3D Display: Reset View"
 msgstr ""
@@ -9977,11 +9981,23 @@ msgid "All 16 watches are in use. Clear Watches in Cheat Search frees them."
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+msgid "Apply AntiAliasing"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
 msgid "Apply Depth"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Smoothing"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Depth"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Depth by tile and sprite"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
@@ -10001,7 +10017,19 @@ msgid "Reset View"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
+msgid "Roundness:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
 msgid "Show Input"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Smoothing"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Solid tiles:"
 msgstr ""
 
 #: qt/src/ShortcutsPanel.ui

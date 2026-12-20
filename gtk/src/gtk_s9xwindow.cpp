@@ -358,8 +358,9 @@ void Snes9xWindow::connect_signals()
     drawing_area->signal_button_release_event().connect(sigc::mem_fun(*this, &Snes9xWindow::button_release));
     drawing_area->signal_motion_notify_event().connect(sigc::mem_fun(*this, &Snes9xWindow::motion_notify));
     // View -> 3D zooms and spreads its stack with the wheel.
-    drawing_area->add_events(Gdk::SCROLL_MASK);
+    drawing_area->add_events(Gdk::SCROLL_MASK | Gdk::LEAVE_NOTIFY_MASK);
     drawing_area->signal_scroll_event().connect([](GdkEventScroll *event) { return S9x3DViewScroll(event); });
+    drawing_area->signal_leave_notify_event().connect([](GdkEventCrossing *event) { return S9x3DViewLeave(event); });
 
     get_object<Gtk::MenuItem>("continue_item")->signal_activate().connect([&] {
         unpause_from_user();
@@ -745,21 +746,94 @@ void Snes9xWindow::connect_signals()
             toggle_input_display();
     });
 
-    // win32's Video->3D: Enable and Toggle Backgrounds OSD flip in place, the menu staying open.
+    // win32's Video->3D Display: the switches flip in place, the menu staying open; the rest
+    // greyed while it is off.
+    static const struct { const char *item; int which; } switches_3d[] = {
+        { "view_3d_shadows_item", S9X_3D_SHADOWS }, { "view_3d_lights_item", S9X_3D_GAME_LIGHTS },
+        { "view_3d_occlusion_item", S9X_3D_OCCLUSION }, { "view_3d_diorama_item", S9X_3D_DIORAMA },
+        { "view_3d_tilt_item", S9X_3D_TILT_SHIFT }, { "view_3d_haze_item", S9X_3D_HAZE },
+        { "view_3d_turntable_item", S9X_3D_TURNTABLE }, { "view_3d_lean_mouse_item", S9X_3D_LEAN_MOUSE },
+        { "view_3d_sway_item", S9X_3D_SWAY }, { "view_3d_lean_scroll_item", S9X_3D_LEAN_SCROLL },
+        { "view_3d_lean_tilt_item", S9X_3D_LEAN_TILT }, { "view_3d_mode7_item", S9X_3D_MODE7_FLOOR },
+        { "view_3d_painter_item", S9X_3D_PAINTER } };
+    static const char *const shape_items_3d[layer3d::kShapeCount] = {
+        "view_3d_shape_slabs_item", "view_3d_shape_clay_item", "view_3d_shape_voxels_item" };
+    static const char *const stereo_items_3d[layer3d::kStereoCount] = {
+        "view_3d_stereo_off_item", "view_3d_stereo_anaglyph_item", "view_3d_stereo_sbs_item", "view_3d_stereo_crosseye_item" };
+    // The 3D items as the options stand; the caller holds syncing_menu.
+    auto update_3d_menu = [this] {
+        const bool on = S9x3DViewOn(), game = on && config->rom_loaded;
+        get_object<Gtk::CheckMenuItem>("view_3d_enable_item")->set_active(on);
+        get_object<Gtk::CheckMenuItem>("view_3d_depth_item")->set_active(S9x3DViewDepth());
+        get_object<Gtk::CheckMenuItem>("view_3d_smooth_item")->set_active(S9x3DViewSmooth());
+        get_object<Gtk::CheckMenuItem>("view_3d_aa_item")->set_active(S9x3DViewAntiAlias());
+        get_object<Gtk::CheckMenuItem>("view_3d_osd_item")->set_active(S9x3DViewFrames());
+        for (const char *name : { "view_3d_reset_item", "view_3d_depth_item", "view_3d_smooth_item", "view_3d_aa_item",
+                                  "view_3d_shape_item", "view_3d_stereo_item", "view_3d_motion_item" })
+            get_object<Gtk::MenuItem>(name)->set_sensitive(on);
+        for (const auto &s : switches_3d)
+        {
+            auto item = get_object<Gtk::CheckMenuItem>(s.item);
+            item->set_active(S9x3DViewSwitch(s.which));
+            item->set_sensitive(on);
+        }
+        get_object<Gtk::CheckMenuItem>(shape_items_3d[std::clamp(S9x3DViewShape(), 0, layer3d::kShapeCount - 1)])->set_active(true);
+        get_object<Gtk::CheckMenuItem>(stereo_items_3d[std::clamp(S9x3DViewStereo(), 0, layer3d::kStereoCount - 1)])->set_active(true);
+        get_object<Gtk::CheckMenuItem>("view_3d_game_settings_item")->set_active(game && S9x3DGameSettings());
+        for (const char *name : { "view_3d_clear_paint_item", "view_3d_game_settings_item", "view_3d_turntable_gif_item",
+                                  "view_3d_export_model_item" })
+            get_object<Gtk::MenuItem>(name)->set_sensitive(game);
+    };
     auto view_3d_enable = get_object<Gtk::CheckMenuItem>("view_3d_enable_item");
-    view_3d_enable->signal_toggled().connect([this, view_3d_enable] {
+    view_3d_enable->signal_toggled().connect([this, view_3d_enable, update_3d_menu] {
         if (syncing_menu)
             return;
         S9xSet3DView(view_3d_enable->get_active());
         syncing_menu = true;
-        view_3d_enable->set_active(S9x3DViewOn());   // the capture may not have started
+        update_3d_menu();   // the capture may not have started
         syncing_menu = false;
-        get_object<Gtk::MenuItem>("view_3d_reset_item")->set_sensitive(S9x3DViewOn());
-        get_object<Gtk::MenuItem>("view_3d_depth_item")->set_sensitive(S9x3DViewOn());
-        get_object<Gtk::MenuItem>("view_3d_smooth_item")->set_sensitive(S9x3DViewOn());
-        get_object<Gtk::MenuItem>("view_3d_aa_item")->set_sensitive(S9x3DViewOn());
     });
     keep_menu_open_on_toggle(view_3d_enable.get());
+    for (const auto &s : switches_3d)
+    {
+        auto item = get_object<Gtk::CheckMenuItem>(s.item);
+        const int which = s.which;
+        item->signal_toggled().connect([this, item, which] {
+            if (!syncing_menu)
+                S9xSet3DViewSwitch(which, item->get_active());
+        });
+        keep_menu_open_on_toggle(item.get());
+    }
+    for (int i = 0; i < layer3d::kShapeCount; i++)
+    {
+        auto item = get_object<Gtk::RadioMenuItem>(shape_items_3d[i]);
+        item->signal_toggled().connect([this, item, i] {
+            if (!syncing_menu && item->get_active())
+                S9xSet3DViewShape(i);
+        });
+    }
+    for (int i = 0; i < layer3d::kStereoCount; i++)
+    {
+        auto item = get_object<Gtk::RadioMenuItem>(stereo_items_3d[i]);
+        item->signal_toggled().connect([this, item, i] {
+            if (!syncing_menu && item->get_active())
+                S9xSet3DViewStereo(i);
+        });
+    }
+    auto view_3d_game = get_object<Gtk::CheckMenuItem>("view_3d_game_settings_item");
+    view_3d_game->signal_toggled().connect([this, view_3d_game] {
+        if (syncing_menu)
+            return;
+        S9xSet3DGameSettings(view_3d_game->get_active());
+        syncing_menu = true;
+        view_3d_game->set_active(S9x3DGameSettings());
+        syncing_menu = false;
+    });
+    keep_menu_open_on_toggle(view_3d_game.get());
+    keep_menu_open_on_enter(get_object<Gtk::Menu>("view_3d_motion_menu").get());
+    get_object<Gtk::MenuItem>("view_3d_clear_paint_item")->signal_activate().connect([] { S9xClear3DPaint(); });
+    get_object<Gtk::MenuItem>("view_3d_turntable_gif_item")->signal_activate().connect([] { S9xSave3DTurntable(); });
+    get_object<Gtk::MenuItem>("view_3d_export_model_item")->signal_activate().connect([] { S9xExport3DModel(); });
     auto view_3d_depth = get_object<Gtk::CheckMenuItem>("view_3d_depth_item");
     view_3d_depth->signal_toggled().connect([this, view_3d_depth] {
         if (!syncing_menu)
@@ -788,20 +862,12 @@ void Snes9xWindow::connect_signals()
     get_object<Gtk::MenuItem>("view_3d_reset_item")->signal_activate().connect([] { S9xReset3DView(); });
     get_object<Gtk::MenuItem>("view_3d_settings_item")->signal_activate().connect([] { S9xOpen3DSettings(); });
 
-    get_object<Gtk::Menu>("view_menu_menu")->signal_show().connect([this] {
+    get_object<Gtk::Menu>("view_menu_menu")->signal_show().connect([this, update_3d_menu] {
         syncing_menu = true;
         get_object<Gtk::CheckMenuItem>("always_on_top_item")->set_active(config->always_on_top);
         get_object<Gtk::CheckMenuItem>("lock_screen_resize_item")->set_active(config->lock_screen_resize);
         get_object<Gtk::CheckMenuItem>("show_input_item")->set_active(Settings.DisplayPressedKeys != 0);
-        get_object<Gtk::CheckMenuItem>("view_3d_enable_item")->set_active(S9x3DViewOn());
-        get_object<Gtk::CheckMenuItem>("view_3d_osd_item")->set_active(S9x3DViewFrames());
-        get_object<Gtk::MenuItem>("view_3d_reset_item")->set_sensitive(S9x3DViewOn());
-        get_object<Gtk::CheckMenuItem>("view_3d_depth_item")->set_active(S9x3DViewDepth());
-        get_object<Gtk::MenuItem>("view_3d_depth_item")->set_sensitive(S9x3DViewOn());
-        get_object<Gtk::CheckMenuItem>("view_3d_smooth_item")->set_active(S9x3DViewSmooth());
-        get_object<Gtk::MenuItem>("view_3d_smooth_item")->set_sensitive(S9x3DViewOn());
-        get_object<Gtk::CheckMenuItem>("view_3d_aa_item")->set_active(S9x3DViewAntiAlias());
-        get_object<Gtk::MenuItem>("view_3d_aa_item")->set_sensitive(S9x3DViewOn());
+        update_3d_menu();
 
         int current = current_size_multiple();
         for (int i = 1; i <= 10; i++)

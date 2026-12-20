@@ -24,6 +24,24 @@ bool S9x3DViewSmooth();     // Apply Smoothing: outlines rounded, pixel steps st
 void S9xSet3DViewSmooth(bool on);
 bool S9x3DViewAntiAlias();  // Apply AntiAliasing: the edges between surfaces smoothed
 void S9xSet3DViewAntiAlias(bool on);
+// The menu's other switches, each a layer3d::Options bool.
+enum S9x3DSwitch
+{
+    S9X_3D_SHADOWS, S9X_3D_GAME_LIGHTS, S9X_3D_OCCLUSION, S9X_3D_DIORAMA, S9X_3D_TILT_SHIFT, S9X_3D_HAZE,
+    S9X_3D_TURNTABLE, S9X_3D_LEAN_MOUSE, S9X_3D_SWAY, S9X_3D_LEAN_SCROLL, S9X_3D_LEAN_TILT, S9X_3D_MODE7_FLOOR,
+    S9X_3D_PAINTER, S9X_3D_SWITCH_COUNT
+};
+bool S9x3DViewSwitch(int which);
+void S9xSet3DViewSwitch(int which, bool on);
+int S9x3DViewShape();               // Shape: this game's own when it has Per-Game Settings
+void S9xSet3DViewShape(int shape);
+int S9x3DViewStereo();              // Stereo 3D
+void S9xSet3DViewStereo(int mode);
+bool S9x3DGameSettings();           // Per-Game Settings
+void S9xSet3DGameSettings(bool on);
+void S9xClear3DPaint();             // Clear Painted Tiles
+void S9xSave3DTurntable();          // Save Turntable GIF..., with a file dialog
+void S9xExport3DModel();            // Export 3D Model..., with a file dialog
 layer3d::Options &S9x3DOptions();   // the menu's switches and the Settings window's amounts
 void S9xOpen3DSettings();           // View -> 3D Display -> Settings..., non-modal, live
 
@@ -36,3 +54,4 @@ bool S9x3DViewFrame(uint16_t **frame, int *width, int *height, int *pitch);
 bool S9x3DViewButton(GdkEventButton *event);
 bool S9x3DViewMotion(GdkEventMotion *event);
 bool S9x3DViewScroll(GdkEventScroll *event);
+bool S9x3DViewLeave(GdkEventCrossing *event);   // the pointer gone: no lean toward it, no highlight

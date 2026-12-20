@@ -23,6 +23,7 @@
 #include "debug_viewer_common.h"
 #include "debug_viewer_marquee.h"
 #include "wlanguage.h"
+#include "win32_display.h"
 #include "../display.h"
 #include "../conffile.h"
 #include "../biosmanager.h"
@@ -943,6 +944,16 @@ void WinRegisterConfigItems()
 	AddBoolC("ExtendHeight", Settings.ShowOverscan, false, "true to display an extra 15 pixels at the bottom, which few games use. Also increases AVI output size from 256x224 to 256x240.");
 	AddIntC("Widescreen", GUI.WidescreenColumns, 0, "widescreen width for supported games, in extra columns per side: 0 (none), 48 (352 wide, 16:9), 64 (384, 2:1), 96 (448, experimental), 112 (480, experimental); the patch is applied in memory only");
 	AddBoolC("AlwaysCenterImage", GUI.AlwaysCenterImage,false, "true to center the image even if larger than window");
+	// Video > 3D Display > Settings...
+	AddIntC("3DDisplay:BG1Depth", Win3DOptions().layerDepth[0], 8, "BG1's thickness under Apply Depth, in pixels (0-32, 0 flat)");
+	AddIntC("3DDisplay:BG2Depth", Win3DOptions().layerDepth[1], 8, "BG2's thickness under Apply Depth, in pixels (0-32, 0 flat)");
+	AddIntC("3DDisplay:BG3Depth", Win3DOptions().layerDepth[2], 8, "BG3's thickness under Apply Depth, in pixels (0-32, 0 flat)");
+	AddIntC("3DDisplay:BG4Depth", Win3DOptions().layerDepth[3], 8, "BG4's thickness under Apply Depth, in pixels (0-32, 0 flat)");
+	AddIntC("3DDisplay:SpritesDepth", Win3DOptions().layerDepth[4], 8, "the sprites' thickness under Apply Depth, in pixels (0-32, 0 flat); with DepthByTile, a 16-wide sprite's");
+	AddIntC("3DDisplay:BackdropDepth", Win3DOptions().layerDepth[5], 8, "the backdrop's thickness under Apply Depth, in pixels (0-32, 0 flat)");
+	AddBoolC("3DDisplay:DepthByTile", Win3DOptions().tiles, true, "true to make solid tiles and bigger sprites stand out further under Apply Depth");
+	AddIntC("3DDisplay:SolidTiles", Win3DOptions().solidTiles, 200, "a solid tile's thickness with DepthByTile, in percent of its layer's (100-400)");
+	AddIntC("3DDisplay:Roundness", Win3DOptions().roundness, 4, "Apply Smoothing's corner rounding, in quarter pixels (1-12)");
 	AddIntC("Window:Width", GUI.window_size.right, 512, "256=1x, 512=2x, 768=3x, 1024=4x, etc. (usually)");
 	AddIntC("Window:Height", GUI.window_size.bottom, 448, "224=1x, 448=2x, 672=3x,  896=4x, etc. (usually)");
 	AddIntC("Window:Left", GUI.window_size.left, 0, "in pixels from left edge of screen");

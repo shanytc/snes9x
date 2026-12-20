@@ -10,6 +10,7 @@
 #include "wsnes9x.h"
 #include "port.h"
 #include "render.h"
+#include "../common/video/layer_3d.hpp"
 #include <vector>
 #include <functional>
 
@@ -29,6 +30,11 @@ bool Win3DViewDepth();    // Apply Depth: each layer a box, its pixels standing 
 void WinSet3DViewDepth(bool on);
 bool Win3DViewSmooth();   // Apply Smoothing: outlines rounded, pixel steps straightened
 void WinSet3DViewSmooth(bool on);
+bool Win3DViewAntiAlias();   // Apply AntiAliasing: the edges between surfaces smoothed
+void WinSet3DViewAntiAlias(bool on);
+layer3d::Options &Win3DOptions();         // the menu's switches and the Settings dialog's amounts
+void Win3DSettingsDialog(HWND parent);    // Video > 3D Display > Settings..., modeless
+HWND Win3DSettingsWindow();               // that dialog while it is open, for its keyboard
 bool Win3DViewMouse(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 void S9xSetWinPixelFormat ();
 void SwitchToGDI();

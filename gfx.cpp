@@ -1775,12 +1775,27 @@ static void StartLayerCapture (void)
 	LayerCapture.Rendering = FALSE;
 }
 
+// Line y's BG tile grid as the PPU stands now, for depth by tile.
+static void NoteTileGrid (uint32 y)
+{
+	for (int bg = 0; bg < 4; bg++)
+	{
+		LayerCapture.HOfs[bg][y] = PPU.BG[bg].HOffset;
+		LayerCapture.VOfs[bg][y] = PPU.BG[bg].VOffset;
+		LayerCapture.BigTiles[bg][y] = PPU.BG[bg].BGSize;
+	}
+	LayerCapture.Mode[y] = PPU.BGMode;
+}
+
 // The lines just drawn, again one layer at a time: main or sub screen, each with its own windows.
 static void CaptureLayers (void)
 {
 	const uint8		onMain = Memory.FillRAM[0x212c], onSub = Memory.FillRAM[0x212d];
 	const uint8		active = (onMain | onSub) & ~Settings.BG_Forced & ~WideDisabledLayers();
 	const uint32	field = (GFX.DoInterlace && S9xInterlaceField()) ? GFX.RealPPL : 0;
+
+	for (uint32 y = GFX.StartY; y <= GFX.EndY && y <= SNES_HEIGHT_EXTENDED; y++)   // these lines' tile grid
+		NoteTileGrid(y);
 
 	LayerCapture.Rendering = TRUE;
 	for (int l = 0; l < S9X_LAYER_COUNT; l++)
@@ -1852,6 +1867,8 @@ void S9xCaptureLayersStill (void)
 	StartLayerCapture();
 	for (int y = 0; y < height; y++)
 	{
+		if (y <= SNES_HEIGHT_EXTENDED)   // each line's grid is gone: the registers as they stand
+			NoteTileGrid(y);
 		const uint16	b = y < 240 ? line_backdrop[y] : PPU.CGDATA[0];
 		uint8			rr = IPPU.XB[b & 0x1f], gg = IPPU.XB[(b >> 5) & 0x1f], bb = IPPU.XB[(b >> 10) & 0x1f];
 		S9xApplyColorAdjustments(rr, gg, bb, 0x1f);

@@ -8,6 +8,7 @@
 
 #include "snes9x.h"
 #include "gfx.h"
+#include "ppu.h"
 
 #include <algorithm>
 #include <atomic>
@@ -40,7 +41,6 @@ const float kGap   = 40.0f;    // between planes at spread 1, in SNES lines
 const float kStack = 240.0f;   // the deepest the stack gets at spread 1: many planes sit closer
 const float kNear  = 4.0f;     // the closest a plane is drawn to the eye
 const float kLens  = 1.5f;     // focal length in frame heights: a plane this many plane heights off fills the frame
-const float kDepth = 8.0f;     // Apply Depth: how thick a layer is, in SNES lines, at most
 const int   kMaxPlanes = 16;   // backdrop, BG1-4 high and low, OBJ 0-3: 13 at most
 const int   kBand  = 8;        // rows a worker takes at a time
 const int   kChunks = 8;       // depth: each layer's walls are found in this many strips of rows at once
@@ -204,6 +204,9 @@ struct Draw
 	float px[4], py[4];      // its outline on screen, when whole
 	float nO;                // the distance along its normal to its centre (flat) or face (depth)
 	float ku, kv;
+	const uint8_t *lev;      // depth: each texel's height level (0: none)
+	uint8_t level;           // the level a face pass draws
+	uint16_t id;             // AntiAliasing: the surface it draws, telling its edges
 };
 
 // The pixels of row y inside a convex outline of n corners; false: none.
@@ -238,7 +241,7 @@ bool Span (const Draw &d, int y, int w, int *x0, int *x1)
 
 // Eye ray through pixel (x, y): d = (a x + b0, e, 1). Where it meets the plane, texel
 // u = su (d.ex) / (d.ez) + ku, v likewise: three sums and a divide a pixel.
-void FlatRow (const Frame &F, const Draw &D, int y, int x0, int x1, uint16_t *row)
+void FlatRow (const Frame &F, const Draw &D, int y, int x0, int x1, uint16_t *row, uint16_t *idr)
 {
 	const float e = -(y + 0.5f - F.cy) / F.f;
 	const float dx = F.ez.x * F.a, ux = F.ex.x * F.a, vx = F.ey.x * F.a;
@@ -260,7 +263,11 @@ void FlatRow (const Frame &F, const Draw &D, int y, int x0, int x1, uint16_t *ro
 			continue;
 		const uint32 off = iy * F.ppl + ix;
 		if (D.dep[off] == D.pz)
+		{
 			row[x] = D.pix[off];
+			if (idr)
+				idr[x] = D.id;
+		}
 	}
 }
 
@@ -274,6 +281,7 @@ struct PWall
 	float inU, inV;          // half a texel into the solid side, for the colour
 	int shade;
 	int light;               // Smoothing: how bright, of 32, by how it faces the light; -1: by shade
+	uint16_t id;             // AntiAliasing: the surface it is
 };
 
 // A plane's point at texel (u, v), s along its normal from its centre O.
@@ -282,10 +290,10 @@ inline Vec TexelPoint (const Frame &F, const Vec &O, float u, float v, float s)
 	return O + F.ex * ((u - F.tw * 0.5f) / F.Ku) - F.ey * ((v - F.th * 0.5f) / F.Kv) + F.ez * s;
 }
 
-// The wall from texel-grid point a to b (the solid on its right), a quad through the layer's
-// thickness, if it faces the eye. lit: shaded smoothly by how it faces the light.
-void AddWall (const Frame &F, const Vec &O, float thick, float par, int h, float au, float av, float bu, float bv,
-              bool lit, std::vector<PWall> &out)
+// The wall from texel-grid point a to b (the solid on its right), a quad from s0 to s1 along
+// the plane's normal, if it faces the eye. lit: shaded smoothly by how it faces the light.
+void AddWall (const Frame &F, const Vec &O, float s0, float s1, float par, int h, float au, float av, float bu,
+              float bv, bool lit, std::vector<PWall> &out)
 {
 	auto Pt = [&](float u, float v, float s) { return TexelPoint(F, O, u, v, s); };
 	{
@@ -300,8 +308,7 @@ void AddWall (const Frame &F, const Vec &O, float thick, float par, int h, float
 		const float NQ = Dot(N, Q);
 		if (NQ >= 0.0f)   // faces away from the eye
 			return;
-		const Vec q[4] = { Pt(au, av, -thick * 0.5f), Pt(bu, bv, -thick * 0.5f),
-		                   Pt(bu, bv, thick * 0.5f), Pt(au, av, thick * 0.5f) };
+		const Vec q[4] = { Pt(au, av, s0), Pt(bu, bv, s0), Pt(bu, bv, s1), Pt(au, av, s1) };
 		Vec c[8];
 		int m = 0;
 		for (int i = 0; i < 4; i++)   // what lies behind the near plane is cut off
@@ -339,9 +346,9 @@ void AddWall (const Frame &F, const Vec &O, float thick, float par, int h, float
 	}
 }
 
-// Every wall of a layer's outline in one strip of its rows that faces the eye: the outline
-// read off in straight runs, each a quad from the near face to the far one.
-void BuildWalls (const Frame &F, const Vec &O, const uint8 *dep, uint8 pz, float thick, float par,
+// Every wall, in one strip of rows, of the outline of the texels at level minLevel or higher
+// that faces the eye: the outline read off in straight runs, each a quad from s0 to s1.
+void BuildWalls (const Frame &F, const Vec &O, const uint8_t *lev, uint8_t minLevel, float s0, float s1, float par,
                  int w, int h, int chunk, std::vector<PWall> &out)
 {
 	out.clear();
@@ -350,10 +357,10 @@ void BuildWalls (const Frame &F, const Vec &O, const uint8 *dep, uint8 pz, float
 	if (ya >= Ht)
 		return;
 	auto emit = [&](float au, float av, float bu, float bv) {
-		AddWall(F, O, thick, par, h, au, av, bu, bv, false, out);
+		AddWall(F, O, s0, s1, par, h, au, av, bu, bv, false, out);
 	};
 
-	auto solid = [&](int x, int y) { return dep[y * ppl + x] == pz; };
+	auto solid = [&](int x, int y) { return lev[y * ppl + x] >= minLevel; };
 	thread_local std::vector<int> start, kind;   // per column boundary: the run going down it
 	start.assign(Wd + 1, 0);
 	kind.assign(Wd + 1, 0);
@@ -404,7 +411,6 @@ void BuildWalls (const Frame &F, const Vec &O, const uint8 *dep, uint8 pz, float
 // ---- Smoothing: each layer's outline traced, its steps straightened, its corners rounded.
 
 const float kStraighten = 0.6f;   // steps of up to this many texels become slopes
-const float kCorner = 1.0f;       // how far a corner is cut back, in texels
 
 struct Loop { std::vector<int> u, v; };
 struct FLoop { std::vector<float> u, v; };
@@ -416,8 +422,9 @@ struct SEdge
 	int ya, yb;   // the rows it crosses
 };
 
-// The outline of the texels at depth pz as closed loops on the texel grid, the solid on the right.
-void Trace (const uint8 *dep, int ppl, int W, int H, uint8 pz, std::vector<Loop> &loops)
+// The outline of the texels at level minLevel or higher as closed loops on the texel grid, the
+// solid on the right.
+void Trace (const uint8_t *lev, int ppl, int W, int H, uint8_t minLevel, std::vector<Loop> &loops)
 {
 	const int VW = W + 1, NV = VW * (H + 1);
 	// Kept between frames: tracing uses up every edge, so all are -1 again after.
@@ -427,7 +434,7 @@ void Trace (const uint8 *dep, int ppl, int W, int H, uint8 pz, std::vector<Loop>
 		out1.assign(NV, -1);
 		out2.assign(NV, -1);
 	}
-	auto solid = [&](int x, int y) { return dep[y * ppl + x] == pz; };
+	auto solid = [&](int x, int y) { return lev[y * ppl + x] >= minLevel; };
 	auto add = [&](int x0, int y0, int x1, int y1) {
 		const int a = y0 * VW + x0, b = y1 * VW + x1;
 		if (out1[a] < 0)
@@ -500,7 +507,7 @@ float SegmentDistance (float px, float py, float ax, float ay, float bx, float b
 // A loop's corners, pixel steps straightened (Ramer-Douglas-Peucker), then its corners cut
 // back twice: round where the pixels were square. Points on the layer's border stay put, so
 // its frame keeps its square corners and straight sides.
-void SmoothLoop (const Loop &L, int W, int H, FLoop &out)
+void SmoothLoop (const Loop &L, int W, int H, float corner, FLoop &out)
 {
 	out.u.clear();
 	out.v.clear();
@@ -579,7 +586,7 @@ void SmoothLoop (const Loop &L, int W, int H, FLoop &out)
 	// round at the scale of a pixel however long the edges are.
 	for (int pass = 0; pass < 2; pass++)
 	{
-		const float r = pass == 0 ? kCorner : kCorner * 0.5f;
+		const float r = pass == 0 ? corner : corner * 0.5f;
 		const int c = (int) u.size();
 		out.u.clear();
 		out.v.clear();
@@ -608,18 +615,19 @@ void SmoothLoop (const Loop &L, int W, int H, FLoop &out)
 	}
 }
 
-// One slice of a plane's loops for Smoothing: rounded, as its face's edges on screen and as walls.
-void SmoothLoops (const Frame &F, const Vec &O, const std::vector<Loop> &loops, int chunk, float thick, float par,
-                  int h, std::vector<SEdge> &edges, bool *faceWhole, std::vector<PWall> &walls)
+// One slice of a slab's loops for Smoothing: rounded, as its face's edges on screen (the face at
+// `face` along the normal) and, with depth, as walls from s0 to s1.
+void SmoothLoops (const Frame &F, const Vec &O, const std::vector<Loop> &loops, int chunk, float face, bool solid,
+                  float s0, float s1, float corner, float par, int h, std::vector<SEdge> &edges, bool *faceWhole,
+                  std::vector<PWall> &walls)
 {
 	thread_local FLoop sm;
 	edges.clear();
 	walls.clear();
 	*faceWhole = true;
-	const float face = thick <= 0.0f ? 0.0f : Dot(F.ez, O) > 0.0f ? -thick * 0.5f : thick * 0.5f;
 	for (size_t li = chunk; li < loops.size(); li += kChunks)
 	{
-		SmoothLoop(loops[li], (int) F.tw, (int) F.th, sm);
+		SmoothLoop(loops[li], (int) F.tw, (int) F.th, corner, sm);
 		const int m = (int) sm.u.size();
 		if (m < 3)
 			continue;
@@ -639,10 +647,10 @@ void SmoothLoops (const Frame &F, const Vec &O, const std::vector<Loop> &loops, 
 				E.yb = std::min(h - 1, (int) std::floor(std::max(pyp, py) - 0.5f));
 				if (E.ya <= E.yb)
 					edges.push_back(E);
-				if (thick > 0.0f)
+				if (solid)
 				{
 					const int p = (i - 1) % m;
-					AddWall(F, O, thick, par, h, sm.u[p], sm.v[p], sm.u[j], sm.v[j], true, walls);
+					AddWall(F, O, s0, s1, par, h, sm.u[p], sm.v[p], sm.u[j], sm.v[j], true, walls);
 				}
 			}
 			pxp = px;
@@ -675,7 +683,7 @@ inline bool NearColour (const Frame &F, const Draw &D, int x, int y, uint16_t *c
 }
 
 // Smoothing: the face inside its rounded outline (zr: behind what is nearer; null: flat).
-void SmoothFaceRow (const Frame &F, const Draw &D, int y, int x0, int x1, uint16_t *row, float *zr)
+void SmoothFaceRow (const Frame &F, const Draw &D, int y, int x0, int x1, uint16_t *row, float *zr, uint16_t *idr)
 {
 	const float e = -(y + 0.5f - F.cy) / F.f;
 	const float dx = F.ez.x * F.a, ux = F.ex.x * F.a, vx = F.ey.x * F.a;
@@ -701,6 +709,8 @@ void SmoothFaceRow (const Frame &F, const Draw &D, int y, int x0, int x1, uint16
 			row[x] = colour;
 			if (zr)
 				zr[x] = t;
+			if (idr)
+				idr[x] = D.id;
 		}
 	}
 }
@@ -713,7 +723,7 @@ inline uint16_t Light (uint16_t c, int k)
 }
 
 // Depth: the face toward the eye, as the flat plane but behind what is nearer.
-void FaceRow (const Frame &F, const Draw &D, int y, int x0, int x1, uint16_t *row, float *zr)
+void FaceRow (const Frame &F, const Draw &D, int y, int x0, int x1, uint16_t *row, float *zr, uint16_t *idr)
 {
 	const float e = -(y + 0.5f - F.cy) / F.f;
 	const float dx = F.ez.x * F.a, ux = F.ex.x * F.a, vx = F.ey.x * F.a;
@@ -734,16 +744,19 @@ void FaceRow (const Frame &F, const Draw &D, int y, int x0, int x1, uint16_t *ro
 		if (ix >= F.tw || iy >= F.th)
 			continue;
 		const uint32 off = iy * F.ppl + ix;
-		if (D.dep[off] == D.pz)
+		if (D.lev[off] == D.level)
 		{
 			row[x] = D.pix[off];
 			zr[x] = t;
+			if (idr)
+				idr[x] = D.id;
 		}
 	}
 }
 
 // Depth: a wall's pixels on row y, each the colour of the column it stands on, shaded.
-void WallRow (const Frame &F, const Draw &D, const PWall &W, int y, int x0, int x1, uint16_t *row, float *zr)
+void WallRow (const Frame &F, const Draw &D, const PWall &W, int y, int x0, int x1, uint16_t *row, float *zr,
+              uint16_t *idr)
 {
 	const float e = -(y + 0.5f - F.cy) / F.f;
 	const float dN = W.N.x * F.a, ux = F.ex.x * F.a * F.Ku, vx = F.ey.x * F.a * F.Kv;
@@ -769,8 +782,233 @@ void WallRow (const Frame &F, const Draw &D, const PWall &W, int y, int x0, int 
 		else
 			row[x] = Shade(D.pix[(uint32) iv * F.ppl + iu], W.shade);
 		zr[x] = t;
+		if (idr)
+			idr[x] = W.id;
 	}
 }
+
+// ---- Apply AntiAliasing: FXAA on the edges where one surface meets another or the background,
+// the pixel art inside each surface left as it is.
+
+inline int Luma (uint16_t c)   // 0-248
+{
+	int r, g, b;
+	DECOMPOSE_PIXEL(c, r, g, b);
+	return 2 * r + 5 * g + b;
+}
+
+inline uint16_t Mix (uint16_t a, uint16_t b, float t)   // a toward b by t, 0-1
+{
+	int ar, ag, ab, br, bg, bb;
+	DECOMPOSE_PIXEL(a, ar, ag, ab);
+	DECOMPOSE_PIXEL(b, br, bg, bb);
+	const int k = (int) (t * 256.0f + 0.5f);
+	return (uint16_t) BUILD_PIXEL(ar + (br - ar) * k / 256, ag + (bg - ag) * k / 256, ab + (bb - ab) * k / 256);
+}
+
+// ids: the surface each pixel of dst came from (0: the background).
+void AntiAlias (uint16_t *dst, int pitch, int w, int h, const uint16_t *ids)
+{
+	static std::vector<uint16_t> src;
+	static std::vector<uint8_t> luma;
+	src.resize((size_t) w * h);
+	luma.resize((size_t) w * h);
+	const int bands = (h - 1) / kBand + 1;
+	Workers::Get().Run(bands, [&](int band) {
+		for (int y = band * kBand; y < std::min(h, (band + 1) * kBand); y++)
+			for (int x = 0; x < w; x++)
+			{
+				const uint16_t c = dst[y * pitch + x];
+				src[(size_t) y * w + x] = c;
+				luma[(size_t) y * w + x] = (uint8_t) Luma(c);
+			}
+	});
+
+	static const int steps[] = { 1, 2, 3, 4, 5, 7, 9, 11, 13, 17, 25 };   // FXAA's widening search along an edge
+	Workers::Get().Run(bands, [&](int band) {
+		auto L = [&](int x, int y) {
+			x = std::max(0, std::min(w - 1, x));
+			y = std::max(0, std::min(h - 1, y));
+			return (int) luma[(size_t) y * w + x];
+		};
+		for (int y = band * kBand; y < std::min(h, (band + 1) * kBand); y++)
+			for (int x = 0; x < w; x++)
+			{
+				const size_t p = (size_t) y * w + x;
+				const uint16_t id = ids[p];
+				if ((x == 0 || ids[p - 1] == id) && (x == w - 1 || ids[p + 1] == id) &&
+				    (y == 0 || ids[p - w] == id) && (y == h - 1 || ids[p + w] == id))
+					continue;   // inside one surface
+				const int M = L(x, y), N = L(x, y - 1), S = L(x, y + 1), Wl = L(x - 1, y), E = L(x + 1, y);
+				const int lo = std::min(std::min(M, std::min(N, S)), std::min(Wl, E));
+				const int hi = std::max(std::max(M, std::max(N, S)), std::max(Wl, E));
+				const int range = hi - lo;
+				if (range < std::max(8, hi / 8))   // no contrast to smooth
+					continue;
+				const int NW = L(x - 1, y - 1), NE = L(x + 1, y - 1), SW = L(x - 1, y + 1), SE = L(x + 1, y + 1);
+				const int across = std::abs(N + S - 2 * M) * 2 + std::abs(NE + SE - 2 * E) + std::abs(NW + SW - 2 * Wl);
+				const int down = std::abs(Wl + E - 2 * M) * 2 + std::abs(NW + NE - 2 * N) + std::abs(SW + SE - 2 * S);
+				const bool horz = across >= down;   // the edge runs across: it is blended up or down
+				const int l1 = horz ? N : Wl, l2 = horz ? S : E;
+				const int g1 = std::abs(l1 - M), g2 = std::abs(l2 - M);
+				const int side = g1 >= g2 ? -1 : 1;   // toward the steeper neighbour
+				const float grad = (float) std::max(g1, g2), local = (M + (side < 0 ? l1 : l2)) * 0.5f;
+				const int ax = horz ? 1 : 0, ay = horz ? 0 : 1, cx = horz ? 0 : side, cy = horz ? side : 0;
+
+				// Along the edge both ways to where it ends: the brightness between this line and the next.
+				float endN = local, endP = local;
+				int dN = 0, dP = 0;
+				bool doneN = false, doneP = false;
+				for (int st : steps)
+				{
+					if (!doneN)
+					{
+						endN = 0.5f * (L(x - ax * st, y - ay * st) + L(x - ax * st + cx, y - ay * st + cy));
+						dN = st;
+						doneN = std::fabs(endN - local) >= grad * 0.25f;
+					}
+					if (!doneP)
+					{
+						endP = 0.5f * (L(x + ax * st, y + ay * st) + L(x + ax * st + cx, y + ay * st + cy));
+						dP = st;
+						doneP = std::fabs(endP - local) >= grad * 0.25f;
+					}
+					if (doneN && doneP)
+						break;
+				}
+				const float end = dN < dP ? endN : endP;
+				float offset = ((end - local < 0.0f) != (M < local)) ? 0.5f - (float) std::min(dN, dP) / (dN + dP) : 0.0f;
+				// A pixel standing out from all around it, thinner than an edge.
+				const float around = (2.0f * (N + S + Wl + E) + NW + NE + SW + SE) / 12.0f;
+				float sub = std::min(1.0f, std::fabs(around - M) / range);
+				sub = (-2.0f * sub + 3.0f) * sub * sub;
+				offset = std::max(offset, sub * sub * 0.75f);
+				if (offset <= 0.0f)
+					continue;
+				const int xo = std::max(0, std::min(w - 1, x + cx)), yo = std::max(0, std::min(h - 1, y + cy));
+				dst[y * pitch + x] = Mix(src[p], src[(size_t) yo * w + xo], offset);
+			}
+	});
+}
+
+// ---- Depth by tile: each texel of a plane its own thickness, the plane a slab for each.
+
+const int kMaxLevels = 8;   // the distinct thicknesses a plane keeps
+
+// A layer's own thickness, from the Settings.
+int LayerDepth (const Options &o, int layer)
+{
+	return std::max(kLayerDepthMin, std::min(kLayerDepthMax, o.layerDepth[layer]));
+}
+
+// Every texel of a plane a thickness: its layer's; a solid tile's (a BG tile whose every pixel
+// on screen is the plane's), a share of that; or a sprite's, the layer's scaled by its width.
+// The plane's levels are its distinct thicknesses, thinnest first, none past `cap`; lev gets
+// each texel's level (0: not the plane's). thick holds a thickness plus one (0: not the plane's).
+int PlaneHeights (const SLayerCapture &c, int layer, uint8 pz, const Options &o, float cap, uint8_t *lev,
+                  float heights[kMaxLevels])
+{
+	const int W = c.Width, H = c.Height, ppl = c.PPL;
+	const uint8 *dep = c.Depth[layer];
+	thread_local std::vector<uint8_t> thick;
+	thick.assign((size_t) ppl * H, 0);
+	const int base = o.depth ? LayerDepth(o, layer) : 0;
+	for (int y = 0; y < H; y++)
+		for (int x = 0; x < W; x++)
+			if (dep[y * ppl + x] == pz)
+				thick[y * ppl + x] = (uint8_t) (base + 1);
+
+	const int wide = std::max(0, (c.Columns - SNES_WIDTH) / 2);   // widescreen columns each side
+	if (o.depth && o.tiles && layer < S9X_LAYER_OBJ)
+	{
+		// The tiles on each line's grid: counted where on screen, and where the plane's.
+		thread_local std::vector<uint16_t> total, filled;
+		total.assign(1 << 14, 0);
+		filled.assign(1 << 14, 0);
+		auto cell = [&](int x, int y) {
+			const int line = std::min(y, SNES_HEIGHT_EXTENDED);
+			const int size = c.BigTiles[layer][line] ? 16 : 8;
+			const int sx = (x * c.Columns / W - wide + c.HOfs[layer][line]) & 1023;
+			const int sy = (y + c.VOfs[layer][line]) & 1023;
+			return ((sy / size) & 127) << 7 | ((sx / size) & 127);
+		};
+		const int share = std::max(kSolidTilesMin, std::min(kSolidTilesMax, o.solidTiles));
+		const uint8_t block = (uint8_t) (std::min(64, (base * share + 50) / 100) + 1);
+		for (int pass = 0; pass < 2; pass++)
+			for (int y = 0; y < H; y++)
+			{
+				if (c.Mode[std::min(y, SNES_HEIGHT_EXTENDED)] == 7)   // Mode 7 has no tiles to stand out
+					continue;
+				for (int x = 0; x < W; x++)
+				{
+					const int k = cell(x, y), off = y * ppl + x;
+					if (pass == 0)
+					{
+						total[k]++;
+						filled[k] += thick[off] != 0;
+					}
+					else if (thick[off] && filled[k] == total[k])
+						thick[off] = block;
+				}
+			}
+	}
+	else if (o.depth && o.tiles && layer == S9X_LAYER_OBJ && pz >= 36)
+	{
+		// Each sprite of this priority as thick as its width says, the one in front painted last.
+		static const uint8_t sizes[8][4] = { { 8, 8, 16, 16 }, { 8, 8, 32, 32 }, { 8, 8, 64, 64 }, { 16, 16, 32, 32 },
+		                                     { 16, 16, 64, 64 }, { 32, 32, 64, 64 }, { 16, 32, 32, 64 }, { 16, 32, 32, 32 } };
+		const int pri = (pz - 36) / 4;
+		const float across = (float) W / c.Columns;   // texels to a SNES column
+		const uint8_t *sz = sizes[PPU.OBJSizeSelect & 7];
+		for (int i = 127; i >= 0; i--)
+		{
+			const SOBJ &s = PPU.OBJ[(PPU.FirstSprite + i) & 127];
+			if (s.Priority != pri)
+				continue;
+			const int sw = s.Size ? sz[2] : sz[0], sh = s.Size ? sz[3] : sz[1];
+			const uint8_t t = (uint8_t) (std::min(64, (base * sw + 8) / 16) + 1);   // a 16-wide sprite: the layer's
+			const int x0 = std::max(0, (int) ((s.HPos + wide) * across));
+			const int x1 = std::min(W, (int) ((s.HPos + wide + sw) * across));
+			for (int wrap = 0; wrap < 2; wrap++)   // one past the bottom comes in at the top
+			{
+				const int top = (int) s.VPos - wrap * 256;
+				for (int y = std::max(0, top); y < std::min(H, top + sh); y++)
+					for (int x = x0; x < x1; x++)
+						if (dep[y * ppl + x] == pz)
+							thick[y * ppl + x] = t;
+			}
+		}
+	}
+
+	// The distinct thicknesses, thinnest first; those past the cap share its level.
+	bool used[256] = {};
+	for (int y = 0; y < H; y++)
+		for (int x = 0; x < W; x++)
+			used[thick[y * ppl + x]] = true;
+	uint8_t levelOf[256] = {};
+	int count = 0;
+	for (int t = 1; t < 256; t++)
+		if (used[t])
+		{
+			const float ht = std::min((float) (t - 1), cap);
+			if (!count || (ht > heights[count - 1] + 0.01f && count < kMaxLevels))   // a flat layer has one level, 0 thick
+				heights[count++] = ht;
+			levelOf[t] = (uint8_t) count;
+		}
+	for (int y = 0; y < H; y++)
+		for (int x = 0; x < W; x++)
+			lev[y * ppl + x] = levelOf[thick[y * ppl + x]];
+	return count;
+}
+
+// One height of a plane: its face at `face` along the normal, its walls from s0 to s1.
+struct Slab
+{
+	int k;                // its plane
+	uint8_t level;
+	float face, s0, s1;
+	int box[4];           // texels at exactly this level: u0, v0, u1, v1 (inclusive)
+};
 
 }   // namespace
 
@@ -810,8 +1048,7 @@ void Spread (View &v, int notches)
 	v.spread = std::min(5.0f, std::max(0.0f, v.spread + notches * 0.15f));
 }
 
-bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, float aspect, bool frames, bool depth,
-             bool smooth)
+bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, float aspect, const Options &o)
 {
 	const SLayerCapture &c = LayerCapture;
 	if (!c.On || !c.Valid || c.Width <= 0 || c.Height <= 0 || c.Columns <= 0 || w <= 0 || h <= 0)
@@ -820,6 +1057,9 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, f
 	const uint16_t back = BUILD_PIXEL(0, 0, 0);   // the emulator's own black around the picture
 	for (int y = 0; y < h; y++)
 		std::fill_n(dst + y * pitch, w, back);
+	static std::vector<uint16_t> ids;   // AntiAliasing: the surface each pixel came from, 0 the background
+	if (o.antialias)
+		ids.assign((size_t) w * h, 0);
 
 	// A plane for each depth a shown layer drew at lately: each priority of it, in the
 	// hardware's own back-to-front order.
@@ -856,15 +1096,20 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, f
 	// Straight on, the front plane fills the frame's height, or its width if that is narrower.
 	const float fit = std::max(1.0f, planeW / par * h / (planeH * w));
 	const float gap = (n > 1 ? std::min(kGap, kStack / (n - 1)) : kGap) * v.spread;
-	// Apply Depth: thick, though never into the next plane; thinner than half a line is flat.
-	float thick = depth ? std::min(kDepth, 0.6f * gap) : 0.0f;
-	if (thick < 0.5f)
-		thick = 0.0f;
+	// Apply Depth: each layer as thick as set, though never into the next plane. With every layer
+	// thinner than half a line, all is flat.
+	const float cap = n > 1 ? 0.9f * gap : 1e30f;
+	auto layerThick = [&](int layer) { return o.depth ? std::min((float) LayerDepth(o, layer), cap) : 0.0f; };
+	float thickest = 0.0f;
+	for (int k = 0; k < n; k++)
+		thickest = std::max(thickest, layerThick(planes[k].layer));
+	const bool solid = thickest >= 0.5f;
 
 	Frame F;
 	F.f = kLens * h;   // eye: output lines per unit at distance 1
 	// The stack's centre, so far back that its front face fills the frame as the flat picture does.
-	const float dist = kLens * planeH * fit / v.zoom + (n - 1) * 0.5f * gap + thick * 0.5f;
+	const float front = solid ? layerThick(planes[n - 1].layer) : 0.0f;   // the hardware's front plane
+	const float dist = kLens * planeH * fit / v.zoom + (n - 1) * 0.5f * gap + front * 0.5f;
 	F.cx = w * 0.5f + v.panX * w;
 	F.cy = h * 0.5f + v.panY * h;
 
@@ -894,12 +1139,66 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, f
 	F.tw = (unsigned) c.Width;
 	F.th = (unsigned) c.Height;
 	F.ppl = (uint32) c.PPL;
-	const Vec hx = F.ex * (planeW * 0.5f), hy = F.ey * (planeH * 0.5f), ht = F.ez * (thick * 0.5f);
+	const Vec hx = F.ex * (planeW * 0.5f), hy = F.ey * (planeH * 0.5f);
 
-	// Depth: a depth buffer for the frame, and each plane's walls, found in strips on the workers.
-	const bool solid = thick > 0.0f;
+	// Depth and Smoothing: each plane's texels at their heights, a slab for each height. Flat,
+	// a plane is one slab with no thickness.
+	const bool slabs = solid || o.smooth;
+	static std::vector<uint8_t> lev[kMaxPlanes];
+	static float heights[kMaxPlanes][kMaxLevels];
+	static int levelCount[kMaxPlanes];
+	static int boxes[kMaxPlanes][kMaxLevels + 1][4];
+	if (slabs)
+		Workers::Get().Run(n, [&](int k) {
+			lev[k].resize((size_t) c.PPL * c.Height);
+			const int count = PlaneHeights(c, planes[k].layer, planes[k].z, o, solid ? cap : 0.0f, lev[k].data(), heights[k]);
+			levelCount[k] = count;
+			for (int i = 1; i <= count; i++)
+			{
+				boxes[k][i][0] = boxes[k][i][1] = 1 << 30;
+				boxes[k][i][2] = boxes[k][i][3] = -1;
+			}
+			for (int y = 0; y < c.Height; y++)
+				for (int x = 0; x < c.Width; x++)
+					if (const uint8_t L = lev[k][(size_t) y * c.PPL + x])
+					{
+						int *b = boxes[k][L];
+						b[0] = std::min(b[0], x);
+						b[1] = std::min(b[1], y);
+						b[2] = std::max(b[2], x);
+						b[3] = std::max(b[3], y);
+					}
+		});
+	std::vector<Slab> slab;
+	if (slabs)
+		for (int k = 0; k < n; k++)
+		{
+			const float side = Dot(F.ez, planes[k].centre) > 0.0f ? -1.0f : 1.0f;   // the eye's side
+			for (int i = 1; i <= levelCount[k]; i++)
+			{
+				if (boxes[k][i][2] < 0)
+					continue;
+				Slab s;
+				s.k = k;
+				s.level = (uint8_t) i;
+				const float hi = solid ? heights[k][i - 1] * 0.5f : 0.0f;
+				s.face = side * hi;
+				// The first height's walls run through the whole layer; a taller one's only from the
+				// height below to its own, on the eye's side: the far side is hidden behind it.
+				s.s0 = i > 1 ? side * heights[k][i - 2] * 0.5f : -hi;
+				s.s1 = i > 1 ? side * hi : hi;
+				std::copy(boxes[k][i], boxes[k][i] + 4, s.box);
+				slab.push_back(s);
+			}
+		}
+	const int ns = (int) slab.size();
+
+	// Depth: a depth buffer for the frame, and each slab's walls, found in strips on the workers.
 	static std::vector<float> zbuf;
-	static std::vector<PWall> walls[kMaxPlanes][kChunks];
+	static std::vector<std::vector<PWall>> walls;
+	walls.resize((size_t) std::max(ns, 1) * kChunks);
+	for (auto &list : walls)
+		list.clear();
 	if (solid)
 	{
 		zbuf.resize((size_t) w * h);
@@ -907,29 +1206,41 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, f
 			const int ya = band * kBand, yb = std::min(h, ya + kBand);
 			std::fill(zbuf.begin() + (size_t) ya * w, zbuf.begin() + (size_t) yb * w, 1e30f);
 		});
-		if (!smooth)
-			Workers::Get().Run(n * kChunks, [&](int task) {
-				const int k = task / kChunks, chunk = task % kChunks;
-				BuildWalls(F, planes[k].centre, c.Depth[planes[k].layer], planes[k].z, thick, par, w, h, chunk, walls[k][chunk]);
+		if (!o.smooth)
+			Workers::Get().Run(ns * kChunks, [&](int task) {
+				const Slab &s = slab[task / kChunks];
+				if (s.s0 == s.s1)   // a flat layer: no walls
+					return;
+				BuildWalls(F, planes[s.k].centre, lev[s.k].data(), s.level, s.s0, s.s1, par, w, h, task % kChunks,
+				           walls[task]);
 			});
 	}
 
-	// Smoothing: each plane's outline traced on a worker, then its loops rounded in slices on all
+	// Smoothing: each slab's outline traced on a worker, then its loops rounded in slices on all
 	// of them, as its face's edges and its walls.
-	static std::vector<Loop> sloops[kMaxPlanes];
-	static std::vector<SEdge> sedges[kMaxPlanes][kChunks];
-	static bool sfaceWhole[kMaxPlanes][kChunks];
-	if (smooth)
+	static std::vector<std::vector<Loop>> sloops;
+	static std::vector<std::vector<SEdge>> sedges;
+	static std::vector<char> sfaceWhole;
+	if (o.smooth)
 	{
-		Workers::Get().Run(n, [&](int k) {
-			Trace(c.Depth[planes[k].layer], c.PPL, c.Width, c.Height, planes[k].z, sloops[k]);
+		const float corner = std::max(kRoundnessMin, std::min(kRoundnessMax, o.roundness)) * 0.25f;
+		sloops.resize(std::max(ns, 1));
+		sedges.resize((size_t) std::max(ns, 1) * kChunks);
+		sfaceWhole.assign((size_t) std::max(ns, 1) * kChunks, 1);
+		Workers::Get().Run(ns, [&](int i) {
+			Trace(lev[slab[i].k].data(), c.PPL, c.Width, c.Height, slab[i].level, sloops[i]);
 		});
-		Workers::Get().Run(n * kChunks, [&](int task) {
-			const int k = task / kChunks, chunk = task % kChunks;
-			SmoothLoops(F, planes[k].centre, sloops[k], chunk, thick, par, h, sedges[k][chunk],
-			            &sfaceWhole[k][chunk], walls[k][chunk]);
+		Workers::Get().Run(ns * kChunks, [&](int task) {
+			const Slab &s = slab[task / kChunks];
+			bool whole = true;
+			SmoothLoops(F, planes[s.k].centre, sloops[task / kChunks], task % kChunks, s.face, solid && s.s0 != s.s1, s.s0, s.s1,
+			            corner, par, h, sedges[task], &whole, walls[task]);
+			sfaceWhole[task] = whole;
 		});
 	}
+	for (size_t t = 0; t < walls.size(); t++)   // a slab's walls are one surface, its face another
+		for (PWall &W : walls[t])
+			W.id = (uint16_t) (2 * (t / kChunks + 1) + 1);
 
 	for (int k = 0; k < n; k++)
 	{
@@ -942,12 +1253,14 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, f
 		D.nO = Dot(F.ez, O);
 		D.ku = c.Width * 0.5f - Dot(O, F.ex) * F.Ku;
 		D.kv = c.Height * 0.5f + Dot(O, F.ey) * F.Kv;
-		bool round = smooth;   // all of its rounded outline in front of the eye
-		for (int chunk = 0; round && chunk < kChunks; chunk++)
-			round = sfaceWhole[k][chunk];
+		D.lev = slabs ? lev[k].data() : nullptr;
+		D.level = 0;
+		D.id = (uint16_t) (2 * (k + 1));
 
-		// Its corners on screen: top-left, top-right, bottom-right, bottom-left of each face.
-		const int faces = solid ? 2 : 1;
+		// Its box on screen, for the outline: top-left, top-right, bottom-right, bottom-left of
+		// each face of the layer's own thickness.
+		const Vec ht = F.ez * (layerThick(l) * 0.5f);
+		const int faces = layerThick(l) >= 0.5f ? 2 : 1;
 		const Vec corner[8] = { O - hx + hy - ht, O + hx + hy - ht, O + hx - hy - ht, O - hx - hy - ht,
 		                        O - hx + hy + ht, O + hx + hy + ht, O + hx - hy + ht, O - hx - hy + ht };
 		float px[8], py[8];
@@ -963,107 +1276,146 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, f
 			py[i] = F.cy - F.f * corner[i].y / corner[i].z;
 		}
 
-		// Flat: the plane. Depth: its face toward the eye; the far one is hidden behind it.
-		const int face = solid && D.nO <= 0.0f ? 1 : 0;
-		if (solid)
-			D.nO += face ? thick * 0.5f : -thick * 0.5f;
-		D.whole = true;
-		D.npoly = 4;
-		for (int i = 0; i < 4; i++)
+		// Each of its slabs (or, flat, the plane): the face on screen, rounded or within the box of
+		// its texels, and the rows it and its walls cover.
+		struct Face
 		{
-			const Vec &q = corner[face * 4 + i];
-			if (q.z <= kNear)
-			{
-				D.whole = false;
-				break;
-			}
-			D.px[i] = F.cx + F.f * q.x / (q.z * par);
-			D.py[i] = F.cy - F.f * q.y / q.z;
-		}
-
-		int y0 = 0, y1 = h - 1;
-		if (D.whole)
-		{
-			float lo = 1e30f, hi = -1e30f;
+			int slab;
+			Draw D;
+			bool round;
+		};
+		std::vector<Face> faceList;
+		int y0 = h, y1 = -1;
+		auto rowsOf = [&](float lo, float hi) {
+			y0 = std::min(y0, std::max(0, (int) std::ceil(lo - 0.5f)));
+			y1 = std::max(y1, std::min(h - 1, (int) std::floor(hi - 0.5f)));
+		};
+		auto quad = [&](Draw &d, float u0, float v0, float u1, float v1, float s) {
+			const Vec q[4] = { TexelPoint(F, O, u0, v0, s), TexelPoint(F, O, u1, v0, s), TexelPoint(F, O, u1, v1, s),
+			                   TexelPoint(F, O, u0, v1, s) };
+			d.whole = true;
+			d.npoly = 4;
 			for (int i = 0; i < 4; i++)
 			{
-				lo = std::min(lo, D.py[i]);
-				hi = std::max(hi, D.py[i]);
+				if (q[i].z <= kNear)
+				{
+					d.whole = false;
+					return;
+				}
+				d.px[i] = F.cx + F.f * q[i].x / (q[i].z * par);
+				d.py[i] = F.cy - F.f * q[i].y / q[i].z;
 			}
-			y0 = std::max(0, (int) std::ceil(lo - 0.5f));
-			y1 = std::min(h - 1, (int) std::floor(hi - 0.5f));
-			if (round)   // the rounded outline's rows
-				for (const std::vector<SEdge> &slice : sedges[k])
-					for (const SEdge &E : slice)
-					{
-						y0 = std::min(y0, E.ya);
-						y1 = std::max(y1, E.yb);
-					}
-			if (solid)   // and the rows its walls reach
-				for (const std::vector<PWall> &strip : walls[k])
-					for (const PWall &W : strip)
-					{
-						y0 = std::min(y0, W.y0);
-						y1 = std::max(y1, W.y1);
-					}
+		};
+		if (!slabs)
+		{
+			Face f;
+			f.slab = -1;
+			f.D = D;
+			f.round = false;
+			quad(f.D, 0.0f, 0.0f, (float) c.Width, (float) c.Height, 0.0f);
+			faceList.push_back(f);
+		}
+		else
+			for (int i = 0; i < ns; i++)
+			{
+				if (slab[i].k != k)
+					continue;
+				Face f;
+				f.slab = i;
+				f.D = D;
+				f.D.level = slab[i].level;
+				f.D.nO = D.nO + slab[i].face;
+				f.D.id = (uint16_t) (2 * (i + 1));
+				f.round = o.smooth;
+				for (int chunk = 0; f.round && chunk < kChunks; chunk++)
+					f.round = sfaceWhole[(size_t) i * kChunks + chunk] != 0;
+				const int *b = slab[i].box;
+				quad(f.D, (float) b[0], (float) b[1], (float) b[2] + 1, (float) b[3] + 1, slab[i].face);
+				faceList.push_back(f);
+				for (int chunk = 0; chunk < kChunks; chunk++)
+				{
+					for (const PWall &W : walls[(size_t) i * kChunks + chunk])
+						rowsOf((float) W.y0 + 0.5f, (float) W.y1 + 0.5f);
+					if (f.round)
+						for (const SEdge &E : sedges[(size_t) i * kChunks + chunk])
+							rowsOf((float) E.ya + 0.5f, (float) E.yb + 0.5f);
+				}
+			}
+		for (const Face &f : faceList)
+		{
+			if (!f.D.whole)
+				rowsOf(0.0f, (float) h);
+			else
+				rowsOf(std::min(std::min(f.D.py[0], f.D.py[1]), std::min(f.D.py[2], f.D.py[3])),
+				       std::max(std::max(f.D.py[0], f.D.py[1]), std::max(f.D.py[2], f.D.py[3])));
 		}
 
 		if (y0 <= y1)
 			Workers::Get().Run((y1 - y0) / kBand + 1, [&](int band) {
 				const int ya = y0 + band * kBand, yb = std::min(y1, ya + kBand - 1);
 				thread_local std::vector<const PWall *> mine;   // the walls crossing this band
-				thread_local std::vector<const SEdge *> edges;   // Smoothing: the outline's edges crossing it
+				thread_local std::vector<const SEdge *> edges;   // Smoothing: a face's edges crossing it
 				thread_local std::vector<float> cuts;
 				mine.clear();
-				edges.clear();
-				if (solid)
-					for (const std::vector<PWall> &strip : walls[k])
-						for (const PWall &W : strip)
-							if (W.y1 >= ya && W.y0 <= yb)
-								mine.push_back(&W);
-				if (round)
-					for (const std::vector<SEdge> &slice : sedges[k])
-						for (const SEdge &E : slice)
-							if (E.yb >= ya && E.ya <= yb)
-								edges.push_back(&E);
-				for (int y = ya; y <= yb; y++)
+				for (const Face &f : faceList)
+					if (f.slab >= 0)
+						for (int chunk = 0; chunk < kChunks; chunk++)
+							for (const PWall &W : walls[(size_t) f.slab * kChunks + chunk])
+								if (W.y1 >= ya && W.y0 <= yb)
+									mine.push_back(&W);
+				for (const Face &f : faceList)
 				{
-					uint16_t *row = dst + y * pitch;
-					float *zr = solid ? zbuf.data() + (size_t) y * w : nullptr;
-					int x0, x1;
-					if (round)   // inside the rounded outline, holes left out (even-odd)
+					edges.clear();
+					if (f.round)
+						for (int chunk = 0; chunk < kChunks; chunk++)
+							for (const SEdge &E : sedges[(size_t) f.slab * kChunks + chunk])
+								if (E.yb >= ya && E.ya <= yb)
+									edges.push_back(&E);
+					for (int y = ya; y <= yb; y++)
 					{
-						const float yc = y + 0.5f;
-						cuts.clear();
-						for (const SEdge *E : edges)
-							if ((E->y0 <= yc && yc < E->y1) || (E->y1 <= yc && yc < E->y0))
-								cuts.push_back(E->x0 + (yc - E->y0) * (E->x1 - E->x0) / (E->y1 - E->y0));
-						std::sort(cuts.begin(), cuts.end());
-						for (size_t i = 0; i + 1 < cuts.size(); i += 2)
+						uint16_t *row = dst + y * pitch;
+						float *zr = solid ? zbuf.data() + (size_t) y * w : nullptr;
+						uint16_t *idr = o.antialias ? ids.data() + (size_t) y * w : nullptr;
+						int x0, x1;
+						if (f.round)   // inside the rounded outline, holes left out (even-odd)
 						{
-							x0 = std::max(0, (int) std::ceil(cuts[i] - 0.5f));
-							x1 = std::min(w - 1, (int) std::floor(cuts[i + 1] - 0.5f));
-							if (x0 <= x1)
-								SmoothFaceRow(F, D, y, x0, x1, row, zr);
+							const float yc = y + 0.5f;
+							cuts.clear();
+							for (const SEdge *E : edges)
+								if ((E->y0 <= yc && yc < E->y1) || (E->y1 <= yc && yc < E->y0))
+									cuts.push_back(E->x0 + (yc - E->y0) * (E->x1 - E->x0) / (E->y1 - E->y0));
+							std::sort(cuts.begin(), cuts.end());
+							for (size_t i = 0; i + 1 < cuts.size(); i += 2)
+							{
+								x0 = std::max(0, (int) std::ceil(cuts[i] - 0.5f));
+								x1 = std::min(w - 1, (int) std::floor(cuts[i + 1] - 0.5f));
+								if (x0 <= x1)
+									SmoothFaceRow(F, f.D, y, x0, x1, row, zr, idr);
+							}
+						}
+						else if (Span(f.D, y, w, &x0, &x1))
+						{
+							if (solid)
+								FaceRow(F, f.D, y, x0, x1, row, zr, idr);
+							else
+								FlatRow(F, f.D, y, x0, x1, row, idr);
 						}
 					}
-					else if (!solid)
-					{
-						if (Span(D, y, w, &x0, &x1))
-							FlatRow(F, D, y, x0, x1, row);
-						continue;
-					}
-					else if (Span(D, y, w, &x0, &x1))
-						FaceRow(F, D, y, x0, x1, row, zr);
-					if (!solid)
-						continue;
-					for (const PWall *W : mine)
-						if (y >= W->y0 && y <= W->y1 && PolySpan(W->sx, W->sy, W->np, y, w, &x0, &x1))
-							WallRow(F, D, *W, y, x0, x1, row, zr);
 				}
+				if (solid)
+					for (int y = ya; y <= yb; y++)
+					{
+						uint16_t *row = dst + y * pitch;
+						float *zr = zbuf.data() + (size_t) y * w;
+						uint16_t *idr = o.antialias ? ids.data() + (size_t) y * w : nullptr;
+						int x0, x1;
+						for (const PWall *W : mine)
+							if (y >= W->y0 && y <= W->y1 && PolySpan(W->sx, W->sy, W->np, y, w, &x0, &x1))
+								WallRow(F, D, *W, y, x0, x1, row, zr, idr);
+					}
 			});
 
-		if (whole && frames)
+		if (whole && o.frames)
 		{
 			const uint16_t colour = LayerColour(l);
 			for (int f = 0; f < faces; f++)
@@ -1079,6 +1431,8 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, f
 		}
 	}
 
+	if (o.antialias)
+		AntiAlias(dst, pitch, w, h, ids.data());
 	return true;
 }
 

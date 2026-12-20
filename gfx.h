@@ -257,6 +257,11 @@ struct SLayerCapture
 	// The depths (gfx.cpp's, the hardware's order) each layer drew at, its priority planes:
 	// frames left until one not drawn at again is let go.
 	uint8	Recent[S9X_LAYER_COUNT][64];
+	// Each line's BG tile grid, for depth by tile: the scroll it was drawn with, 16x16 tiles,
+	// and the BG mode.
+	uint16	HOfs[4][SNES_HEIGHT_EXTENDED + 1], VOfs[4][SNES_HEIGHT_EXTENDED + 1];
+	uint8	BigTiles[4][SNES_HEIGHT_EXTENDED + 1];
+	uint8	Mode[SNES_HEIGHT_EXTENDED + 1];
 };
 extern struct SLayerCapture LayerCapture;
 bool8 S9xSetLayerCapture (bool8 on);

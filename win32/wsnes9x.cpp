@@ -2749,7 +2749,7 @@ static bool MenuLayerToggle (UINT id)
 	return (id >= ID_DEBUG_SHOW_BG1 && id <= ID_DEBUG_SHOW_SPRITES) || id == ID_DEBUG_CLIPWINDOWS ||
 	       (id >= ID_DEBUG_GB_SHOW_BG && id <= ID_DEBUG_GB_SHOW_OBJ) ||
 	       id == ID_VIDEO_3DVIEW || id == ID_VIDEO_3D_OSD || id == ID_VIDEO_3D_DEPTH ||
-	       id == ID_VIDEO_3D_SMOOTH;
+	       id == ID_VIDEO_3D_SMOOTH || id == ID_VIDEO_3D_AA;
 }
 
 static void MenuToggleLayerInPlace (UINT id)
@@ -3658,8 +3658,14 @@ LRESULT CALLBACK WinProc(
 		case ID_VIDEO_3D_SMOOTH:
 			WinSet3DViewSmooth(!Win3DViewSmooth());
 			break;
+		case ID_VIDEO_3D_AA:
+			WinSet3DViewAntiAlias(!Win3DViewAntiAlias());
+			break;
 		case ID_VIDEO_3D_RESET:
 			WinReset3DView();
+			break;
+		case ID_VIDEO_3D_SETTINGS:
+			Win3DSettingsDialog(hWnd);
 			break;
 		case ID_VIDEO_COLORCORRECTION:
 			if (s_hColorDlg)
@@ -5626,6 +5632,8 @@ void S9xOnSNESPadRead()
 					continue;
 				if (s_hSoundOptsDlg && IsDialogMessage (s_hSoundOptsDlg, &msg))
 					continue;
+				if (Win3DSettingsWindow() && IsDialogMessage (Win3DSettingsWindow(), &msg))
+					continue;
 				if (s_hColorDlg && IsDialogMessage (s_hColorDlg, &msg))
 					continue;
 				if (WinAcidTestsDialog() && IsDialogMessage (WinAcidTestsDialog(), &msg))
@@ -6551,6 +6559,8 @@ int WINAPI WinMain(
 
             if (s_hSoundOptsDlg && IsDialogMessage (s_hSoundOptsDlg, &msg))
                 continue;
+            if (Win3DSettingsWindow() && IsDialogMessage (Win3DSettingsWindow(), &msg))
+                continue;
             if (s_hColorDlg && IsDialogMessage (s_hColorDlg, &msg))
                 continue;
             if (WinAcidTestsDialog() && IsDialogMessage (WinAcidTestsDialog(), &msg))
@@ -7255,6 +7265,8 @@ static void CheckMenuStates ()
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_DEPTH, FALSE, &mii);
 	mii.fState = (Win3DView() ? MFS_ENABLED : MFS_GRAYED) | (Win3DViewSmooth() ? MFS_CHECKED : MFS_UNCHECKED);
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_SMOOTH, FALSE, &mii);
+	mii.fState = (Win3DView() ? MFS_ENABLED : MFS_GRAYED) | (Win3DViewAntiAlias() ? MFS_CHECKED : MFS_UNCHECKED);
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_AA, FALSE, &mii);
 
 	mii.fState = (Settings.Paused && !Settings.StopEmulation) ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_FILE_PAUSE, FALSE, &mii);

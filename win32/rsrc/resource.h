@@ -574,6 +574,8 @@
 #define ID_VIDEO_3D_RESET               44584
 #define ID_VIDEO_3D_DEPTH               44585
 #define ID_VIDEO_3D_SMOOTH              44586
+#define ID_VIDEO_3D_SETTINGS            44587
+#define ID_VIDEO_3D_AA                  44588
 #define ID_VIDEO_ALWAYSONTOP            40216
 #define ID_VIDEO_LOCKRESIZE             40217
 #define ID_WINDOW_SIZE_1X               40169
@@ -949,6 +951,19 @@
 #define IDC_VRAMV_BGCOLOR               3751
 #define IDC_GBTV_BGCOLOR                3752
 #define IDC_C_LIVEVALUES                3753
+// Video > 3D Display > Settings...
+#define IDD_3D_SETTINGS                 206
+#define IDC_3D_DEPTH_FIRST              3754   // BG1-4, sprites, backdrop: 3754-3759
+#define IDC_3D_DEPTH_VAL_FIRST          3760   // their numbers: 3760-3765
+#define IDC_3D_TILES                    3766
+#define IDC_3D_SOLIDTILES               3767
+#define IDC_3D_SOLIDTILES_VAL           3768
+#define IDC_3D_ROUNDNESS                3769
+#define IDC_3D_ROUNDNESS_VAL            3770
+#define IDC_3D_DEFAULTS                 3771
+#define IDC_3D_APPLYDEPTH               3772   // the menu's switches, in the dialog too
+#define IDC_3D_APPLYSMOOTH              3773
+#define IDC_3D_APPLYAA                  3774
 // Viewers' Rate combos and the stacks' Copy-highlighted checks.
 #define IDC_VRAMV_RATE                  3312
 #define IDC_TMV_RATE                    3313
@@ -1154,9 +1169,9 @@
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        206
-#define _APS_NEXT_COMMAND_VALUE         44587
-#define _APS_NEXT_CONTROL_VALUE         3754
+#define _APS_NEXT_RESOURCE_VALUE        207
+#define _APS_NEXT_COMMAND_VALUE         44589
+#define _APS_NEXT_CONTROL_VALUE         3775
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

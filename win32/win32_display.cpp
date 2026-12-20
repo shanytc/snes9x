@@ -28,6 +28,10 @@
 #include "CVulkan.h"
 #include "IS9xDisplayOutput.h"
 #include "../common/video/layer_3d.hpp"
+#include "rsrc/resource.h"
+#include <commctrl.h>
+#include <tchar.h>
+#include <algorithm>
 #include <windowsx.h>
 
 #include "../filter/hq2x.h"
@@ -91,9 +95,7 @@ static void CheckOverscanOffset()
 // ------------------------------------------------------------ Video > 3D View
 
 static bool s_view3D = false;
-static bool s_view3DFrames = false;   // Toggle Backgrounds OSD: the planes' outlines and names
-static bool s_view3DDepth = false;   // Apply Depth: each layer a box
-static bool s_view3DSmooth = false;  // Apply Smoothing: outlines rounded
+static layer3d::Options s_options;   // the menu's switches and the Settings dialog's amounts
 static layer3d::View s_view = layer3d::DefaultView();
 static std::vector<uint16> s_buffer3D;   // as GFX.ScreenBuffer: room above for the overscan offset
 
@@ -132,7 +134,7 @@ static bool Render3D()
 	uint16 *dst = &s_buffer3D[GFX.RealPPL * 32];
 	float par, aspect;
 	Shape3D(w, h, &par, &aspect);
-	if (!layer3d::Render(s_view, dst, GFX.RealPPL, w, h, par, aspect, s_view3DFrames, s_view3DDepth, s_view3DSmooth))
+	if (!layer3d::Render(s_view, dst, GFX.RealPPL, w, h, par, aspect, s_options))
 		return false;
 
 	// The OSD, the filter choice and the drivers take the frame from GFX.Screen and its
@@ -200,40 +202,186 @@ void WinReset3DView()
 		Show3DChange();
 }
 
+static HWND s_3dSettings = NULL;          // Video > 3D Display > Settings..., while open
+static void Show3DSettings(HWND dlg);
+
+// A switch flipped from the menu or a hotkey: the dialog, if open, follows.
+static void Sync3DSettings()
+{
+	if (s_3dSettings)
+		Show3DSettings(s_3dSettings);
+}
+
 bool Win3DViewFrames()
 {
-	return s_view3DFrames;
+	return s_options.frames;
 }
 
 void WinSet3DViewFrames(bool on)
 {
-	s_view3DFrames = on;
+	s_options.frames = on;
 	if (s_view3D)
 		Show3DChange();
 }
 
 bool Win3DViewDepth()
 {
-	return s_view3DDepth;
+	return s_options.depth;
 }
 
 void WinSet3DViewDepth(bool on)
 {
-	s_view3DDepth = on;
+	s_options.depth = on;
 	if (s_view3D)
 		Show3DChange();
+	Sync3DSettings();
 }
 
 bool Win3DViewSmooth()
 {
-	return s_view3DSmooth;
+	return s_options.smooth;
 }
 
 void WinSet3DViewSmooth(bool on)
 {
-	s_view3DSmooth = on;
+	s_options.smooth = on;
 	if (s_view3D)
 		Show3DChange();
+	Sync3DSettings();
+}
+
+bool Win3DViewAntiAlias()
+{
+	return s_options.antialias;
+}
+
+void WinSet3DViewAntiAlias(bool on)
+{
+	s_options.antialias = on;
+	if (s_view3D)
+		Show3DChange();
+	Sync3DSettings();
+}
+
+layer3d::Options &Win3DOptions()
+{
+	return s_options;
+}
+
+// ------------------------------------------------------------ Video > 3D Display > Settings...
+
+extern HINSTANCE g_hInst;
+
+HWND Win3DSettingsWindow()
+{
+	return s_3dSettings;
+}
+
+// The sliders and their numbers as the options stand.
+static void Show3DSettings(HWND dlg)
+{
+	auto show = [dlg](int slider, int label, int value, const TCHAR *unit) {
+		SendDlgItemMessage(dlg, slider, TBM_SETPOS, TRUE, value);
+		TCHAR text[16];
+		_stprintf(text, TEXT("%d%s"), value, unit);
+		SetDlgItemText(dlg, label, text);
+	};
+	for (int l = 0; l < layer3d::kLayers; l++)
+		show(IDC_3D_DEPTH_FIRST + l, IDC_3D_DEPTH_VAL_FIRST + l, s_options.layerDepth[l], TEXT(""));
+	show(IDC_3D_SOLIDTILES, IDC_3D_SOLIDTILES_VAL, s_options.solidTiles, TEXT("%"));
+	show(IDC_3D_ROUNDNESS, IDC_3D_ROUNDNESS_VAL, s_options.roundness, TEXT(""));
+	CheckDlgButton(dlg, IDC_3D_TILES, s_options.tiles ? BST_CHECKED : BST_UNCHECKED);
+	CheckDlgButton(dlg, IDC_3D_APPLYDEPTH, s_options.depth ? BST_CHECKED : BST_UNCHECKED);
+	CheckDlgButton(dlg, IDC_3D_APPLYSMOOTH, s_options.smooth ? BST_CHECKED : BST_UNCHECKED);
+	CheckDlgButton(dlg, IDC_3D_APPLYAA, s_options.antialias ? BST_CHECKED : BST_UNCHECKED);
+	// A switched-off feature's amounts are greyed.
+	for (int l = 0; l < layer3d::kLayers; l++)
+	{
+		EnableWindow(GetDlgItem(dlg, IDC_3D_DEPTH_FIRST + l), s_options.depth);
+		EnableWindow(GetDlgItem(dlg, IDC_3D_DEPTH_VAL_FIRST + l), s_options.depth);
+	}
+	EnableWindow(GetDlgItem(dlg, IDC_3D_TILES), s_options.depth);
+	EnableWindow(GetDlgItem(dlg, IDC_3D_SOLIDTILES), s_options.depth && s_options.tiles);
+	EnableWindow(GetDlgItem(dlg, IDC_3D_SOLIDTILES_VAL), s_options.depth && s_options.tiles);
+	EnableWindow(GetDlgItem(dlg, IDC_3D_ROUNDNESS), s_options.smooth);
+	EnableWindow(GetDlgItem(dlg, IDC_3D_ROUNDNESS_VAL), s_options.smooth);
+}
+
+static INT_PTR CALLBACK Dlg3DSettings(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+	switch (msg)
+	{
+	case WM_INITDIALOG:
+		LocalizeDialog(dlg);
+		for (int l = 0; l < layer3d::kLayers; l++)
+			SendDlgItemMessage(dlg, IDC_3D_DEPTH_FIRST + l, TBM_SETRANGE, FALSE, MAKELPARAM(layer3d::kLayerDepthMin, layer3d::kLayerDepthMax));
+		SendDlgItemMessage(dlg, IDC_3D_SOLIDTILES, TBM_SETRANGE, FALSE, MAKELPARAM(layer3d::kSolidTilesMin, layer3d::kSolidTilesMax));
+		SendDlgItemMessage(dlg, IDC_3D_SOLIDTILES, TBM_SETPAGESIZE, 0, 25);
+		SendDlgItemMessage(dlg, IDC_3D_ROUNDNESS, TBM_SETRANGE, FALSE, MAKELPARAM(layer3d::kRoundnessMin, layer3d::kRoundnessMax));
+		Show3DSettings(dlg);
+		return TRUE;
+	case WM_HSCROLL:   // a slider moved: the picture follows at once
+		for (int l = 0; l < layer3d::kLayers; l++)
+			s_options.layerDepth[l] = (int)SendDlgItemMessage(dlg, IDC_3D_DEPTH_FIRST + l, TBM_GETPOS, 0, 0);
+		s_options.solidTiles = (int)SendDlgItemMessage(dlg, IDC_3D_SOLIDTILES, TBM_GETPOS, 0, 0);
+		s_options.roundness = (int)SendDlgItemMessage(dlg, IDC_3D_ROUNDNESS, TBM_GETPOS, 0, 0);
+		Show3DSettings(dlg);
+		if (s_view3D)
+			Show3DChange();
+		return TRUE;
+	case WM_COMMAND:
+		switch (LOWORD(wParam))
+		{
+		case IDC_3D_TILES:
+			s_options.tiles = IsDlgButtonChecked(dlg, IDC_3D_TILES) == BST_CHECKED;
+			break;
+		case IDC_3D_APPLYDEPTH:   // the menu's switches: the same as there, the dialog following
+			WinSet3DViewDepth(IsDlgButtonChecked(dlg, IDC_3D_APPLYDEPTH) == BST_CHECKED);
+			return TRUE;
+		case IDC_3D_APPLYSMOOTH:
+			WinSet3DViewSmooth(IsDlgButtonChecked(dlg, IDC_3D_APPLYSMOOTH) == BST_CHECKED);
+			return TRUE;
+		case IDC_3D_APPLYAA:
+			WinSet3DViewAntiAlias(IsDlgButtonChecked(dlg, IDC_3D_APPLYAA) == BST_CHECKED);
+			return TRUE;
+		case IDC_3D_DEFAULTS:   // the amounts only: the menu's switches stay as they are
+		{
+			const layer3d::Options defaults;
+			s_options.tiles = defaults.tiles;
+			std::copy(defaults.layerDepth, defaults.layerDepth + layer3d::kLayers, s_options.layerDepth);
+			s_options.solidTiles = defaults.solidTiles;
+			s_options.roundness = defaults.roundness;
+			break;
+		}
+		case IDOK:
+		case IDCANCEL:
+			DestroyWindow(dlg);
+			return TRUE;
+		default:
+			return FALSE;
+		}
+		Show3DSettings(dlg);
+		if (s_view3D)
+			Show3DChange();
+		return TRUE;
+	case WM_CLOSE:
+		DestroyWindow(dlg);
+		return TRUE;
+	case WM_DESTROY:
+		s_3dSettings = NULL;
+		return TRUE;
+	}
+	return FALSE;
+}
+
+void Win3DSettingsDialog(HWND parent)
+{
+	if (s_3dSettings)
+	{
+		SetForegroundWindow(s_3dSettings);
+		return;
+	}
+	s_3dSettings = CreateDialogParam(g_hInst, MAKEINTRESOURCE(IDD_3D_SETTINGS), parent, Dlg3DSettings, 0);
 }
 
 // The mouse turns (left drag), moves (right or middle drag), zooms (wheel) and spreads

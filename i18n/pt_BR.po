@@ -9661,7 +9661,11 @@ msgid "All 16 watches are in use. Clear Watches in Cheat Search frees them."
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
-msgid "Enable Depth"
+msgid "Apply Depth"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Apply Smoothing"
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp

@@ -431,6 +431,16 @@ bool EmuConfig::setDefaults(int section)
         view3d_depth_by_tile = true;
         view3d_solid_tiles = 200;
         view3d_roundness = 4;
+        view3d_shape = 0;
+        view3d_light_direction = 315;
+        view3d_light_height = 60;
+        for (auto &shadow : view3d_layer_shadow)
+            shadow = 50;
+        view3d_layer_shadow[5] = 0;   // the backdrop, at the back, casts none
+        view3d_shadow_tilt = 0;
+        view3d_blur = 4;
+        view3d_haze = 50;
+        view3d_eye_distance = 6;
 
         software_filter = {};
         software_filter_hires = {};
@@ -953,6 +963,18 @@ void EmuConfig::config(const std::string &filename, bool write)
     Bool("3DDisplayDepthByTile", view3d_depth_by_tile, "View > 3D Display: give solid tiles and bigger sprites more depth under Apply Depth");
     Int("3DDisplaySolidTiles", view3d_solid_tiles, "View > 3D Display: a solid tile's thickness with depth by tile, in percent of its layer's (100-400)");
     Int("3DDisplayRoundness", view3d_roundness, "View > 3D Display: Apply Smoothing's corner rounding, in quarter pixels (1-12)");
+    Int("3DDisplayShape", view3d_shape, "View > 3D Display: the layers' shape under Apply Depth (0 slabs, 1 clay, 2 voxels)");
+    Int("3DDisplayLightDirection", view3d_light_direction, "View > 3D Display: where the light comes from, in degrees clockwise from straight above (0-359)");
+    Int("3DDisplayLightHeight", view3d_light_height, "View > 3D Display: the light's height above the layers' plane, in degrees (10-80)");
+    Int("3DDisplayBG1Shadow", view3d_layer_shadow[0], "View > 3D Display: how dark BG1's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
+    Int("3DDisplayBG2Shadow", view3d_layer_shadow[1], "View > 3D Display: how dark BG2's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
+    Int("3DDisplayBG3Shadow", view3d_layer_shadow[2], "View > 3D Display: how dark BG3's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
+    Int("3DDisplayBG4Shadow", view3d_layer_shadow[3], "View > 3D Display: how dark BG4's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
+    Int("3DDisplaySpritesShadow", view3d_layer_shadow[4], "View > 3D Display: how dark the sprites' shadow is under Apply Shadows, in percent (0-100, 0 = none)");
+    Int("3DDisplayShadowTilt", view3d_shadow_tilt, "View > 3D Display: shadows leaned back from each shape's foot, in degrees (0 on the layers behind, 90 on the ground)");
+    Int("3DDisplayTiltShiftBlur", view3d_blur, "View > 3D Display: Apply Tilt-Shift's blur (1-10)");
+    Int("3DDisplayHaze", view3d_haze, "View > 3D Display: Apply Haze's strength, in percent (0-100)");
+    Int("3DDisplayEyeDistance", view3d_eye_distance, "View > 3D Display: Stereo 3D's eye distance (1-20)");
 
     String("SoftwareFilter", software_filter, "Software scaling filter name, e.g. \"HQ2x\" or \"Blargg's NTSC (Composite)\"; empty means none");
     String("SoftwareFilterHiRes", software_filter_hires, "Software scaling filter used for hi-res (512-wide or interlaced) frames; empty means none");

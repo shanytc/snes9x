@@ -113,11 +113,14 @@ class Snes9xController
     bool view3DSmooth() const;
     void set3DAntiAlias(bool on); // Apply AntiAliasing: the edges between surfaces smoothed
     bool view3DAntiAlias() const;
-    // The Settings dialog's amounts (layerDepth[], tiles, solidTiles, roundness); the menu's
-    // switches in `amounts` are left alone.
+    // The Settings dialog's amounts (layerDepth[], tiles, solidTiles, roundness, shape, the light,
+    // blur, haze, eye distance); the menu's switches in `amounts` are left alone.
     void set3DAmounts(const layer3d::Options &amounts);
     layer3d::Options view3DOptions() const;
     void change3DView(const std::function<void(layer3d::View &)> &change);
+    layer3d::View view3DView() const;
+    // The other switches (Shadows, Diorama Mode, Motion, Stereo 3D...), changed in place.
+    void change3DOptions(const std::function<void(layer3d::Options &)> &change);
     void presentAgain();       // paused: the stack, or the picture, shown again as things are now
     // How wide a w x h 3D frame's pixel shows, and the flat picture's shape.
     std::function<void(int, int, float *, float *)> shape_3d = nullptr;

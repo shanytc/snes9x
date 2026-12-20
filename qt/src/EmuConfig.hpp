@@ -169,6 +169,15 @@ struct EmuConfig
     bool view3d_depth_by_tile;
     int view3d_solid_tiles;
     int view3d_roundness;
+    // Shape, the light, Tilt-Shift's blur, Haze and Stereo 3D's eye distance (layer3d::Options).
+    int view3d_shape;
+    int view3d_light_direction;
+    int view3d_light_height;
+    int view3d_layer_shadow[6];   // BG1-4, sprites, backdrop: how dark each one's shadow is
+    int view3d_shadow_tilt;
+    int view3d_blur;
+    int view3d_haze;
+    int view3d_eye_distance;
     // Widescreen for a supported game, as extra columns per side; 0 is none.
     int widescreen;
     enum HighResolutionEffect

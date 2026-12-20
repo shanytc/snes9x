@@ -1117,6 +1117,18 @@ void EmuApplication::updateTilt()
     tilt_source = source;
     tilt_keys_percent = config->gb_tilt_sensitivity;
     tilt_analog_percent = config->gbTiltSensitivityOf(mode);
+
+    // View > 3D Display > Motion > Lean with Controller Tilt: the pad's motion sensor, ~60 times a second.
+    if (core->view3D() && now >= view3d_tilt_due)
+    {
+        view3d_tilt_due = now + std::chrono::milliseconds(16);
+        if (core->view3DOptions().leanTilt)
+        {
+            float tx = 0.0f, ty = 0.0f;
+            const bool have = input_manager->getTiltMotion(&tx, &ty);
+            layer3d::SetTilt(tx, ty, have);
+        }
+    }
 }
 
 void EmuApplication::feedTilt()

@@ -191,6 +191,21 @@ void Snes9xController::updateSettings(EmuConfig *config)
             std::clamp(config->view3d_solid_tiles, layer3d::kSolidTilesMin, layer3d::kSolidTilesMax);
         amounts.roundness = config->view3d_roundness =
             std::clamp(config->view3d_roundness, layer3d::kRoundnessMin, layer3d::kRoundnessMax);
+        amounts.shape = config->view3d_shape = std::clamp(config->view3d_shape, 0, layer3d::kShapeCount - 1);
+        amounts.lightDirection = config->view3d_light_direction =
+            std::clamp(config->view3d_light_direction, layer3d::kLightDirectionMin, layer3d::kLightDirectionMax);
+        amounts.lightHeight = config->view3d_light_height =
+            std::clamp(config->view3d_light_height, layer3d::kLightHeightMin, layer3d::kLightHeightMax);
+        for (int l = 0; l < layer3d::kLayers; l++)
+            amounts.layerShadow[l] = config->view3d_layer_shadow[l] =
+                std::clamp(config->view3d_layer_shadow[l], layer3d::kShadowStrengthMin, layer3d::kShadowStrengthMax);
+        amounts.shadowTilt = config->view3d_shadow_tilt =
+            std::clamp(config->view3d_shadow_tilt, layer3d::kShadowTiltMin, layer3d::kShadowTiltMax);
+        amounts.blur = config->view3d_blur = std::clamp(config->view3d_blur, layer3d::kBlurMin, layer3d::kBlurMax);
+        amounts.hazeAmount = config->view3d_haze =
+            std::clamp(config->view3d_haze, layer3d::kHazeAmountMin, layer3d::kHazeAmountMax);
+        amounts.eyeDistance = config->view3d_eye_distance =
+            std::clamp(config->view3d_eye_distance, layer3d::kEyeDistanceMin, layer3d::kEyeDistanceMax);
         set3DAmounts(amounts);
     }
 
@@ -752,6 +767,14 @@ void Snes9xController::set3DAmounts(const layer3d::Options &amounts)
     s_view3d_options.tiles = amounts.tiles;
     s_view3d_options.solidTiles = amounts.solidTiles;
     s_view3d_options.roundness = amounts.roundness;
+    s_view3d_options.shape = amounts.shape;
+    s_view3d_options.lightDirection = amounts.lightDirection;
+    s_view3d_options.lightHeight = amounts.lightHeight;
+    std::copy(amounts.layerShadow, amounts.layerShadow + layer3d::kLayers, s_view3d_options.layerShadow);
+    s_view3d_options.shadowTilt = amounts.shadowTilt;
+    s_view3d_options.blur = amounts.blur;
+    s_view3d_options.hazeAmount = amounts.hazeAmount;
+    s_view3d_options.eyeDistance = amounts.eyeDistance;
 }
 
 layer3d::Options Snes9xController::view3DOptions() const
@@ -764,6 +787,18 @@ void Snes9xController::change3DView(const std::function<void(layer3d::View &)> &
 {
     std::lock_guard<std::mutex> lock(s_view3d_mutex);
     change(s_view3d_view);
+}
+
+void Snes9xController::change3DOptions(const std::function<void(layer3d::Options &)> &change)
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    change(s_view3d_options);
+}
+
+layer3d::View Snes9xController::view3DView() const
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_view;
 }
 
 void Snes9xController::presentAgain()

@@ -7,6 +7,7 @@
 #include <QPointer>
 #include <QTimer>
 #include "EmuCanvas.hpp"
+#include "common/video/layer_3d.hpp"
 #include "snes9x.h"   // memmap.h relies on its types/macros being in scope
 #include "memmap.h"   // S9X_NUM_GBBOOT_POLICIES sizes the BIOS menu array
 
@@ -88,6 +89,13 @@ class EmuMainWindow : public QMainWindow
     void open3DSettings(); // View > 3D Display > Settings..., non-modal
     void sync3DSettings(); // that dialog, if open, follows the menu's Apply switches
     void set3DFrames(bool on);
+    // A View > 3D Display switch changed: drawn at once, the Settings dialog following.
+    void set3DSwitch(const std::function<void(layer3d::Options &)> &change);
+    // Settings amounts changed, through layer3d::Store (this game's profile or the config).
+    void edit3DAmounts(const std::function<void(layer3d::Options &)> &edit);
+    void set3DGameSettings(bool on); // Per-Game Settings
+    void save3DTurntable();          // Save Turntable GIF...
+    void export3DModel();            // Export 3D Model...
     void runLuaScript(const std::string &path);
     // The Lua debugger stopped a script (or let it go on); the editor shows it.
     void luaDebugStopped(int script, bool stopped);
@@ -124,6 +132,14 @@ class EmuMainWindow : public QMainWindow
     int view3d_drag = 0; // 1 turning, 2 moving
     QPointF view3d_last;
     int view3d_wheel = 0;
+    QPointF view3d_press;                         // Tile Painter: where the button went down
+    Qt::MouseButton view3d_press_button = Qt::NoButton;
+    bool view3d_moved = false;                    // dragged past 3 px since: no paint
+    // Paused, redraws while the stack moves by itself or the pointer moved (throttled to ~30 a second).
+    void update3DAnimation();
+    void tick3DAnimation();
+    QTimer view3d_anim_timer;
+    bool view3d_pointer_dirty = false;
 
     static const size_t recent_menu_size = 10;
 

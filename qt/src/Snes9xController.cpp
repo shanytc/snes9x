@@ -569,7 +569,8 @@ namespace {
 
 std::atomic<bool> s_view3d{ false };
 std::atomic<bool> s_view3d_frames{ false };  // Toggle Backgrounds OSD
-std::atomic<bool> s_view3d_depth{ false };  // Enable Depth: each layer a box
+std::atomic<bool> s_view3d_depth{ false };  // Apply Depth: each layer a box
+std::atomic<bool> s_view3d_smooth{ false }; // Apply Smoothing: outlines rounded
 std::mutex s_view3d_mutex;                  // the view: the mouse turns it on the UI thread
 layer3d::View s_view3d_view = layer3d::DefaultView();
 std::vector<uint16_t> s_view3d_buffer;      // as GFX.ScreenBuffer: room above for the overscan offset
@@ -629,7 +630,7 @@ bool Present3D()
         view = s_view3d_view;
     }
     const float par = controller->par_3d ? controller->par_3d(w, h) : 1.0f;
-    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par, s_view3d_frames, s_view3d_depth))
+    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par, s_view3d_frames, s_view3d_depth, s_view3d_smooth))
         return false;
 
     // The OSD draws into GFX.Screen at IPPU's size: lent the 3D frame's while it draws.
@@ -697,6 +698,16 @@ void Snes9xController::set3DDepth(bool on)
 bool Snes9xController::view3DDepth() const
 {
     return s_view3d_depth;
+}
+
+void Snes9xController::set3DSmooth(bool on)
+{
+    s_view3d_smooth = on;
+}
+
+bool Snes9xController::view3DSmooth() const
+{
+    return s_view3d_smooth;
 }
 
 void Snes9xController::change3DView(const std::function<void(layer3d::View &)> &change)

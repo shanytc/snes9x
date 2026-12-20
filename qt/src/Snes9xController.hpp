@@ -106,8 +106,10 @@ class Snes9xController
     bool view3D() const;
     void set3DFrames(bool on); // the planes' outlines and names
     bool view3DFrames() const;
-    void set3DDepth(bool on); // Enable Depth: each layer a box, its pixels standing out
+    void set3DDepth(bool on); // Apply Depth: each layer a box, its pixels standing out
     bool view3DDepth() const;
+    void set3DSmooth(bool on); // Apply Smoothing: outlines rounded, pixel steps straightened
+    bool view3DSmooth() const;
     void change3DView(const std::function<void(layer3d::View &)> &change);
     void presentAgain();       // paused: the stack, or the picture, shown again as things are now
     std::function<float(int, int)> par_3d = nullptr; // how wide a w x h frame's pixel shows

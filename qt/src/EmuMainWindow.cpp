@@ -2128,17 +2128,21 @@ void EmuMainWindow::createWidgets()
     auto view3d_menu = view_menu->addMenu(tr("&3D Display"));
     auto view3d_enable = view3d_menu->addAction(tr("&Enable"));
     view3d_enable->setCheckable(true);
-    auto view3d_depth = view3d_menu->addAction(tr("Enable &Depth"));
+    auto view3d_depth = view3d_menu->addAction(tr("Apply &Depth"));
     view3d_depth->setCheckable(true);
+    auto view3d_smooth = view3d_menu->addAction(tr("Apply &Smoothing"));
+    view3d_smooth->setCheckable(true);
     auto view3d_frames = view3d_menu->addAction(tr("Toggle &Backgrounds OSD"));
     view3d_frames->setCheckable(true);
     view3d_menu->addSeparator();
     auto view3d_reset = view3d_menu->addAction(tr("&Reset View"));
     view3d_menu->installEventFilter(new StayOpenMenuFilter(view3d_menu));
-    auto sync_3d = [this, view3d_enable, view3d_depth, view3d_frames, view3d_reset] {
+    auto sync_3d = [this, view3d_enable, view3d_depth, view3d_smooth, view3d_frames, view3d_reset] {
         view3d_enable->setChecked(app.core->view3D());
         view3d_depth->setChecked(app.core->view3DDepth());
         view3d_depth->setEnabled(app.core->view3D());
+        view3d_smooth->setChecked(app.core->view3DSmooth());
+        view3d_smooth->setEnabled(app.core->view3D());
         view3d_frames->setChecked(app.core->view3DFrames());
         view3d_reset->setEnabled(app.core->view3D());
         view3d_enable->setText(withShortcut(tr("&Enable"), "View3D"));
@@ -2155,6 +2159,12 @@ void EmuMainWindow::createWidgets()
     });
     connect(view3d_depth, &QAction::triggered, this, [this, sync_3d](bool checked) {
         app.core->set3DDepth(checked);
+        if (app.core->view3D())
+            show3DChange();
+        sync_3d();
+    });
+    connect(view3d_smooth, &QAction::triggered, this, [this, sync_3d](bool checked) {
+        app.core->set3DSmooth(checked);
         if (app.core->view3D())
             show3DChange();
         sync_3d();

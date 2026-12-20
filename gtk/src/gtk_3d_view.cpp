@@ -22,7 +22,8 @@ namespace
 
 bool view_on = false;
 bool view_frames = false;
-bool view_depth = false;   // Enable Depth: each layer a box
+bool view_depth = false;   // Apply Depth: each layer a box
+bool view_smooth = false;  // Apply Smoothing: outlines rounded
 layer3d::View view = layer3d::DefaultView();
 std::vector<uint16> buffer;   // as GFX.ScreenBuffer: GFX.RealPPL across, room above
 int drag = 0;                 // 1: turning (left button), 2: moving (right or middle)
@@ -111,6 +112,18 @@ void S9xSet3DViewDepth(bool on)
         show_change();
 }
 
+bool S9x3DViewSmooth()
+{
+    return view_smooth;
+}
+
+void S9xSet3DViewSmooth(bool on)
+{
+    view_smooth = on;
+    if (view_on)
+        show_change();
+}
+
 bool S9x3DViewFrame(uint16_t **frame, int *width, int *height, int *pitch)
 {
     // A Game Boy game without the SGB BIOS draws no SNES layers.
@@ -122,7 +135,7 @@ bool S9x3DViewFrame(uint16_t **frame, int *width, int *height, int *pitch)
     const int w = (SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2;
     const int h = (gui_config->overscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2;
     uint16 *dst = &buffer[GFX.RealPPL * 32];
-    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par_3d(w, h), view_frames, view_depth))
+    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par_3d(w, h), view_frames, view_depth, view_smooth))
         return false;
 
     // Messages in the image go on the 3D frame, drawn through GFX.Screen and IPPU's size.

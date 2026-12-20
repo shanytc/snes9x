@@ -756,6 +756,7 @@ void Snes9xWindow::connect_signals()
         syncing_menu = false;
         get_object<Gtk::MenuItem>("view_3d_reset_item")->set_sensitive(S9x3DViewOn());
         get_object<Gtk::MenuItem>("view_3d_depth_item")->set_sensitive(S9x3DViewOn());
+        get_object<Gtk::MenuItem>("view_3d_smooth_item")->set_sensitive(S9x3DViewOn());
     });
     keep_menu_open_on_toggle(view_3d_enable.get());
     auto view_3d_depth = get_object<Gtk::CheckMenuItem>("view_3d_depth_item");
@@ -764,6 +765,12 @@ void Snes9xWindow::connect_signals()
             S9xSet3DViewDepth(view_3d_depth->get_active());
     });
     keep_menu_open_on_toggle(view_3d_depth.get());
+    auto view_3d_smooth = get_object<Gtk::CheckMenuItem>("view_3d_smooth_item");
+    view_3d_smooth->signal_toggled().connect([this, view_3d_smooth] {
+        if (!syncing_menu)
+            S9xSet3DViewSmooth(view_3d_smooth->get_active());
+    });
+    keep_menu_open_on_toggle(view_3d_smooth.get());
     auto view_3d_osd = get_object<Gtk::CheckMenuItem>("view_3d_osd_item");
     view_3d_osd->signal_toggled().connect([this, view_3d_osd] {
         if (!syncing_menu)
@@ -783,6 +790,8 @@ void Snes9xWindow::connect_signals()
         get_object<Gtk::MenuItem>("view_3d_reset_item")->set_sensitive(S9x3DViewOn());
         get_object<Gtk::CheckMenuItem>("view_3d_depth_item")->set_active(S9x3DViewDepth());
         get_object<Gtk::MenuItem>("view_3d_depth_item")->set_sensitive(S9x3DViewOn());
+        get_object<Gtk::CheckMenuItem>("view_3d_smooth_item")->set_active(S9x3DViewSmooth());
+        get_object<Gtk::MenuItem>("view_3d_smooth_item")->set_sensitive(S9x3DViewOn());
 
         int current = current_size_multiple();
         for (int i = 1; i <= 10; i++)

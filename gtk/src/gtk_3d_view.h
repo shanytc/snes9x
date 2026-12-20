@@ -16,8 +16,10 @@ void S9xSet3DView(bool on);
 void S9xReset3DView();      // straight on, as when first switched on
 bool S9x3DViewFrames();     // the planes' outlines and names (Toggle Backgrounds OSD)
 void S9xSet3DViewFrames(bool on);
-bool S9x3DViewDepth();      // Enable Depth: each layer a box, its pixels standing out
+bool S9x3DViewDepth();      // Apply Depth: each layer a box, its pixels standing out
 void S9xSet3DViewDepth(bool on);
+bool S9x3DViewSmooth();     // Apply Smoothing: outlines rounded, pixel steps straightened
+void S9xSet3DViewSmooth(bool on);
 
 /* For S9xDeinitUpdate: the 3D frame (RGB565, pitch in pixels) to show in place
  * of the game's; false: show the game's. */

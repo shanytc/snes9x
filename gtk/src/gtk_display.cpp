@@ -161,11 +161,18 @@ double S9xGetAspect()
     return aspect;
 }
 
+// The frame on screen is View -> 3D's: scaled to fit, it takes the whole drawing area, so
+// turned layers have the room the picture's bars leave.
+static bool frame_3d = false;
+
 S9xRect S9xApplyAspect(int src_width,
                        int src_height,
                        int dst_width,
                        int dst_height)
 {
+    if (frame_3d && gui_config->scale_to_fit)
+        return { 0, 0, dst_width, dst_height };
+
     double screen_aspect = (double)dst_width / (double)dst_height;
     double snes_aspect = S9xGetAspect();
     bool integer = gui_config->aspect_ratio & 1;
@@ -967,9 +974,11 @@ bool8 S9xDeinitUpdate(int width, int height)
         if (S9x3DViewFrame(&frame, &frame_width, &frame_height, &frame_pitch))
         {
             active_filter = gui_config->hires_scale_method;   // twice the picture's size, as hi-res
+            frame_3d = true;
             present_frame(frame, frame_width, frame_height, frame_pitch);
             return true;
         }
+        frame_3d = false;
     }
 
     /* "Hi-res" is a frame drawn at two pixels per SNES column, whatever the

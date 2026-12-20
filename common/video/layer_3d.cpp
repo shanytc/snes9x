@@ -810,7 +810,8 @@ void Spread (View &v, int notches)
 	v.spread = std::min(5.0f, std::max(0.0f, v.spread + notches * 0.15f));
 }
 
-bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, bool frames, bool depth, bool smooth)
+bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, float aspect, bool frames, bool depth,
+             bool smooth)
 {
 	const SLayerCapture &c = LayerCapture;
 	if (!c.On || !c.Valid || c.Width <= 0 || c.Height <= 0 || c.Columns <= 0 || w <= 0 || h <= 0)
@@ -848,9 +849,12 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, b
 			snprintf(planes[k].name, sizeof(planes[k].name), "%s %s", kNames[l], z == top[l] ? "high" : "low");
 	}
 
-	// World units are SNES lines; a picture pixel shows `par` lines wide.
+	// World units are SNES lines; the planes keep the flat picture's shape, a pixel of dst
+	// showing `par` of a line across.
 	const float planeH = (float) c.Height;
-	const float planeW = (float) c.Columns * par;
+	const float planeW = planeH * (aspect > 0.0f ? aspect : (float) c.Columns / c.Height);
+	// Straight on, the front plane fills the frame's height, or its width if that is narrower.
+	const float fit = std::max(1.0f, planeW / par * h / (planeH * w));
 	const float gap = (n > 1 ? std::min(kGap, kStack / (n - 1)) : kGap) * v.spread;
 	// Apply Depth: thick, though never into the next plane; thinner than half a line is flat.
 	float thick = depth ? std::min(kDepth, 0.6f * gap) : 0.0f;
@@ -860,7 +864,7 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, b
 	Frame F;
 	F.f = kLens * h;   // eye: output lines per unit at distance 1
 	// The stack's centre, so far back that its front face fills the frame as the flat picture does.
-	const float dist = kLens * planeH / v.zoom + (n - 1) * 0.5f * gap + thick * 0.5f;
+	const float dist = kLens * planeH * fit / v.zoom + (n - 1) * 0.5f * gap + thick * 0.5f;
 	F.cx = w * 0.5f + v.panX * w;
 	F.cy = h * 0.5f + v.panY * h;
 

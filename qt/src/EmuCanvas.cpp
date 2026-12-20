@@ -1,6 +1,7 @@
 #include "EmuCanvas.hpp"
 #include "EmuApplication.hpp"
 #include "EmuConfig.hpp"
+#include "Snes9xController.hpp"
 #include "common/video/screen_content.hpp"
 #include "snes9x.h"
 #include "ppu.h"
@@ -57,6 +58,7 @@ void EmuCanvas::output(uint8_t *buffer, int width, int height, QImage::Format fo
     output_data.format = format;
     output_data.bytes_per_line = bytes_per_line;
     output_data.frame_rate = frame_rate;
+    output_data.full_window = app.core && app.core->presenting_3d;
     output_data.ready = true;
 
     if (get_late_frames() >= 1.0)
@@ -89,20 +91,22 @@ void EmuCanvas::throttle()
     throttle_object.wait_for_frame_and_rebase_time();
 }
 
-float EmuCanvas::pixelAspect(int w, int h)
+void EmuCanvas::shape3D(int w, int h, float *par, float *aspect)
 {
-    if (!config.scale_image || w <= 0 || h <= 0)
-        return 1.0f;
-    double shape;
+    *par = 1.0f;
+    *aspect = h > 0 ? (float)w / h : 1.0f;
+    if (!config.scale_image || w <= 0 || h <= 0 || width() <= 0 || height() <= 0)
+        return;
+    const double canvas = (double)width() / height();
+    *par = (float)(canvas / ((double)w / h));
     if (config.maintain_aspect_ratio)
     {
         int num, den;
         S9xQtDisplayAspect(&config, &num, &den);
-        shape = (double)num / den;
+        *aspect = (float)num / den;
     }
     else
-        shape = height() > 0 ? (double)width() / height() : (double)w / h;
-    return (float)(shape / ((double)w / h));
+        *aspect = (float)canvas;   // stretched to fit: the canvas's
 }
 
 QRect EmuCanvas::applyAspect(const QRect &viewport)
@@ -114,7 +118,7 @@ QRect EmuCanvas::applyAspect(const QRect &viewport)
                  output_data.width,
                  output_data.height };
     }
-    if (!config.maintain_aspect_ratio)
+    if (!config.maintain_aspect_ratio || output_data.full_window)   // 3D Display: the whole canvas
         return viewport;
 
     int num, den;

@@ -38,16 +38,29 @@ void show_change()
         S9xDeinitUpdate(top_level->last_width, top_level->last_height);
 }
 
-// A pixel of the 3D frame's shape on screen, as S9xApplyAspect will show it.
-float par_3d(int w, int h)
+// How wide a pixel of the w x h 3D frame shows next to its height (scaled to fit, it takes the
+// whole drawing area), and the flat picture's shape.
+void shape_3d(int w, int h, float *par, float *aspect)
 {
     const int scale = top_level->window->get_scale_factor();
     const int dw = top_level->drawing_area->get_allocated_width() * scale;
     const int dh = top_level->drawing_area->get_allocated_height() * scale;
+    *par = 1.0f;
+    *aspect = (float)w / h;
     if (dw <= 0 || dh <= 0)
-        return 1.0f;
+        return;
+    if (gui_config->scale_to_fit)
+    {
+        *par = ((float)dw / dh) / ((float)w / h);
+        *aspect = gui_config->maintain_aspect_ratio ? (float)S9xGetAspect() : (float)dw / dh;
+        return;
+    }
     const S9xRect r = S9xApplyAspect(w, h, dw, dh);
-    return (r.w > 0 && r.h > 0) ? ((float)r.w / r.h) / ((float)w / h) : 1.0f;
+    if (r.w > 0 && r.h > 0)
+    {
+        *par = ((float)r.w / r.h) / ((float)w / h);
+        *aspect = (float)r.w / r.h;
+    }
 }
 
 } // namespace
@@ -135,7 +148,9 @@ bool S9x3DViewFrame(uint16_t **frame, int *width, int *height, int *pitch)
     const int w = (SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2;
     const int h = (gui_config->overscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2;
     uint16 *dst = &buffer[GFX.RealPPL * 32];
-    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par_3d(w, h), view_frames, view_depth, view_smooth))
+    float par, aspect;
+    shape_3d(w, h, &par, &aspect);
+    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par, aspect, view_frames, view_depth, view_smooth))
         return false;
 
     // Messages in the image go on the 3D frame, drawn through GFX.Screen and IPPU's size.

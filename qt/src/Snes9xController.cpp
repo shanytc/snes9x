@@ -629,8 +629,10 @@ bool Present3D()
         std::lock_guard<std::mutex> lock(s_view3d_mutex);
         view = s_view3d_view;
     }
-    const float par = controller->par_3d ? controller->par_3d(w, h) : 1.0f;
-    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par, s_view3d_frames, s_view3d_depth, s_view3d_smooth))
+    float par = 1.0f, aspect = (float)w / h;
+    if (controller->shape_3d)
+        controller->shape_3d(w, h, &par, &aspect);
+    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par, aspect, s_view3d_frames, s_view3d_depth, s_view3d_smooth))
         return false;
 
     // The OSD draws into GFX.Screen at IPPU's size: lent the 3D frame's while it draws.
@@ -649,8 +651,10 @@ bool Present3D()
 
     // Twice the picture's size: the hi-res frames' filter, as win32 picks.
     static std::vector<uint16_t> filter_buffer;
+    controller->presenting_3d = true;
     Display(dst, w, h, GFX.Pitch, controller->software_filter_hires, Settings.PAL ? 50.0 : 60.098813,
             filter_buffer);
+    controller->presenting_3d = false;
     return true;
 }
 

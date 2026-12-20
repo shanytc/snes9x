@@ -1,5 +1,6 @@
 #ifndef __SNES9X_CONTROLLER_HPP
 #define __SNES9X_CONTROLLER_HPP
+#include <atomic>
 #include <functional>
 #include <vector>
 #include <cstdint>
@@ -112,7 +113,9 @@ class Snes9xController
     bool view3DSmooth() const;
     void change3DView(const std::function<void(layer3d::View &)> &change);
     void presentAgain();       // paused: the stack, or the picture, shown again as things are now
-    std::function<float(int, int)> par_3d = nullptr; // how wide a w x h frame's pixel shows
+    // How wide a w x h 3D frame's pixel shows, and the flat picture's shape.
+    std::function<void(int, int, float *, float *)> shape_3d = nullptr;
+    std::atomic<bool> presenting_3d{ false }; // a 3D frame is going out: it takes the whole canvas
 
     bool active = false;
 

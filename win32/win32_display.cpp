@@ -102,22 +102,22 @@ bool Win3DView()
 	return s_view3D;
 }
 
-// A pixel of the 3D frame's shape on screen, as CalculateDisplayRect will show it.
-static float Par3D(int w, int h)
+// How wide a pixel of the w x h 3D frame shows next to its height, and the 2D picture's shape.
+static void Shape3D(int w, int h, float *par, float *aspect)
 {
-	if (!GUI.Stretch)
-		return 1.0f;
-	unsigned int cw, ch;
-	if (GUI.AspectRatio)
-		WinGetContentSize(&cw, &ch);
-	else
+	RECT r;
+	GetClientRect(g_hWndRender ? g_hWndRender : GUI.hWnd, &r);
+	if (!GUI.Stretch || r.right <= 0 || r.bottom <= 0)
 	{
-		RECT r;
-		GetClientRect(g_hWndRender ? g_hWndRender : GUI.hWnd, &r);
-		cw = r.right;
-		ch = r.bottom;
+		*par = 1.0f;
+		*aspect = (float)w / h;
+		return;
 	}
-	return (cw && ch) ? ((float)cw / ch) / ((float)w / h) : 1.0f;
+	const float window = (float)r.right / r.bottom;
+	*par = window / ((float)w / h);
+	unsigned int cw, ch;
+	WinGetContentSize(&cw, &ch);
+	*aspect = GUI.AspectRatio && cw && ch ? (float)cw / ch : window;   // stretched to fit: the window's
 }
 
 // The layers stacked in 3D in place of the picture, OSD over them; false: show the picture.
@@ -130,7 +130,9 @@ static bool Render3D()
 	const int w = (SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2;
 	const int h = (Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2;
 	uint16 *dst = &s_buffer3D[GFX.RealPPL * 32];
-	if (!layer3d::Render(s_view, dst, GFX.RealPPL, w, h, Par3D(w, h), s_view3DFrames, s_view3DDepth, s_view3DSmooth))
+	float par, aspect;
+	Shape3D(w, h, &par, &aspect);
+	if (!layer3d::Render(s_view, dst, GFX.RealPPL, w, h, par, aspect, s_view3DFrames, s_view3DDepth, s_view3DSmooth))
 		return false;
 
 	// The OSD, the filter choice and the drivers take the frame from GFX.Screen and its
@@ -149,7 +151,12 @@ static bool Render3D()
 	frame.Pitch = GFX.Pitch;
 	frame.Width = w;
 	frame.Height = h;
+	// Stretched, the 3D frame takes the whole window, so turned layers have the room the 2D
+	// picture's bars leave: shown as with Keep Aspect Ratio off, for this frame alone.
+	const bool keepAspect = GUI.AspectRatio;
+	GUI.AspectRatio = false;
 	S9xDisplayOutput->Render(frame);
+	GUI.AspectRatio = keepAspect;
 
 	GFX.Screen = screen;
 	IPPU.RenderedScreenWidth = rw;

@@ -202,8 +202,11 @@ void EmuApplication::startGame()
             window->output((uint8_t *)data, width, height, QImage::Format_RGB16, stride_bytes, frame_rate);
         }
     };
-    core->par_3d = [&](int width, int height) {
-        return window->canvas ? window->canvas->pixelAspect(width, height) : 1.0f;
+    core->shape_3d = [&](int width, int height, float *par, float *aspect) {
+        *par = 1.0f;
+        *aspect = (float)width / height;
+        if (window->canvas)
+            window->canvas->shape3D(width, height, par, aspect);
     };
 
     updateSettings();

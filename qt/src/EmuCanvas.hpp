@@ -39,8 +39,9 @@ class EmuCanvas : public QWidget
     }
 
     QRect applyAspect(const QRect &viewport);
-    // How wide a pixel of a w x h frame shows next to its height, as applyAspect draws it (View > 3D).
-    float pixelAspect(int w, int h);
+    // View > 3D: how wide a pixel of a w x h 3D frame shows next to its height (it takes the
+    // whole canvas while the picture is scaled), and the flat picture's shape.
+    void shape3D(int w, int h, float *par, float *aspect);
 
     struct Parameter
     {
@@ -86,6 +87,7 @@ class EmuCanvas : public QWidget
         QImage::Format format;
         int bytes_per_line;
         double frame_rate;
+        bool full_window = false;   // a 3D frame: the whole canvas while the picture is scaled
     } output_data;
 
     QWidget *parent{};

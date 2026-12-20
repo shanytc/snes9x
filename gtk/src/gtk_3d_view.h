@@ -6,11 +6,13 @@
 
 #pragma once
 #include "gtk_compat.h"
+#include "common/video/layer_3d.hpp"
 
 #include <cstdint>
 
 /* View -> 3D (win32's Video > 3D): the SNES layers stacked in 3D in place of the
- * picture, turned with the mouse. The emulation is untouched. Not saved. */
+ * picture, turned with the mouse. The emulation is untouched. The switches are not
+ * saved; the Settings window's amounts are, with the config. */
 bool S9x3DViewOn();
 void S9xSet3DView(bool on);
 void S9xReset3DView();      // straight on, as when first switched on
@@ -20,6 +22,10 @@ bool S9x3DViewDepth();      // Apply Depth: each layer a box, its pixels standin
 void S9xSet3DViewDepth(bool on);
 bool S9x3DViewSmooth();     // Apply Smoothing: outlines rounded, pixel steps straightened
 void S9xSet3DViewSmooth(bool on);
+bool S9x3DViewAntiAlias();  // Apply AntiAliasing: the edges between surfaces smoothed
+void S9xSet3DViewAntiAlias(bool on);
+layer3d::Options &S9x3DOptions();   // the menu's switches and the Settings window's amounts
+void S9xOpen3DSettings();           // View -> 3D Display -> Settings..., non-modal, live
 
 /* For S9xDeinitUpdate: the 3D frame (RGB565, pitch in pixels) to show in place
  * of the game's; false: show the game's. */

@@ -2600,6 +2600,14 @@
                               </object>
                             </child>
                             <child>
+                              <object class="GtkCheckMenuItem" id="view_3d_aa_item">
+                                <property name="visible">True</property>
+                                <property name="can_focus">False</property>
+                                <property name="label" translatable="yes">Apply _AntiAliasing</property>
+                                <property name="use_underline">True</property>
+                              </object>
+                            </child>
+                            <child>
                               <object class="GtkCheckMenuItem" id="view_3d_osd_item">
                                 <property name="visible">True</property>
                                 <property name="can_focus">False</property>
@@ -2618,6 +2626,14 @@
                                 <property name="visible">True</property>
                                 <property name="can_focus">False</property>
                                 <property name="label" translatable="yes">_Reset View</property>
+                                <property name="use_underline">True</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkMenuItem" id="view_3d_settings_item">
+                                <property name="visible">True</property>
+                                <property name="can_focus">False</property>
+                                <property name="label" translatable="yes">Se_ttings...</property>
                                 <property name="use_underline">True</property>
                               </object>
                             </child>

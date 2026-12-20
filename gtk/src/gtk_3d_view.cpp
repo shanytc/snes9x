@@ -15,20 +15,21 @@
 #include "widescreen.h"
 #include "common/video/layer_3d.hpp"
 
+#include <memory>
 #include <vector>
 
 namespace
 {
 
 bool view_on = false;
-bool view_frames = false;
-bool view_depth = false;   // Apply Depth: each layer a box
-bool view_smooth = false;  // Apply Smoothing: outlines rounded
+layer3d::Options options;  // the menu's switches and the Settings window's amounts
 layer3d::View view = layer3d::DefaultView();
 std::vector<uint16> buffer;   // as GFX.ScreenBuffer: GFX.RealPPL across, room above
 int drag = 0;                 // 1: turning (left button), 2: moving (right or middle)
 double last_x = 0.0, last_y = 0.0;
 double wheel = 0.0;           // smooth scrolling not yet a whole notch
+
+void sync_settings_window(); // the Settings window, if open, follows the switches
 
 // Running, the next frame shows a change; paused, the frame is presented again now.
 void show_change()
@@ -103,38 +104,269 @@ void S9xReset3DView()
 
 bool S9x3DViewFrames()
 {
-    return view_frames;
+    return options.frames;
 }
 
 void S9xSet3DViewFrames(bool on)
 {
-    view_frames = on;
+    options.frames = on;
     if (view_on)
         show_change();
 }
 
 bool S9x3DViewDepth()
 {
-    return view_depth;
+    return options.depth;
 }
 
 void S9xSet3DViewDepth(bool on)
 {
-    view_depth = on;
+    options.depth = on;
+    sync_settings_window();
     if (view_on)
         show_change();
 }
 
 bool S9x3DViewSmooth()
 {
-    return view_smooth;
+    return options.smooth;
 }
 
 void S9xSet3DViewSmooth(bool on)
 {
-    view_smooth = on;
+    options.smooth = on;
+    sync_settings_window();
     if (view_on)
         show_change();
+}
+
+bool S9x3DViewAntiAlias()
+{
+    return options.antialias;
+}
+
+void S9xSet3DViewAntiAlias(bool on)
+{
+    options.antialias = on;
+    sync_settings_window();
+    if (view_on)
+        show_change();
+}
+
+layer3d::Options &S9x3DOptions()
+{
+    return options;
+}
+
+namespace
+{
+
+// View -> 3D Display -> Settings... (win32's IDD_3D_SETTINGS): the amounts Apply Depth and
+// Apply Smoothing use, each change shown at once.
+class Settings3DWindow : public Gtk::Window
+{
+  public:
+    Settings3DWindow();
+    void sync(); // the controls as the amounts stand
+
+  private:
+    Gtk::Scale *slider(int low, int high, bool percent);
+    void changed();
+
+    void sensitivity(); // a switched-off feature's amounts greyed
+
+    Gtk::CheckButton apply_depth, apply_smooth, apply_aa, tiles;
+    Gtk::Scale *depth[layer3d::kLayers] = {};
+    Gtk::Scale *solid_tiles = nullptr, *roundness = nullptr;
+    Gtk::Label *depth_label[layer3d::kLayers] = {}, *solid_label = nullptr, *roundness_label = nullptr;
+    bool syncing = false;
+};
+
+std::unique_ptr<Settings3DWindow> settings_window;
+
+// The amounts Defaults puts back; the menu's switches stay as they are.
+void reset_amounts()
+{
+    const layer3d::Options fresh;
+    for (int l = 0; l < layer3d::kLayers; l++)
+        options.layerDepth[l] = fresh.layerDepth[l];
+    options.tiles = fresh.tiles;
+    options.solidTiles = fresh.solidTiles;
+    options.roundness = fresh.roundness;
+}
+
+Gtk::Scale *Settings3DWindow::slider(int low, int high, bool percent)
+{
+    auto scale = Gtk::manage(new Gtk::Scale(Gtk::Adjustment::create(low, low, high, 1.0, 4.0, 0.0)));
+    scale->set_digits(0);
+    scale->set_value_pos(Gtk::POS_RIGHT);
+    scale->set_size_request(200, -1);
+    scale->set_hexpand(true);
+    if (percent)
+        scale->signal_format_value().connect([](double value) -> Glib::ustring {
+            return std::to_string((int)value) + "%";
+        });
+    scale->signal_value_changed().connect([this] { changed(); });
+    return scale;
+}
+
+Settings3DWindow::Settings3DWindow()
+    : apply_depth(_("Apply _Depth"), true),
+      apply_smooth(_("Apply _Smoothing"), true),
+      apply_aa(_("Apply _AntiAliasing"), true),
+      tiles(_("Depth by tile and sprite"))
+{
+    set_title(_("3D Display Settings"));
+    set_resizable(false);
+    set_border_width(12);
+    if (top_level)
+        set_transient_for(*top_level->window.get());
+
+    auto row_label = [](const char *text) {
+        auto label = Gtk::manage(new Gtk::Label(text));
+        label->set_halign(Gtk::ALIGN_END);
+        return label;
+    };
+    auto new_grid = [] {
+        auto grid = Gtk::manage(new Gtk::Grid);
+        grid->set_row_spacing(6);
+        grid->set_column_spacing(12);
+        grid->set_border_width(12);
+        return grid;
+    };
+
+    auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 12));
+
+    // The switch, a thickness for each layer, then how much further solid tiles stand out.
+    auto depth_frame = Gtk::manage(new Gtk::Frame(_("Depth")));
+    auto depth_grid = new_grid();
+    depth_grid->attach(apply_depth, 0, 0, 2, 1);
+    const char *const names[layer3d::kLayers] = { _("BG1:"), _("BG2:"), _("BG3:"), _("BG4:"), _("Sprites:"), _("Backdrop:") };
+    for (int l = 0; l < layer3d::kLayers; l++)
+    {
+        depth[l] = slider(layer3d::kLayerDepthMin, layer3d::kLayerDepthMax, false);
+        depth_label[l] = row_label(names[l]);
+        depth_grid->attach(*depth_label[l], 0, l + 1, 1, 1);
+        depth_grid->attach(*depth[l], 1, l + 1, 1, 1);
+    }
+    solid_tiles = slider(layer3d::kSolidTilesMin, layer3d::kSolidTilesMax, true);
+    solid_label = row_label(_("Solid tiles:"));
+    depth_grid->attach(tiles, 0, layer3d::kLayers + 1, 2, 1);
+    depth_grid->attach(*solid_label, 0, layer3d::kLayers + 2, 1, 1);
+    depth_grid->attach(*solid_tiles, 1, layer3d::kLayers + 2, 1, 1);
+    depth_frame->add(*depth_grid);
+    box->pack_start(*depth_frame, Gtk::PACK_SHRINK);
+
+    auto smooth_frame = Gtk::manage(new Gtk::Frame(_("Smoothing")));
+    auto smooth_grid = new_grid();
+    smooth_grid->attach(apply_smooth, 0, 0, 2, 1);
+    roundness = slider(layer3d::kRoundnessMin, layer3d::kRoundnessMax, false);
+    roundness_label = row_label(_("Roundness:"));
+    smooth_grid->attach(*roundness_label, 0, 1, 1, 1);
+    smooth_grid->attach(*roundness, 1, 1, 1, 1);
+    smooth_frame->add(*smooth_grid);
+    box->pack_start(*smooth_frame, Gtk::PACK_SHRINK);
+    box->pack_start(apply_aa, Gtk::PACK_SHRINK);
+
+    auto buttons = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+    auto defaults_button = Gtk::manage(new Gtk::Button(_("_Defaults"), true));
+    auto close_button = Gtk::manage(new Gtk::Button(_("_Close"), true));
+    buttons->pack_start(*defaults_button, Gtk::PACK_SHRINK);
+    buttons->pack_end(*close_button, Gtk::PACK_SHRINK);
+    box->pack_start(*buttons, Gtk::PACK_SHRINK);
+    add(*box);
+
+    tiles.signal_toggled().connect([this] { changed(); });
+    // The switches are the menu's: flipping one here does what the menu item does.
+    apply_depth.signal_toggled().connect([this] {
+        if (!syncing)
+            S9xSet3DViewDepth(apply_depth.get_active());
+    });
+    apply_smooth.signal_toggled().connect([this] {
+        if (!syncing)
+            S9xSet3DViewSmooth(apply_smooth.get_active());
+    });
+    apply_aa.signal_toggled().connect([this] {
+        if (!syncing)
+            S9xSet3DViewAntiAlias(apply_aa.get_active());
+    });
+    defaults_button->signal_clicked().connect([this] {
+        reset_amounts();
+        sync();
+        if (view_on)
+            show_change();
+    });
+    close_button->signal_clicked().connect([this] { hide(); });
+    signal_delete_event().connect([this](GdkEventAny *) -> bool {
+        hide(); // kept for the next opening
+        return true;
+    });
+
+    sync();
+    show_all();
+}
+
+void Settings3DWindow::sync()
+{
+    syncing = true;
+    apply_depth.set_active(options.depth);
+    apply_smooth.set_active(options.smooth);
+    apply_aa.set_active(options.antialias);
+    for (int l = 0; l < layer3d::kLayers; l++)
+        depth[l]->set_value(options.layerDepth[l]);
+    solid_tiles->set_value(options.solidTiles);
+    roundness->set_value(options.roundness);
+    tiles.set_active(options.tiles);
+    sensitivity();
+    syncing = false;
+}
+
+void Settings3DWindow::sensitivity()
+{
+    for (int l = 0; l < layer3d::kLayers; l++)
+    {
+        depth_label[l]->set_sensitive(options.depth);
+        depth[l]->set_sensitive(options.depth);
+    }
+    tiles.set_sensitive(options.depth);
+    solid_label->set_sensitive(options.depth && options.tiles);
+    solid_tiles->set_sensitive(options.depth && options.tiles);
+    roundness_label->set_sensitive(options.smooth);
+    roundness->set_sensitive(options.smooth);
+}
+
+void Settings3DWindow::changed()
+{
+    if (syncing)
+        return;
+    for (int l = 0; l < layer3d::kLayers; l++)
+        options.layerDepth[l] = (int)depth[l]->get_value();
+    options.solidTiles = (int)solid_tiles->get_value();
+    options.roundness = (int)roundness->get_value();
+    options.tiles = tiles.get_active();
+    sensitivity();
+    if (view_on)
+        show_change();
+}
+
+void sync_settings_window()
+{
+    if (settings_window)
+        settings_window->sync();
+}
+
+} // namespace
+
+void S9xOpen3DSettings()
+{
+    if (!settings_window)
+    {
+        settings_window = std::make_unique<Settings3DWindow>();
+        return;
+    }
+    settings_window->sync();
+    settings_window->show_all();
+    settings_window->present();
 }
 
 bool S9x3DViewFrame(uint16_t **frame, int *width, int *height, int *pitch)
@@ -150,7 +382,7 @@ bool S9x3DViewFrame(uint16_t **frame, int *width, int *height, int *pitch)
     uint16 *dst = &buffer[GFX.RealPPL * 32];
     float par, aspect;
     shape_3d(w, h, &par, &aspect);
-    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par, aspect, view_frames, view_depth, view_smooth))
+    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par, aspect, options))
         return false;
 
     // Messages in the image go on the 3D frame, drawn through GFX.Screen and IPPU's size.

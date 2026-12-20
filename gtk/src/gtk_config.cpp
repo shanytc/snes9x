@@ -15,6 +15,7 @@
 #include "gtk_display.h"
 #include "gtk_tool_windows.h"
 #include "gtk_ppu_viewer.h"
+#include "gtk_3d_view.h"
 #include "conffile.h"
 #include "gfx.h"
 #include "memmap.h"
@@ -82,6 +83,17 @@ Snes9xConfig::~Snes9xConfig()
 
 int Snes9xConfig::load_defaults()
 {
+    {
+        // View -> 3D Display -> Settings...'s amounts; the menu's switches are not saved.
+        layer3d::Options &o = S9x3DOptions();
+        const layer3d::Options fresh;
+        for (int l = 0; l < layer3d::kLayers; l++)
+            o.layerDepth[l] = fresh.layerDepth[l];
+        o.tiles = fresh.tiles;
+        o.solidTiles = fresh.solidTiles;
+        o.roundness = fresh.roundness;
+    }
+
     full_screen_on_open = false;
     change_display_resolution = false;
     xrr_index = 0;
@@ -381,6 +393,16 @@ int Snes9xConfig::save_config_file()
     outint("Gamma", Settings.Gamma, "Gamma adjustment (-100..+100, 0 = no change)");
     outint("Contrast", Settings.Contrast, "Contrast adjustment (-100..+100, 0 = no change)");
     outint("Saturation", Settings.Saturation, "Saturation adjustment (-100..+100, 0 = no change)");
+    // View -> 3D Display -> Settings... (win32's 3DDisplay: keys, the colon dropped).
+    {
+        const char *const layers[layer3d::kLayers] = { "BG1", "BG2", "BG3", "BG4", "Sprites", "Backdrop" };
+        for (int l = 0; l < layer3d::kLayers; l++)
+            outint(std::string("3DDisplay") + layers[l] + "Depth", S9x3DOptions().layerDepth[l],
+                   std::string("The ") + layers[l] + " layer's thickness under Apply Depth, in pixels (0-32, 0: flat)");
+    }
+    outbool("3DDisplayDepthByTile", S9x3DOptions().tiles, "Give solid tiles and bigger sprites their own depth under Apply Depth");
+    outint("3DDisplaySolidTiles", S9x3DOptions().solidTiles, "A solid tile's thickness with 3DDisplayDepthByTile, in percent of its layer's (100-400)");
+    outint("3DDisplayRoundness", S9x3DOptions().roundness, "Apply Smoothing's corner rounding, in quarter pixels (1-12)");
     
     
     // NTSC composite-video filter knobs; only used when the NTSC software filter
@@ -740,6 +762,20 @@ int Snes9xConfig::load_config_file()
     inint("Gamma", Settings.Gamma);
     inint("Contrast", Settings.Contrast);
     inint("Saturation", Settings.Saturation);
+    {
+        layer3d::Options &o = S9x3DOptions();
+        const char *const layers[layer3d::kLayers] = { "BG1", "BG2", "BG3", "BG4", "Sprites", "Backdrop" };
+        for (int l = 0; l < layer3d::kLayers; l++)
+        {
+            inint(std::string("3DDisplay") + layers[l] + "Depth", o.layerDepth[l]);
+            o.layerDepth[l] = std::clamp(o.layerDepth[l], layer3d::kLayerDepthMin, layer3d::kLayerDepthMax);
+        }
+        inbool("3DDisplayDepthByTile", o.tiles);
+        inint("3DDisplaySolidTiles", o.solidTiles);
+        inint("3DDisplayRoundness", o.roundness);
+        o.solidTiles = std::clamp(o.solidTiles, layer3d::kSolidTilesMin, layer3d::kSolidTilesMax);
+        o.roundness = std::clamp(o.roundness, layer3d::kRoundnessMin, layer3d::kRoundnessMax);
+    }
 
     section = "NTSC";
     indouble("Hue", ntsc_setup.hue);

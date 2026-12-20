@@ -1915,7 +1915,8 @@ BEGIN
         POPUP "&3D Display",                    0,MFT_STRING,MFS_ENABLED
         BEGIN
             MENUITEM "&Enable",                     ID_VIDEO_3DVIEW,MFT_STRING,MFS_ENABLED
-            MENUITEM "Enable &Depth",               ID_VIDEO_3D_DEPTH,MFT_STRING,MFS_ENABLED
+            MENUITEM "Apply &Depth",                ID_VIDEO_3D_DEPTH,MFT_STRING,MFS_ENABLED
+            MENUITEM "Apply &Smoothing",            ID_VIDEO_3D_SMOOTH,MFT_STRING,MFS_ENABLED
             MENUITEM "Toggle &Backgrounds OSD",     ID_VIDEO_3D_OSD,MFT_STRING,MFS_ENABLED
             MENUITEM MFT_SEPARATOR
             MENUITEM "&Reset View",                 ID_VIDEO_3D_RESET,MFT_STRING,MFS_ENABLED

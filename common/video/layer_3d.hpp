@@ -32,8 +32,9 @@ void Spread (View &v, int notches);
 // The last captured frame's layers into dst: w x h pixels, `pitch` pixels a line, the
 // core's pixel format. par: how wide a pixel of dst shows next to its height. frames:
 // each plane's outline and name. depth: each layer's pixels stand out as columns, the
-// layer a box. False when there is no captured frame to draw.
-bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, bool frames, bool depth);
+// layer a box. smooth: outlines rounded, pixel steps straightened. False when there is no
+// captured frame to draw.
+bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, bool frames, bool depth, bool smooth);
 
 }
 

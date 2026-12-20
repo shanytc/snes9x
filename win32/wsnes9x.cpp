@@ -2748,7 +2748,8 @@ static bool MenuLayerToggle (UINT id)
 {
 	return (id >= ID_DEBUG_SHOW_BG1 && id <= ID_DEBUG_SHOW_SPRITES) || id == ID_DEBUG_CLIPWINDOWS ||
 	       (id >= ID_DEBUG_GB_SHOW_BG && id <= ID_DEBUG_GB_SHOW_OBJ) ||
-	       id == ID_VIDEO_3DVIEW || id == ID_VIDEO_3D_OSD || id == ID_VIDEO_3D_DEPTH;
+	       id == ID_VIDEO_3DVIEW || id == ID_VIDEO_3D_OSD || id == ID_VIDEO_3D_DEPTH ||
+	       id == ID_VIDEO_3D_SMOOTH;
 }
 
 static void MenuToggleLayerInPlace (UINT id)
@@ -3653,6 +3654,9 @@ LRESULT CALLBACK WinProc(
 			break;
 		case ID_VIDEO_3D_DEPTH:
 			WinSet3DViewDepth(!Win3DViewDepth());
+			break;
+		case ID_VIDEO_3D_SMOOTH:
+			WinSet3DViewSmooth(!Win3DViewSmooth());
 			break;
 		case ID_VIDEO_3D_RESET:
 			WinReset3DView();
@@ -7249,6 +7253,8 @@ static void CheckMenuStates ()
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_RESET, FALSE, &mii);
 	mii.fState = (Win3DView() ? MFS_ENABLED : MFS_GRAYED) | (Win3DViewDepth() ? MFS_CHECKED : MFS_UNCHECKED);
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_DEPTH, FALSE, &mii);
+	mii.fState = (Win3DView() ? MFS_ENABLED : MFS_GRAYED) | (Win3DViewSmooth() ? MFS_CHECKED : MFS_UNCHECKED);
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_SMOOTH, FALSE, &mii);
 
 	mii.fState = (Settings.Paused && !Settings.StopEmulation) ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_FILE_PAUSE, FALSE, &mii);

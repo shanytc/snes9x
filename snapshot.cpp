@@ -29,7 +29,7 @@
 #include "gfx.h"
 #include "cpuexec.h"
 #ifdef LUA_SUPPORT
-#include "lua/lua_hooks.h"
+#include "lua/lua_engine.h"
 #endif
 
 #ifndef min
@@ -2840,11 +2840,16 @@ static void UnfreezeStructFromCopy (void *sbase, FreezeData *fields, int num_fie
 
 // Draws one frame from the current state and puts the state back, the run-ahead
 // way, so a layer or backdrop change shows while paused. Resuming re-runs that
-// frame identically. Not under a movie, netplay or rewind.
+// frame identically. Not under a movie, netplay or rewind, nor inside the frame a script
+// stopped in the Lua debugger holds.
 bool8 S9xRedrawFrameInPlace (void)
 {
 	if (S9xMovieActive() || Settings.NetPlay || Settings.Rewinding || Settings.StopEmulation)
 		return FALSE;
+#ifdef LUA_SUPPORT
+	if (S9xLuaDebugStoppedScript())
+		return FALSE;
+#endif
 
 	const bool8	savedShots = Settings.SnapshotScreenshots, savedFast = Settings.FastSavestates;
 	Settings.SnapshotScreenshots = FALSE;	// the restore keeps the new picture on screen

@@ -101,7 +101,7 @@ class Snes9xController
     std::function<void(uint16_t *, int, int, int, double)> screen_output_function = nullptr;
     std::function<void(int16_t *, int)> sound_output_function = nullptr;
 
-    /* View > 3D, win32's Video > 3D: the layers stacked in 3D in place of the picture.
+    /* Video > 3D Display, as on win32: the layers stacked in 3D in place of the picture.
      * set3DView and presentAgain on the emulation thread; the rest from anywhere. */
     bool set3DView(bool on);
     bool view3D() const;

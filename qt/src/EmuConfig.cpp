@@ -156,9 +156,9 @@ static const char *shortcut_names[] =
     "ToolHexEditor",
     "ToolLuaScripting",
     "ToolWindow",
-    // View > Show Input, win32's Show pressed keys.
+    // Video > Show Input, win32's Show pressed keys.
     "ShowInput",
-    // View > 3D Display: Enable, Toggle Backgrounds OSD, Reset View.
+    // Video > 3D Display: Enable, Toggle Backgrounds OSD, Reset View.
     "View3D",
     "View3DOSD",
     "View3DReset",
@@ -954,27 +954,27 @@ void EmuConfig::config(const std::string &filename, bool write)
     Bool("BlendHiRes", blend_hires, "Horizontally blend hi-res (512-wide) frames so games that alternate columns for a transparency effect look as intended with filters that do not account for this");
     Int("Widescreen", widescreen, "Widescreen width for supported games, in extra columns per side: 0 (none), 48 (352 wide, 16:9), 64 (384, 2:1), 96 (448, experimental), 112 (480, experimental). The patch is applied in memory only");
     Enum("HighResolutionEffect", high_resolution_effect, { "LeaveAlone", "ScaleDown", "ScaleUp" }, "How to handle hi-res (512-wide) frames: LeaveAlone, ScaleDown, or ScaleUp");
-    Int("3DDisplayBG1Depth", view3d_layer_depth[0], "View > 3D Display: BG1's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
-    Int("3DDisplayBG2Depth", view3d_layer_depth[1], "View > 3D Display: BG2's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
-    Int("3DDisplayBG3Depth", view3d_layer_depth[2], "View > 3D Display: BG3's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
-    Int("3DDisplayBG4Depth", view3d_layer_depth[3], "View > 3D Display: BG4's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
-    Int("3DDisplaySpritesDepth", view3d_layer_depth[4], "View > 3D Display: the sprites' thickness under Apply Depth, in pixels (0-32, 0 = flat)");
-    Int("3DDisplayBackdropDepth", view3d_layer_depth[5], "View > 3D Display: the backdrop's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
-    Bool("3DDisplayDepthByTile", view3d_depth_by_tile, "View > 3D Display: give solid tiles and bigger sprites more depth under Apply Depth");
-    Int("3DDisplaySolidTiles", view3d_solid_tiles, "View > 3D Display: a solid tile's thickness with depth by tile, in percent of its layer's (100-400)");
-    Int("3DDisplayRoundness", view3d_roundness, "View > 3D Display: Apply Smoothing's corner rounding, in quarter pixels (1-12)");
-    Int("3DDisplayShape", view3d_shape, "View > 3D Display: the layers' shape under Apply Depth (0 slabs, 1 clay, 2 voxels)");
-    Int("3DDisplayLightDirection", view3d_light_direction, "View > 3D Display: where the light comes from, in degrees clockwise from straight above (0-359)");
-    Int("3DDisplayLightHeight", view3d_light_height, "View > 3D Display: the light's height above the layers' plane, in degrees (10-80)");
-    Int("3DDisplayBG1Shadow", view3d_layer_shadow[0], "View > 3D Display: how dark BG1's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
-    Int("3DDisplayBG2Shadow", view3d_layer_shadow[1], "View > 3D Display: how dark BG2's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
-    Int("3DDisplayBG3Shadow", view3d_layer_shadow[2], "View > 3D Display: how dark BG3's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
-    Int("3DDisplayBG4Shadow", view3d_layer_shadow[3], "View > 3D Display: how dark BG4's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
-    Int("3DDisplaySpritesShadow", view3d_layer_shadow[4], "View > 3D Display: how dark the sprites' shadow is under Apply Shadows, in percent (0-100, 0 = none)");
-    Int("3DDisplayShadowTilt", view3d_shadow_tilt, "View > 3D Display: shadows leaned back from each shape's foot, in degrees (0 on the layers behind, 90 on the ground)");
-    Int("3DDisplayTiltShiftBlur", view3d_blur, "View > 3D Display: Apply Tilt-Shift's blur (1-10)");
-    Int("3DDisplayHaze", view3d_haze, "View > 3D Display: Apply Haze's strength, in percent (0-100)");
-    Int("3DDisplayEyeDistance", view3d_eye_distance, "View > 3D Display: Stereo 3D's eye distance (1-20)");
+    Int("3DDisplayBG1Depth", view3d_layer_depth[0], "Video > 3D Display: BG1's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Int("3DDisplayBG2Depth", view3d_layer_depth[1], "Video > 3D Display: BG2's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Int("3DDisplayBG3Depth", view3d_layer_depth[2], "Video > 3D Display: BG3's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Int("3DDisplayBG4Depth", view3d_layer_depth[3], "Video > 3D Display: BG4's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Int("3DDisplaySpritesDepth", view3d_layer_depth[4], "Video > 3D Display: the sprites' thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Int("3DDisplayBackdropDepth", view3d_layer_depth[5], "Video > 3D Display: the backdrop's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Bool("3DDisplayDepthByTile", view3d_depth_by_tile, "Video > 3D Display: give solid tiles and bigger sprites more depth under Apply Depth");
+    Int("3DDisplaySolidTiles", view3d_solid_tiles, "Video > 3D Display: a solid tile's thickness with depth by tile, in percent of its layer's (100-400)");
+    Int("3DDisplayRoundness", view3d_roundness, "Video > 3D Display: Apply Smoothing's corner rounding, in quarter pixels (1-12)");
+    Int("3DDisplayShape", view3d_shape, "Video > 3D Display: the layers' shape under Apply Depth (0 slabs, 1 clay, 2 voxels)");
+    Int("3DDisplayLightDirection", view3d_light_direction, "Video > 3D Display: where the light comes from, in degrees clockwise from straight above (0-359)");
+    Int("3DDisplayLightHeight", view3d_light_height, "Video > 3D Display: the light's height above the layers' plane, in degrees (10-80)");
+    Int("3DDisplayBG1Shadow", view3d_layer_shadow[0], "Video > 3D Display: how dark BG1's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
+    Int("3DDisplayBG2Shadow", view3d_layer_shadow[1], "Video > 3D Display: how dark BG2's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
+    Int("3DDisplayBG3Shadow", view3d_layer_shadow[2], "Video > 3D Display: how dark BG3's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
+    Int("3DDisplayBG4Shadow", view3d_layer_shadow[3], "Video > 3D Display: how dark BG4's shadow is under Apply Shadows, in percent (0-100, 0 = none)");
+    Int("3DDisplaySpritesShadow", view3d_layer_shadow[4], "Video > 3D Display: how dark the sprites' shadow is under Apply Shadows, in percent (0-100, 0 = none)");
+    Int("3DDisplayShadowTilt", view3d_shadow_tilt, "Video > 3D Display: shadows leaned back from each shape's foot, in degrees (0 on the layers behind, 90 on the ground)");
+    Int("3DDisplayTiltShiftBlur", view3d_blur, "Video > 3D Display: Apply Tilt-Shift's blur (1-10)");
+    Int("3DDisplayHaze", view3d_haze, "Video > 3D Display: Apply Haze's strength, in percent (0-100)");
+    Int("3DDisplayEyeDistance", view3d_eye_distance, "Video > 3D Display: Stereo 3D's eye distance (1-20)");
 
     String("SoftwareFilter", software_filter, "Software scaling filter name, e.g. \"HQ2x\" or \"Blargg's NTSC (Composite)\"; empty means none");
     String("SoftwareFilterHiRes", software_filter_hires, "Software scaling filter used for hi-res (512-wide or interlaced) frames; empty means none");

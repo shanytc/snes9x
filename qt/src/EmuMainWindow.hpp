@@ -37,7 +37,7 @@ class EmuMainWindow : public QMainWindow
     bool event(QEvent *event) override;
     bool eventFilter(QObject *, QEvent *event) override;
     void resizeToMultiple(int multiple);
-    // View->Always on Top / Lock Screen Resize, as on win32's Video menu.
+    // Video->Always on Top / Lock Screen Resize, as on win32's Video menu.
     void applyAlwaysOnTop();
     void applyResizeLock();
     void populateRecentlyUsed();
@@ -80,16 +80,16 @@ class EmuMainWindow : public QMainWindow
     QWidget *existingLuaWindow();       // null until then
     // A Tools menu shortcut (ToolWindows' table names them).
     void toolShortcut(const std::string &name);
-    // View > Show Input and its shortcut: the pressed buttons on screen.
+    // Video > Show Input and its shortcut: the pressed buttons on screen.
     void toggleInputDisplay();
     QString withShortcut(const QString &text, const char *shortcut);
-    // View > 3D: the layers stacked in 3D in place of the picture.
+    // Video > 3D: the layers stacked in 3D in place of the picture.
     void set3DView(bool on);
     void reset3DView();
-    void open3DSettings(); // View > 3D Display > Settings..., non-modal
+    void open3DSettings(); // Video > 3D Display > Settings..., non-modal
     void sync3DSettings(); // that dialog, if open, follows the menu's Apply switches
     void set3DFrames(bool on);
-    // A View > 3D Display switch changed: drawn at once, the Settings dialog following.
+    // A Video > 3D Display switch changed: drawn at once, the Settings dialog following.
     void set3DSwitch(const std::function<void(layer3d::Options &)> &change);
     // Settings amounts changed, through layer3d::Store (this game's profile or the config).
     void edit3DAmounts(const std::function<void(layer3d::Options &)> &edit);
@@ -120,13 +120,13 @@ class EmuMainWindow : public QMainWindow
     void idle();
     void createWidgets();
     std::string promptRenameMSU1Pack(const std::string &filename);
-    // The window size View->Set Size gives a multiple, and which multiple the
+    // The window size Video->Set Size gives a multiple, and which multiple the
     // window currently has (0 for none of them).
     QSize sizeForMultiple(int multiple);
     int currentSizeMultiple();
     // Resize past a Lock Screen Resize, which only takes away the drag border.
     void resizeLocked(const QSize &size);
-    // View > 3D: the canvas mouse turns, moves and zooms the stack; true: the event is taken.
+    // Video > 3D: the canvas mouse turns, moves and zooms the stack; true: the event is taken.
     bool view3DMouse(QEvent *event);
     void show3DChange(); // paused: the change drawn now
     int view3d_drag = 0; // 1 turning, 2 moving

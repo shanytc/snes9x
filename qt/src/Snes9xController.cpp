@@ -181,7 +181,7 @@ void Snes9xController::updateSettings(EmuConfig *config)
 
     Settings.DisplayPressedKeys = config->show_pressed_keys;
     {
-        // View > 3D Display > Settings...: the amounts, kept to their ranges.
+        // Video > 3D Display > Settings...: the amounts, kept to their ranges.
         layer3d::Options amounts;
         for (int l = 0; l < layer3d::kLayers; l++)
             amounts.layerDepth[l] = config->view3d_layer_depth[l] =
@@ -593,7 +593,7 @@ void Snes9xController::updateSoundBufferLevel(int empty, int total)
     S9xUpdateDynamicRate(empty, total);
 }
 
-/* ---- View > 3D ----------------------------------------------------------- */
+/* ---- Video > 3D ----------------------------------------------------------- */
 
 namespace {
 
@@ -871,7 +871,7 @@ bool8 S9xDeinitUpdate(int width, int height)
     if (!Settings.Paused)
         S9xAVICaptureFrame(screen_view, GFX.Pitch, width, height);
 
-    // View > 3D: the layers stacked in 3D take the picture's place.
+    // Video > 3D: the layers stacked in 3D take the picture's place.
     s_last_was_3d = Present3D();
     if (s_last_was_3d)
         return true;

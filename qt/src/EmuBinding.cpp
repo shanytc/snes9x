@@ -48,7 +48,7 @@ uint32_t EmuBinding::hash() const
     return hash;
 }
 
-bool EmuBinding::operator==(const EmuBinding &other)
+bool EmuBinding::operator==(const EmuBinding &other) const
 {
     return other.hash() == hash();
 }

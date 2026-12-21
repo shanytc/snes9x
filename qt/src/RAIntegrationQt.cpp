@@ -465,8 +465,7 @@ static void ra_qt_reset_emulator()
         g_app->powerCycle();
 }
 
-// core->active is the Qt frontend's "a ROM is running" flag; it never clears
-// Settings.StopEmulation.
+// core->active is the Qt frontend's "a ROM is running" flag.
 static bool ra_qt_game_running()
 {
     return g_app && g_app->isCoreActive();

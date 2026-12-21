@@ -357,7 +357,7 @@ void Snes9xWindow::connect_signals()
     drawing_area->signal_button_press_event().connect(sigc::mem_fun(*this, &Snes9xWindow::button_press));
     drawing_area->signal_button_release_event().connect(sigc::mem_fun(*this, &Snes9xWindow::button_release));
     drawing_area->signal_motion_notify_event().connect(sigc::mem_fun(*this, &Snes9xWindow::motion_notify));
-    // View -> 3D zooms and spreads its stack with the wheel.
+    // Video -> 3D zooms and spreads its stack with the wheel.
     drawing_area->add_events(Gdk::SCROLL_MASK | Gdk::LEAVE_NOTIFY_MASK);
     drawing_area->signal_scroll_event().connect([](GdkEventScroll *event) { return S9x3DViewScroll(event); });
     drawing_area->signal_leave_notify_event().connect([](GdkEventCrossing *event) { return S9x3DViewLeave(event); });
@@ -1189,7 +1189,7 @@ void Snes9xWindow::connect_signals()
 
 bool Snes9xWindow::button_press(GdkEventButton *event)
 {
-    if (S9x3DViewButton(event))   // View -> 3D takes the mouse while on
+    if (S9x3DViewButton(event))   // Video -> 3D takes the mouse while on
         return true;
 
     if (!S9xIsMousePluggedIn() && event->button == 3)

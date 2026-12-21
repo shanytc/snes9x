@@ -132,7 +132,7 @@ struct EmuConfig
     int window_icon;
     bool write_icon_to_launcher;
 
-    // View->Always on Top / Lock Screen Resize, as on win32's Video menu.
+    // Video->Always on Top / Lock Screen Resize, as on win32's Video menu.
     // Keeping the window above others helps when following a FAQ on the same
     // screen, and locking the frame stops an accidental drag from resizing the
     // picture while a Super Scope is being aimed with the mouse.
@@ -163,7 +163,7 @@ struct EmuConfig
     bool blend_hires;
     // Smooth Mode 7 by blending texels (Settings.BilinearMode7, display only).
     bool bilinear_mode7;
-    // View > 3D Display > Settings...: each layer's depth (BG1-4, sprites, backdrop), depth by
+    // Video > 3D Display > Settings...: each layer's depth (BG1-4, sprites, backdrop), depth by
     // tile and sprite, solid tiles' depth in percent, Apply Smoothing's roundness (layer3d::Options).
     int view3d_layer_depth[6];
     int view3d_layer_position[6];   // each layer moved nearer (+) or farther (-), in lines

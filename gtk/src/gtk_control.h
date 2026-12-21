@@ -171,9 +171,9 @@ enum {
     PORT_LAYER_BG2          = 168,
     PORT_LAYER_BG3          = 169,
     PORT_BACKDROP           = 170,
-    // View -> Show Input: the pressed buttons on screen
+    // Video -> Show Input: the pressed buttons on screen
     PORT_SHOW_INPUT         = 171,
-    // View -> 3D Display: Enable, Toggle Backgrounds OSD, Reset View
+    // Video -> 3D Display: Enable, Toggle Backgrounds OSD, Reset View
     PORT_3D_ENABLE          = 172,
     PORT_3D_OSD             = 173,
     PORT_3D_RESET           = 174

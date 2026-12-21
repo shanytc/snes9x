@@ -273,8 +273,9 @@ struct SLayerCapture
 };
 extern struct SLayerCapture LayerCapture;
 bool8 S9xSetLayerCapture (bool8 on);
-// The frame on screen split by the layer each pixel came from: 3D View's picture until the
-// next frame when switched on with the game waiting (paused, in a menu).
+// 3D View's picture until the next frame when switched on with the game waiting (paused, in a
+// menu): a frame drawn in place, or where that can't be (S9xRedrawFrameInPlace) the frame on
+// screen split by the layer each pixel came from.
 void S9xCaptureLayersStill (void);
 // Text in the OSD font, into a buffer laid out as GFX.Screen with `ppl` pixels a line.
 void S9xDrawText (uint16 *screen, int ppl, int width, int height, int x, int y, const char *text, uint16 colour);

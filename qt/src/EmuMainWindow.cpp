@@ -89,6 +89,7 @@
 #include <QDesktopServices>
 #include <QUrl>
 #undef KeyPress
+#undef None
 
 static EmuSettingsWindow *g_emu_settings_window = nullptr;
 
@@ -2076,24 +2077,24 @@ void EmuMainWindow::createWidgets()
     menuBar()->addMenu(sound_menu);
 
     // View Menu
-    auto view_menu = new QMenu(tr("&View"));
+    auto video_menu = new QMenu(tr("&Video"));
 
     // win32's Video menu leads with these two.
-    auto always_on_top_item = view_menu->addAction(tr("Always on &Top"));
+    auto always_on_top_item = video_menu->addAction(tr("Always on &Top"));
     always_on_top_item->setCheckable(true);
     connect(always_on_top_item, &QAction::triggered, [&](bool checked) {
         app.config->always_on_top = checked;
         applyAlwaysOnTop();
     });
 
-    auto lock_resize_item = view_menu->addAction(tr("&Lock Screen Resize"));
+    auto lock_resize_item = video_menu->addAction(tr("&Lock Screen Resize"));
     lock_resize_item->setCheckable(true);
     connect(lock_resize_item, &QAction::triggered, [&](bool checked) {
         app.config->lock_screen_resize = checked;
         applyResizeLock();
     });
 
-    view_menu->addSeparator();
+    video_menu->addSeparator();
 
     // Set Size Menu
     auto set_size_menu = new QMenu(tr("&Set Size"));
@@ -2108,28 +2109,28 @@ void EmuMainWindow::createWidgets()
         });
         set_size_actions.push_back(item);
     }
-    view_menu->addMenu(set_size_menu);
+    video_menu->addMenu(set_size_menu);
 
-    view_menu->addSeparator();
+    video_menu->addSeparator();
 
     auto fullscreen_item = new QAction(QIcon(iconset + "fullscreen.svg"), tr("&Fullscreen"));
-    view_menu->addAction(fullscreen_item);
+    video_menu->addAction(fullscreen_item);
     connect(fullscreen_item, &QAction::triggered, [&](bool checked) {
         toggleFullscreen();
     });
 
-    view_menu->addSeparator();
+    video_menu->addSeparator();
 
     // win32's Video > Show Input: the pressed buttons on screen.
-    auto show_input_item = view_menu->addAction(tr("Show &Input"));
+    auto show_input_item = video_menu->addAction(tr("Show &Input"));
     show_input_item->setCheckable(true);
     connect(show_input_item, &QAction::triggered, this, [this] { toggleInputDisplay(); });
 
-    view_menu->addSeparator();
+    video_menu->addSeparator();
 
-    /* View > 3D, win32's Video > 3D: Enable switches between the stacked layers and
+    /* Video > 3D Display, as on win32: Enable switches between the stacked layers and
      * the flat picture. The checks keep the menu open, the picture following each click. */
-    auto view3d_menu = view_menu->addMenu(tr("&3D Display"));
+    auto view3d_menu = video_menu->addMenu(tr("&3D Display"));
     auto checkItem = [](QMenu *menu, const QString &text) {
         auto action = menu->addAction(text);
         action->setCheckable(true);
@@ -2280,15 +2281,15 @@ void EmuMainWindow::createWidgets()
     connect(view3d_reset, &QAction::triggered, this, [this] { reset3DView(); });
     connect(view3d_menu, &QMenu::aboutToShow, this, sync_3d);
 
-    view_menu->addSeparator();
+    video_menu->addSeparator();
 
-    auto color_correction_item = view_menu->addAction(tr("&Color Correction..."));
+    auto color_correction_item = video_menu->addAction(tr("&Color Correction..."));
     connect(color_correction_item, &QAction::triggered, [&] {
         ColorCorrectionDialog dialog(&app, this);
         dialog.exec();
     });
 
-    connect(view_menu, &QMenu::aboutToShow, this,
+    connect(video_menu, &QMenu::aboutToShow, this,
             [this, always_on_top_item, lock_resize_item, set_size_actions, show_input_item] {
         always_on_top_item->setChecked(app.config->always_on_top);
         lock_resize_item->setChecked(app.config->lock_screen_resize);
@@ -2303,7 +2304,7 @@ void EmuMainWindow::createWidgets()
             set_size_actions[i]->setChecked((int)i + 1 == current);
     });
 
-    menuBar()->addMenu(view_menu);
+    menuBar()->addMenu(video_menu);
 
     // Options Menu
     auto options_menu = new QMenu(tr("&Options"));
@@ -3056,7 +3057,7 @@ bool EmuMainWindow::eventFilter(QObject *watched, QEvent *event)
 {
     if (watched == canvas)
     {
-        if (view3DMouse(event)) // View > 3D has the canvas mouse while on
+        if (view3DMouse(event)) // Video > 3D has the canvas mouse while on
         {
             event->accept();
             return true;
@@ -4115,7 +4116,7 @@ bool EmuMainWindow::view3DMouse(QEvent *event)
 
 void EmuMainWindow::toggleMouseGrab()
 {
-    if (!mouse_grabbed && app.core->view3D()) // View > 3D has the mouse
+    if (!mouse_grabbed && app.core->view3D()) // Video > 3D has the mouse
         return;
     mouse_grabbed = !mouse_grabbed;
 

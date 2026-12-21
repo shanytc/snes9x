@@ -12,6 +12,7 @@
 #include "cheats.h"
 #include "movie.h"
 #include "screenshot.h"
+#include "snapshot.h"
 #include "display.h"
 #include "sgb/sgb.h"   // S9xSGBOverlayBiosBorder — runs after FLUSH_REDRAW
 #include "sfcbox.h"    // S9xSFCBoxRenderOSD — MB90082 overlay plane
@@ -1862,9 +1863,14 @@ void S9xCaptureLayersStill (void)
 	    IPPU.RenderedScreenWidth <= 0 || IPPU.RenderedScreenHeight <= 0)
 		return;
 
-	// Taken from the finished frame, so each line as it was drawn (a redraw would have the
-	// registers as they stand now): the main screen's pixels onto the planes their depths name,
-	// the sub screen's (blended in by colour math) onto theirs, and each line's backdrop.
+	// Paused, the next frame drawn in place has every layer whole, also where another covers it.
+	if ((Settings.Paused || Settings.ForcedPause) && S9xRedrawFrameInPlace() && LayerCapture.Valid)
+		return;
+
+	// Otherwise taken from the finished frame, with holes where a layer was covered, but each
+	// line as it was drawn (its layers drawn again would have the registers as they stand now):
+	// the main screen's pixels onto the planes their depths name, the sub screen's (blended in
+	// by colour math) onto theirs, and each line's backdrop.
 	SLayerCapture	&c = LayerCapture;
 	const int		width = IPPU.RenderedScreenWidth;
 	const int		height = IPPU.DoubleHeightPixels ? IPPU.RenderedScreenHeight >> 1 : IPPU.RenderedScreenHeight;

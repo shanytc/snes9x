@@ -114,7 +114,7 @@ double S9xGetAspect()
      * picture is held to, as it does on win32: square pixels leave the Game
      * Boy's own 160x144 unstretched, and the other choices give it the same
      * display shape a SNES picture gets at its nominal 224 lines. Holding the
-     * blit to that means a window sized from View->Change Size has no bars. */
+     * blit to that means a window sized from Video->Change Size has no bars. */
     if (S9xContentIsGameBoy())
     {
         switch (gui_config->aspect_ratio)
@@ -161,7 +161,7 @@ double S9xGetAspect()
     return aspect;
 }
 
-// The frame on screen is View -> 3D's: scaled to fit, it takes the whole drawing area, so
+// The frame on screen is Video -> 3D's: scaled to fit, it takes the whole drawing area, so
 // turned layers have the room the picture's bars leave.
 static bool frame_3d = false;
 
@@ -967,7 +967,7 @@ bool8 S9xDeinitUpdate(int width, int height)
     if (!Settings.Paused && !NetPlay.Paused)
         S9xAVICaptureFrame(screen_view, GFX.Pitch, width, height);
 
-    // View -> 3D: the layers stacked in 3D take the game frame's place on screen.
+    // Video -> 3D: the layers stacked in 3D take the game frame's place on screen.
     {
         uint16_t *frame;
         int frame_width, frame_height, frame_pitch;

@@ -415,10 +415,12 @@ bool Snes9xController::openFile(const std::string &filename)
     // rate or screen size. (LoadROM itself ends any movie.)
     S9xAVIStop();
     active = false;
+    Settings.StopEmulation = true; // as on win32: set for every load, cleared once a game runs
     auto result = Memory.LoadROM(filename.c_str());
     if (result)
     {
         active = true;
+        Settings.StopEmulation = false;
         Memory.LoadSRAM(S9xGetFilename(".srm", SRAM_DIR).c_str());
         run_ahead_buffer.clear();
     }

@@ -478,8 +478,7 @@ void EmulationPanel::showEvent(QShowEvent *event)
     // and cannot be written back over the preference. The handler is on
     // clicked(), so setting the state here raises no signal.
     {
-        // core->active (not Settings.StopEmulation, which the Qt frontend
-        // never clears) is this frontend's "a ROM is running" flag.
+        // core->active is this frontend's "a ROM is running" flag.
         const bool vram_auto = app->core->active &&
             Settings.BlockInvalidVRAMAccessOverride;
         checkBox_allow_invalid_vram_access->setChecked(

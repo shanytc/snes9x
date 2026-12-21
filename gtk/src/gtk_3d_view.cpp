@@ -124,6 +124,7 @@ bool &switch_ref(int which)
     case S9X_3D_LEAN_SCROLL: return options.leanScroll;
     case S9X_3D_LEAN_TILT:   return options.leanTilt;
     case S9X_3D_MODE7_FLOOR: return options.mode7Floor;
+    case S9X_3D_ROUND_EDGES: return options.roundEdges;
     default:                 return options.painter;
     }
 }
@@ -132,9 +133,9 @@ bool &switch_ref(int which)
 void switched()
 {
     sync_settings_window();
-    keep_animating();
     if (view_on)
         show_change();
+    keep_animating();   // after the drawing: the stack may be easing to its new place
 }
 
 // Every amount Defaults puts back, from `from` into `to`; the switches stay as they are.
@@ -142,8 +143,10 @@ void copy_amounts(layer3d::Options &to, const layer3d::Options &from)
 {
     to.tiles = from.tiles;
     std::copy(from.layerDepth, from.layerDepth + layer3d::kLayers, to.layerDepth);
+    std::copy(from.layerPosition, from.layerPosition + layer3d::kLayers, to.layerPosition);
     to.solidTiles = from.solidTiles;
     to.roundness = from.roundness;
+    to.edgeRadius = from.edgeRadius;
     to.shape = from.shape;
     to.lightDirection = from.lightDirection;
     to.lightHeight = from.lightHeight;
@@ -187,6 +190,7 @@ void S9xSet3DView(bool on)
                         : _("3D View off."));
     keep_animating();
     show_change();
+    sync_settings_window();
 }
 
 void S9xReset3DView()
@@ -256,14 +260,12 @@ void S9xSet3DViewSwitch(int which, bool on)
 
 int S9x3DViewShape()
 {
-    return layer3d::Resolve(options).shape;
+    return options.shape;
 }
 
 void S9xSet3DViewShape(int shape)
 {
-    layer3d::Options edited = layer3d::Resolve(options);
-    edited.shape = std::clamp(shape, 0, layer3d::kShapeCount - 1);
-    layer3d::Store(options, edited);
+    options.shape = std::clamp(shape, 0, layer3d::kShapeCount - 1);
     switched();
 }
 
@@ -275,17 +277,6 @@ int S9x3DViewStereo()
 void S9xSet3DViewStereo(int mode)
 {
     options.stereo = std::clamp(mode, 0, layer3d::kStereoCount - 1);
-    switched();
-}
-
-bool S9x3DGameSettings()
-{
-    return layer3d::HasGameSettings();
-}
-
-void S9xSet3DGameSettings(bool on)
-{
-    layer3d::SetGameSettings(on, options);
     switched();
 }
 
@@ -403,11 +394,27 @@ class Settings3DWindow : public Gtk::Window
     void changed();
 
     void sensitivity(); // a switched-off feature's amounts greyed
+    // Profile: saved settings in the Profiles folder (layer3d::kProfileFile), as the tile viewers
+    // keep their layer stacks. Picking a name loads it; typing one names the next Save.
+    std::string profile_name();
+    void fill_profiles(const std::string &keep);
+    void load_profile(const std::string &name);
+    void save_profile();
+    void delete_profile();
+    int message(const Glib::ustring &text, Gtk::MessageType type, Gtk::ButtonsType buttons);
 
-    Gtk::CheckButton apply_depth, apply_smooth, apply_aa, tiles, apply_shadows, apply_tilt, apply_haze, game_only;
+    Gtk::CheckButton enable_view, apply_depth, apply_smooth, apply_round, apply_aa, tiles, apply_shadows, apply_tilt,
+        apply_haze;
+    Gtk::ComboBoxText profile{ true };
+    Gtk::Button profile_save, profile_load, profile_delete;
+    bool filling = false;
+    Gtk::Box *body = nullptr;               // all but Enable, greyed with 3D off as in the menu
+    Gtk::Button *defaults_button = nullptr;
     Gtk::ComboBoxText shape, stereo;
     Gtk::Scale *depth[layer3d::kLayers] = {};
-    Gtk::Scale *solid_tiles = nullptr, *roundness = nullptr;
+    Gtk::Scale *position[layer3d::kLayers] = {};   // each layer nearer (+) or farther (-)
+    Gtk::Scale *solid_tiles = nullptr, *roundness = nullptr, *edge_radius = nullptr;
+    Gtk::Label *edge_label = nullptr;
     static const int kCasters = layer3d::kLayers - 1; // BG1-4 and the sprites; the backdrop casts none
     Gtk::Scale *light_direction = nullptr, *light_height = nullptr, *shadow_tilt = nullptr;
     Gtk::Scale *shadow[kCasters] = {};
@@ -440,14 +447,18 @@ Gtk::Scale *Settings3DWindow::slider(int low, int high, const char *suffix)
 }
 
 Settings3DWindow::Settings3DWindow()
-    : apply_depth(_("Apply _Depth"), true),
+    : enable_view(_("E_nable 3D Display"), true),
+      apply_depth(_("Apply _Depth"), true),
       apply_smooth(_("Apply _Smoothing"), true),
+      apply_round(_("Apply Round Sharp Ed_ges"), true),
       apply_aa(_("Apply _AntiAliasing"), true),
       tiles(_("Depth by tile and sprite")),
       apply_shadows(_("Apply Shado_ws"), true),
       apply_tilt(_("Apply Tilt-Shi_ft"), true),
       apply_haze(_("Apply Ha_ze"), true),
-      game_only(_("Settings for this _game only"), true)
+      profile_save(_("Save")),
+      profile_load(_("Load")),
+      profile_delete(_("Delete"))
 {
     set_title(_("3D Display Settings"));
     set_resizable(false);
@@ -473,22 +484,30 @@ Settings3DWindow::Settings3DWindow()
     };
     const char *const degrees = "\xC2\xB0";
 
-    auto columns = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 12));
+    body = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 12));
     auto left = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 12));
     auto right = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 12));
-    columns->pack_start(*left, Gtk::PACK_SHRINK);
-    columns->pack_start(*right, Gtk::PACK_SHRINK);
+    body->pack_start(*left, Gtk::PACK_SHRINK);
+    body->pack_start(*right, Gtk::PACK_SHRINK);
 
-    // The switch, a thickness for each layer, how much further solid tiles stand out, the shape.
-    auto depth_frame = Gtk::manage(new Gtk::Frame(_("Depth")));
+    // The switch, each layer's thickness and place in the stack, how much further solid tiles
+    // stand out, the shape.
+    auto depth_frame = Gtk::manage(new Gtk::Frame(_("Layers")));
     auto depth_grid = new_grid();
-    depth_grid->attach(apply_depth, 0, 0, 2, 1);
+    depth_grid->attach(apply_depth, 0, 0, 1, 1);
+    depth_grid->attach(*Gtk::manage(new Gtk::Label(_("Thickness"))), 1, 0, 1, 1);
+    depth_grid->attach(*Gtk::manage(new Gtk::Label(_("Position (+ nearer)"))), 2, 0, 1, 1);
     const char *const names[layer3d::kLayers] = { _("BG1:"), _("BG2:"), _("BG3:"), _("BG4:"), _("Sprites:"), _("Backdrop:") };
     for (int l = 0; l < layer3d::kLayers; l++)
     {
         depth[l] = slider(layer3d::kLayerDepthMin, layer3d::kLayerDepthMax, "");
         depth_label[l] = row_label(names[l]);
         add_row(depth_grid, l + 1, depth_label[l], *depth[l]);
+        position[l] = slider(layer3d::kLayerPositionMin, layer3d::kLayerPositionMax, "");
+        position[l]->signal_format_value().connect([](double value) -> Glib::ustring {
+            return (value > 0 ? "+" : "") + std::to_string((int)value);
+        }, false);
+        depth_grid->attach(*position[l], 2, l + 1, 1, 1);
     }
     solid_tiles = slider(layer3d::kSolidTilesMin, layer3d::kSolidTilesMax, "%");
     solid_label = row_label(_("Solid tiles:"));
@@ -508,9 +527,26 @@ Settings3DWindow::Settings3DWindow()
     roundness = slider(layer3d::kRoundnessMin, layer3d::kRoundnessMax, "");
     roundness_label = row_label(_("Roundness:"));
     add_row(smooth_grid, 1, roundness_label, *roundness);
+    smooth_grid->attach(apply_round, 0, 2, 2, 1);
+    edge_radius = slider(layer3d::kEdgeRadiusMin, layer3d::kEdgeRadiusMax, "");
+    edge_label = row_label(_("Edge radius:"));
+    add_row(smooth_grid, 3, edge_label, *edge_radius);
     smooth_frame->add(*smooth_grid);
     left->pack_start(*smooth_frame, Gtk::PACK_SHRINK);
     left->pack_start(apply_aa, Gtk::PACK_SHRINK);
+
+    auto profile_frame = Gtk::manage(new Gtk::Frame(_("Profile")));
+    auto profile_box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 6));
+    profile_box->set_border_width(12);
+    profile.get_entry()->set_max_length(120);
+    profile_box->pack_start(profile, Gtk::PACK_SHRINK);
+    auto profile_buttons = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+    profile_buttons->pack_start(profile_save, Gtk::PACK_SHRINK);
+    profile_buttons->pack_start(profile_load, Gtk::PACK_SHRINK);
+    profile_buttons->pack_start(profile_delete, Gtk::PACK_SHRINK);
+    profile_box->pack_start(*profile_buttons, Gtk::PACK_SHRINK);
+    profile_frame->add(*profile_box);
+    left->pack_start(*profile_frame, Gtk::PACK_SHRINK);
 
     // Where the light comes from, for the shadows.
     auto light_frame = Gtk::manage(new Gtk::Frame(_("Lighting")));
@@ -556,27 +592,73 @@ Settings3DWindow::Settings3DWindow()
     stereo.append(_("Red/Cyan Glasses"));
     stereo.append(_("Side by Side"));
     stereo.append(_("Cross-Eye"));
-    add_row(stereo_grid, 0, row_label(_("Mode:")), stereo);
+    auto stereo_label = row_label(_("Mode:"));
+    add_row(stereo_grid, 0, stereo_label, stereo);
     eye_distance = slider(layer3d::kEyeDistanceMin, layer3d::kEyeDistanceMax, "");
     eye_label = row_label(_("Eye distance:"));
     add_row(stereo_grid, 1, eye_label, *eye_distance);
     stereo_frame->add(*stereo_grid);
     right->pack_start(*stereo_frame, Gtk::PACK_SHRINK);
-    right->pack_start(game_only, Gtk::PACK_SHRINK);
 
     auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 12));
-    box->pack_start(*columns, Gtk::PACK_SHRINK);
+    box->pack_start(enable_view, Gtk::PACK_SHRINK);
+    box->pack_start(*body, Gtk::PACK_SHRINK);
     auto buttons = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
-    auto defaults_button = Gtk::manage(new Gtk::Button(_("D_efaults"), true));
+    defaults_button = Gtk::manage(new Gtk::Button(_("D_efaults"), true));
     auto close_button = Gtk::manage(new Gtk::Button(_("_Close"), true));
     buttons->pack_start(*defaults_button, Gtk::PACK_SHRINK);
     buttons->pack_end(*close_button, Gtk::PACK_SHRINK);
     box->pack_start(*buttons, Gtk::PACK_SHRINK);
     add(*box);
 
+    // Hover help, in the same words as win32's control_tips.cpp and Qt's dialog.
+    auto tip = [](std::initializer_list<Gtk::Widget *> widgets, const char *text) {
+        for (Gtk::Widget *w : widgets)
+            if (w)
+                w->set_tooltip_text(text);
+    };
+    tip({ &enable_view }, _("Show the game's layers as planes in 3D, as the menu's Enable does."));
+    tip({ &apply_depth }, _("Give the layers thickness, so their pixels stand out from each plane."));
+    for (int l = 0; l < layer3d::kLayers; l++) // the row's name stays plain: it serves both sliders
+    {
+        tip({ depth[l] }, _("How far this layer's pixels stand out, in pixels. 0: flat."));
+        tip({ position[l] }, _("Move this layer nearer (+) or farther (-) in the stack. Planes are usually 40 apart."));
+    }
+    tip({ &tiles }, _("Solid tiles and bigger sprites stand out further than the rest of their layer."));
+    tip({ solid_tiles, solid_label }, _("A solid tile's thickness (one with no see-through pixels), in percent of its layer's."));
+    tip({ &shape, shape_label }, _("Slabs: flat steps. Clay: puffed up from the outline. Voxels: each pixel a small cube."));
+    tip({ &apply_smooth }, _("Round the layers' outlines and straighten their pixel steps."));
+    tip({ roundness, roundness_label }, _("How much Smoothing rounds the corners."));
+    tip({ &apply_round }, _("Round off the sharp edge where each raised face meets its sides. Needs Apply Depth."));
+    tip({ edge_radius, edge_label }, _("How far in from each edge the rounding reaches, in pixels."));
+    tip({ &apply_aa }, _("Smooth the jagged edges between surfaces (FXAA)."));
+    tip({ &profile }, _("Saved 3D settings, for any game. Type a name and Save, or pick one to load it."));
+    tip({ &profile_save }, _("Save the current settings under the typed name."));
+    tip({ &profile_load }, _("Load the named profile."));
+    tip({ &profile_delete }, _("Delete the named profile."));
+    tip({ &apply_shadows }, _("Each layer casts a shadow on what lies behind it."));
+    tip({ light_direction, direction_label }, _("Where the light comes from, in degrees clockwise from the top."));
+    tip({ light_height, height_label }, _("How high the light is above the layers. Lower: longer shadows."));
+    tip({ shadow_tilt, tilt_label }, _("0: shadows fall on the layers behind. 90: they lie on the ground from each shape's foot."));
+    for (int l = 0; l < kCasters; l++)
+        tip({ shadow[l], shadow_label[l] }, _("How dark this layer's shadow is. 0: none."));
+    tip({ &apply_tilt }, _("Blur what is nearer or farther than the play layer, like a miniature photo."));
+    tip({ blur, blur_label }, _("How strong the Tilt-Shift blur is."));
+    tip({ &apply_haze }, _("Fade farther layers toward the backdrop's color."));
+    tip({ haze, haze_label }, _("How strong the haze is."));
+    tip({ &stereo, stereo_label }, _("A picture for each eye: red/cyan glasses, side by side (VR viewers, 3D TVs), or cross-eyed viewing."));
+    tip({ eye_distance, eye_label }, _("How far apart the two eyes' views are. More: stronger depth."));
+    tip({ defaults_button }, _("Reset the sliders, Shape and Depth by tile and sprite. The Apply switches and Stereo mode stay as they are."));
+
     tiles.signal_toggled().connect([this] { changed(); });
     shape.signal_changed().connect([this] { changed(); });
     // The switches are the menu's: flipping one here does what the menu item does.
+    enable_view.signal_toggled().connect([this] {
+        if (syncing)
+            return;
+        S9xSet3DView(enable_view.get_active());
+        sync(); // the capture may not have started
+    });
     apply_depth.signal_toggled().connect([this] {
         if (!syncing)
             S9xSet3DViewDepth(apply_depth.get_active());
@@ -588,6 +670,10 @@ Settings3DWindow::Settings3DWindow()
     apply_aa.signal_toggled().connect([this] {
         if (!syncing)
             S9xSet3DViewAntiAlias(apply_aa.get_active());
+    });
+    apply_round.signal_toggled().connect([this] {
+        if (!syncing)
+            S9xSet3DViewSwitch(S9X_3D_ROUND_EDGES, apply_round.get_active());
     });
     apply_shadows.signal_toggled().connect([this] {
         if (!syncing)
@@ -605,14 +691,15 @@ Settings3DWindow::Settings3DWindow()
         if (!syncing && stereo.get_active_row_number() >= 0)
             S9xSet3DViewStereo(stereo.get_active_row_number());
     });
-    game_only.signal_toggled().connect([this] {
-        if (!syncing)
-            S9xSet3DGameSettings(game_only.get_active());
+    profile.signal_changed().connect([this] {
+        if (!filling && profile.get_active_row_number() >= 0)
+            load_profile(profile.get_active_text().raw());
     });
+    profile_save.signal_clicked().connect([this] { save_profile(); });
+    profile_load.signal_clicked().connect([this] { load_profile(profile_name()); });
+    profile_delete.signal_clicked().connect([this] { delete_profile(); });
     defaults_button->signal_clicked().connect([this] {
-        layer3d::Options edited = layer3d::Resolve(options);
-        copy_amounts(edited, layer3d::Options());
-        layer3d::Store(options, edited);
+        copy_amounts(options, layer3d::Options());
         sync();
         if (view_on)
             show_change();
@@ -622,12 +709,7 @@ Settings3DWindow::Settings3DWindow()
         hide(); // kept for the next opening
         return true;
     });
-    // Another game may have its own amounts by now.
-    signal_focus_in_event().connect([this](GdkEventFocus *) -> bool {
-        sync();
-        return false;
-    });
-
+    fill_profiles("");
     sync();
     show_all();
 }
@@ -635,20 +717,24 @@ Settings3DWindow::Settings3DWindow()
 void Settings3DWindow::sync()
 {
     syncing = true;
-    const layer3d::Options shown = layer3d::Resolve(options);
+    const layer3d::Options &shown = options;
+    enable_view.set_active(view_on);
     apply_depth.set_active(options.depth);
     apply_smooth.set_active(options.smooth);
+    apply_round.set_active(options.roundEdges);
     apply_aa.set_active(options.antialias);
     apply_shadows.set_active(options.shadows);
     apply_tilt.set_active(options.tiltShift);
     apply_haze.set_active(options.haze);
     stereo.set_active(std::clamp(options.stereo, 0, layer3d::kStereoCount - 1));
-    game_only.set_active(top_level && top_level->config->rom_loaded && layer3d::HasGameSettings());
-    game_only.set_sensitive(top_level && top_level->config->rom_loaded);
     for (int l = 0; l < layer3d::kLayers; l++)
+    {
         depth[l]->set_value(shown.layerDepth[l]);
+        position[l]->set_value(shown.layerPosition[l]);
+    }
     solid_tiles->set_value(shown.solidTiles);
     roundness->set_value(shown.roundness);
+    edge_radius->set_value(shown.edgeRadius);
     tiles.set_active(shown.tiles);
     shape.set_active(std::clamp(shown.shape, 0, layer3d::kShapeCount - 1));
     light_direction->set_value(shown.lightDirection);
@@ -665,6 +751,8 @@ void Settings3DWindow::sync()
 
 void Settings3DWindow::sensitivity()
 {
+    body->set_sensitive(view_on);
+    defaults_button->set_sensitive(view_on);
     for (int l = 0; l < layer3d::kLayers; l++)
     {
         depth_label[l]->set_sensitive(options.depth);
@@ -677,6 +765,8 @@ void Settings3DWindow::sensitivity()
     shape.set_sensitive(options.depth);
     roundness_label->set_sensitive(options.smooth);
     roundness->set_sensitive(options.smooth);
+    edge_label->set_sensitive(options.depth && options.roundEdges);   // edges only with depth
+    edge_radius->set_sensitive(options.depth && options.roundEdges);
     for (Gtk::Widget *w : std::initializer_list<Gtk::Widget *>{ direction_label, light_direction, height_label, light_height,
                                                                 tilt_label, shadow_tilt })
         w->set_sensitive(options.shadows);
@@ -697,11 +787,15 @@ void Settings3DWindow::changed()
 {
     if (syncing)
         return;
-    layer3d::Options edited = layer3d::Resolve(options);
+    layer3d::Options &edited = options;
     for (int l = 0; l < layer3d::kLayers; l++)
+    {
         edited.layerDepth[l] = (int)depth[l]->get_value();
+        edited.layerPosition[l] = (int)position[l]->get_value();
+    }
     edited.solidTiles = (int)solid_tiles->get_value();
     edited.roundness = (int)roundness->get_value();
+    edited.edgeRadius = (int)edge_radius->get_value();
     edited.tiles = tiles.get_active();
     if (shape.get_active_row_number() >= 0)
         edited.shape = shape.get_active_row_number();
@@ -713,10 +807,82 @@ void Settings3DWindow::changed()
     edited.blur = (int)blur->get_value();
     edited.hazeAmount = (int)haze->get_value();
     edited.eyeDistance = (int)eye_distance->get_value();
-    layer3d::Store(options, edited);
     sensitivity();
     if (view_on)
         show_change();
+    keep_animating();   // the stack eases to its new place
+}
+
+std::string Settings3DWindow::profile_name()
+{
+    return layer3d::ProfileName(profile.get_entry_text().raw());
+}
+
+void Settings3DWindow::fill_profiles(const std::string &keep)
+{
+    filling = true;
+    profile.remove_all();
+    for (const std::string &name : layer3d::ProfileNames())
+        profile.append(name);
+    profile.get_entry()->set_text(keep);
+    filling = false;
+}
+
+void Settings3DWindow::load_profile(const std::string &name)
+{
+    if (!layer3d::LoadProfile(name, options))
+    {
+        Gdk::Display::get_default()->beep();
+        return;
+    }
+    switched();
+}
+
+void Settings3DWindow::save_profile()
+{
+    const std::string name = profile_name();
+    if (name.empty())
+    {
+        message(_("Type a name for the profile first."), Gtk::MESSAGE_INFO, Gtk::BUTTONS_OK);
+        return;
+    }
+    if (!layer3d::SaveProfile(name, options))
+    {
+        message(_("Could not write the profile to the Profiles folder."), Gtk::MESSAGE_ERROR, Gtk::BUTTONS_OK);
+        return;
+    }
+    fill_profiles(name);
+}
+
+void Settings3DWindow::delete_profile()
+{
+    const std::string name = profile_name();
+    const std::vector<std::string> names = layer3d::ProfileNames();
+    if (std::find(names.begin(), names.end(), name) == names.end())
+    {
+        Gdk::Display::get_default()->beep();
+        return;
+    }
+    Glib::ustring question = _("Delete the profile \"%s\"?");
+    const auto at = question.find("%s");
+    if (at != Glib::ustring::npos)
+        question.replace(at, 2, Glib::ustring(name));
+    if (message(question, Gtk::MESSAGE_QUESTION, Gtk::BUTTONS_YES_NO) != Gtk::RESPONSE_YES)
+        return;
+    if (!layer3d::DeleteProfile(name))
+    {
+        message(_("Could not write the profile to the Profiles folder."), Gtk::MESSAGE_ERROR, Gtk::BUTTONS_OK);
+        return;
+    }
+    fill_profiles("");
+}
+
+// A modal message over the window, titled like win32's.
+int Settings3DWindow::message(const Glib::ustring &text, Gtk::MessageType type, Gtk::ButtonsType buttons)
+{
+    Gtk::MessageDialog dialog(*this, text, false, type, buttons, true);
+    dialog.set_title(_("3D Display Settings"));
+    return dialog.run();
 }
 
 void sync_settings_window()

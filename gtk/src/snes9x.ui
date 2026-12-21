@@ -2600,6 +2600,14 @@
                               </object>
                             </child>
                             <child>
+                              <object class="GtkCheckMenuItem" id="view_3d_round_item">
+                                <property name="visible">True</property>
+                                <property name="can_focus">False</property>
+                                <property name="label" translatable="yes">Apply Round Sharp Ed_ges</property>
+                                <property name="use_underline">True</property>
+                              </object>
+                            </child>
+                            <child>
                               <object class="GtkCheckMenuItem" id="view_3d_aa_item">
                                 <property name="visible">True</property>
                                 <property name="can_focus">False</property>
@@ -2845,14 +2853,6 @@
                                 <property name="visible">True</property>
                                 <property name="can_focus">False</property>
                                 <property name="label" translatable="yes">_Clear Painted Tiles</property>
-                                <property name="use_underline">True</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkCheckMenuItem" id="view_3d_game_settings_item">
-                                <property name="visible">True</property>
-                                <property name="can_focus">False</property>
-                                <property name="label" translatable="yes">Per-_Game Settings</property>
                                 <property name="use_underline">True</property>
                               </object>
                             </child>

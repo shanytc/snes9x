@@ -831,7 +831,10 @@ void S9xHandlePortCommand(s9xcommand_t cmd, int16 data1, int16 data2)
         else if (cmd.port[0] == PORT_3D_ENABLE)
             S9xSet3DView(!S9x3DViewOn());
         else if (cmd.port[0] == PORT_3D_OSD)
-            S9xSet3DViewFrames(!S9x3DViewFrames());
+        {
+            if (S9x3DViewOn()) // greyed in the menu with 3D off
+                S9xSet3DViewFrames(!S9x3DViewFrames());
+        }
         else if (cmd.port[0] == PORT_3D_RESET)
             S9xReset3DView();
         else if (cmd.port[0] >= PORT_GB_TILT0 && cmd.port[0] <= PORT_GB_TILT_MODE)

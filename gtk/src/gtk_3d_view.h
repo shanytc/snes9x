@@ -29,16 +29,14 @@ enum S9x3DSwitch
 {
     S9X_3D_SHADOWS, S9X_3D_GAME_LIGHTS, S9X_3D_OCCLUSION, S9X_3D_DIORAMA, S9X_3D_TILT_SHIFT, S9X_3D_HAZE,
     S9X_3D_TURNTABLE, S9X_3D_LEAN_MOUSE, S9X_3D_SWAY, S9X_3D_LEAN_SCROLL, S9X_3D_LEAN_TILT, S9X_3D_MODE7_FLOOR,
-    S9X_3D_PAINTER, S9X_3D_SWITCH_COUNT
+    S9X_3D_PAINTER, S9X_3D_ROUND_EDGES, S9X_3D_SWITCH_COUNT
 };
 bool S9x3DViewSwitch(int which);
 void S9xSet3DViewSwitch(int which, bool on);
-int S9x3DViewShape();               // Shape: this game's own when it has Per-Game Settings
+int S9x3DViewShape();               // Shape
 void S9xSet3DViewShape(int shape);
 int S9x3DViewStereo();              // Stereo 3D
 void S9xSet3DViewStereo(int mode);
-bool S9x3DGameSettings();           // Per-Game Settings
-void S9xSet3DGameSettings(bool on);
 void S9xClear3DPaint();             // Clear Painted Tiles
 void S9xSave3DTurntable();          // Save Turntable GIF..., with a file dialog
 void S9xExport3DModel();            // Export 3D Model..., with a file dialog

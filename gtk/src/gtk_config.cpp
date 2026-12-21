@@ -88,10 +88,14 @@ int Snes9xConfig::load_defaults()
         layer3d::Options &o = S9x3DOptions();
         const layer3d::Options fresh;
         for (int l = 0; l < layer3d::kLayers; l++)
+        {
             o.layerDepth[l] = fresh.layerDepth[l];
+            o.layerPosition[l] = fresh.layerPosition[l];
+        }
         o.tiles = fresh.tiles;
         o.solidTiles = fresh.solidTiles;
         o.roundness = fresh.roundness;
+        o.edgeRadius = fresh.edgeRadius;
     }
 
     full_screen_on_open = false;
@@ -399,10 +403,14 @@ int Snes9xConfig::save_config_file()
         for (int l = 0; l < layer3d::kLayers; l++)
             outint(std::string("3DDisplay") + layers[l] + "Depth", S9x3DOptions().layerDepth[l],
                    std::string("The ") + layers[l] + " layer's thickness under Apply Depth, in pixels (0-32, 0: flat)");
+        for (int l = 0; l < layer3d::kLayers; l++)
+            outint(std::string("3DDisplay") + layers[l] + "Position", S9x3DOptions().layerPosition[l],
+                   std::string("The ") + layers[l] + " layer's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
     }
     outbool("3DDisplayDepthByTile", S9x3DOptions().tiles, "Give solid tiles and bigger sprites their own depth under Apply Depth");
     outint("3DDisplaySolidTiles", S9x3DOptions().solidTiles, "A solid tile's thickness with 3DDisplayDepthByTile, in percent of its layer's (100-400)");
     outint("3DDisplayRoundness", S9x3DOptions().roundness, "Apply Smoothing's corner rounding, in quarter pixels (1-12)");
+    outint("3DDisplayEdgeRadius", S9x3DOptions().edgeRadius, "Apply Round Sharp Edges' radius, in pixels (1-12)");
     outint("3DDisplayShape", S9x3DOptions().shape, "The layers' shape under Apply Depth: 0 slabs, 1 clay, 2 voxels");
     outint("3DDisplayLightDirection", S9x3DOptions().lightDirection, "Where Apply Shadows' light comes from, in degrees clockwise from straight above (0-359)");
     outint("3DDisplayLightHeight", S9x3DOptions().lightHeight, "How high Apply Shadows' light stands, in degrees up from the layers (10-80)");
@@ -782,12 +790,16 @@ int Snes9xConfig::load_config_file()
         {
             inint(std::string("3DDisplay") + layers[l] + "Depth", o.layerDepth[l]);
             o.layerDepth[l] = std::clamp(o.layerDepth[l], layer3d::kLayerDepthMin, layer3d::kLayerDepthMax);
+            inint(std::string("3DDisplay") + layers[l] + "Position", o.layerPosition[l]);
+            o.layerPosition[l] = std::clamp(o.layerPosition[l], layer3d::kLayerPositionMin, layer3d::kLayerPositionMax);
         }
         inbool("3DDisplayDepthByTile", o.tiles);
         inint("3DDisplaySolidTiles", o.solidTiles);
         inint("3DDisplayRoundness", o.roundness);
+        inint("3DDisplayEdgeRadius", o.edgeRadius);
         o.solidTiles = std::clamp(o.solidTiles, layer3d::kSolidTilesMin, layer3d::kSolidTilesMax);
         o.roundness = std::clamp(o.roundness, layer3d::kRoundnessMin, layer3d::kRoundnessMax);
+        o.edgeRadius = std::clamp(o.edgeRadius, layer3d::kEdgeRadiusMin, layer3d::kEdgeRadiusMax);
         inint("3DDisplayShape", o.shape);
         inint("3DDisplayLightDirection", o.lightDirection);
         inint("3DDisplayLightHeight", o.lightHeight);

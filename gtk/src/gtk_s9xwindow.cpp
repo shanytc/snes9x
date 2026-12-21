@@ -755,7 +755,7 @@ void Snes9xWindow::connect_signals()
         { "view_3d_turntable_item", S9X_3D_TURNTABLE }, { "view_3d_lean_mouse_item", S9X_3D_LEAN_MOUSE },
         { "view_3d_sway_item", S9X_3D_SWAY }, { "view_3d_lean_scroll_item", S9X_3D_LEAN_SCROLL },
         { "view_3d_lean_tilt_item", S9X_3D_LEAN_TILT }, { "view_3d_mode7_item", S9X_3D_MODE7_FLOOR },
-        { "view_3d_painter_item", S9X_3D_PAINTER } };
+        { "view_3d_painter_item", S9X_3D_PAINTER }, { "view_3d_round_item", S9X_3D_ROUND_EDGES } };
     static const char *const shape_items_3d[layer3d::kShapeCount] = {
         "view_3d_shape_slabs_item", "view_3d_shape_clay_item", "view_3d_shape_voxels_item" };
     static const char *const stereo_items_3d[layer3d::kStereoCount] = {
@@ -769,7 +769,7 @@ void Snes9xWindow::connect_signals()
         get_object<Gtk::CheckMenuItem>("view_3d_aa_item")->set_active(S9x3DViewAntiAlias());
         get_object<Gtk::CheckMenuItem>("view_3d_osd_item")->set_active(S9x3DViewFrames());
         for (const char *name : { "view_3d_reset_item", "view_3d_depth_item", "view_3d_smooth_item", "view_3d_aa_item",
-                                  "view_3d_shape_item", "view_3d_stereo_item", "view_3d_motion_item" })
+                                  "view_3d_osd_item", "view_3d_shape_item", "view_3d_stereo_item", "view_3d_motion_item" })
             get_object<Gtk::MenuItem>(name)->set_sensitive(on);
         for (const auto &s : switches_3d)
         {
@@ -779,9 +779,7 @@ void Snes9xWindow::connect_signals()
         }
         get_object<Gtk::CheckMenuItem>(shape_items_3d[std::clamp(S9x3DViewShape(), 0, layer3d::kShapeCount - 1)])->set_active(true);
         get_object<Gtk::CheckMenuItem>(stereo_items_3d[std::clamp(S9x3DViewStereo(), 0, layer3d::kStereoCount - 1)])->set_active(true);
-        get_object<Gtk::CheckMenuItem>("view_3d_game_settings_item")->set_active(game && S9x3DGameSettings());
-        for (const char *name : { "view_3d_clear_paint_item", "view_3d_game_settings_item", "view_3d_turntable_gif_item",
-                                  "view_3d_export_model_item" })
+        for (const char *name : { "view_3d_clear_paint_item", "view_3d_turntable_gif_item", "view_3d_export_model_item" })
             get_object<Gtk::MenuItem>(name)->set_sensitive(game);
     };
     auto view_3d_enable = get_object<Gtk::CheckMenuItem>("view_3d_enable_item");
@@ -820,16 +818,6 @@ void Snes9xWindow::connect_signals()
                 S9xSet3DViewStereo(i);
         });
     }
-    auto view_3d_game = get_object<Gtk::CheckMenuItem>("view_3d_game_settings_item");
-    view_3d_game->signal_toggled().connect([this, view_3d_game] {
-        if (syncing_menu)
-            return;
-        S9xSet3DGameSettings(view_3d_game->get_active());
-        syncing_menu = true;
-        view_3d_game->set_active(S9x3DGameSettings());
-        syncing_menu = false;
-    });
-    keep_menu_open_on_toggle(view_3d_game.get());
     keep_menu_open_on_enter(get_object<Gtk::Menu>("view_3d_motion_menu").get());
     get_object<Gtk::MenuItem>("view_3d_clear_paint_item")->signal_activate().connect([] { S9xClear3DPaint(); });
     get_object<Gtk::MenuItem>("view_3d_turntable_gif_item")->signal_activate().connect([] { S9xSave3DTurntable(); });

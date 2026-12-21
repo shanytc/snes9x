@@ -9632,6 +9632,10 @@ msgstr ""
 
 # === Added by i18n/extract_strings.py ===
 
+#: qt/src/EmuMainWindow.cpp
+msgid "0: shadows fall on the layers behind. 90: they lie on the ground from each shape's foot."
+msgstr ""
+
 #: win32/wlanguage.h
 msgid "3D Backgrounds OSD:"
 msgstr ""
@@ -9672,6 +9676,14 @@ msgstr ""
 msgid "3D View: drag turns, right-drag moves, wheel zooms, Ctrl+wheel spreads, double-click resets."
 msgstr ""
 
+#: qt/src/EmuMainWindow.cpp
+msgid "A picture for each eye: red/cyan glasses, side by side (VR viewers, 3D TVs), or cross-eyed viewing."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "A solid tile's thickness (one with no see-through pixels), in percent of its layer's."
+msgstr ""
+
 #: win32/CHexEditorDlg.cpp
 msgid "All 16 watches are in use. Clear Watches in Cheat Search frees them."
 msgstr ""
@@ -9694,6 +9706,10 @@ msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Haze"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Apply Round Sharp Edges"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -9724,6 +9740,10 @@ msgstr ""
 msgid "BG4 shadow:"
 msgstr ""
 
+#: qt/src/EmuMainWindow.cpp
+msgid "Blur what is nearer or farther than the play layer, like a miniature photo."
+msgstr ""
+
 #: win32/rsrc/snes9x.rc
 msgid "Blur:"
 msgstr ""
@@ -9740,8 +9760,8 @@ msgstr ""
 msgid "Cross-Eye"
 msgstr ""
 
-#: win32/rsrc/snes9x.rc
-msgid "Depth"
+#: qt/src/EmuMainWindow.cpp
+msgid "Delete the named profile."
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -9756,6 +9776,18 @@ msgstr ""
 msgid "Diorama Mode"
 msgstr ""
 
+#: qt/src/EmuMainWindow.cpp
+msgid "Each layer casts a shadow on what lies behind it."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Edge radius:"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Enable 3D Display"
+msgstr ""
+
 #: win32/rsrc/snes9x.rc
 msgid "Export 3D Model"
 msgstr ""
@@ -9765,11 +9797,51 @@ msgid "Eye distance:"
 msgstr ""
 
 #: qt/src/EmuMainWindow.cpp
+msgid "Fade farther layers toward the backdrop's color."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
 msgid "GIF Images (*.gif)"
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "Give the layers thickness, so their pixels stand out from each plane."
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Haze:"
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "How dark this layer's shadow is. 0: none."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "How far apart the two eyes' views are. More: stronger depth."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "How far in from each edge the rounding reaches, in pixels."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "How far this layer's pixels stand out, in pixels. 0: flat."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "How high the light is above the layers. Lower: longer shadows."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "How much Smoothing rounds the corners."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "How strong the haze is."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "How strong the Tilt-Shift blur is."
 msgstr ""
 
 #: gtk/src/gtk_s9xwindow.cpp
@@ -9782,6 +9854,10 @@ msgstr ""
 
 #: qt/src/CheatSearchWindow.cpp
 msgid "Keep Curr. Value up to date as the game runs. Off: it shows the values of the last search."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Layers"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -9808,6 +9884,10 @@ msgstr ""
 msgid "Lighting"
 msgstr ""
 
+#: qt/src/EmuMainWindow.cpp
+msgid "Load the named profile."
+msgstr ""
+
 #: win32/rsrc/snes9x.rc
 msgid "Mode 7 Floor"
 msgstr ""
@@ -9816,28 +9896,52 @@ msgstr ""
 msgid "Motion"
 msgstr ""
 
+#: qt/src/EmuMainWindow.cpp
+msgid "Move this layer nearer (+) or farther (-) in the stack. Planes are usually 40 apart."
+msgstr ""
+
 #: win32/rsrc/snes9x.rc
-msgid "Per-Game Settings"
+msgid "Position (+ nearer)"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Profile"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Red/Cyan Glasses"
 msgstr ""
 
+#: qt/src/EmuMainWindow.cpp
+msgid "Reset the sliders, Shape and Depth by tile and sprite. The Apply switches and Stereo mode stay as they are."
+msgstr ""
+
 #: win32/rsrc/snes9x.rc
 msgid "Reset View"
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "Round off the sharp edge where each raised face meets its sides. Needs Apply Depth."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "Round the layers' outlines and straighten their pixel steps."
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
 msgid "Roundness:"
 msgstr ""
 
+#: qt/src/EmuMainWindow.cpp
+msgid "Save the current settings under the typed name."
+msgstr ""
+
 #: win32/rsrc/snes9x.rc
 msgid "Save Turntable GIF"
 msgstr ""
 
-#: win32/rsrc/snes9x.rc
-msgid "Settings for this game only"
+#: qt/src/EmuMainWindow.cpp
+msgid "Saved 3D settings, for any game. Type a name and Save, or pick one to load it."
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -9852,6 +9956,10 @@ msgstr ""
 msgid "Show Input"
 msgstr ""
 
+#: qt/src/EmuMainWindow.cpp
+msgid "Show the game's layers as planes in 3D, as the menu's Enable does."
+msgstr ""
+
 #: win32/rsrc/snes9x.rc
 msgid "Side by Side"
 msgstr ""
@@ -9860,8 +9968,20 @@ msgstr ""
 msgid "Slabs"
 msgstr ""
 
+#: qt/src/EmuMainWindow.cpp
+msgid "Slabs: flat steps. Clay: puffed up from the outline. Voxels: each pixel a small cube."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "Smooth the jagged edges between surfaces (FXAA)."
+msgstr ""
+
 #: win32/rsrc/snes9x.rc
 msgid "Smoothing"
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "Solid tiles and bigger sprites stand out further than the rest of their layer."
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -9894,6 +10014,10 @@ msgstr ""
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "The turntable GIF could not be written."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Thickness"
 msgstr ""
 
 #: win32/rsrc/snes9x.rc
@@ -9930,4 +10054,8 @@ msgstr ""
 
 #: qt/src/TileViewerWindow.cpp
 msgid "What shows where a tile has no pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."
+msgstr ""
+
+#: qt/src/EmuMainWindow.cpp
+msgid "Where the light comes from, in degrees clockwise from the top."
 msgstr ""

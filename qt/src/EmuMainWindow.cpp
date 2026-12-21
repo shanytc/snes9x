@@ -2138,6 +2138,7 @@ void EmuMainWindow::createWidgets()
     auto view3d_enable = checkItem(view3d_menu, tr("&Enable"));
     auto view3d_depth = checkItem(view3d_menu, tr("Apply &Depth"));
     auto view3d_smooth = checkItem(view3d_menu, tr("Apply &Smoothing"));
+    auto view3d_round = checkItem(view3d_menu, tr("Apply Round Sharp Ed&ges"));
     auto view3d_aa = checkItem(view3d_menu, tr("Apply &AntiAliasing"));
     auto view3d_shadows = checkItem(view3d_menu, tr("Apply Shado&ws"));
     auto view3d_lights = checkItem(view3d_menu, tr("Apply Game &Lights"));
@@ -2177,7 +2178,6 @@ void EmuMainWindow::createWidgets()
     view3d_menu->addSeparator();
     auto view3d_painter = checkItem(view3d_menu, tr("Tile Pai&nter"));
     auto view3d_clear_paint = view3d_menu->addAction(tr("&Clear Painted Tiles"));
-    auto view3d_per_game = checkItem(view3d_menu, tr("Per-&Game Settings"));
     view3d_menu->addSeparator();
     auto view3d_gif = view3d_menu->addAction(tr("Sa&ve Turntable GIF..."));
     auto view3d_model = view3d_menu->addAction(tr("E&xport 3D Model..."));
@@ -2189,7 +2189,8 @@ void EmuMainWindow::createWidgets()
 
     // The switches the menu shows plainly, each a field of layer3d::Options.
     const std::vector<std::pair<QAction *, bool layer3d::Options::*>> view3d_switches = {
-        { view3d_shadows, &layer3d::Options::shadows },       { view3d_lights, &layer3d::Options::gameLights },
+        { view3d_round, &layer3d::Options::roundEdges },      { view3d_shadows, &layer3d::Options::shadows },
+        { view3d_lights, &layer3d::Options::gameLights },
         { view3d_occlusion, &layer3d::Options::occlusion },   { view3d_diorama, &layer3d::Options::diorama },
         { view3d_tiltshift, &layer3d::Options::tiltShift },   { view3d_haze, &layer3d::Options::haze },
         { view3d_turntable, &layer3d::Options::turntable },   { view3d_lean_mouse, &layer3d::Options::leanMouse },
@@ -2199,7 +2200,7 @@ void EmuMainWindow::createWidgets()
     auto sync_3d = [=, this] {
         const bool on = app.core->view3D(), game = app.isCoreActive();
         const layer3d::Options o = app.core->view3DOptions();
-        const int shape = layer3d::Resolve(o).shape;
+        const int shape = o.shape;
         view3d_enable->setChecked(on);
         view3d_depth->setChecked(o.depth);
         view3d_smooth->setChecked(o.smooth);
@@ -2214,12 +2215,11 @@ void EmuMainWindow::createWidgets()
             view3d_shapes[i]->setChecked(i == shape);
         for (int i = 0; i < (int)view3d_stereos.size(); i++)
             view3d_stereos[i]->setChecked(i == o.stereo);
-        view3d_per_game->setChecked(game && layer3d::HasGameSettings());
-        for (QAction *action : { view3d_depth, view3d_smooth, view3d_aa, view3d_reset })
+        for (QAction *action : { view3d_depth, view3d_smooth, view3d_aa, view3d_frames, view3d_reset })
             action->setEnabled(on);
         for (QMenu *menu : { view3d_shape_menu, view3d_stereo_menu, view3d_motion_menu })
             menu->setEnabled(on);
-        for (QAction *action : { view3d_clear_paint, view3d_per_game, view3d_gif, view3d_model })
+        for (QAction *action : { view3d_clear_paint, view3d_gif, view3d_model })
             action->setEnabled(on && game);
         view3d_enable->setText(withShortcut(tr("&Enable"), "View3D"));
         view3d_frames->setText(withShortcut(tr("Toggle &Backgrounds OSD"), "View3DOSD"));
@@ -2274,10 +2274,6 @@ void EmuMainWindow::createWidgets()
     connect(view3d_clear_paint, &QAction::triggered, this, [this] {
         app.emu_thread->runOnThread([] { layer3d::ClearPaint(); });
         show3DChange();
-    });
-    connect(view3d_per_game, &QAction::triggered, this, [this, sync_3d](bool checked) {
-        set3DGameSettings(checked);
-        sync_3d();
     });
     connect(view3d_gif, &QAction::triggered, this, [this] { save3DTurntable(); });
     connect(view3d_model, &QAction::triggered, this, [this] { export3DModel(); });
@@ -3407,6 +3403,7 @@ void EmuMainWindow::set3DView(bool on)
     if (done)
         show3DChange();
     update3DAnimation();
+    sync3DSettings();
 }
 
 void EmuMainWindow::reset3DView()
@@ -3421,8 +3418,10 @@ static void Copy3DAmounts(const layer3d::Options &from, layer3d::Options &to)
 {
     to.tiles = from.tiles;
     std::copy(from.layerDepth, from.layerDepth + layer3d::kLayers, to.layerDepth);
+    std::copy(from.layerPosition, from.layerPosition + layer3d::kLayers, to.layerPosition);
     to.solidTiles = from.solidTiles;
     to.roundness = from.roundness;
+    to.edgeRadius = from.edgeRadius;
     to.shape = from.shape;
     to.lightDirection = from.lightDirection;
     to.lightHeight = from.lightHeight;
@@ -3444,16 +3443,28 @@ void EmuMainWindow::set3DSwitch(const std::function<void(layer3d::Options &)> &c
 
 void EmuMainWindow::edit3DAmounts(const std::function<void(layer3d::Options &)> &edit)
 {
-    layer3d::Options global = app.core->view3DOptions();
-    layer3d::Options edited = layer3d::Resolve(global);
+    layer3d::Options edited = app.core->view3DOptions();
     edit(edited);
-    layer3d::Store(global, edited);   // a game with its own settings keeps them in its profile
-    app.core->set3DAmounts(global);
-    EmuConfig &c = *app.config;       // the global amounts, saved with the config
+    app.core->set3DAmounts(edited);
+    keep3DAmounts();
+    if (app.core->view3D())
+    {
+        show3DChange();
+        view3d_anim_timer.start();   // paused, the stack may ease to its new place; the tick stops it when settled
+    }
+    sync3DSettings();
+}
+
+void EmuMainWindow::keep3DAmounts()
+{
+    const layer3d::Options global = app.core->view3DOptions();
+    EmuConfig &c = *app.config;
     std::copy(global.layerDepth, global.layerDepth + layer3d::kLayers, c.view3d_layer_depth);
+    std::copy(global.layerPosition, global.layerPosition + layer3d::kLayers, c.view3d_layer_position);
     c.view3d_depth_by_tile = global.tiles;
     c.view3d_solid_tiles = global.solidTiles;
     c.view3d_roundness = global.roundness;
+    c.view3d_edge_radius = global.edgeRadius;
     c.view3d_shape = global.shape;
     c.view3d_light_direction = global.lightDirection;
     c.view3d_light_height = global.lightHeight;
@@ -3462,20 +3473,22 @@ void EmuMainWindow::edit3DAmounts(const std::function<void(layer3d::Options &)> 
     c.view3d_blur = global.blur;
     c.view3d_haze = global.hazeAmount;
     c.view3d_eye_distance = global.eyeDistance;
-    if (app.core->view3D())
-        show3DChange();
-    sync3DSettings();
 }
 
-void EmuMainWindow::set3DGameSettings(bool on)
+bool EmuMainWindow::load3DProfile(const std::string &name)
 {
-    if (!app.isCoreActive())
-        return;
-    const layer3d::Options options = app.core->view3DOptions();
-    app.emu_thread->runOnThread([on, options] { layer3d::SetGameSettings(on, options); }, true);
+    layer3d::Options loaded = app.core->view3DOptions();
+    if (!layer3d::LoadProfile(name, loaded))
+        return false;
+    app.core->change3DOptions([&loaded](layer3d::Options &o) { o = loaded; });
+    keep3DAmounts();
     if (app.core->view3D())
+    {
         show3DChange();
+        view3d_anim_timer.start();   // as edit3DAmounts
+    }
     sync3DSettings();
+    return true;
 }
 
 void EmuMainWindow::update3DAnimation()
@@ -3569,7 +3582,7 @@ void EmuMainWindow::export3DModel()
     show3DChange();
 }
 
-// win32's IDD_3D_SETTINGS: the menu's switches (Apply Depth, Smoothing, AntiAliasing, Shadows,
+// win32's IDD_3D_SETTINGS: Enable, the menu's switches (Apply Depth, Smoothing, AntiAliasing, Shadows,
 // Tilt-Shift, Haze, Stereo 3D) and the amounts they use, each change shown at once. The amounts
 // are this game's when it keeps its own (Per-Game Settings), else the config's.
 void EmuMainWindow::open3DSettings()
@@ -3586,11 +3599,15 @@ void EmuMainWindow::open3DSettings()
     view3d_settings = dialog;
 
     auto layout = new QVBoxLayout(dialog);
-    auto columns = new QHBoxLayout;
+    auto enable = new QCheckBox(tr("E&nable 3D Display")); // the menu's Enable
+    layout->addWidget(enable);
+    auto body = new QWidget; // the rest, greyed with 3D off as in the menu
+    auto columns = new QHBoxLayout(body);
+    columns->setContentsMargins(0, 0, 0, 0);
     auto left = new QVBoxLayout, right = new QVBoxLayout;
     columns->addLayout(left);
     columns->addLayout(right);
-    layout->addLayout(columns);
+    layout->addWidget(body);
     struct Row
     {
         QSlider *slider;
@@ -3627,15 +3644,33 @@ void EmuMainWindow::open3DSettings()
     };
     const QString degrees = QString(QChar(0x00B0));
 
-    // A depth for each layer, as gfx.h orders them: BG1-4, the sprites, the backdrop.
-    auto depth_box = new QGroupBox(tr("Depth"));
+    // Each layer's thickness and place in the stack, as gfx.h orders them: BG1-4, the sprites, the backdrop.
+    auto depth_box = new QGroupBox(tr("Layers"));
     auto depth_grid = new QGridLayout(depth_box);
     auto depth_on = new QCheckBox(tr("Apply &Depth"));
-    depth_grid->addWidget(depth_on, 0, 0, 1, 3);
+    depth_grid->addWidget(depth_on, 0, 0);
+    auto thickness_title = new QLabel(tr("Thickness"));
+    thickness_title->setAlignment(Qt::AlignCenter);
+    depth_grid->addWidget(thickness_title, 0, 1, 1, 2);
+    auto position_title = new QLabel(tr("Position (+ nearer)"));
+    position_title->setAlignment(Qt::AlignCenter);
+    depth_grid->addWidget(position_title, 0, 3, 1, 2);
     const QString names[layer3d::kLayers] = { tr("BG1:"), tr("BG2:"), tr("BG3:"), tr("BG4:"), tr("Sprites:"), tr("Backdrop:") };
-    std::vector<Row> layers;
+    std::vector<Row> layers, positions;
     for (int l = 0; l < layer3d::kLayers; l++)
+    {
         layers.push_back(addRow(depth_grid, l + 1, names[l], layer3d::kLayerDepthMin, layer3d::kLayerDepthMax, ""));
+        auto slider = new QSlider(Qt::Horizontal);   // beside it, its row's label serving both
+        slider->setRange(layer3d::kLayerPositionMin, layer3d::kLayerPositionMax);
+        slider->setPageStep(10);
+        slider->setMinimumWidth(180);
+        auto value = new QLabel;
+        value->setMinimumWidth(40);
+        value->setAlignment(Qt::AlignCenter);
+        depth_grid->addWidget(slider, l + 1, 3);
+        depth_grid->addWidget(value, l + 1, 4);
+        positions.push_back(Row{ slider, nullptr, value, "+" });   // "+": signed
+    }
     auto tiles = new QCheckBox(tr("Depth by tile and sprite"));
     depth_grid->addWidget(tiles, layer3d::kLayers + 1, 0, 1, 3);
     Row solid = addRow(depth_grid, layer3d::kLayers + 2, tr("Solid tiles:"), layer3d::kSolidTilesMin, layer3d::kSolidTilesMax, "%");
@@ -3647,10 +3682,33 @@ void EmuMainWindow::open3DSettings()
     auto smooth_on = new QCheckBox(tr("Apply &Smoothing"));
     smooth_grid->addWidget(smooth_on, 0, 0, 1, 3);
     Row round = addRow(smooth_grid, 1, tr("Roundness:"), layer3d::kRoundnessMin, layer3d::kRoundnessMax, "");
+    auto round_on = new QCheckBox(tr("Apply Round Sharp Ed&ges"));
+    smooth_grid->addWidget(round_on, 2, 0, 1, 3);
+    Row edge = addRow(smooth_grid, 3, tr("Edge radius:"), layer3d::kEdgeRadiusMin, layer3d::kEdgeRadiusMax, "");
     left->addWidget(smooth_box);
 
     auto aa_on = new QCheckBox(tr("Apply &AntiAliasing"));
     left->addWidget(aa_on);
+
+    // Saved settings in the Profiles folder, as the tile viewers keep their layer stacks: picking a
+    // name loads it, typing one names the next Save.
+    auto profile_box = new QGroupBox(tr("Profile"));
+    auto profile_layout = new QVBoxLayout(profile_box);
+    auto profile = new QComboBox;
+    profile->setEditable(true);
+    profile->setInsertPolicy(QComboBox::NoInsert);
+    profile->lineEdit()->setMaxLength(120);
+    profile_layout->addWidget(profile);
+    auto profile_buttons = new QHBoxLayout;
+    auto profile_save = new QPushButton(tr("Save"));
+    auto profile_load = new QPushButton(tr("Load"));
+    auto profile_delete = new QPushButton(tr("Delete"));
+    profile_buttons->addWidget(profile_save);
+    profile_buttons->addWidget(profile_load);
+    profile_buttons->addWidget(profile_delete);
+    profile_buttons->addStretch();
+    profile_layout->addLayout(profile_buttons);
+    left->addWidget(profile_box);
     left->addStretch();
 
     auto light_box = new QGroupBox(tr("Lighting"));
@@ -3684,8 +3742,6 @@ void EmuMainWindow::open3DSettings()
     Row eye = addRow(stereo_grid, 1, tr("Eye distance:"), layer3d::kEyeDistanceMin, layer3d::kEyeDistanceMax, "");
     right->addWidget(stereo_box);
 
-    auto per_game = new QCheckBox(tr("Settings for this game only"));
-    right->addWidget(per_game);
     right->addStretch();
 
     auto buttons = new QHBoxLayout;
@@ -3697,15 +3753,58 @@ void EmuMainWindow::open3DSettings()
     buttons->addWidget(close);
     layout->addLayout(buttons);
 
+    // Hover help, in the same words as win32's control_tips.cpp and GTK's dialog.
+    auto tip = [](std::initializer_list<QWidget *> widgets, const QString &text) {
+        for (QWidget *w : widgets)
+            if (w)
+                w->setToolTip(text);
+    };
+    auto tip_row = [tip](const Row &row, const QString &text) { tip({ row.slider, row.label, row.value }, text); };
+    tip({ enable }, tr("Show the game's layers as planes in 3D, as the menu's Enable does."));
+    tip({ depth_on }, tr("Give the layers thickness, so their pixels stand out from each plane."));
+    for (int l = 0; l < layer3d::kLayers; l++)   // the row's name stays plain: it serves both sliders
+    {
+        tip({ layers[l].slider, layers[l].value }, tr("How far this layer's pixels stand out, in pixels. 0: flat."));
+        tip_row(positions[l], tr("Move this layer nearer (+) or farther (-) in the stack. Planes are usually 40 apart."));
+    }
+    tip({ tiles }, tr("Solid tiles and bigger sprites stand out further than the rest of their layer."));
+    tip_row(solid, tr("A solid tile's thickness (one with no see-through pixels), in percent of its layer's."));
+    tip({ shape.combo, shape.label }, tr("Slabs: flat steps. Clay: puffed up from the outline. Voxels: each pixel a small cube."));
+    tip({ smooth_on }, tr("Round the layers' outlines and straighten their pixel steps."));
+    tip_row(round, tr("How much Smoothing rounds the corners."));
+    tip({ round_on }, tr("Round off the sharp edge where each raised face meets its sides. Needs Apply Depth."));
+    tip_row(edge, tr("How far in from each edge the rounding reaches, in pixels."));
+    tip({ aa_on }, tr("Smooth the jagged edges between surfaces (FXAA)."));
+    tip({ profile }, tr("Saved 3D settings, for any game. Type a name and Save, or pick one to load it."));
+    tip({ profile_save }, tr("Save the current settings under the typed name."));
+    tip({ profile_load }, tr("Load the named profile."));
+    tip({ profile_delete }, tr("Delete the named profile."));
+    tip({ shadows_on }, tr("Each layer casts a shadow on what lies behind it."));
+    tip_row(light_dir, tr("Where the light comes from, in degrees clockwise from the top."));
+    tip_row(light_height, tr("How high the light is above the layers. Lower: longer shadows."));
+    tip_row(shadow_tilt, tr("0: shadows fall on the layers behind. 90: they lie on the ground from each shape's foot."));
+    for (const Row &row : layer_shadows)
+        tip_row(row, tr("How dark this layer's shadow is. 0: none."));
+    tip({ tilt_on }, tr("Blur what is nearer or farther than the play layer, like a miniature photo."));
+    tip_row(blur, tr("How strong the Tilt-Shift blur is."));
+    tip({ haze_on }, tr("Fade farther layers toward the backdrop's color."));
+    tip_row(haze, tr("How strong the haze is."));
+    tip({ stereo.combo, stereo.label }, tr("A picture for each eye: red/cyan glasses, side by side (VR viewers, 3D TVs), or cross-eyed viewing."));
+    tip_row(eye, tr("How far apart the two eyes' views are. More: stronger depth."));
+    tip({ defaults }, tr("Reset the sliders, Shape and Depth by tile and sprite. The Apply switches and Stereo mode stay as they are."));
+
     // The controls as the switches and the amounts stand, without echoing changes back while
     // they are set; a switched-off feature's amounts greyed.
     auto show = [=, this] {
         auto set = [](const Row &row, int value, bool enabled) {
             QSignalBlocker quiet(row.slider);
             row.slider->setValue(value);
-            row.value->setText(QString::number(row.slider->value()) + row.suffix);
+            const int shown = row.slider->value();
+            row.value->setText(row.suffix == "+" ? (shown > 0 ? "+" : "") + QString::number(shown)
+                                                 : QString::number(shown) + row.suffix);
             for (QWidget *w : { (QWidget *)row.slider, (QWidget *)row.label, (QWidget *)row.value })
-                w->setEnabled(enabled);
+                if (w)
+                    w->setEnabled(enabled);
         };
         auto check = [](QCheckBox *box, bool on, bool enabled) {
             QSignalBlocker quiet(box);
@@ -3719,16 +3818,24 @@ void EmuMainWindow::open3DSettings()
             choice.label->setEnabled(enabled);
         };
         const layer3d::Options o = app.core->view3DOptions();
-        const layer3d::Options a = layer3d::Resolve(o);
+        const layer3d::Options &a = o;
+        check(enable, app.core->view3D(), true);
+        body->setEnabled(app.core->view3D());
+        defaults->setEnabled(app.core->view3D());
         check(depth_on, o.depth, true);
         check(smooth_on, o.smooth, true);
         check(aa_on, o.antialias, true);
         check(tiles, a.tiles, o.depth);
         for (int l = 0; l < layer3d::kLayers; l++)
+        {
             set(layers[l], a.layerDepth[l], o.depth);
+            set(positions[l], a.layerPosition[l], true);
+        }
         set(solid, a.solidTiles, o.depth && a.tiles);
         choose(shape, a.shape, o.depth);
         set(round, a.roundness, o.smooth);
+        check(round_on, o.roundEdges, true);
+        set(edge, a.edgeRadius, o.depth && o.roundEdges);   // edges only with depth
         check(shadows_on, o.shadows, true);
         set(light_dir, a.lightDirection, o.shadows);
         set(light_height, a.lightHeight, o.shadows);
@@ -3741,7 +3848,6 @@ void EmuMainWindow::open3DSettings()
         set(haze, a.hazeAmount, o.haze);
         choose(stereo, o.stereo, true);
         set(eye, a.eyeDistance, o.stereo != layer3d::kStereoOff);
-        check(per_game, app.isCoreActive() && layer3d::HasGameSettings(), app.isCoreActive());
     };
     view3d_settings_sync = show;
     connect(dialog, &QObject::destroyed, this, [this] { view3d_settings_sync = nullptr; });
@@ -3753,30 +3859,87 @@ void EmuMainWindow::open3DSettings()
             show3DChange();
         sync3DSettings();
     };
+    connect(enable, &QCheckBox::toggled, this, [this](bool on) { set3DView(on); });
     connect(depth_on, &QCheckBox::toggled, this, [toggle](bool on) { toggle(&Snes9xController::set3DDepth, on); });
     connect(smooth_on, &QCheckBox::toggled, this, [toggle](bool on) { toggle(&Snes9xController::set3DSmooth, on); });
     connect(aa_on, &QCheckBox::toggled, this, [toggle](bool on) { toggle(&Snes9xController::set3DAntiAlias, on); });
     auto flag = [this](bool layer3d::Options::*field) {
         return [this, field](bool on) { set3DSwitch([field, on](layer3d::Options &o) { o.*field = on; }); };
     };
+    connect(round_on, &QCheckBox::toggled, this, flag(&layer3d::Options::roundEdges));
     connect(shadows_on, &QCheckBox::toggled, this, flag(&layer3d::Options::shadows));
     connect(tilt_on, &QCheckBox::toggled, this, flag(&layer3d::Options::tiltShift));
     connect(haze_on, &QCheckBox::toggled, this, flag(&layer3d::Options::haze));
     connect(stereo.combo, &QComboBox::currentIndexChanged, this, [this](int index) {
         set3DSwitch([index](layer3d::Options &o) { o.stereo = std::clamp(index, 0, layer3d::kStereoCount - 1); });
     });
-    connect(per_game, &QCheckBox::toggled, this, [this](bool on) { set3DGameSettings(on); });
 
-    // An amount changed: into this game's profile or the config, the picture following.
+    auto profile_name = [profile] { return layer3d::ProfileName(profile->currentText().toStdString()); };
+    auto fill_profiles = [profile](const std::string &keep) {
+        const QSignalBlocker quiet(profile);
+        profile->clear();
+        for (const std::string &name : layer3d::ProfileNames())
+            profile->addItem(QString::fromStdString(name));
+        profile->setCurrentIndex(-1);
+        profile->setEditText(QString::fromStdString(keep));
+    };
+    auto load_profile = [this](const std::string &name) {
+        if (!load3DProfile(name))
+            QApplication::beep();
+    };
+    connect(profile, &QComboBox::textActivated, this,
+            [load_profile](const QString &text) { load_profile(layer3d::ProfileName(text.toStdString())); });
+    connect(profile_load, &QPushButton::clicked, this, [load_profile, profile_name] { load_profile(profile_name()); });
+    connect(profile_save, &QPushButton::clicked, this, [this, dialog, profile_name, fill_profiles] {
+        const std::string name = profile_name();
+        if (name.empty())
+        {
+            QMessageBox::information(dialog, tr("3D Display Settings"), tr("Type a name for the profile first."));
+            return;
+        }
+        if (!layer3d::SaveProfile(name, app.core->view3DOptions()))
+        {
+            QMessageBox::warning(dialog, tr("3D Display Settings"), tr("Could not write the profile to the Profiles folder."));
+            return;
+        }
+        fill_profiles(name);
+    });
+    connect(profile_delete, &QPushButton::clicked, this, [dialog, profile_name, fill_profiles] {
+        const std::string name = profile_name();
+        const std::vector<std::string> names = layer3d::ProfileNames();
+        if (std::find(names.begin(), names.end(), name) == names.end())
+        {
+            QApplication::beep();
+            return;
+        }
+        if (QMessageBox::question(dialog, tr("3D Display Settings"),
+                                  tr("Delete the profile \"%1\"?").arg(QString::fromStdString(name))) != QMessageBox::Yes)
+            return;
+        if (!layer3d::DeleteProfile(name))
+        {
+            QMessageBox::warning(dialog, tr("3D Display Settings"), tr("Could not write the profile to the Profiles folder."));
+            return;
+        }
+        fill_profiles("");
+    });
+    fill_profiles("");
+
+    // An amount changed: into the config, the picture following.
     auto amount = [this](int layer3d::Options::*field) {
         return [this, field](int value) { edit3DAmounts([field, value](layer3d::Options &a) { a.*field = value; }); };
     };
     for (int l = 0; l < layer3d::kLayers; l++)
+    {
+        connect(positions[l].slider, &QSlider::valueChanged, this, [this, l](int value) {
+            edit3DAmounts([l, value](layer3d::Options &a) { a.layerPosition[l] = value; });
+        });
         connect(layers[l].slider, &QSlider::valueChanged, this, [this, l](int value) {
             edit3DAmounts([l, value](layer3d::Options &a) { a.layerDepth[l] = value; });
         });
+    }
     connect(solid.slider, &QSlider::valueChanged, this, amount(&layer3d::Options::solidTiles));
     connect(round.slider, &QSlider::valueChanged, this, amount(&layer3d::Options::roundness));
+    connect(edge.slider, &QSlider::valueChanged, this, amount(&layer3d::Options::edgeRadius));
     connect(shape.combo, &QComboBox::currentIndexChanged, this, amount(&layer3d::Options::shape));
     connect(light_dir.slider, &QSlider::valueChanged, this, amount(&layer3d::Options::lightDirection));
     connect(light_height.slider, &QSlider::valueChanged, this, amount(&layer3d::Options::lightHeight));

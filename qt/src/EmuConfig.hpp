@@ -166,9 +166,11 @@ struct EmuConfig
     // View > 3D Display > Settings...: each layer's depth (BG1-4, sprites, backdrop), depth by
     // tile and sprite, solid tiles' depth in percent, Apply Smoothing's roundness (layer3d::Options).
     int view3d_layer_depth[6];
+    int view3d_layer_position[6];   // each layer moved nearer (+) or farther (-), in lines
     bool view3d_depth_by_tile;
     int view3d_solid_tiles;
     int view3d_roundness;
+    int view3d_edge_radius;   // Apply Round Sharp Edges' radius, in pixels
     // Shape, the light, Tilt-Shift's blur, Haze and Stereo 3D's eye distance (layer3d::Options).
     int view3d_shape;
     int view3d_light_direction;

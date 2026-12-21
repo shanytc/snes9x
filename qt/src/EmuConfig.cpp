@@ -428,9 +428,12 @@ bool EmuConfig::setDefaults(int section)
         high_resolution_effect = eLeaveAlone;
         for (int &depth : view3d_layer_depth)
             depth = 8;
+        for (int &position : view3d_layer_position)
+            position = 0;
         view3d_depth_by_tile = true;
         view3d_solid_tiles = 200;
         view3d_roundness = 4;
+        view3d_edge_radius = 2;
         view3d_shape = 0;
         view3d_light_direction = 315;
         view3d_light_height = 60;
@@ -960,9 +963,16 @@ void EmuConfig::config(const std::string &filename, bool write)
     Int("3DDisplayBG4Depth", view3d_layer_depth[3], "View > 3D Display: BG4's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
     Int("3DDisplaySpritesDepth", view3d_layer_depth[4], "View > 3D Display: the sprites' thickness under Apply Depth, in pixels (0-32, 0 = flat)");
     Int("3DDisplayBackdropDepth", view3d_layer_depth[5], "View > 3D Display: the backdrop's thickness under Apply Depth, in pixels (0-32, 0 = flat)");
+    Int("3DDisplayBG1Position", view3d_layer_position[0], "View > 3D Display: BG1's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+    Int("3DDisplayBG2Position", view3d_layer_position[1], "View > 3D Display: BG2's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+    Int("3DDisplayBG3Position", view3d_layer_position[2], "View > 3D Display: BG3's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+    Int("3DDisplayBG4Position", view3d_layer_position[3], "View > 3D Display: BG4's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+    Int("3DDisplaySpritesPosition", view3d_layer_position[4], "View > 3D Display: the sprites' place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+    Int("3DDisplayBackdropPosition", view3d_layer_position[5], "View > 3D Display: the backdrop's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
     Bool("3DDisplayDepthByTile", view3d_depth_by_tile, "View > 3D Display: give solid tiles and bigger sprites more depth under Apply Depth");
     Int("3DDisplaySolidTiles", view3d_solid_tiles, "View > 3D Display: a solid tile's thickness with depth by tile, in percent of its layer's (100-400)");
     Int("3DDisplayRoundness", view3d_roundness, "View > 3D Display: Apply Smoothing's corner rounding, in quarter pixels (1-12)");
+    Int("3DDisplayEdgeRadius", view3d_edge_radius, "View > 3D Display: Apply Round Sharp Edges' radius, in pixels (1-12)");
     Int("3DDisplayShape", view3d_shape, "View > 3D Display: the layers' shape under Apply Depth (0 slabs, 1 clay, 2 voxels)");
     Int("3DDisplayLightDirection", view3d_light_direction, "View > 3D Display: where the light comes from, in degrees clockwise from straight above (0-359)");
     Int("3DDisplayLightHeight", view3d_light_height, "View > 3D Display: the light's height above the layers' plane, in degrees (10-80)");

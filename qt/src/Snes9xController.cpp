@@ -186,11 +186,16 @@ void Snes9xController::updateSettings(EmuConfig *config)
         for (int l = 0; l < layer3d::kLayers; l++)
             amounts.layerDepth[l] = config->view3d_layer_depth[l] =
                 std::clamp(config->view3d_layer_depth[l], layer3d::kLayerDepthMin, layer3d::kLayerDepthMax);
+        for (int l = 0; l < layer3d::kLayers; l++)
+            amounts.layerPosition[l] = config->view3d_layer_position[l] =
+                std::clamp(config->view3d_layer_position[l], layer3d::kLayerPositionMin, layer3d::kLayerPositionMax);
         amounts.tiles = config->view3d_depth_by_tile;
         amounts.solidTiles = config->view3d_solid_tiles =
             std::clamp(config->view3d_solid_tiles, layer3d::kSolidTilesMin, layer3d::kSolidTilesMax);
         amounts.roundness = config->view3d_roundness =
             std::clamp(config->view3d_roundness, layer3d::kRoundnessMin, layer3d::kRoundnessMax);
+        amounts.edgeRadius = config->view3d_edge_radius =
+            std::clamp(config->view3d_edge_radius, layer3d::kEdgeRadiusMin, layer3d::kEdgeRadiusMax);
         amounts.shape = config->view3d_shape = std::clamp(config->view3d_shape, 0, layer3d::kShapeCount - 1);
         amounts.lightDirection = config->view3d_light_direction =
             std::clamp(config->view3d_light_direction, layer3d::kLightDirectionMin, layer3d::kLightDirectionMax);
@@ -764,9 +769,11 @@ void Snes9xController::set3DAmounts(const layer3d::Options &amounts)
 {
     std::lock_guard<std::mutex> lock(s_view3d_mutex);
     std::copy(amounts.layerDepth, amounts.layerDepth + layer3d::kLayers, s_view3d_options.layerDepth);
+    std::copy(amounts.layerPosition, amounts.layerPosition + layer3d::kLayers, s_view3d_options.layerPosition);
     s_view3d_options.tiles = amounts.tiles;
     s_view3d_options.solidTiles = amounts.solidTiles;
     s_view3d_options.roundness = amounts.roundness;
+    s_view3d_options.edgeRadius = amounts.edgeRadius;
     s_view3d_options.shape = amounts.shape;
     s_view3d_options.lightDirection = amounts.lightDirection;
     s_view3d_options.lightHeight = amounts.lightHeight;

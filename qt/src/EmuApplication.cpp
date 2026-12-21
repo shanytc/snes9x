@@ -843,7 +843,8 @@ void EmuApplication::handleBinding(const std::string &name, bool pressed)
     }
     else if (pressed && name == "View3DOSD")
     {
-        window->set3DFrames(!core->view3DFrames());
+        if (core->view3D()) // greyed in the menu with 3D off
+            window->set3DFrames(!core->view3DFrames());
     }
     else if (pressed && name == "View3DReset")
     {

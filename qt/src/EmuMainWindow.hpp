@@ -91,9 +91,11 @@ class EmuMainWindow : public QMainWindow
     void set3DFrames(bool on);
     // A View > 3D Display switch changed: drawn at once, the Settings dialog following.
     void set3DSwitch(const std::function<void(layer3d::Options &)> &change);
-    // Settings amounts changed, through layer3d::Store (this game's profile or the config).
+    // Settings amounts changed: drawn at once, and kept with the config.
     void edit3DAmounts(const std::function<void(layer3d::Options &)> &edit);
-    void set3DGameSettings(bool on); // Per-Game Settings
+    void keep3DAmounts(); // the amounts into the config
+    // A saved profile (layer3d::kProfileFile) in place of the switches and amounts; false: none by that name.
+    bool load3DProfile(const std::string &name);
     void save3DTurntable();          // Save Turntable GIF...
     void export3DModel();            // Export 3D Model...
     void runLuaScript(const std::string &path);

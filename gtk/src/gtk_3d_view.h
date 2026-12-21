@@ -10,7 +10,7 @@
 
 #include <cstdint>
 
-/* View -> 3D (win32's Video > 3D): the SNES layers stacked in 3D in place of the
+/* Video -> 3D, as on win32: the SNES layers stacked in 3D in place of the
  * picture, turned with the mouse. The emulation is untouched. The switches are not
  * saved; the Settings window's amounts are, with the config. */
 bool S9x3DViewOn();
@@ -43,7 +43,7 @@ void S9xClear3DPaint();             // Clear Painted Tiles
 void S9xSave3DTurntable();          // Save Turntable GIF..., with a file dialog
 void S9xExport3DModel();            // Export 3D Model..., with a file dialog
 layer3d::Options &S9x3DOptions();   // the menu's switches and the Settings window's amounts
-void S9xOpen3DSettings();           // View -> 3D Display -> Settings..., non-modal, live
+void S9xOpen3DSettings();           // Video -> 3D Display -> Settings..., non-modal, live
 
 /* For S9xDeinitUpdate: the 3D frame (RGB565, pitch in pixels) to show in place
  * of the game's; false: show the game's. */

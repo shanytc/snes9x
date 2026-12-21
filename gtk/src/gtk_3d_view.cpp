@@ -390,7 +390,7 @@ void S9xExport3DModel()
 namespace
 {
 
-// View -> 3D Display -> Settings... (win32's IDD_3D_SETTINGS): the amounts the switches use and
+// Video -> 3D Display -> Settings... (win32's IDD_3D_SETTINGS): the amounts the switches use and
 // the switches themselves, each change shown at once.
 class Settings3DWindow : public Gtk::Window
 {

@@ -84,7 +84,7 @@ Snes9xConfig::~Snes9xConfig()
 int Snes9xConfig::load_defaults()
 {
     {
-        // View -> 3D Display -> Settings...'s amounts; the menu's switches are not saved.
+        // Video -> 3D Display -> Settings...'s amounts; the menu's switches are not saved.
         layer3d::Options &o = S9x3DOptions();
         const layer3d::Options fresh;
         for (int l = 0; l < layer3d::kLayers; l++)
@@ -393,7 +393,7 @@ int Snes9xConfig::save_config_file()
     outint("Gamma", Settings.Gamma, "Gamma adjustment (-100..+100, 0 = no change)");
     outint("Contrast", Settings.Contrast, "Contrast adjustment (-100..+100, 0 = no change)");
     outint("Saturation", Settings.Saturation, "Saturation adjustment (-100..+100, 0 = no change)");
-    // View -> 3D Display -> Settings... (win32's 3DDisplay: keys, the colon dropped).
+    // Video -> 3D Display -> Settings... (win32's 3DDisplay: keys, the colon dropped).
     {
         const char *const layers[layer3d::kLayers] = { "BG1", "BG2", "BG3", "BG4", "Sprites", "Backdrop" };
         for (int l = 0; l < layer3d::kLayers; l++)

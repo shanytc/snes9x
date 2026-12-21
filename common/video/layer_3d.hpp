@@ -10,6 +10,8 @@
 #define LAYER_3D_HPP
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace layer3d
 {
@@ -41,6 +43,7 @@ struct Options
 	bool frames = false;      // Toggle Backgrounds OSD: each plane's outline and name
 	bool depth = false;       // Apply Depth: the layers' pixels stand out
 	bool smooth = false;      // Apply Smoothing: outlines rounded, pixel steps straightened
+	bool roundEdges = false;  // Apply Round Sharp Edges: where a face meets its walls, rounded off
 	bool antialias = false;   // Apply AntiAliasing: the edges between surfaces smoothed (FXAA)
 	bool shadows = false;     // Apply Shadows: each layer's shadow on those behind it, from the light
 	bool gameLights = false;  // Apply Game Lights: colour-math layers blend as in 2D, glows light what is behind
@@ -57,11 +60,13 @@ struct Options
 	bool painter = false;     // Tile Painter: clicks raise and lower tiles (Paint), kept per game
 	int stereo = kStereoOff;  // Stereo 3D
 
-	// The Settings dialog's amounts (Per-Game Settings can keep them for one game).
+	// The Settings dialog's amounts.
 	bool tiles = true;        // depth by tile and sprite: solid tiles and bigger sprites stand out further
 	int layerDepth[kLayers] = { 8, 8, 8, 8, 8, 8 };   // each layer's thickness, in pixels (0: flat)
+	int layerPosition[kLayers] = {};                  // each layer moved nearer (+) or farther (-), in lines
 	int solidTiles = 200;     // a solid tile's thickness, in percent of its layer's
 	int roundness = 4;        // Smoothing: corners rounded over this many quarter pixels
+	int edgeRadius = 2;       // Round Sharp Edges: the rounding's radius, in pixels
 	int shape = kShapeSlabs;  // Shape
 	int lightDirection = 315; // degrees clockwise from straight above: where the light comes from
 	int lightHeight = 60;     // degrees up from the layers' plane
@@ -74,8 +79,10 @@ struct Options
 
 // The Settings dialog's ranges.
 const int kLayerDepthMin = 0, kLayerDepthMax = 32;
+const int kLayerPositionMin = -120, kLayerPositionMax = 120;   // at the usual spread: planes are 40 lines apart
 const int kSolidTilesMin = 100, kSolidTilesMax = 400;
 const int kRoundnessMin = 1, kRoundnessMax = 12;
+const int kEdgeRadiusMin = 1, kEdgeRadiusMax = 12;   // past the layer's thickness, only further in
 const int kLightDirectionMin = 0, kLightDirectionMax = 359;
 const int kLightHeightMin = 10, kLightHeightMax = 80;
 const int kShadowStrengthMin = 0, kShadowStrengthMax = 100;   // each layer's (layerShadow)
@@ -88,7 +95,7 @@ const int kEyeDistanceMin = 1, kEyeDistanceMax = 20;
 // core's pixel format. par: how wide a pixel of dst shows next to its height. aspect: the
 // picture's shape as the flat view shows it (width over height); straight on, the front
 // layer takes that shape, as large as fits. False when there is no captured frame to draw.
-// The Motion switches, Turntable and this game's own amounts (Resolve) are applied here.
+// The Motion switches and Turntable are applied here, and this game's painted tiles.
 bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, float aspect, const Options &o);
 
 // True while the picture changes with time alone (Turntable, Sway, Lean with Mouse or
@@ -105,17 +112,18 @@ void SetTilt (float x, float y, bool have);
 
 // Tile Painter: the tile (or sprite) under (fx, fy) of the last frame drawn raised (step 1) or
 // lowered (-1) two pixels, or (0) given its next shape: box, dome, ramps right, left, up, down.
-// Kept in this game's profile. False: nothing paintable there.
+// Kept for this game in <rom>.3dp in the Cheats folder. False: nothing paintable there.
 bool Paint (float fx, float fy, int step);
 void ClearPaint ();   // Clear Painted Tiles: this game's painted tiles forgotten
 
-// Per-Game Settings: this game's own Settings amounts, kept in its profile with its painted
-// tiles (CHEAT_DIR, <rom>.3dp) and used while it runs.
-bool HasGameSettings ();
-void SetGameSettings (bool on, const Options &o);   // on: Resolve(o)'s amounts kept; off: forgotten
-Options Resolve (const Options &o);                 // o with this game's own amounts, if it has them
-// The Settings dialog changed amounts: into this game's profile when it has its own, else into o.
-void Store (Options &o, const Options &edited);
+// Profiles: named 3D settings (every switch but Toggle Backgrounds OSD and the Tile Painter, and
+// every amount), kept in kProfileFile in the Profiles folder (PROFILE_DIR) for any game to load.
+constexpr const char *kProfileFile = "3d_profiles.cfg";
+std::string ProfileName (const std::string &typed);   // as stored: trimmed, no line breaks or brackets; empty: none
+std::vector<std::string> ProfileNames ();             // sorted
+bool LoadProfile (const std::string &name, Options &o);         // false: no such profile
+bool SaveProfile (const std::string &name, const Options &o);   // false: not written
+bool DeleteProfile (const std::string &name);                   // false: not written
 
 // Save Turntable GIF...: the last frame turned once round, an animated GIF. Export 3D Model...:
 // the last frame's layers as a model, .obj (a .mtl and a .bmp for each layer beside it) or .stl by

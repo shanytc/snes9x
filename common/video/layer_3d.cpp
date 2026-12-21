@@ -308,7 +308,17 @@ struct Draw
 	int glowK = 0;               // how much of it, of 32
 	bool voxel = false;          // Voxels: each texel bevelled
 	uint8_t blend = 0;           // Game Lights: how it mixes with what is behind
+	const uint8_t *reach = nullptr;   // Round Sharp Edges: each texel's runs to its outline (RimReach)
+	float rimClip = 0.0f;        // Round Sharp Edges: the face left out this many texels in from its edge
 };
+
+// Round Sharp Edges: how far a point of texel `off` (fx, fy across it) lies in from its level's
+// outline, by the straight runs left, right, up and down (255 texels: a higher level or the frame).
+inline float RimDistance (const uint8_t *reach, uint32 off, float fx, float fy)
+{
+	const uint8_t *r = reach + 4 * (size_t) off;
+	return std::min(std::min(r[0] - 1 + fx, r[1] - fx), std::min(r[2] - 1 + fy, r[3] - fy));
+}
 
 inline bool Inside (const Draw &D, unsigned ix, unsigned iy)
 {
@@ -419,6 +429,14 @@ struct PWall
 	int shade;
 	int light;               // how bright, of 32, by how it faces the light; -1: by shade
 	uint16_t id;             // AntiAliasing: the surface it is
+	// Round Sharp Edges: a strip of a rim, lit by how far in from the outline each pixel lies.
+	bool rim = false;
+	uint8_t rimLevel = 0;    // its slab's level
+	float rimU = 0.0f, rimV = 0.0f, rimNu = 0.0f, rimNv = 0.0f;   // a point of the outline and its inward normal (texels)
+	float rimR = 1.0f;       // texels in from the outline to the face
+	float rimSlack = 0.0f;   // Smoothing: how far a strip may draw past where the outline's texels say
+	float facing = 0.0f;     // how much the rim faces the light, -1 to 1
+	int wallB = 32;          // the wall's brightness below it, of 32
 };
 
 // A plane's point at texel (u, v), s along its normal from its centre O.
@@ -427,78 +445,194 @@ inline Vec TexelPoint (const Frame &F, const Vec &O, float u, float v, float s)
 	return O + F.ex * ((u - F.tw * 0.5f) / F.Ku) - F.ey * ((v - F.th * 0.5f) / F.Kv) + F.ez * s;
 }
 
+// A quad's outline on screen into W, what lies behind the near plane cut off; false: none of it
+// on screen.
+bool ProjectQuad (const Frame &F, const Vec q[4], float par, int h, PWall &W)
+{
+	Vec c[8];
+	int m = 0;
+	for (int i = 0; i < 4; i++)
+	{
+		const Vec &a = q[i], &b = q[(i + 1) & 3];
+		if (a.z > kNear)
+			c[m++] = a;
+		if ((a.z > kNear) != (b.z > kNear))
+			c[m++] = a + (b - a) * ((kNear - a.z) / (b.z - a.z));
+	}
+	if (m < 3)
+		return false;
+	W.np = m;
+	float lo = 1e30f, hi = -1e30f;
+	for (int i = 0; i < m; i++)
+	{
+		const float z = std::max(c[i].z, kNear);
+		W.sx[i] = F.cx + F.f * c[i].x / (z * par);
+		W.sy[i] = F.cy - F.f * c[i].y / z;
+		lo = std::min(lo, W.sy[i]);
+		hi = std::max(hi, W.sy[i]);
+	}
+	W.y0 = std::max(0, (int) std::ceil(lo - 0.5f));
+	W.y1 = std::min(h - 1, (int) std::floor(hi - 0.5f));
+	return W.y0 <= W.y1;
+}
+
+// The side a wall faces, for its shading without Shadows.
+inline int WallSide (float nu, float nv)
+{
+	return std::fabs(nu) >= std::fabs(nv) ? (nu < 0.0f ? kLeft : kRight) : (nv < 0.0f ? kTop : kBottom);
+}
+
 // The wall from texel-grid point a to b (the solid on its right), a quad from s0 to s1 along
 // the plane's normal, if it faces the eye. lit: shaded smoothly by how it faces the light.
 void AddWall (const Frame &F, const Vec &O, float s0, float s1, float par, int h, float au, float av, float bu,
               float bv, bool lit, std::vector<PWall> &out)
 {
 	auto Pt = [&](float u, float v, float s) { return TexelPoint(F, O, u, v, s); };
+	const float du = bu - au, dv = bv - av, len = std::sqrt(du * du + dv * dv);
+	if (len <= 0.0f)
+		return;
+	const float nu = dv / len, nv = -du / len;   // out of the solid, in texels
+	const Vec Q = Pt(au, av, 0.0f);
+	Vec N = Cross(F.ez, Pt(bu, bv, 0.0f) - Q);
+	if (Dot(N, F.ex * (nu / F.Ku) - F.ey * (nv / F.Kv)) < 0.0f)
+		N = N * -1.0f;
+	const float NQ = Dot(N, Q);
+	if (NQ >= 0.0f)   // faces away from the eye
+		return;
+	const Vec q[4] = { Pt(au, av, s0), Pt(bu, bv, s0), Pt(bu, bv, s1), Pt(au, av, s1) };
+	PWall W;
+	if (!ProjectQuad(F, q, par, h, W))
+		return;
+	W.N = N;
+	W.NQ = NQ;
+	W.inU = -nu * 0.5f;
+	W.inV = -nv * 0.5f;
+	W.shade = WallSide(nu, nv);
+	W.light = lit ? (int) (22.0f + 6.0f * (nu * F.lu + nv * F.lv)) : -1;
+	W.id = 0;
+	out.push_back(W);
+}
+
+// ---- Apply Round Sharp Edges: each slab's walls stop short of its face, and strips curve from
+// them in to it, the face left out where they are: its edge rounded, its pixels carried over.
+
+const int kRimStrips = 4;   // the flat strips a rounded edge is made of
+
+struct RimSpec
+{
+	float face;     // along the normal: the face the walls round into
+	float drop;     // how far below it the rounding starts
+	float inset;    // texels in from the outline it reaches the face
+	float slack;    // Smoothing: how far past the texels' outline a strip still draws
+};
+
+// The wall from texel-grid point a to b (the solid on its right) from s0 or s1 (whichever is not
+// the face) to where the rounding starts, then the rounding. ma, mb: how the strips' inner edge
+// moves at a and b for each texel in, the run's ends mitred to its neighbours'.
+void AddRoundedWall (const Frame &F, const Vec &O, float s0, float s1, const RimSpec &R, uint8_t level, float par, int h,
+                     float au, float av, float bu, float bv, float mau, float mav, float mbu, float mbv, bool lit,
+                     std::vector<PWall> &out)
+{
+	const float base = std::fabs(s1 - R.face) > std::fabs(s0 - R.face) ? s1 : s0;   // the end away from the face
+	const float toward = R.face >= base ? 1.0f : -1.0f;   // from it to the face
+	const float top = R.face - toward * R.drop;
+	if (std::fabs(top - base) > 1e-4f)
+		AddWall(F, O, base, top, par, h, au, av, bu, bv, lit, out);
+	const float du = bu - au, dv = bv - av, len = std::sqrt(du * du + dv * dv);
+	if (len <= 0.0f)
+		return;
+	const float tu = du / len, tv = dv / len, nu = tv, nv = -tu;   // along it; out of the solid
+	// How far in the inner edge can go before its ends cross (a short run between two corners).
+	const float shrink = (mbu - mau) * tu + (mbv - mav) * tv;
+	const float deepest = shrink < 0.0f ? std::min(R.inset, len / -shrink) : R.inset;
+	const float lu = lit ? F.lu : -0.7071f, lv = lit ? F.lv : -0.7071f;   // unlit walls: lit from the top left
+	const float facing = nu * lu + nv * lv;
+	static const int kSideB[5] = { 32, 24, 20, 28, 16 };   // Shade's sides, of 32
+	const int wallB = lit ? (int) (22.0f + 6.0f * facing) : kSideB[WallSide(nu, nv)];
+	auto Pt = [&](float u, float v, float s) { return TexelPoint(F, O, u, v, s); };
+	const Vec out3 = F.ex * (nu / F.Ku) - F.ey * (nv / F.Kv);   // out of the solid, world
+	for (int i = 0; i < kRimStrips; i++)
 	{
-		const float du = bu - au, dv = bv - av, len = std::sqrt(du * du + dv * dv);
-		if (len <= 0.0f)
-			return;
-		const float nu = dv / len, nv = -du / len;   // out of the solid, in texels
-		const Vec Q = Pt(au, av, 0.0f);
-		Vec N = Cross(F.ez, Pt(bu, bv, 0.0f) - Q);
-		if (Dot(N, F.ex * (nu / F.Ku) - F.ey * (nv / F.Kv)) < 0.0f)
+		const float a0 = i * 0.5f * kPi / kRimStrips, a1 = (i + 1) * 0.5f * kPi / kRimStrips;
+		float j0 = R.inset * (1.0f - std::cos(a0)), j1 = R.inset * (1.0f - std::cos(a1));
+		if (j0 >= deepest)
+			break;
+		float h0 = std::sin(a0), h1 = std::sin(a1);
+		if (j1 > deepest)   // cut where the ends cross: a triangle
+		{
+			j1 = deepest;
+			h1 = std::sqrt(std::max(0.0f, 1.0f - (1.0f - deepest / R.inset) * (1.0f - deepest / R.inset)));
+		}
+		const float z0 = top + toward * R.drop * h0, z1 = top + toward * R.drop * h1;
+		const Vec q[4] = { Pt(au + j0 * mau, av + j0 * mav, z0), Pt(bu + j0 * mbu, bv + j0 * mbv, z0),
+		                   Pt(bu + j1 * mbu, bv + j1 * mbv, z1), Pt(au + j1 * mau, av + j1 * mav, z1) };
+		Vec N = Cross(q[1] - q[0], q[3] - q[0]);
+		const float mid = 0.5f * (a0 + a1);
+		if (Dot(N, out3 * std::cos(mid) + F.ez * (toward * std::sin(mid))) < 0.0f)
 			N = N * -1.0f;
-		const float NQ = Dot(N, Q);
-		if (NQ >= 0.0f)   // faces away from the eye
-			return;
-		const Vec q[4] = { Pt(au, av, s0), Pt(bu, bv, s0), Pt(bu, bv, s1), Pt(au, av, s1) };
-		Vec c[8];
-		int m = 0;
-		for (int i = 0; i < 4; i++)   // what lies behind the near plane is cut off
-		{
-			const Vec &a = q[i], &b = q[(i + 1) & 3];
-			if (a.z > kNear)
-				c[m++] = a;
-			if ((a.z > kNear) != (b.z > kNear))
-				c[m++] = a + (b - a) * ((kNear - a.z) / (b.z - a.z));
-		}
-		if (m < 3)
-			return;
+		const float NQ = Dot(N, q[0]);
+		if (NQ >= 0.0f || Dot(N, N) < 1e-12f)
+			continue;
 		PWall W;
-		W.np = m;
-		float lo = 1e30f, hi = -1e30f;
-		for (int i = 0; i < m; i++)
-		{
-			const float z = std::max(c[i].z, kNear);
-			W.sx[i] = F.cx + F.f * c[i].x / (z * par);
-			W.sy[i] = F.cy - F.f * c[i].y / z;
-			lo = std::min(lo, W.sy[i]);
-			hi = std::max(hi, W.sy[i]);
-		}
-		W.y0 = std::max(0, (int) std::ceil(lo - 0.5f));
-		W.y1 = std::min(h - 1, (int) std::floor(hi - 0.5f));
-		if (W.y0 > W.y1)
-			return;
+		if (!ProjectQuad(F, q, par, h, W))
+			continue;
 		W.N = N;
 		W.NQ = NQ;
-		W.inU = -nu * 0.5f;
-		W.inV = -nv * 0.5f;
-		W.shade = std::fabs(nu) >= std::fabs(nv) ? (nu < 0.0f ? kLeft : kRight) : (nv < 0.0f ? kTop : kBottom);
-		W.light = lit ? (int) (22.0f + 6.0f * (nu * F.lu + nv * F.lv)) : -1;
+		W.inU = -nu * 0.02f;   // the texel under it, just inside
+		W.inV = -nv * 0.02f;
+		W.shade = WallSide(nu, nv);
+		W.light = -1;
 		W.id = 0;
+		W.rim = true;
+		W.rimLevel = level;
+		W.rimU = au;
+		W.rimV = av;
+		W.rimNu = -nu;
+		W.rimNv = -nv;
+		W.rimR = R.inset;
+		W.rimSlack = R.slack;
+		W.facing = facing;
+		W.wallB = wallB;
 		out.push_back(W);
 	}
 }
 
 // Every wall, in one strip of rows, of the outline of the texels at level minLevel or higher
-// that faces the eye: the outline read off in straight runs, each a quad from s0 to s1.
+// that faces the eye: the outline read off in straight runs, each a quad from s0 to s1. rim:
+// Round Sharp Edges, where the texel inside is at minLevel itself and not on the frame's edge.
 void BuildWalls (const Frame &F, const Vec &O, const uint8_t *lev, uint8_t minLevel, float s0, float s1, float par,
-                 int w, int h, int chunk, std::vector<PWall> &out)
+                 int w, int h, int chunk, const RimSpec *rim, std::vector<PWall> &out)
 {
 	out.clear();
 	const int Wd = (int) F.tw, Ht = (int) F.th, ppl = (int) F.ppl;
 	const int rows = (Ht + kChunks - 1) / kChunks, ya = chunk * rows, yb = std::min(Ht, ya + rows);
 	if (ya >= Ht)
 		return;
-	auto emit = [&](float au, float av, float bu, float bv) {
-		AddWall(F, O, s0, s1, par, h, au, av, bu, bv, F.litAll, out);
+	auto solid = [&](int x, int y) { return lev[y * ppl + x] >= minLevel; };
+	auto top = [&](int x, int y) { return rim && lev[y * ppl + x] == minLevel; };
+	// A grid point's corner: 1 the solid turns round it (or meets it only diagonally), -1 it
+	// wraps round it, 0 straight on (or on the frame's edge).
+	auto corner = [&](int px, int py) {
+		if (px <= 0 || py <= 0 || px >= Wd || py >= Ht)
+			return 0;
+		const bool tl = solid(px - 1, py - 1), tr = solid(px, py - 1), bl = solid(px - 1, py), br = solid(px, py);
+		const int count = tl + tr + bl + br;
+		return count == 1 || (count == 2 && tl == br) ? 1 : count == 3 ? -1 : 0;
+	};
+	// kind 1 or 2: the solid on one side or the other; 3 or 4: the same, rounded.
+	auto emit = [&](int kind, float au, float av, float bu, float bv) {
+		if (kind <= 2)
+		{
+			AddWall(F, O, s0, s1, par, h, au, av, bu, bv, F.litAll, out);
+			return;
+		}
+		const float len = std::fabs(bu - au) + std::fabs(bv - av);
+		const float tu = (bu - au) / len, tv = (bv - av) / len, nu = -tv, nv = tu;   // along; into the solid
+		const int ca = corner((int) au, (int) av), cb = corner((int) bu, (int) bv);
+		AddRoundedWall(F, O, s0, s1, *rim, minLevel, par, h, au, av, bu, bv, nu + ca * tu, nv + ca * tv, nu - cb * tu,
+		               nv - cb * tv, F.litAll, out);
 	};
 
-	auto solid = [&](int x, int y) { return lev[y * ppl + x] >= minLevel; };
 	thread_local std::vector<int> start, kind;   // per column boundary: the run going down it
 	start.assign(Wd + 1, 0);
 	kind.assign(Wd + 1, 0);
@@ -510,14 +644,14 @@ void BuildWalls (const Frame &F, const Vec &O, const uint8_t *lev, uint8_t minLe
 			if (y < yb)
 			{
 				const bool l = x > 0 && solid(x - 1, y), r = x < Wd && solid(x, y);
-				o = r && !l ? 1 : l && !r ? 2 : 0;
+				o = r && !l ? (x > 0 && top(x, y) ? 3 : 1) : l && !r ? (x < Wd && top(x - 1, y) ? 4 : 2) : 0;
 			}
 			if (o != kind[x])
 			{
-				if (kind[x] == 1)
-					emit((float) x, (float) y, (float) x, (float) start[x]);
-				else if (kind[x] == 2)
-					emit((float) x, (float) start[x], (float) x, (float) y);
+				if (kind[x] == 1 || kind[x] == 3)
+					emit(kind[x], (float) x, (float) y, (float) x, (float) start[x]);
+				else if (kind[x])
+					emit(kind[x], (float) x, (float) start[x], (float) x, (float) y);
 				kind[x] = o;
 				start[x] = y;
 			}
@@ -531,14 +665,14 @@ void BuildWalls (const Frame &F, const Vec &O, const uint8_t *lev, uint8_t minLe
 			if (x < Wd)
 			{
 				const bool a = y > 0 && solid(x, y - 1), b = y < Ht && solid(x, y);
-				o = b && !a ? 1 : a && !b ? 2 : 0;
+				o = b && !a ? (y > 0 && top(x, y) ? 3 : 1) : a && !b ? (y < Ht && top(x, y - 1) ? 4 : 2) : 0;
 			}
 			if (o != run)
 			{
-				if (run == 1)
-					emit((float) from, (float) y, (float) x, (float) y);
-				else if (run == 2)
-					emit((float) x, (float) y, (float) from, (float) y);
+				if (run == 1 || run == 3)
+					emit(run, (float) from, (float) y, (float) x, (float) y);
+				else if (run)
+					emit(run, (float) x, (float) y, (float) from, (float) y);
 				run = o;
 				from = x;
 			}
@@ -756,19 +890,41 @@ void SmoothLoop (const Loop &L, int W, int H, float corner, FLoop &out)
 // One slice of a slab's loops for Smoothing: rounded, as its face's edges on screen (the face at
 // `face` along the normal) and, with depth, as walls from s0 to s1.
 void SmoothLoops (const Frame &F, const Vec &O, const std::vector<Loop> &loops, int chunk, float face, bool solid,
-                  float s0, float s1, float corner, float par, int h, std::vector<SEdge> &edges, bool *faceWhole,
-                  std::vector<PWall> &walls)
+                  float s0, float s1, float corner, float par, int h, const RimSpec *rim, uint8_t level,
+                  std::vector<SEdge> &edges, bool *faceWhole, std::vector<PWall> &walls)
 {
 	thread_local FLoop sm;
+	thread_local std::vector<float> mu, mv;   // Round Sharp Edges: each corner's mitre, inward
 	edges.clear();
 	walls.clear();
 	*faceWhole = true;
+	auto border = [&](float u, float v) { return u <= 1e-3f || v <= 1e-3f || u >= F.tw - 1e-3f || v >= F.th - 1e-3f; };
 	for (size_t li = chunk; li < loops.size(); li += kChunks)
 	{
 		SmoothLoop(loops[li], (int) F.tw, (int) F.th, corner, sm);
 		const int m = (int) sm.u.size();
 		if (m < 3)
 			continue;
+		if (rim && solid)   // each corner's inner edges meet on its bisector
+		{
+			mu.assign(m, 0.0f);
+			mv.assign(m, 0.0f);
+			auto inward = [&](int i, float *nu, float *nv) {   // segment i to i + 1's: the solid on its right
+				const int j = (i + 1) % m;
+				const float du = sm.u[j] - sm.u[i], dv = sm.v[j] - sm.v[i], len = std::sqrt(du * du + dv * dv);
+				*nu = len > 0.0f ? -dv / len : 0.0f;
+				*nv = len > 0.0f ? du / len : 0.0f;
+			};
+			for (int i = 0; i < m; i++)
+			{
+				float au, av, bu, bv;
+				inward((i + m - 1) % m, &au, &av);
+				inward(i, &bu, &bv);
+				const float k = 1.0f + au * bu + av * bv;
+				mu[i] = k > 0.3f ? (au + bu) / k : bu;
+				mv[i] = k > 0.3f ? (av + bv) / k : bv;
+			}
+		}
 		float pxp = 0.0f, pyp = 0.0f;
 		for (int i = 0; i <= m; i++)
 		{
@@ -788,7 +944,21 @@ void SmoothLoops (const Frame &F, const Vec &O, const std::vector<Loop> &loops, 
 				if (solid)
 				{
 					const int p = (i - 1) % m;
-					AddWall(F, O, s0, s1, par, h, sm.u[p], sm.v[p], sm.u[j], sm.v[j], true, walls);
+					if (rim && !(border(sm.u[p], sm.v[p]) && border(sm.u[j], sm.v[j])))   // the frame's sides stay square
+					{
+						float nu = 0.0f, nv = 0.0f;
+						const float du = sm.u[j] - sm.u[p], dv = sm.v[j] - sm.v[p], len = std::sqrt(du * du + dv * dv);
+						if (len > 0.0f)
+						{
+							nu = -dv / len;
+							nv = du / len;
+						}
+						const bool bp = border(sm.u[p], sm.v[p]), bj = border(sm.u[j], sm.v[j]);
+						AddRoundedWall(F, O, s0, s1, *rim, level, par, h, sm.u[p], sm.v[p], sm.u[j], sm.v[j], bp ? nu : mu[p],
+						               bp ? nv : mv[p], bj ? nu : mu[j], bj ? nv : mv[j], true, walls);
+					}
+					else
+						AddWall(F, O, s0, s1, par, h, sm.u[p], sm.v[p], sm.u[j], sm.v[j], true, walls);
 				}
 			}
 			pxp = px;
@@ -844,6 +1014,9 @@ void SmoothFaceRow (const Frame &F, const Draw &D, int y, int x0, int x1, uint16
 		const uint32 off = iy * F.ppl + ix;
 		if (D.skip && D.skip[off])
 			continue;
+		if (D.rimClip > 0.0f && D.lev[off] <= D.level &&   // the rounding's (outside the texels: the edge)
+		    (D.lev[off] < D.level || RimDistance(D.reach, off, tu - ix, tv - iy) < D.rimClip))
+			continue;
 		uint16_t colour;
 		if (NearColour(F, D, (int) ix, (int) iy, &colour))
 		{
@@ -878,6 +1051,8 @@ void FaceRow (const Frame &F, const Draw &D, int y, int x0, int x1, uint16_t *ro
 		const uint32 off = iy * F.ppl + ix;
 		if (D.lev[off] != D.level || (D.skip && D.skip[off]))
 			continue;
+		if (D.rimClip > 0.0f && RimDistance(D.reach, off, tu - ix, tv - iy) < D.rimClip)   // the rounding's
+			continue;
 		uint16_t c = D.pix[off];
 		if (D.dressed)
 			c = Dress(D, off, c, tu, tv);
@@ -906,6 +1081,31 @@ void WallRow (const Frame &F, const Draw &D, const PWall &W, int y, int x0, int 
 		const int iu = std::min(tw, std::max(0, (int) std::floor(fu + W.inU)));
 		const int iv = std::min(th, std::max(0, (int) std::floor(fv + W.inV)));
 		uint16_t colour;
+		if (W.rim)
+		{
+			// Drawn inside its slab and no deeper than the middle of the shape (where the other
+			// side's strips take over); lit from the wall's shade to the face's by how far in.
+			const uint32 off = (uint32) iv * F.ppl + iu;
+			const float in = (fu - W.rimU) * W.rimNu + (fv - W.rimV) * W.rimNv;
+			const uint8_t L = D.lev[off];
+			if (L < W.rimLevel ? in > W.rimSlack :
+			    L == W.rimLevel && in > RimDistance(D.reach, off, fu + W.inU - iu, fv + W.inV - iv) + W.rimSlack + 0.02f)
+				continue;
+			if (!NearColour(F, D, iu, iv, &colour))
+				continue;
+			const float c = 1.0f - std::min(1.0f, std::max(0.0f, in / W.rimR)), s = std::sqrt(1.0f - c * c);
+			const float b = W.wallB + (32 - W.wallB) * s + 16.0f * W.facing * s * c;   // and a sheen where it faces the light
+			colour = Scale(colour, (int) std::lround(std::min(44.0f, std::max(6.0f, b))));
+			if (D.mul)
+				colour = Scale(colour, D.mul[off]);
+			if (D.glow)
+				colour = AddSat(colour, Light(D.glow[off], D.glowK));
+			row[x] = colour;
+			zr[x] = t;
+			if (idr)
+				idr[x] = W.id;
+			continue;
+		}
 		if (W.light >= 0)
 		{
 			if (!NearColour(F, D, iu, iv, &colour))
@@ -1168,6 +1368,11 @@ int LayerDepth (const Options &o, int layer)
 	return std::max(kLayerDepthMin, std::min(kLayerDepthMax, o.layerDepth[layer]));
 }
 
+int LayerPosition (const Options &o, int layer)
+{
+	return std::max(kLayerPositionMin, std::min(kLayerPositionMax, o.layerPosition[layer]));
+}
+
 // The light, set for each frame before the workers read it: across, down (texels) and toward the eye.
 float g_lightU = -0.5f, g_lightV = -0.5f, g_lightZ = 0.7f;
 
@@ -1226,6 +1431,38 @@ void Clay (uint8_t *thick, int W, int H, int ppl, uint8_t *shade)
 			const float lit = (n.x * g_lightU + n.y * g_lightV + n.z * g_lightZ) / std::max(0.2f, g_lightZ);
 			s = (uint8_t) std::max(12.0f, std::min(48.0f, 32.0f * (0.45f + 0.55f * lit)));
 		}
+}
+
+// Round Sharp Edges: for each texel of a plane, the texels from it to its level's outline going
+// left, right, up and down through its own level (255: a higher level or the frame's edge first).
+void RimReach (const uint8_t *lev, int W, int H, int ppl, uint8_t *reach)
+{
+	auto next = [&](uint32 off, uint32 prev, bool edge, int dir) -> uint8_t {
+		const uint8_t L = lev[off];
+		if (!L)
+			return 0;
+		if (edge || lev[prev] > L)
+			return 255;
+		if (lev[prev] < L)
+			return 1;
+		const uint8_t r = reach[4 * (size_t) prev + dir];
+		return r >= 254 ? 255 : (uint8_t) (r + 1);
+	};
+	for (int y = 0; y < H; y++)
+	{
+		const uint32 row = (uint32) y * ppl;
+		for (int x = 0; x < W; x++)
+			reach[4 * (size_t) (row + x) + 0] = next(row + x, row + x - 1, x == 0, 0);
+		for (int x = W - 1; x >= 0; x--)
+			reach[4 * (size_t) (row + x) + 1] = next(row + x, row + x + 1, x == W - 1, 1);
+	}
+	for (int x = 0; x < W; x++)
+	{
+		for (int y = 0; y < H; y++)
+			reach[4 * ((size_t) y * ppl + x) + 2] = next((uint32) y * ppl + x, (uint32) (y - 1) * ppl + x, y == 0, 2);
+		for (int y = H - 1; y >= 0; y--)
+			reach[4 * ((size_t) y * ppl + x) + 3] = next((uint32) y * ppl + x, (uint32) (y + 1) * ppl + x, y == H - 1, 3);
+	}
 }
 
 // Every texel of a plane a thickness: its layer's; a solid tile's (a BG tile whose every pixel
@@ -1362,6 +1599,7 @@ struct Slab
 	uint8_t level;
 	float face, s0, s1;
 	int box[4];           // texels at exactly this level: u0, v0, u1, v1 (inclusive)
+	float drop = 0.0f;    // Round Sharp Edges: how far below the face its edge's rounding starts
 };
 
 // ---- Lighting.
@@ -1964,15 +2202,13 @@ struct Extra
 	Ground G;
 };
 
-// ---- Per-game profiles: Per-Game Settings' amounts and the Tile Painter's tiles.
+// ---- Each game's painted tiles (the Tile Painter), in <rom>.3dp in the Cheats folder.
 
-std::mutex g_state;   // the profile, the pointer, the tilt and the last frame for picking
+std::mutex g_state;   // the painted tiles, the pointer, the tilt and the last frame for picking
 
 struct Profile
 {
 	std::string rom, path;
-	bool has = false;          // its own Settings amounts
-	Options amounts;
 	std::unordered_map<uint32_t, uint16_t> paints;   // tile key: height plus one, shape above
 	uint32_t version = 0;
 };
@@ -1987,8 +2223,11 @@ void ClampAmounts (Options &o)
 {
 	for (int &d : o.layerDepth)
 		Clamp(d, kLayerDepthMin, kLayerDepthMax);
+	for (int &d : o.layerPosition)
+		Clamp(d, kLayerPositionMin, kLayerPositionMax);
 	Clamp(o.solidTiles, kSolidTilesMin, kSolidTilesMax);
 	Clamp(o.roundness, kRoundnessMin, kRoundnessMax);
+	Clamp(o.edgeRadius, kEdgeRadiusMin, kEdgeRadiusMax);
 	Clamp(o.shape, 0, kShapeCount - 1);
 	Clamp(o.lightDirection, kLightDirectionMin, kLightDirectionMax);
 	Clamp(o.lightHeight, kLightHeightMin, kLightHeightMax);
@@ -1998,103 +2237,51 @@ void ClampAmounts (Options &o)
 	Clamp(o.blur, kBlurMin, kBlurMax);
 	Clamp(o.hazeAmount, kHazeAmountMin, kHazeAmountMax);
 	Clamp(o.eyeDistance, kEyeDistanceMin, kEyeDistanceMax);
+	Clamp(o.stereo, 0, kStereoCount - 1);
 }
 
-void CopyAmounts (Options &to, const Options &from)
+// The folder a file goes in, made if it isn't there yet. path: UTF-8.
+void MakeFolderFor (const std::string &path)
 {
-	to.tiles = from.tiles;
-	std::copy(from.layerDepth, from.layerDepth + kLayers, to.layerDepth);
-	to.solidTiles = from.solidTiles;
-	to.roundness = from.roundness;
-	to.shape = from.shape;
-	to.lightDirection = from.lightDirection;
-	to.lightHeight = from.lightHeight;
-	std::copy(from.layerShadow, from.layerShadow + kLayers, to.layerShadow);
-	to.shadowTilt = from.shadowTilt;
-	to.blur = from.blur;
-	to.hazeAmount = from.hazeAmount;
-	to.eyeDistance = from.eyeDistance;
+	std::error_code ec;
+#ifdef __cpp_char8_t
+	std::filesystem::create_directories(std::filesystem::path(reinterpret_cast<const char8_t *>(path.c_str())).parent_path(), ec);
+#else
+	std::filesystem::create_directories(std::filesystem::u8path(path).parent_path(), ec);
+#endif
 }
 
-void LoadProfile (Profile &p)
+// Older files also kept Per-Game Settings' amounts: those lines are passed over.
+void LoadPaints (Profile &p)
 {
 	FILE *f = fopen(p.path.c_str(), "r");
 	if (!f)
 		return;
-	Options &o = p.amounts;
 	char line[256];
 	while (fgets(line, sizeof(line), f))
 	{
 		unsigned key;
-		int a, b, c, d, e, g;
+		int a, b;
 		if (sscanf(line, "paint %x %d %d", &key, &a, &b) == 3)
 			p.paints[key] = (uint16_t) ((std::max(0, std::min(32, a)) + 1) | (std::max(0, std::min(5, b)) << 8));
-		else if (sscanf(line, "settings %d", &a) == 1)
-			p.has = a != 0;
-		else if (sscanf(line, "tiles %d", &a) == 1)
-			o.tiles = a != 0;
-		else if (sscanf(line, "depth %d %d %d %d %d %d", &a, &b, &c, &d, &e, &g) == 6)
-		{
-			const int v[kLayers] = { a, b, c, d, e, g };
-			std::copy(v, v + kLayers, o.layerDepth);
-		}
-		else if (sscanf(line, "solid %d", &a) == 1)
-			o.solidTiles = a;
-		else if (sscanf(line, "round %d", &a) == 1)
-			o.roundness = a;
-		else if (sscanf(line, "shape %d", &a) == 1)
-			o.shape = a;
-		else if (sscanf(line, "light %d %d %d", &a, &b, &c) == 3)
-		{
-			o.lightDirection = a;
-			o.lightHeight = b;
-			o.shadowTilt = c;
-		}
-		else if (sscanf(line, "shadows %d %d %d %d %d %d", &a, &b, &c, &d, &e, &g) == 6)
-		{
-			const int v[kLayers] = { a, b, c, d, e, g };
-			std::copy(v, v + kLayers, o.layerShadow);
-		}
-		else if (sscanf(line, "blur %d", &a) == 1)
-			o.blur = a;
-		else if (sscanf(line, "haze %d", &a) == 1)
-			o.hazeAmount = a;
-		else if (sscanf(line, "eye %d", &a) == 1)
-			o.eyeDistance = a;
 	}
 	fclose(f);
-	ClampAmounts(o);
 }
 
-void SaveProfile (const Profile &p)
+void SavePaints (const Profile &p)
 {
 	if (p.path.empty())
 		return;
-	if (!p.has && p.paints.empty())
+	if (p.paints.empty())
 	{
 		remove(p.path.c_str());
 		return;
 	}
-	std::error_code ec;   // the folder made if it isn't there yet
-#ifdef __cpp_char8_t
-	std::filesystem::create_directories(std::filesystem::path(reinterpret_cast<const char8_t *>(p.path.c_str())).parent_path(), ec);
-#else
-	std::filesystem::create_directories(std::filesystem::u8path(p.path).parent_path(), ec);
-#endif
+	MakeFolderFor(p.path);
 	FILE *f = fopen(p.path.c_str(), "w");
 	if (!f)
 		return;
-	const Options &o = p.amounts;
-	fprintf(f, "# SuperSnes9x 3D Display profile: Per-Game Settings and painted tiles\n");
-	fprintf(f, "settings %d\n", p.has ? 1 : 0);
-	fprintf(f, "tiles %d\n", o.tiles ? 1 : 0);
-	fprintf(f, "depth %d %d %d %d %d %d\n", o.layerDepth[0], o.layerDepth[1], o.layerDepth[2], o.layerDepth[3],
-	        o.layerDepth[4], o.layerDepth[5]);
-	fprintf(f, "solid %d\nround %d\nshape %d\n", o.solidTiles, o.roundness, o.shape);
-	fprintf(f, "light %d %d %d\n", o.lightDirection, o.lightHeight, o.shadowTilt);
-	fprintf(f, "shadows %d %d %d %d %d %d\n", o.layerShadow[0], o.layerShadow[1], o.layerShadow[2], o.layerShadow[3],
-	        o.layerShadow[4], o.layerShadow[5]);
-	fprintf(f, "blur %d\nhaze %d\neye %d\n", o.blur, o.hazeAmount, o.eyeDistance);
+	fprintf(f, "# SuperSnes9x 3D Display: this game's painted tiles\n");
 	for (const auto &kv : p.paints)
 		fprintf(f, "paint %08x %d %d\n", (unsigned) kv.first, (kv.second & 0xff) - 1, kv.second >> 8);
 	fclose(f);
@@ -2121,16 +2308,14 @@ void EnsureProfile ()
 	if (id.empty())
 		return;
 	g_profile.path = S9xGetFilename(".3dp", CHEAT_DIR);
-	LoadProfile(g_profile);
+	LoadPaints(g_profile);
 }
 
-// The render thread's options with this game's amounts, and its copy of the painted tiles.
-void SyncRender (Options &o)
+// The render thread's copy of the painted tiles.
+void SyncRender ()
 {
 	std::lock_guard<std::mutex> lock(g_state);
 	EnsureProfile();
-	if (g_profile.has)
-		CopyAmounts(o, g_profile.amounts);
 	if (g_profile.version != g_paintsVersion)
 	{
 		g_paints = g_profile.paints;
@@ -2408,12 +2593,68 @@ View Moved (const View &v, const Options &o)
 	return r;
 }
 
+// ---- The stack's layout, eased: planes coming and going move the others smoothly, not at once.
+
+struct Layout
+{
+	bool valid = false;
+	int n = 0;
+	uint16_t keys[kMaxPlanes];   // layer and depth
+	float at[kMaxPlanes];        // place along the stack, lines at spread 1: the back plane farthest
+	float reach = 0.0f;          // the front plane's place, the camera kept that far off it
+};
+
+Layout g_layout;      // the render thread's
+bool g_layoutMoving = false;
+
+// at (each plane's place) and reach eased from the last frame's by `ease` (0: kept, 1: there at
+// once). A plane not in the last frame starts as far from its place as the camera is from its
+// own, so it shows at once where it will stay while both ease there.
+void Settle (const Plane *planes, int n, float *at, float &reach, float ease)
+{
+	Layout next;
+	bool moving = false;
+	auto step = [&](float was, float want) {
+		const float now = was + (want - was) * ease;
+		if (std::fabs(want - now) < 0.05f)
+			return want;
+		moving = true;
+		return now;
+	};
+	const float wantReach = reach;
+	if (g_layout.valid)
+		reach = step(g_layout.reach, reach);
+	for (int k = 0; k < n; k++)
+	{
+		next.keys[k] = (uint16_t) (planes[k].layer << 8 | planes[k].z);
+		bool found = false;
+		if (g_layout.valid)
+			for (int i = 0; i < g_layout.n && !found; i++)
+				if (g_layout.keys[i] == next.keys[k])
+				{
+					at[k] = step(g_layout.at[i], at[k]);
+					found = true;
+				}
+		if (!found && reach != wantReach)
+		{
+			at[k] += wantReach - reach;
+			moving = true;
+		}
+		next.at[k] = at[k];
+	}
+	next.n = n;
+	next.reach = reach;
+	next.valid = true;
+	g_layout = next;
+	g_layoutMoving = moving;
+}
+
 // ---- One eye's picture.
 
 // eye: -1 the left, 1 the right, 0 both (mono). pickable: the frame the pointer and the Tile
-// Painter work on.
+// Painter work on. settle: how far the layout eases toward this frame's (Settle).
 bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par, float aspect, const Options &o,
-                int eye, bool pickable)
+                int eye, bool pickable, float settle)
 {
 	const SLayerCapture &c = LayerCapture;
 	const uint16_t back = BUILD_PIXEL(0, 0, 0);   // the emulator's own black around the picture
@@ -2464,7 +2705,8 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 	const float planeW = planeH * (aspect > 0.0f ? aspect : (float) c.Columns / c.Height);
 	// Straight on, the front plane fills the frame's height, or its width if that is narrower.
 	const float fit = std::max(1.0f, planeW / par * h / (planeH * w));
-	const float gap = (n > 1 ? std::min(kGap, kStack / (n - 1)) : kGap) * v.spread;
+	const float gap1 = n > 1 ? std::min(kGap, kStack / (n - 1)) : kGap;   // at spread 1
+	const float gap = gap1 * v.spread;
 	// Apply Depth: each layer as thick as set, though never into the next plane. With every layer
 	// thinner than half a line, all is flat. A see-through layer is always flat.
 	const float cap = n > 1 ? 0.9f * gap : 1e30f;
@@ -2487,9 +2729,16 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 
 	Frame F;
 	F.f = kLens * h;   // eye: output lines per unit at distance 1
+	// Each plane's place, the back farthest, each layer moved nearer or farther as set (Position);
+	// eased, with the camera's distance, as planes come and go. Lines at spread 1.
+	float at[kMaxPlanes];
+	for (int k = 0; k < n; k++)
+		at[k] = ((n - 1) * 0.5f - k) * gap1 - LayerPosition(o, planes[k].layer);
+	float reach = (n - 1) * 0.5f * gap1;
+	Settle(planes, n, at, reach, settle);
 	// The stack's centre, so far back that its front face fills the frame as the flat picture does.
 	const float front = solid ? planeThick(n - 1) : 0.0f;   // the hardware's front plane
-	float dist = kLens * planeH * fit / v.zoom + (n - 1) * 0.5f * gap + front * 0.5f;
+	float dist = kLens * planeH * fit / v.zoom + reach * v.spread + front * 0.5f;
 	if (o.diorama)   // room for the box round it
 		dist *= 1.3f;
 	// Stereo: each eye half the eyes' distance aside, the stack's centre where they agree.
@@ -2512,7 +2761,7 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 
 	for (int k = 0; k < n; k++)
 	{
-		const float z = ((n - 1) * 0.5f - k) * gap;   // the back plane farthest
+		const float z = at[k] * v.spread;
 		planes[k].wz = z;
 		planes[k].centre = toEye({ 0, 0, z });
 		planes[k].depth = planes[k].centre.z;
@@ -2705,6 +2954,9 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 	static float heights[kMaxPlanes][kMaxLevels];
 	static int levelCount[kMaxPlanes];
 	static int boxes[kMaxPlanes][kMaxLevels + 1][4];
+	// Round Sharp Edges: how far in (texels) each edge rounds, and each texel's runs to its edge.
+	const float rimInset = o.roundEdges && solid ? (float) std::max(kEdgeRadiusMin, std::min(kEdgeRadiusMax, o.edgeRadius)) : 0.0f;
+	static std::vector<uint8_t> runs[kMaxPlanes];
 	if (slabs)
 		Workers::Get().Run(n, [&](int k) {
 			lev[k].resize((size_t) c.PPL * c.Height);
@@ -2721,6 +2973,11 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 				for (size_t i = 0; i < lev[k].size(); i++)
 					if (skipMask[k][i])
 						lev[k][i] = 0;
+			if (rimInset > 0.0f)
+			{
+				runs[k].resize((size_t) 4 * c.PPL * c.Height);
+				RimReach(lev[k].data(), c.Width, c.Height, c.PPL, runs[k].data());
+			}
 			levelCount[k] = count;
 			for (int i = 1; i <= count; i++)
 			{
@@ -2743,6 +3000,7 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 		for (int k = 0; k < n; k++)
 		{
 			const float side = Dot(F.ez, planes[k].centre) > 0.0f ? -1.0f : 1.0f;   // the eye's side
+			float below = 0.0f;   // Round Sharp Edges: the drop of the height below
 			for (int i = 1; i <= levelCount[k]; i++)
 			{
 				if (boxes[k][i][2] < 0)
@@ -2756,6 +3014,13 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 				// height below to its own, on the eye's side: the far side is hidden behind it.
 				s.s0 = i > 1 ? side * heights[k][i - 2] * 0.5f : -hi;
 				s.s1 = i > 1 ? side * hi : hi;
+				if (rimInset > 0.0f && s.s0 != s.s1)
+				{
+					s.drop = std::min(rimInset / F.Kv, std::fabs(s.s1 - s.s0));
+					if (i > 1)   // down past the rounding below, so no notch shows under it
+						s.s0 -= side * below;
+					below = s.drop;
+				}
 				std::copy(boxes[k][i], boxes[k][i] + 4, s.box);
 				slab.push_back(s);
 			}
@@ -2780,8 +3045,9 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 				const Slab &s = slab[task / kChunks];
 				if (s.s0 == s.s1)   // a flat layer: no walls
 					return;
+				const RimSpec rim = { s.face, s.drop, rimInset, 0.0f };
 				BuildWalls(F, planes[s.k].centre, lev[s.k].data(), s.level, s.s0, s.s1, par, w, h, task % kChunks,
-				           walls[task]);
+				           s.drop > 0.0f ? &rim : nullptr, walls[task]);
 			});
 	}
 
@@ -2802,8 +3068,9 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 		Workers::Get().Run(ns * kChunks, [&](int task) {
 			const Slab &s = slab[task / kChunks];
 			bool whole = true;
+			const RimSpec rim = { s.face, s.drop, rimInset, kStraighten + 0.15f };   // the rounded outline strays from the texels'
 			SmoothLoops(F, planes[s.k].centre, sloops[task / kChunks], task % kChunks, s.face, solid && s.s0 != s.s1, s.s0, s.s1,
-			            corner, par, h, sedges[task], &whole, walls[task]);
+			            corner, par, h, s.drop > 0.0f ? &rim : nullptr, s.level, sedges[task], &whole, walls[task]);
 			sfaceWhole[task] = whole;
 		});
 	}
@@ -2847,8 +3114,13 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 	const uint16_t backdrop = (o.diorama || o.haze) ? BackdropColour(c) : 0;
 	if (o.diorama)
 	{
-		const float half = (n - 1) * 0.5f * gap;
-		BuildDiorama(F, toEye, planeW * 0.5f, planeH * 0.5f, -half - thickest, half + thickest + 1.0f, planeH, backdrop,
+		float zFront = 0.0f, zBack = 0.0f;   // the box round the planes as they are placed
+		for (int k = 0; k < n; k++)
+		{
+			zFront = std::min(zFront, planes[k].wz);
+			zBack = std::max(zBack, planes[k].wz);
+		}
+		BuildDiorama(F, toEye, planeW * 0.5f, planeH * 0.5f, zFront - thickest, zBack + thickest + 1.0f, planeH, backdrop,
 		             Lw, par, h, box);
 		Workers::Get().Run((h - 1) / kBand + 1, [&](int band) {
 			const int ya = band * kBand, yb = std::min(h - 1, ya + kBand - 1);
@@ -2877,6 +3149,7 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 		D.ku = c.Width * 0.5f - Dot(O, F.ex) * F.Ku;
 		D.kv = c.Height * 0.5f + Dot(O, F.ey) * F.Kv;
 		D.lev = slabs ? lev[k].data() : nullptr;
+		D.reach = slabs && rimInset > 0.0f ? runs[k].data() : nullptr;
 		D.level = 0;
 		D.id = (uint16_t) (2 * (k + 1));
 		D.blend = planes[k].blend;
@@ -2969,6 +3242,8 @@ bool RenderEye (const View &v, uint16_t *dst, int pitch, int w, int h, float par
 				f.D.level = slab[i].level;
 				f.D.nO = D.nO + slab[i].face;
 				f.D.id = (uint16_t) (2 * (i + 1));
+				if (slab[i].drop > 0.0f)   // the face stops where its rounded edge takes over
+					f.D.rimClip = o.smooth ? std::max(0.0f, rimInset - kStraighten) : rimInset;
 				f.round = o.smooth;
 				for (int chunk = 0; f.round && chunk < kChunks; chunk++)
 					f.round = sfaceWhole[(size_t) i * kChunks + chunk] != 0;
@@ -3515,8 +3790,16 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, f
 		return false;
 
 	Options ro = o;
-	SyncRender(ro);
+	SyncRender();
 	const View ev = Moved(v, ro);
+	static std::chrono::steady_clock::time_point last;
+	static bool started = false;
+	const auto now = std::chrono::steady_clock::now();
+	const float dt = started ? std::chrono::duration<float>(now - last).count() : 1.0f;
+	started = true;
+	last = now;
+	const float settle = 1.0f - std::exp(-std::max(0.0f, dt) / 0.15f);   // most of the way in half a second
+	bool drawn = true;
 	switch (ro.stereo)
 	{
 		case kStereoAnaglyph:
@@ -3524,8 +3807,8 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, f
 			// The left eye in red, the right in green and blue.
 			static std::vector<uint16_t> right;
 			right.resize((size_t) w * h);
-			RenderEye(ev, dst, pitch, w, h, par, aspect, ro, -1, false);
-			RenderEye(ev, right.data(), w, w, h, par, aspect, ro, 1, false);
+			RenderEye(ev, dst, pitch, w, h, par, aspect, ro, -1, false, settle);
+			RenderEye(ev, right.data(), w, w, h, par, aspect, ro, 1, false, 0.0f);
 			const uint16_t red = (uint16_t) BUILD_PIXEL(31, 0, 0);
 			for (int y = 0; y < h; y++)
 				for (int x = 0; x < w; x++)
@@ -3533,7 +3816,7 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, f
 					uint16_t &p = dst[y * pitch + x];
 					p = (uint16_t) ((p & red) | (right[(size_t) y * w + x] & ~red));
 				}
-			return true;
+			break;
 		}
 		case kStereoSideBySide:   // half each, squeezed: the glasses or TV stretch them back
 		case kStereoCrossEye:     // half each, as they are: the right eye's on the left
@@ -3541,13 +3824,17 @@ bool Render (const View &v, uint16_t *dst, int pitch, int w, int h, float par, f
 			const int half = w / 2;
 			const float hp = ro.stereo == kStereoSideBySide ? par * 2.0f : par;
 			const int first = ro.stereo == kStereoSideBySide ? -1 : 1;
-			RenderEye(ev, dst, pitch, half, h, hp, aspect, ro, first, false);
-			RenderEye(ev, dst + half, pitch, w - half, h, hp, aspect, ro, -first, false);
-			return true;
+			RenderEye(ev, dst, pitch, half, h, hp, aspect, ro, first, false, settle);
+			RenderEye(ev, dst + half, pitch, w - half, h, hp, aspect, ro, -first, false, 0.0f);
+			break;
 		}
 		default:
-			return RenderEye(ev, dst, pitch, w, h, par, aspect, ro, 0, true);
+			drawn = RenderEye(ev, dst, pitch, w, h, par, aspect, ro, 0, true, settle);
+			break;
 	}
+	if (g_layoutMoving)   // paused, redrawn until the stack has settled
+		g_settling = true;
+	return drawn;
 }
 
 bool Animating (const Options &o)
@@ -3598,7 +3885,7 @@ bool Paint (float fx, float fy, int step)
 		shape = (shape + 1) % 6;
 	for (uint32_t k : keys)
 		g_profile.paints[k] = (uint16_t) ((height + 1) | shape << 8);
-	SaveProfile(g_profile);
+	SavePaints(g_profile);
 	g_profile.version = ++g_versions;
 	return true;
 }
@@ -3610,56 +3897,244 @@ void ClearPaint ()
 	if (g_profile.paints.empty())
 		return;
 	g_profile.paints.clear();
-	SaveProfile(g_profile);
+	SavePaints(g_profile);
 	g_profile.version = ++g_versions;
 }
 
-bool HasGameSettings ()
+// ---- Profiles: named settings in kProfileFile, a [name] line and then its settings.
+
+namespace
 {
-	std::lock_guard<std::mutex> lock(g_state);
-	EnsureProfile();
-	return g_profile.has;
+
+// The switches a profile keeps, by their names in the file.
+struct ProfileSwitch
+{
+	const char *key;
+	bool Options::*field;
+};
+
+const ProfileSwitch kProfileSwitches[] = {
+	{ "apply-depth", &Options::depth },          { "apply-smoothing", &Options::smooth },
+	{ "apply-round-edges", &Options::roundEdges },
+	{ "apply-antialiasing", &Options::antialias }, { "apply-shadows", &Options::shadows },
+	{ "apply-game-lights", &Options::gameLights }, { "apply-occlusion", &Options::occlusion },
+	{ "diorama", &Options::diorama },             { "apply-tilt-shift", &Options::tiltShift },
+	{ "apply-haze", &Options::haze },             { "turntable", &Options::turntable },
+	{ "lean-mouse", &Options::leanMouse },        { "sway", &Options::sway },
+	{ "lean-scrolling", &Options::leanScroll },   { "lean-tilt", &Options::leanTilt },
+	{ "mode7-floor", &Options::mode7Floor } };
+
+struct NamedProfile
+{
+	std::string name;
+	std::vector<std::string> lines;
+};
+
+std::string ProfilePath ()
+{
+	const std::string dir = S9xGetDirectory(PROFILE_DIR);
+	return dir.empty() ? dir : dir + SLASH_STR + kProfileFile;
 }
 
-void SetGameSettings (bool on, const Options &o)
+std::vector<NamedProfile> ReadProfiles ()
 {
-	std::lock_guard<std::mutex> lock(g_state);
-	EnsureProfile();
-	if (g_profile.rom.empty() || on == g_profile.has)
+	std::vector<NamedProfile> all;
+	const std::string path = ProfilePath();
+	FILE *f = path.empty() ? nullptr : fopen(path.c_str(), "rb");
+	if (!f)
+		return all;
+	char buf[512];
+	while (fgets(buf, sizeof(buf), f))
+	{
+		std::string line = buf;
+		while (!line.empty() && (line.back() == '\n' || line.back() == '\r'))
+			line.pop_back();
+		if (line.size() >= 2 && line.front() == '[' && line.back() == ']')
+			all.push_back({ line.substr(1, line.size() - 2), {} });
+		else if (!all.empty() && !line.empty() && line[0] != '#')
+			all.back().lines.push_back(line);
+	}
+	fclose(f);
+	return all;
+}
+
+bool WriteProfiles (const std::vector<NamedProfile> &all)
+{
+	const std::string path = ProfilePath();
+	if (path.empty())
+		return false;
+	MakeFolderFor(path);
+	FILE *f = fopen(path.c_str(), "wb");
+	if (!f)
+		return false;
+	fprintf(f, "# SuperSnes9x 3D Display profiles\n");
+	for (const NamedProfile &p : all)
+	{
+		fprintf(f, "\n[%s]\n", p.name.c_str());
+		for (const std::string &line : p.lines)
+			fprintf(f, "%s\n", line.c_str());
+	}
+	const bool ok = !ferror(f);
+	return fclose(f) == 0 && ok;
+}
+
+std::vector<std::string> ProfileLines (const Options &o)
+{
+	std::vector<std::string> lines;
+	char line[128];
+	for (const ProfileSwitch &s : kProfileSwitches)
+	{
+		snprintf(line, sizeof(line), "%s %d", s.key, o.*s.field ? 1 : 0);
+		lines.push_back(line);
+	}
+	snprintf(line, sizeof(line), "stereo %d", o.stereo);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "tiles %d", o.tiles ? 1 : 0);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "depth %d %d %d %d %d %d", o.layerDepth[0], o.layerDepth[1], o.layerDepth[2],
+	         o.layerDepth[3], o.layerDepth[4], o.layerDepth[5]);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "position %d %d %d %d %d %d", o.layerPosition[0], o.layerPosition[1], o.layerPosition[2],
+	         o.layerPosition[3], o.layerPosition[4], o.layerPosition[5]);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "solid %d", o.solidTiles);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "round %d", o.roundness);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "edge %d", o.edgeRadius);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "shape %d", o.shape);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "light %d %d %d", o.lightDirection, o.lightHeight, o.shadowTilt);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "shadows %d %d %d %d %d %d", o.layerShadow[0], o.layerShadow[1], o.layerShadow[2],
+	         o.layerShadow[3], o.layerShadow[4], o.layerShadow[5]);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "blur %d", o.blur);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "haze %d", o.hazeAmount);
+	lines.push_back(line);
+	snprintf(line, sizeof(line), "eye %d", o.eyeDistance);
+	lines.push_back(line);
+	return lines;
+}
+
+// One line of a profile into o; a line it doesn't know leaves o as it is.
+void ApplyProfileLine (const std::string &line, Options &o)
+{
+	char key[64];
+	int n = 0;
+	if (sscanf(line.c_str(), "%63s %n", key, &n) != 1)
 		return;
-	if (on)
+	const char *rest = line.c_str() + n;
+	int a, b, c, d, e, g;
+	for (const ProfileSwitch &s : kProfileSwitches)
+		if (!strcmp(key, s.key))
+		{
+			if (sscanf(rest, "%d", &a) == 1)
+				o.*s.field = a != 0;
+			return;
+		}
+	if (!strcmp(key, "stereo") && sscanf(rest, "%d", &a) == 1)
+		o.stereo = a;
+	else if (!strcmp(key, "tiles") && sscanf(rest, "%d", &a) == 1)
+		o.tiles = a != 0;
+	else if (!strcmp(key, "depth") && sscanf(rest, "%d %d %d %d %d %d", &a, &b, &c, &d, &e, &g) == 6)
 	{
-		CopyAmounts(g_profile.amounts, o);
-		ClampAmounts(g_profile.amounts);
+		const int v[kLayers] = { a, b, c, d, e, g };
+		std::copy(v, v + kLayers, o.layerDepth);
 	}
-	g_profile.has = on;
-	SaveProfile(g_profile);
-	g_profile.version = ++g_versions;
+	else if (!strcmp(key, "position") && sscanf(rest, "%d %d %d %d %d %d", &a, &b, &c, &d, &e, &g) == 6)
+	{
+		const int v[kLayers] = { a, b, c, d, e, g };
+		std::copy(v, v + kLayers, o.layerPosition);
+	}
+	else if (!strcmp(key, "solid") && sscanf(rest, "%d", &a) == 1)
+		o.solidTiles = a;
+	else if (!strcmp(key, "round") && sscanf(rest, "%d", &a) == 1)
+		o.roundness = a;
+	else if (!strcmp(key, "edge") && sscanf(rest, "%d", &a) == 1)
+		o.edgeRadius = a;
+	else if (!strcmp(key, "shape") && sscanf(rest, "%d", &a) == 1)
+		o.shape = a;
+	else if (!strcmp(key, "light") && sscanf(rest, "%d %d %d", &a, &b, &c) == 3)
+	{
+		o.lightDirection = a;
+		o.lightHeight = b;
+		o.shadowTilt = c;
+	}
+	else if (!strcmp(key, "shadows") && sscanf(rest, "%d %d %d %d %d %d", &a, &b, &c, &d, &e, &g) == 6)
+	{
+		const int v[kLayers] = { a, b, c, d, e, g };
+		std::copy(v, v + kLayers, o.layerShadow);
+	}
+	else if (!strcmp(key, "blur") && sscanf(rest, "%d", &a) == 1)
+		o.blur = a;
+	else if (!strcmp(key, "haze") && sscanf(rest, "%d", &a) == 1)
+		o.hazeAmount = a;
+	else if (!strcmp(key, "eye") && sscanf(rest, "%d", &a) == 1)
+		o.eyeDistance = a;
 }
 
-Options Resolve (const Options &o)
+} // namespace
+
+std::string ProfileName (const std::string &typed)
 {
-	std::lock_guard<std::mutex> lock(g_state);
-	EnsureProfile();
-	Options r = o;
-	if (g_profile.has)
-		CopyAmounts(r, g_profile.amounts);
-	return r;
+	std::string name;
+	for (char ch : typed)
+		if (ch != '\r' && ch != '\n' && ch != '[' && ch != ']')
+			name += ch;
+	const size_t first = name.find_first_not_of(" \t");
+	if (first == std::string::npos)
+		return std::string();
+	return name.substr(first, name.find_last_not_of(" \t") - first + 1);
 }
 
-void Store (Options &o, const Options &edited)
+std::vector<std::string> ProfileNames ()
 {
-	std::lock_guard<std::mutex> lock(g_state);
-	EnsureProfile();
-	if (g_profile.has)
+	std::vector<std::string> names;
+	for (const NamedProfile &p : ReadProfiles())
+		names.push_back(p.name);
+	std::sort(names.begin(), names.end());
+	names.erase(std::unique(names.begin(), names.end()), names.end());
+	return names;
+}
+
+bool LoadProfile (const std::string &name, Options &o)
+{
+	for (const NamedProfile &p : ReadProfiles())
 	{
-		CopyAmounts(g_profile.amounts, edited);
-		ClampAmounts(g_profile.amounts);
-		SaveProfile(g_profile);
-		g_profile.version = ++g_versions;
+		if (p.name != name)
+			continue;
+		Options loaded = o;   // Toggle Backgrounds OSD and the Tile Painter stay as they are
+		for (const std::string &line : p.lines)
+			ApplyProfileLine(line, loaded);
+		ClampAmounts(loaded);
+		o = loaded;
+		return true;
 	}
+	return false;
+}
+
+bool SaveProfile (const std::string &name, const Options &o)
+{
+	if (name.empty())
+		return false;
+	std::vector<NamedProfile> all = ReadProfiles();
+	const NamedProfile saved = { name, ProfileLines(o) };
+	auto it = std::find_if(all.begin(), all.end(), [&](const NamedProfile &p) { return p.name == name; });
+	if (it != all.end())
+		*it = saved;
 	else
-		CopyAmounts(o, edited);
+		all.push_back(saved);
+	return WriteProfiles(all);
+}
+
+bool DeleteProfile (const std::string &name)
+{
+	std::vector<NamedProfile> all = ReadProfiles();
+	all.erase(std::remove_if(all.begin(), all.end(), [&](const NamedProfile &p) { return p.name == name; }), all.end());
+	return WriteProfiles(all);
 }
 
 bool SaveTurntable (const char *path, const View &v, const Options &o, float aspect)
@@ -3668,7 +4143,7 @@ bool SaveTurntable (const char *path, const View &v, const Options &o, float asp
 	if (!path || !c.On || !c.Valid || c.Width <= 0 || c.Height <= 0 || c.Columns <= 0)
 		return false;
 	Options ro = o;
-	SyncRender(ro);
+	SyncRender();
 	ro.stereo = kStereoOff;
 	ro.painter = false;
 	const int h = std::min(480, 2 * c.Height);
@@ -3679,7 +4154,7 @@ bool SaveTurntable (const char *path, const View &v, const Options &o, float asp
 	{
 		View step = v;
 		step.yaw = v.yaw + 2.0f * kPi * i / count;
-		RenderEye(step, frames[i].data(), w, w, h, 1.0f, aspect, ro, 0, false);
+		RenderEye(step, frames[i].data(), w, w, h, 1.0f, aspect, ro, 0, false, 0.0f);
 	}
 	return WriteGif(path, frames, w, h, 4);
 }
@@ -3690,7 +4165,7 @@ bool ExportModel (const char *path, const Options &o, float aspect)
 	if (!path || !c.On || !c.Valid || c.Width <= 0 || c.Height <= 0 || c.Columns <= 0)
 		return false;
 	Options ro = o;
-	SyncRender(ro);
+	SyncRender();
 	const std::string file = path;
 	const size_t dot = file.find_last_of('.'), slash = file.find_last_of("/\\");
 	const bool stl = dot != std::string::npos && (slash == std::string::npos || dot > slash) &&
@@ -3740,7 +4215,7 @@ bool ExportModel (const char *path, const Options &o, float aspect)
 		const int count = PlaneHeights(c, planes[k].layer, planes[k].z, ro, ro.depth ? cap : 0.0f, lev.data(), heights, nullptr);
 		if (!count)
 			continue;
-		const float zc = -((n - 1) * 0.5f - k) * gap;   // toward the viewer: +z, the front plane highest
+		const float zc = -((n - 1) * 0.5f - k) * gap + LayerPosition(ro, planes[k].layer);   // toward the viewer: +z
 		float frontOf[kMaxLevels + 1] = {};
 		float backZ = zc - heights[0] * 0.5f;
 		for (int i = 1; i <= count; i++)

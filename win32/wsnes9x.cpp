@@ -1898,7 +1898,7 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 		}
 		if(HKmatch(View3DOSD))
 		{
-			if (LinkHotkeyPressEdge (wParam))
+			if (LinkHotkeyPressEdge (wParam) && Win3DView())   // greyed in the menu with 3D off
 				WinSet3DViewFrames(!Win3DViewFrames());
 			hitHotKey = true;
 		}
@@ -2752,6 +2752,7 @@ static Switch3DFlag Switch3D (UINT id)
 	switch (id)
 	{
 		case ID_VIDEO_3D_SHADOWS:    return &layer3d::Options::shadows;
+		case ID_VIDEO_3D_ROUNDEDGES: return &layer3d::Options::roundEdges;
 		case ID_VIDEO_3D_GAMELIGHTS: return &layer3d::Options::gameLights;
 		case ID_VIDEO_3D_OCCLUSION:  return &layer3d::Options::occlusion;
 		case ID_VIDEO_3D_DIORAMA:    return &layer3d::Options::diorama;
@@ -2784,7 +2785,7 @@ static bool MenuLayerToggle (UINT id)
 	       (id >= ID_DEBUG_GB_SHOW_BG && id <= ID_DEBUG_GB_SHOW_OBJ) ||
 	       id == ID_VIDEO_3DVIEW || id == ID_VIDEO_3D_OSD || id == ID_VIDEO_3D_DEPTH ||
 	       id == ID_VIDEO_3D_SMOOTH || id == ID_VIDEO_3D_AA || Switch3D (id) || Shape3DItem (id) ||
-	       Stereo3DItem (id) || id == ID_VIDEO_3D_GAMESETTINGS;
+	       Stereo3DItem (id);
 }
 
 static void MenuToggleLayerInPlace (UINT id)
@@ -3697,6 +3698,7 @@ LRESULT CALLBACK WinProc(
 			WinSet3DViewAntiAlias(!Win3DViewAntiAlias());
 			break;
 		case ID_VIDEO_3D_SHADOWS:
+		case ID_VIDEO_3D_ROUNDEDGES:
 		case ID_VIDEO_3D_GAMELIGHTS:
 		case ID_VIDEO_3D_OCCLUSION:
 		case ID_VIDEO_3D_DIORAMA:
@@ -3724,9 +3726,6 @@ LRESULT CALLBACK WinProc(
 			break;
 		case ID_VIDEO_3D_CLEARPAINT:
 			Win3DClearPaint();
-			break;
-		case ID_VIDEO_3D_GAMESETTINGS:
-			WinSet3DGameSettings(!Win3DGameSettings());
 			break;
 		case ID_VIDEO_3D_SAVEGIF:
 			Win3DSaveTurntable(hWnd);
@@ -7333,7 +7332,7 @@ static void CheckMenuStates ()
 
 	mii.fState = Win3DView() ? MFS_CHECKED : MFS_UNCHECKED;
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3DVIEW, FALSE, &mii);
-	mii.fState = Win3DViewFrames() ? MFS_CHECKED : MFS_UNCHECKED;
+	mii.fState = (Win3DView() ? MFS_ENABLED : MFS_GRAYED) | (Win3DViewFrames() ? MFS_CHECKED : MFS_UNCHECKED);
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_OSD, FALSE, &mii);
 	mii.fState = Win3DView() ? MFS_ENABLED : MFS_GRAYED;
 	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_RESET, FALSE, &mii);
@@ -7352,10 +7351,7 @@ static void CheckMenuStates ()
 			on = Win3DShape () == (int) (id - ID_VIDEO_3D_SHAPE_FIRST);
 		else if (Stereo3DItem (id))
 			on = Win3DStereo () == (int) (id - ID_VIDEO_3D_STEREO_FIRST);
-		else if (id == ID_VIDEO_3D_GAMESETTINGS)
-			on = Win3DGameSettings ();
-		const bool needsGame = id == ID_VIDEO_3D_CLEARPAINT || id == ID_VIDEO_3D_GAMESETTINGS || id == ID_VIDEO_3D_SAVEGIF ||
-		                       id == ID_VIDEO_3D_EXPORT;
+		const bool needsGame = id == ID_VIDEO_3D_CLEARPAINT || id == ID_VIDEO_3D_SAVEGIF || id == ID_VIDEO_3D_EXPORT;
 		mii.fState = (Win3DView () && !(needsGame && Settings.StopEmulation) ? MFS_ENABLED : MFS_GRAYED) |
 		             (on ? MFS_CHECKED : MFS_UNCHECKED);
 		SetMenuItemInfo (GUI.hMenu, id, FALSE, &mii);
@@ -7364,6 +7360,13 @@ static void CheckMenuStates ()
 	                    ID_VIDEO_3D_SHAPE_FIRST + Win3DShape (), MF_BYCOMMAND);
 	CheckMenuRadioItem (GUI.hMenu, ID_VIDEO_3D_STEREO_FIRST, ID_VIDEO_3D_STEREO_FIRST + layer3d::kStereoCount - 1,
 	                    ID_VIDEO_3D_STEREO_FIRST + Win3DStereo (), MF_BYCOMMAND);
+	if (s_3d_hmenu)   // Shape, Stereo 3D and Motion themselves, greyed with 3D off
+		for (int i = 0; i < GetMenuItemCount (s_3d_hmenu); i++)
+		{
+			const HMENU sub = GetSubMenu (s_3d_hmenu, i);
+			if (sub && (sub == s_3dshape_hmenu || sub == s_3dstereo_hmenu || sub == s_3dmotion_hmenu))
+				EnableMenuItem (s_3d_hmenu, i, MF_BYPOSITION | (Win3DView () ? MF_ENABLED : MF_GRAYED));
+		}
 
 	mii.fState = (Settings.Paused && !Settings.StopEmulation) ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_FILE_PAUSE, FALSE, &mii);

@@ -28,6 +28,36 @@ struct ControlTip {
 #define COPYSEL_TIP _T("Copy, Export and the screenshot hotkeys take only the highlighted rows of the Layer stack, without unticking the others. With no row highlighted, every shown row.")
 #define PROFILE_TIP _T("A saved layer order (with its hidden rows). Type a name and Save, or pick one to load it.")
 
+// 3D Display Settings: the same words in the Qt and GTK dialogs.
+#define ENABLE_3D_TIP _T("Show the game's layers as planes in 3D, as the menu's Enable does.")
+#define DEPTH_3D_TIP _T("Give the layers thickness, so their pixels stand out from each plane.")
+#define THICKNESS_3D_TIP _T("How far this layer's pixels stand out, in pixels. 0: flat.")
+#define POSITION_3D_TIP _T("Move this layer nearer (+) or farther (-) in the stack. Planes are usually 40 apart.")
+#define TILES_3D_TIP _T("Solid tiles and bigger sprites stand out further than the rest of their layer.")
+#define SOLID_3D_TIP _T("A solid tile's thickness (one with no see-through pixels), in percent of its layer's.")
+#define SHAPE_3D_TIP _T("Slabs: flat steps. Clay: puffed up from the outline. Voxels: each pixel a small cube.")
+#define SMOOTH_3D_TIP _T("Round the layers' outlines and straighten their pixel steps.")
+#define ROUNDNESS_3D_TIP _T("How much Smoothing rounds the corners.")
+#define ROUND_3D_TIP _T("Round off the sharp edge where each raised face meets its sides. Needs Apply Depth.")
+#define EDGE_RADIUS_3D_TIP _T("How far in from each edge the rounding reaches, in pixels.")
+#define AA_3D_TIP _T("Smooth the jagged edges between surfaces (FXAA).")
+#define PROFILE_3D_TIP _T("Saved 3D settings, for any game. Type a name and Save, or pick one to load it.")
+#define PROFILE_SAVE_3D_TIP _T("Save the current settings under the typed name.")
+#define PROFILE_LOAD_3D_TIP _T("Load the named profile.")
+#define PROFILE_DELETE_3D_TIP _T("Delete the named profile.")
+#define SHADOWS_3D_TIP _T("Each layer casts a shadow on what lies behind it.")
+#define LIGHT_DIR_3D_TIP _T("Where the light comes from, in degrees clockwise from the top.")
+#define LIGHT_HEIGHT_3D_TIP _T("How high the light is above the layers. Lower: longer shadows.")
+#define SHADOW_TILT_3D_TIP _T("0: shadows fall on the layers behind. 90: they lie on the ground from each shape's foot.")
+#define SHADOW_3D_TIP _T("How dark this layer's shadow is. 0: none.")
+#define TILT_3D_TIP _T("Blur what is nearer or farther than the play layer, like a miniature photo.")
+#define BLUR_3D_TIP _T("How strong the Tilt-Shift blur is.")
+#define HAZE_3D_TIP _T("Fade farther layers toward the backdrop's color.")
+#define HAZE_AMOUNT_3D_TIP _T("How strong the haze is.")
+#define STEREO_3D_TIP _T("A picture for each eye: red/cyan glasses, side by side (VR viewers, 3D TVs), or cross-eyed viewing.")
+#define EYE_3D_TIP _T("How far apart the two eyes' views are. More: stronger depth.")
+#define DEFAULTS_3D_TIP _T("Reset the sliders, Shape and Depth by tile and sprite. The Apply switches and Stereo mode stay as they are.")
+
 const ControlTip kControlTips[] = {
     // SNES Tile Viewer
     { IDD_VRAM_VIEWER, IDC_VRAMV_ZOOM, ZOOM_TIP },
@@ -194,6 +224,50 @@ const ControlTip kControlTips[] = {
 
     // Tool Windows (the tool rows are added in tool_windows.cpp)
     { IDD_TOOL_WINDOW_MANAGER, IDOK, _T("Move the open tools to their new places.") },
+
+    // 3D Display Settings
+    { IDD_3D_SETTINGS, IDC_3D_ENABLE, ENABLE_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_APPLYDEPTH, DEPTH_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_DEPTH_FIRST + 0, THICKNESS_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_DEPTH_FIRST + 1, THICKNESS_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_DEPTH_FIRST + 2, THICKNESS_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_DEPTH_FIRST + 3, THICKNESS_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_DEPTH_FIRST + 4, THICKNESS_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_DEPTH_FIRST + 5, THICKNESS_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_POSITION_FIRST + 0, POSITION_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_POSITION_FIRST + 1, POSITION_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_POSITION_FIRST + 2, POSITION_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_POSITION_FIRST + 3, POSITION_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_POSITION_FIRST + 4, POSITION_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_POSITION_FIRST + 5, POSITION_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_TILES, TILES_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_SOLIDTILES, SOLID_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_SHAPE, SHAPE_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_APPLYSMOOTH, SMOOTH_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_ROUNDNESS, ROUNDNESS_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_APPLYROUND, ROUND_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_EDGERADIUS, EDGE_RADIUS_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_APPLYAA, AA_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_PROFILE, PROFILE_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_PROFILE_SAVE, PROFILE_SAVE_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_PROFILE_LOAD, PROFILE_LOAD_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_PROFILE_DELETE, PROFILE_DELETE_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_APPLYSHADOWS, SHADOWS_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_LIGHTDIR, LIGHT_DIR_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_LIGHTHEIGHT, LIGHT_HEIGHT_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_SHADOWTILT, SHADOW_TILT_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_SHADOW_FIRST + 0, SHADOW_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_SHADOW_FIRST + 1, SHADOW_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_SHADOW_FIRST + 2, SHADOW_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_SHADOW_FIRST + 3, SHADOW_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_SHADOW_FIRST + 4, SHADOW_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_APPLYTILT, TILT_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_BLUR, BLUR_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_APPLYHAZE, HAZE_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_HAZE, HAZE_AMOUNT_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_STEREO, STEREO_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_EYE, EYE_3D_TIP },
+    { IDD_3D_SETTINGS, IDC_3D_DEFAULTS, DEFAULTS_3D_TIP },
 };
 
 bool g_enabled = true;
@@ -239,7 +313,7 @@ HWND DialogTip(HWND hDlg) {
 
 } // namespace
 
-void AttachControlTips(HWND hDlg, int dialogId) {
+void AttachControlTips(HWND hDlg, int dialogId, bool greyedToo) {
     HWND tip = DialogTip(hDlg);
     if (!tip) return;
     for (const ControlTip &t : kControlTips) {
@@ -251,6 +325,16 @@ void AttachControlTips(HWND hDlg, int dialogId) {
         COMBOBOXINFO cbi = { sizeof(cbi) };   // an editable combo's edit box gets the mouse
         if (GetComboBoxInfo(c, &cbi) && cbi.hwndItem && cbi.hwndItem != c)
             AddTool(tip, hDlg, cbi.hwndItem, text);
+        if (greyedToo) {   // a greyed control's mouse goes to the dialog: a tool over its rectangle
+            TOOLINFO ti = { sizeof(ti) };
+            ti.uFlags = TTF_SUBCLASS;
+            ti.hwnd = hDlg;
+            ti.uId = (UINT_PTR)t.control;
+            GetWindowRect(c, &ti.rect);
+            MapWindowPoints(NULL, hDlg, (POINT *)&ti.rect, 2);
+            ti.lpszText = (LPTSTR)text;
+            SendMessage(tip, TTM_ADDTOOL, 0, (LPARAM)&ti);
+        }
     }
 }
 

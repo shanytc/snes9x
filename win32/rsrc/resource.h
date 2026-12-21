@@ -592,7 +592,7 @@
 #define ID_VIDEO_3D_MODE7               44607
 #define ID_VIDEO_3D_PAINTER             44608
 #define ID_VIDEO_3D_CLEARPAINT          44609
-#define ID_VIDEO_3D_GAMESETTINGS        44610
+#define ID_VIDEO_3D_ROUNDEDGES          44610
 #define ID_VIDEO_3D_SAVEGIF             44611
 #define ID_VIDEO_3D_EXPORT              44612
 #define ID_VIDEO_ALWAYSONTOP            40216
@@ -1000,9 +1000,18 @@
 #define IDC_3D_STEREO                   3789
 #define IDC_3D_EYE                      3790
 #define IDC_3D_EYE_VAL                  3791
-#define IDC_3D_GAMEONLY                 3792
 #define IDC_3D_SHADOW_FIRST             3793   // BG1-4, sprites: 3793-3797
 #define IDC_3D_SHADOW_VAL_FIRST         3798   // their numbers: 3798-3802
+#define IDC_3D_ENABLE                   3803   // the menu's Enable
+#define IDC_3D_PROFILE                  3804   // saved settings in the Profiles folder
+#define IDC_3D_PROFILE_SAVE             3805
+#define IDC_3D_PROFILE_LOAD             3806
+#define IDC_3D_PROFILE_DELETE           3807
+#define IDC_3D_POSITION_FIRST           3808   // BG1-4, sprites, backdrop: 3808-3813
+#define IDC_3D_POSITION_VAL_FIRST       3814   // their numbers: 3814-3819
+#define IDC_3D_APPLYROUND               3820   // Apply Round Sharp Edges
+#define IDC_3D_EDGERADIUS               3821
+#define IDC_3D_EDGERADIUS_VAL           3822
 // Viewers' Rate combos and the stacks' Copy-highlighted checks.
 #define IDC_VRAMV_RATE                  3312
 #define IDC_TMV_RATE                    3313
@@ -1210,7 +1219,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        207
 #define _APS_NEXT_COMMAND_VALUE         44613
-#define _APS_NEXT_CONTROL_VALUE         3803
+#define _APS_NEXT_CONTROL_VALUE         3823
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

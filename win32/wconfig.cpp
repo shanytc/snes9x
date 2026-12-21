@@ -951,9 +951,16 @@ void WinRegisterConfigItems()
 	AddIntC("3DDisplay:BG4Depth", Win3DOptions().layerDepth[3], 8, "BG4's thickness under Apply Depth, in pixels (0-32, 0 flat)");
 	AddIntC("3DDisplay:SpritesDepth", Win3DOptions().layerDepth[4], 8, "the sprites' thickness under Apply Depth, in pixels (0-32, 0 flat); with DepthByTile, a 16-wide sprite's");
 	AddIntC("3DDisplay:BackdropDepth", Win3DOptions().layerDepth[5], 8, "the backdrop's thickness under Apply Depth, in pixels (0-32, 0 flat)");
+	AddIntC("3DDisplay:BG1Position", Win3DOptions().layerPosition[0], 0, "BG1's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+	AddIntC("3DDisplay:BG2Position", Win3DOptions().layerPosition[1], 0, "BG2's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+	AddIntC("3DDisplay:BG3Position", Win3DOptions().layerPosition[2], 0, "BG3's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+	AddIntC("3DDisplay:BG4Position", Win3DOptions().layerPosition[3], 0, "BG4's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+	AddIntC("3DDisplay:SpritesPosition", Win3DOptions().layerPosition[4], 0, "the sprites' place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+	AddIntC("3DDisplay:BackdropPosition", Win3DOptions().layerPosition[5], 0, "the backdrop's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
 	AddBoolC("3DDisplay:DepthByTile", Win3DOptions().tiles, true, "true to make solid tiles and bigger sprites stand out further under Apply Depth");
 	AddIntC("3DDisplay:SolidTiles", Win3DOptions().solidTiles, 200, "a solid tile's thickness with DepthByTile, in percent of its layer's (100-400)");
 	AddIntC("3DDisplay:Roundness", Win3DOptions().roundness, 4, "Apply Smoothing's corner rounding, in quarter pixels (1-12)");
+	AddIntC("3DDisplay:EdgeRadius", Win3DOptions().edgeRadius, 2, "Apply Round Sharp Edges' radius, in pixels (1-12)");
 	AddIntC("3DDisplay:Shape", Win3DOptions().shape, 0, "the layers' shape under Apply Depth: 0 slabs, 1 clay, 2 voxels");
 	AddIntC("3DDisplay:LightDirection", Win3DOptions().lightDirection, 315, "where the light comes from, in degrees clockwise from straight above (0-359)");
 	AddIntC("3DDisplay:LightHeight", Win3DOptions().lightHeight, 60, "how high the light is over the layers, in degrees (10-80)");

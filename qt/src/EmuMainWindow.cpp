@@ -89,6 +89,7 @@
 #include <QDesktopServices>
 #include <QUrl>
 #undef KeyPress
+#undef None
 
 static EmuSettingsWindow *g_emu_settings_window = nullptr;
 

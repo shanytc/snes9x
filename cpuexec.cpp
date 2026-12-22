@@ -106,7 +106,7 @@ void S9xMainLoop (void)
 			S9xSGBTiltFrame();   // once per shown frame, run-ahead or not
 		// Viewer sessions: one window = one player, a seat hears only its
 		// viewer. Split screen: all seats share this window's controllers.
-		// Faceball's 15-player mode: seats 5+ replay Joypad #5 on a delay.
+		// Seats 5+ play their own Joypad #N (Faceball's bots replay #5 without one).
 		if (gb_split)
 		{
 			S9xSGBSplitEchoPush(local_pads ? (uint16)MovieGetJoypad(4) : 0);
@@ -115,7 +115,7 @@ void S9xMainLoop (void)
 				// Every seat plays its own joypad number, whether it is a
 				// tile in the split view or a window of its own.
 				uint16 pad;
-				if (p >= 5) pad = S9xSGBSplitEchoPad(p);
+				if (p >= 5) pad = local_pads ? S9xSGBSplitSeatPad(p) : 0;
 				else        pad = (uint16)MovieGetJoypad(p - 1);
 				S9xSGBSplitSetJoypad(p, pad);
 			}

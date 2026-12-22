@@ -4,6 +4,7 @@
 
 #include "gb_viewer.h"
 #include "gb_serial.h"
+#include "sgb.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -14,11 +15,11 @@
 
 namespace {
 
-constexpr uint32_t kMagic   = 0x47425633;  // 'GBV3' — seat[] grew to 14
+constexpr uint32_t kMagic   = 0x47425634;  // 'GBV4' — seat[] grew to 17
 constexpr uint32_t kFrameW  = 160;
 constexpr uint32_t kFrameH  = 144;
 // Seats a master can share, i.e. players minus the master's own.
-constexpr int      kMaxViewSeats = SGB::kLinkMaxSeats - 1;
+constexpr int      kMaxViewSeats = SGB_MAX_LINK_PLAYERS - 1;
 // The SGB border plane and where the GB window sits inside it.
 constexpr uint32_t kSnesW   = 256;
 constexpr uint32_t kSnesH   = 224;
@@ -57,7 +58,7 @@ uint32_t g_beat_age[kMaxViewSeats];
 
 HANDLE   g_cli_map = NULL;
 ViewShm *g_cli     = nullptr;
-int      g_cli_seat = 0;         // 2..15
+int      g_cli_seat = 0;         // 2..SGB_MAX_LINK_PLAYERS
 
 bool g_bg_input = false;         // the user's own preference, not the forced one
 
@@ -86,7 +87,7 @@ extern bool S9xSGBSplitCopySeatFrame(int player, uint16_t *dest);
 bool S9xSGBViewerHostStart(int players)
 {
 	if (g_host_players) return true;
-	if (players < 2 || players > SGB::kLinkMaxSeats) return false;
+	if (players < 2 || players > SGB_MAX_LINK_PLAYERS) return false;
 
 	g_host_players = players;
 	for (int k = 0; k < kMaxViewSeats; ++k) { g_seen_beat[k] = 0; g_beat_age[k] = 0; }
@@ -176,7 +177,7 @@ int S9xSGBViewerHostViewerCount(void)
 bool S9xSGBViewerClientStart(unsigned long master_pid, int seat, int players)
 {
 	if (g_cli) return true;
-	if (seat < 2 || seat > SGB::kLinkMaxSeats) return false;
+	if (seat < 2 || seat > SGB_MAX_LINK_PLAYERS) return false;
 	(void)players;
 
 	char name[64];

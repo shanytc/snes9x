@@ -10,10 +10,10 @@
 #include "port.h"
 #include <vector>
 
-// Row stride of the composition buffer, in pixels. Wider than any SNES
-// output so the Game Boy split view can seat five native 160px frames
-// per row; everything downstream reads Pitch/RealPPL, never the macro.
-#define GFX_SCREEN_PITCH 800
+// Row stride of the composition buffer, in pixels: the widest SNES output
+// (hi-res widescreen), which also seats six native 160px Game Boy frames
+// per row. Everything downstream reads Pitch/RealPPL, never the macro.
+#define GFX_SCREEN_PITCH MAX_SNES_WIDTH
 
 struct SGFX
 {

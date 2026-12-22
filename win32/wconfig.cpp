@@ -1353,18 +1353,21 @@ void WinRegisterConfigItems()
 #undef CATEGORY
 #endif
 #define	CATEGORY "Controls\\Win"
-#define ADD(n,x) AddVKey("Joypad" #n ":" #x, Joypad[n-1].x, Joypad[n-1].x)
-#define ADDN(n,x,n2) AddVKey("Joypad" #n ":" #n2, Joypad[n-1].x, Joypad[n-1].x)
-#define ADDB(n,x) AddBool("Joypad" #n ":" #x, Joypad[n-1].x, Joypad[n-1].x)
+#define ADD(n,x) AddVKey("Joypad" #n ":" #x, Joypad[JoypadBindIndex(n)].x, Joypad[JoypadBindIndex(n)].x)
+#define ADDN(n,x,n2) AddVKey("Joypad" #n ":" #n2, Joypad[JoypadBindIndex(n)].x, Joypad[JoypadBindIndex(n)].x)
+#define ADDB(n,x) AddBool("Joypad" #n ":" #x, Joypad[JoypadBindIndex(n)].x, Joypad[JoypadBindIndex(n)].x)
 #define ADD2(n) ADDB(n,Enabled); ADD(n,Up); ADD(n,Down); ADD(n,Left); ADD(n,Right); ADD(n,A); ADD(n,B); ADD(n,Y); ADD(n,X); ADD(n,L); ADD(n,R); ADD(n,Start); ADD(n,Select); ADDN(n,Left_Up,Left+Up); ADDN(n,Right_Up,Right+Up); ADDN(n,Right_Down,Right+Down); ADDN(n,Left_Down,Left+Down)
 #define ADDT(n,x) AddVKey("Joypad" #n "Turbo:" #x, Joypad[n-1+8].x, Joypad[n-1+8].x)
 #define ADDTN(n,x,n2) AddVKey("Joypad" #n "Turbo:" #n2, Joypad[n-1+8].x, Joypad[n-1+8].x)
 #define ADDT2(n) ADDTN(n,Down,AutoFire); ADDTN(n,Left,AutoHold); ADDTN(n,Up,TempTurbo); ADDTN(n,Right,ClearAll)
 #define ADDT3(n) ADDT(n,A); ADDT(n,B); ADDT(n,Y); ADDT(n,X); ADDT(n,L); ADDT(n,R); ADDT(n,Start); ADDT(n,Select)
 #define ADD2T2(n) ADD2(n); ADDT2(n)
-	// NOTE: for now, the windows port doesn't actually allow 8 different controllers to be set configured, only 5
+	// The input dialog lists pads 1-5, and 6-18 only for a Game Boy cart that seats that many.
 	ADD2T2(1); ADD2T2(2); ADD2T2(3); ADD2T2(4); ADD2T2(5); ADD2T2(6); ADD2T2(7); ADD2T2(8);
 	ADDT3(1); ADDT3(2); ADDT3(3); ADDT3(4); ADDT3(5); ADDT3(6); ADDT3(7); ADDT3(8);
+	// Pads 9-18: Game Boy link players only, so no turbo rows.
+	ADD2(9); ADD2(10); ADD2(11); ADD2(12); ADD2(13); ADD2(14); ADD2(15); ADD2(16); ADD2(17); ADD2(18);
+	static_assert(NUM_JOYPAD_PADS == 18, "one config row per pad");
 #undef ADD
 #undef ADD2
 #undef ADDN
@@ -1375,12 +1378,13 @@ void WinRegisterConfigItems()
 #undef ADDTN
 #undef ADD2T2
 	// Extra bindings (multi-bind support: up to 3 additional bindings per button)
-#define ADDX(n,x,s) AddVKey("Joypad" #n ":" #x ":Extra" #s, JoypadExtra[n-1].x[s-1], JoypadExtra[n-1].x[s-1])
-#define ADDXN(n,x,n2,s) AddVKey("Joypad" #n ":" #n2 ":Extra" #s, JoypadExtra[n-1].x[s-1], JoypadExtra[n-1].x[s-1])
+#define ADDX(n,x,s) AddVKey("Joypad" #n ":" #x ":Extra" #s, JoypadExtra[JoypadBindIndex(n)].x[s-1], JoypadExtra[JoypadBindIndex(n)].x[s-1])
+#define ADDXN(n,x,n2,s) AddVKey("Joypad" #n ":" #n2 ":Extra" #s, JoypadExtra[JoypadBindIndex(n)].x[s-1], JoypadExtra[JoypadBindIndex(n)].x[s-1])
 #define ADDX3(n,x) ADDX(n,x,1); ADDX(n,x,2); ADDX(n,x,3)
 #define ADDXN3(n,x,n2) ADDXN(n,x,n2,1); ADDXN(n,x,n2,2); ADDXN(n,x,n2,3)
 #define ADDXALL(n) ADDX3(n,Up); ADDX3(n,Down); ADDX3(n,Left); ADDX3(n,Right); ADDX3(n,A); ADDX3(n,B); ADDX3(n,Y); ADDX3(n,X); ADDX3(n,L); ADDX3(n,R); ADDX3(n,Start); ADDX3(n,Select); ADDXN3(n,Left_Up,Left+Up); ADDXN3(n,Right_Up,Right+Up); ADDXN3(n,Right_Down,Right+Down); ADDXN3(n,Left_Down,Left+Down)
 	ADDXALL(1); ADDXALL(2); ADDXALL(3); ADDXALL(4); ADDXALL(5); ADDXALL(6); ADDXALL(7); ADDXALL(8);
+	ADDXALL(9); ADDXALL(10); ADDXALL(11); ADDXALL(12); ADDXALL(13); ADDXALL(14); ADDXALL(15); ADDXALL(16); ADDXALL(17); ADDXALL(18);
 	// Extra bindings for turbo panel trigger keys
 #define ADDXT(n,x,n2,s) AddVKey("Joypad" #n "Turbo:" #n2 ":Extra" #s, JoypadExtra[n-1+8].x[s-1], JoypadExtra[n-1+8].x[s-1])
 #define ADDXT3(n,x,n2) ADDXT(n,x,n2,1); ADDXT(n,x,n2,2); ADDXT(n,x,n2,3)

@@ -1172,19 +1172,10 @@
 #define ID_EMULATION_GB_LINK_CONNECT    40224
 #define ID_EMULATION_GB_LINK_DISCONNECT 40225
 #define ID_EMULATION_GB_LINK_SPLIT      40226
-// Faceball ring sessions: one item per seat count, a contiguous range so
-// the handler computes players from the id.
-#define ID_EMULATION_GB_LINK_SAME_5     40227
-#define ID_EMULATION_GB_LINK_SAME_6     40228
-#define ID_EMULATION_GB_LINK_SAME_7     40229
-#define ID_EMULATION_GB_LINK_SAME_8     40230
-#define ID_EMULATION_GB_LINK_SAME_9     40231
-#define ID_EMULATION_GB_LINK_SAME_10    40232
-#define ID_EMULATION_GB_LINK_SAME_11    40233
-#define ID_EMULATION_GB_LINK_SAME_12    40234
-#define ID_EMULATION_GB_LINK_SAME_13    40235
-#define ID_EMULATION_GB_LINK_SAME_14    40236
-#define ID_EMULATION_GB_LINK_SAME_15    40237
+// Big-table sessions (Faceball's ring, the take-turns games): one item per
+// seat count, a contiguous range so the handler computes players from the id.
+#define ID_EMULATION_GB_LINK_SAME_5     44643
+#define ID_EMULATION_GB_LINK_SAME_18    44656
 #define ID_EMULATION_GB_LINK_SAME_RING_POPUP 40238
 #define ID_EMULATION_GB_LINK_UNLINK     40239
 #define ID_EMULATION_GB_LINK_IR         40248
@@ -1205,20 +1196,21 @@
 #define ID_EMULATION_GB_LINK_POWERON_MASTER  44460
 #define ID_EMULATION_GB_LINK_POWERON_SAME    44461
 #define ID_EMULATION_GB_LINK_POWERON_LEAD0   44462
-#define ID_EMULATION_GB_LINK_SEATMODEL0 40250
-#define ID_EMULATION_GB_LINK_SEATMODEL_LAST 40329
-/* A seat window's Unlink / Relink and Unlink All Except Me: base + player (2..15) */
+/* A player window's Game Boy Model: base + (player - 2) * 5 + model, players 2..18 */
+#define ID_EMULATION_GB_LINK_SEATMODEL0 44757
+#define ID_EMULATION_GB_LINK_SEATMODEL_LAST 44841
+/* A seat window's Unlink / Relink and Unlink All Except Me: base + player (2..18) */
 #define ID_EMULATION_GB_SEAT_LINK0      44491
-#define ID_EMULATION_GB_SEAT_ONLY0      40361
+#define ID_EMULATION_GB_SEAT_ONLY0      44657
 #define ID_EMULATION_GB_SEAT_RELINK_ALL 40377
-/* A seat window's Save State / Load State, that player alone: base + player (2..15), slot in lParam */
-#define ID_EMULATION_GB_SEAT_SAVE0      40378
-#define ID_EMULATION_GB_SEAT_LOAD0      40394
+/* A seat window's Save State / Load State, that player alone: base + player (2..18), slot in lParam */
+#define ID_EMULATION_GB_SEAT_SAVE0      44677
+#define ID_EMULATION_GB_SEAT_LOAD0      44697
 /* Its Bank / Slot items: save slots 0-99, then load slots 0-99 (40410-40609) */
 #define ID_EMULATION_GB_SEAT_SLOT0      40410
-/* A seat window's Reset and Apply Cheats: base + player (2..15) */
-#define ID_EMULATION_GB_SEAT_RESET0     40610
-#define ID_EMULATION_GB_SEAT_CHEATS0    40626
+/* A seat window's Reset and Apply Cheats: base + player (2..18) */
+#define ID_EMULATION_GB_SEAT_RESET0     44717
+#define ID_EMULATION_GB_SEAT_CHEATS0    44737
 
 /* Nintendo Super System front panel (Emulation menu) */
 #define ID_EMULATION_NSS                44400
@@ -1294,7 +1286,7 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        207
-#define _APS_NEXT_COMMAND_VALUE         44643
+#define _APS_NEXT_COMMAND_VALUE         44842
 #define _APS_NEXT_CONTROL_VALUE         3823
 #define _APS_NEXT_SYMED_VALUE           101
 #endif

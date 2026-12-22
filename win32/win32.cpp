@@ -634,6 +634,52 @@ void CheckAxis (int val, int min, int max, bool &first, bool &second)
         second = false;
 }
 
+// Pads 9-18 have no SNES port: plain buttons, no toggles or turbo rows, in the
+// joypads[] layout (0 = disabled).
+static uint32 ScanExtraPad (int index)
+{
+	const SJoypad &p = Joypad[index];
+	const SJoypadExtraBinds &x = JoypadExtra[index];
+	if (!p.Enabled)
+		return 0;
+
+	uint8 lo = 0, hi = 0;
+	lo |= AnyBindPressed(p.R, x.R) ? 16 : 0;
+	lo |= AnyBindPressed(p.L, x.L) ? 32 : 0;
+	lo |= AnyBindPressed(p.X, x.X) ? 64 : 0;
+	lo |= AnyBindPressed(p.A, x.A) ? 128 : 0;
+	hi ^= AnyBindPressed(p.Right, x.Right)           ? 1     : 0;
+	hi ^= AnyBindPressed(p.Right_Up, x.Right_Up)     ? 1 + 8 : 0;
+	hi ^= AnyBindPressed(p.Right_Down, x.Right_Down) ? 1 + 4 : 0;
+	hi ^= AnyBindPressed(p.Left, x.Left)             ? 2     : 0;
+	hi ^= AnyBindPressed(p.Left_Up, x.Left_Up)       ? 2 + 8 : 0;
+	hi ^= AnyBindPressed(p.Left_Down, x.Left_Down)   ? 2 + 4 : 0;
+	hi ^= AnyBindPressed(p.Down, x.Down)             ? 4     : 0;
+	hi ^= AnyBindPressed(p.Up, x.Up)                 ? 8     : 0;
+	hi |= AnyBindPressed(p.Start, x.Start)           ? 16    : 0;
+	hi |= AnyBindPressed(p.Select, x.Select)         ? 32    : 0;
+	hi |= AnyBindPressed(p.Y, x.Y)                   ? 64    : 0;
+	hi |= AnyBindPressed(p.B, x.B)                   ? 128   : 0;
+	if (!Settings.UpAndDown)
+	{
+		if (hi & 2) hi &= ~1;
+		if (hi & 8) hi &= ~4;
+	}
+	return lo | (hi << 8) | 0x80000000;
+}
+
+// Link seats 6+ of a big Game Boy table play their own Joypad #N; pads 6-8
+// come from the SNES scan above, 9-18 from their own rows.
+static void S9xWinScanGBLinkPads ()
+{
+	const int players = S9xSGBSplitPlayers ();
+	for (int p = 6; p <= players && p <= SGB_MAX_LINK_PLAYERS && p <= NUM_JOYPAD_PADS; p++)
+	{
+		const uint32 bits = p <= 8 ? joypads[p - 1] : ScanExtraPad (JoypadBindIndex (p));
+		S9xSGBSplitSetOwnPad (p, (bits & 0x80000000) != 0, (uint16)(bits & 0xFFFF));
+	}
+}
+
 void S9xWinScanJoypads ()
 {
     uint8 PadState[2];
@@ -775,6 +821,8 @@ void S9xWinScanJoypads ()
     }
     // Legacy DLL-based Kaillera removed — native client handles everything above
 #endif
+
+    S9xWinScanGBLinkPads ();
 
     // LRG rumble dongle or GB rumble cart -> every SDL device bound to SNES Port 1 (main and extra binds),
     // so the pad in hand shakes when two are bound. Refresh while active (finite SDL duration), one zero-send on idle.

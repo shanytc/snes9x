@@ -431,8 +431,13 @@ int  S9xSGBLinkAutoStart(char *err, size_t err_cap, int players, bool force_adap
 bool S9xSGBCartNeedsDmg07(void);
 
 // Faceball 2000: the one cart whose dormant 16-player mode can ride the
-// custom ring cable. Only it may open a 5..15-seat session.
+// custom ring cable (5..15 seats).
 bool S9xSGBCartIsFaceball(void);
+
+// Players the loaded cart can seat: 4 (direct cable / DMG-07), Faceball's
+// ring 15, and the take-turns games that register players one at a time -
+// Shin Keiba Kizoku Pocket Jockey 18 (cable), Chousoku Spinner 10 (infrared).
+int  S9xSGBCartMaxPlayers(void);
 
 // Role of the live session, or S9X_GBLINK_NONE when unplugged.
 int  S9xSGBLinkGetRole(void);
@@ -466,9 +471,9 @@ bool S9xSGBLinkTakeStatusChange(char *buf, size_t cap);
 // three or four). BIOS-less GB mode only. Player N reads SNES joypad N;
 // seats past the first save to <base>.savN. Mutually exclusive with the
 // socket link.
-// Faceball 2000 alone may seat 5..SGB_MAX_LINK_PLAYERS, wired as its
-// custom ring cable.
-constexpr int SGB_MAX_LINK_PLAYERS = 15;
+// Past four seats only S9xSGBCartMaxPlayers' carts: Faceball 2000's ring
+// cable (15), or a take-turns game whose host links one player at a time (18).
+constexpr int SGB_MAX_LINK_PLAYERS = 18;
 // places: bit p = player p sits at the table (players = the highest one); a
 // place left out starts empty. 0 seats every place from 2 to players.
 bool S9xSGBSplitStart(int players, const char *battery_base_path, unsigned places = 0);
@@ -479,7 +484,7 @@ bool S9xSGBSplitStart(int players, const char *battery_base_path, unsigned place
 // S9X_GBBOOT_GBC. A Super Game Boy seat is not a model of the split engine at
 // all: it is a whole SNES machine of its own (see the external seats below).
 constexpr unsigned char SGB_SEAT_MODEL_MASTER = 0xFF;
-void          S9xSGBSplitSetSeatModel(int player /*2..15*/, unsigned char policy);
+void          S9xSGBSplitSetSeatModel(int player /*2..SGB_MAX_LINK_PLAYERS*/, unsigned char policy);
 unsigned char S9xSGBSplitGetSeatModel(int player);
 
 // External seats. A Super Game Boy seat is a second SNES running the real SGB
@@ -492,13 +497,13 @@ unsigned char S9xSGBSplitGetSeatModel(int player);
 //
 // Flag a seat external BEFORE S9xSGBSplitStart so no split core is built for
 // it; hand its core over once its machine has loaded, which rewires the cable.
-void S9xSGBSplitSetSeatExternal(int player /*2..15*/, bool external);
+void S9xSGBSplitSetSeatExternal(int player /*2..SGB_MAX_LINK_PLAYERS*/, bool external);
 bool S9xSGBSplitSeatIsExternal(int player);
 
 // Link Other Game: a seat that plays its own cart instead of the master's,
 // with that game's own battery file (none: the master's base + player). Set
 // BEFORE S9xSGBSplitStart; data nullptr puts the seat back on the master's cart.
-void S9xSGBSplitSetSeatRom(int player /*2..15*/, const unsigned char *data, size_t size,
+void S9xSGBSplitSetSeatRom(int player /*2..SGB_MAX_LINK_PLAYERS*/, const unsigned char *data, size_t size,
                            const char *battery_path);
 bool S9xSGBSplitSeatHasRom(int player);
 void S9xSGBSplitSetExternalCore(int player, SGB::Emulator *core);
@@ -589,8 +594,8 @@ int  S9xSGBSplitPlayers(void);   // places at the table, the master's included
 // until the game stops using the link, so nobody else stalls; Remove then
 // returns false and ReleaseGhosts (once a frame) unplugs it, returning the
 // unplugged players as bits (1 << player). Add on a ghost's place takes it back.
-bool S9xSGBSplitAddSeat(int player /*2..15*/);
-bool S9xSGBSplitRemoveSeat(int player /*2..15*/);   // true = unplugged now
+bool S9xSGBSplitAddSeat(int player /*2..SGB_MAX_LINK_PLAYERS*/);
+bool S9xSGBSplitRemoveSeat(int player /*2..SGB_MAX_LINK_PLAYERS*/);   // true = unplugged now
 bool S9xSGBSplitSeatPresent(int player);
 bool S9xSGBSplitSeatGhost(int player);
 int  S9xSGBSplitPresentPlayers(void);   // the master and the seats present; 0 = off
@@ -698,12 +703,15 @@ const char *S9xSGBBardigunGame(void);
 void S9xSGBMobileConnect(bool on);
 bool S9xSGBMobileConnected(void);
 void S9xSGBMobileSetPaths(const char *config, const char *root);
-void S9xSGBSplitSetJoypad(int player /*2..4*/, uint16_t snes_pad_mask);
-// Faceball 15-player test mode: seats 5+ replay one shared pad (the GUI
-// feeds Joypad #5), each seat (player-4)*kEchoStep frames behind (zero
-// today: the bots move in unison). Push once per host frame; read per seat.
+void S9xSGBSplitSetJoypad(int player /*2..SGB_MAX_LINK_PLAYERS*/, uint16_t snes_pad_mask);
+// Players 6+ past the frontend's SNES pads: their own Joypad #N, handed in
+// once per host frame; present = that pad is enabled.
+void     S9xSGBSplitSetOwnPad(int player /*6..*/, bool present, uint16_t snes_pad_mask);
+// Push Joypad #5 once per host frame, then read each seat 5+ from here: its
+// own pad when present, else Faceball's ring replays Joypad #5 (each seat
+// (player-4)*kEchoStep frames behind, zero today: the bots move in unison).
 void     S9xSGBSplitEchoPush(uint16_t pad);
-uint16_t S9xSGBSplitEchoPad(int player /*5..15*/);
+uint16_t S9xSGBSplitSeatPad(int player /*5..SGB_MAX_LINK_PLAYERS*/);
 // Debug peek at a seat's WRAM/HRAM (player 1 = primary). Returns 0xFF
 // outside $C000-$DFFF / $FF80-$FFFE. Harness diagnostics only.
 uint8_t  S9xSGBSplitPeek(int player, uint16_t addr);
@@ -741,14 +749,14 @@ void     S9xSGBSplitHoldSeats(bool hold);
 // restores the cable mid-byte; otherwise the cable plays on. `missing` = seats
 // present with no usable file.
 unsigned S9xSGBSplitLoadSeatStates(const char *state_file, unsigned *missing);
-// One player's Game Boy alone (2..15); the rest of the table plays on.
+// One player's Game Boy alone (2..SGB_MAX_LINK_PLAYERS); the rest of the table plays on.
 bool     S9xSGBSplitSaveSeatState(int player, const char *path);
 bool     S9xSGBSplitLoadSeatState(int player, const char *path);
 // The whole table's picture from a session save (every player's screen tiled),
 // malloc'd for the caller to free; false when the slot has none.
 bool     S9xSGBSplitStatePreview(const char *state_file, uint16_t **image, int *w, int *h);
 
-// Player p's Game Boy (2..15) power-cycled: unplugged, rebooted, plugged back
+// Player p's Game Boy (2..SGB_MAX_LINK_PLAYERS) power-cycled: unplugged, rebooted, plugged back
 // (an unlinked seat stays off). False for a seat on a machine of its own.
 bool     S9xSGBSplitResetSeat(int player);
 

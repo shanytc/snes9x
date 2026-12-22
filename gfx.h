@@ -236,8 +236,8 @@ void S9xGraphicsScreenResize (void);
 // called automatically unless Settings.AutoDisplayMessages is false
 void S9xDisplayMessages (uint16 *, int, int, int, int);
 
-// Video > 3D View: while on, each layer is also drawn on its own, without colour math, for the
-// frontend to stack in depth. The emulation and the picture it shows are untouched.
+// Video > 3D View: while on, each layer is also drawn on its own, without colour math (the backdrop
+// with its math on the fixed colour), for the frontend to stack in depth. The emulation is untouched.
 enum { S9X_LAYER_BG1, S9X_LAYER_BG2, S9X_LAYER_BG3, S9X_LAYER_BG4, S9X_LAYER_OBJ, S9X_LAYER_BACKDROP, S9X_LAYER_COUNT };
 struct SLayerCapture
 {

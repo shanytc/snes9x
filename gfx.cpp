@@ -1727,6 +1727,7 @@ static inline void RenderScreen (bool8 sub)
 // ------------------------------------------------------------ 3D View's layers
 
 struct SLayerCapture	LayerCapture;
+static uint8			*NoSubDepth = NULL;   // a sub screen with nothing drawn: the backdrop's math meets the fixed colour
 
 static void FreeLayerCapture (void)
 {
@@ -1737,6 +1738,8 @@ static void FreeLayerCapture (void)
 		LayerCapture.Pixels[l] = NULL;
 		LayerCapture.Depth[l] = NULL;
 	}
+	free(NoSubDepth);
+	NoSubDepth = NULL;
 	LayerCapture.On = LayerCapture.Valid = FALSE;
 }
 
@@ -1759,6 +1762,12 @@ bool8 S9xSetLayerCapture (bool8 on)
 			FreeLayerCapture();
 			return (FALSE);
 		}
+	}
+	NoSubDepth = (uint8 *) calloc(GFX.ScreenSize, 1);
+	if (!NoSubDepth)
+	{
+		FreeLayerCapture();
+		return (FALSE);
 	}
 	LayerCapture.Drawn = LayerCapture.Dirty = LayerCapture.Shown = 0;
 	LayerCapture.Rendering = LayerCapture.Valid = FALSE;
@@ -1820,9 +1829,14 @@ static void CaptureLayers (void)
 		GFX.Clip = IPPU.Clip[(l == S9X_LAYER_BACKDROP || (onMain & bit)) ? 0 : 1];
 		if (l == S9X_LAYER_BACKDROP)
 		{
+			// As it shows where no sub-screen layer is drawn: with its colour math on the fixed
+			// colour (Yoshi's Island's sky: a black backdrop plus a fixed colour gradient).
 			S9xSelectTileRenderers(PPU.BGMode, FALSE, FALSE);
-			BG.EnableMath = FALSE;
+			BG.EnableMath = !(PPU.BGMode == 5 || PPU.BGMode == 6 || IPPU.PseudoHires) && (Memory.FillRAM[0x2131] & 0x20);
+			uint8	*subDepth = GFX.SubZBuffer;
+			GFX.SubZBuffer = NoSubDepth;
 			DrawBackdrop();
+			GFX.SubZBuffer = subDepth;
 		}
 		else
 			DrawLayers(FALSE, FALSE, bit, 32);
@@ -1881,6 +1895,11 @@ void S9xCaptureLayersStill (void)
 		c.Drawn |= 1 << l;
 	};
 
+	// The backdrop where the screen shows it bare (no sub-screen layer blended in): with its colour
+	// math. Under the layers, the last bare colour to its left (the line's first), or a line above's.
+	const bool		hires = PPU.BGMode == 5 || PPU.BGMode == 6 || IPPU.PseudoHires;
+	int				lastBare = -1;
+
 	StartLayerCapture();
 	for (int y = 0; y < height; y++)
 	{
@@ -1889,7 +1908,16 @@ void S9xCaptureLayersStill (void)
 		const uint16	b = y < 240 ? line_backdrop[y] : PPU.CGDATA[0];
 		uint8			rr = IPPU.XB[b & 0x1f], gg = IPPU.XB[(b >> 5) & 0x1f], bb = IPPU.XB[(b >> 10) & 0x1f];
 		S9xApplyColorAdjustments(rr, gg, bb, 0x1f);
-		const uint16	backdrop = BUILD_PIXEL(rr, gg, bb);
+		uint16			backdrop = BUILD_PIXEL(rr, gg, bb);
+		const bool		math = !hires && ((y <= SNES_HEIGHT_EXTENDED ? c.MathSel[y] : Memory.FillRAM[0x2131]) & 0x20);
+		auto			bare = [math](uint32 off) { return math && GFX.ZBuffer[off] == 1 && GFX.SubZBuffer[off] <= 1; };
+		int				first = 0;
+		while (first < width && !bare(y * GFX.PPL + first))
+			first++;
+		if (first < width)
+			lastBare = backdrop = GFX.Screen[y * GFX.PPL + first + field];
+		else if (math && lastBare >= 0)
+			backdrop = (uint16) lastBare;
 
 		for (int x = 0; x < width; x++)
 		{
@@ -1897,6 +1925,8 @@ void S9xCaptureLayersStill (void)
 			const uint8		zm = GFX.ZBuffer[off];
 			if (!zm)   // a blanked line
 				continue;
+			if (bare(off))
+				backdrop = GFX.Screen[off + field];
 			put(S9X_LAYER_BACKDROP, off, 1, backdrop);
 			const int	lm = LayerOfDepth(zm);
 			if (lm >= 0 && lm != S9X_LAYER_BACKDROP)

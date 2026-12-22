@@ -340,6 +340,7 @@
     <ClInclude Include="..\sgb\gb_barcodeboy.h" />
     <ClInclude Include="..\sgb\gb_bardigun.h" />
     <ClInclude Include="..\sgb\gb_mobile.h" />
+    <ClInclude Include="..\sgb\gb_printer.h" />
     <ClInclude Include="..\sgb\gb_kisslink.h" />
     <ClInclude Include="..\sgb\gb_tvremote.h" />
     <ClInclude Include="..\sgb\gb_irpet.h" />
@@ -561,6 +562,7 @@
     <ClInclude Include="win32_webcam.h" />
     <ClInclude Include="wlanguage.h" />
     <ClInclude Include="wbarcodes.h" />
+    <ClInclude Include="wgbprinter.h" />
     <ClInclude Include="wlocale.h" />
     <ClInclude Include="..\common\i18n_catalog.hpp" />
     <ClInclude Include="wsnes9x.h" />
@@ -593,6 +595,7 @@
     <ClCompile Include="..\sgb\gb_barcodeboy.cpp" />
     <ClCompile Include="..\sgb\gb_bardigun.cpp" />
     <ClCompile Include="..\sgb\gb_mobile.cpp" />
+    <ClCompile Include="..\sgb\gb_printer.cpp" />
     <ClCompile Include="..\sgb\gb_kisslink.cpp" />
     <ClCompile Include="..\sgb\gb_tvremote.cpp" />
     <ClCompile Include="..\sgb\gb_irpet.cpp" />
@@ -866,6 +869,7 @@
     <ClCompile Include="win32_sound.cpp" />
     <ClCompile Include="win32_webcam.cpp" />
     <ClCompile Include="wbarcodes.cpp" />
+    <ClCompile Include="wgbprinter.cpp" />
     <ClCompile Include="wlocale.cpp" />
     <ClCompile Include="..\common\i18n_catalog.cpp" />
     <ClCompile Include="wsnes9x.cpp" />

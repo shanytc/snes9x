@@ -287,6 +287,7 @@
     <ClInclude Include="..\sgb\gb_barcodeboy.h" />
     <ClInclude Include="..\sgb\gb_bardigun.h" />
     <ClInclude Include="..\sgb\gb_mobile.h" />
+    <ClInclude Include="..\sgb\gb_printer.h" />
     <ClInclude Include="..\sgb\gb_kisslink.h" />
     <ClInclude Include="..\sgb\gb_tvremote.h" />
     <ClInclude Include="..\sgb\gb_irpet.h" />
@@ -409,6 +410,7 @@
     <ClCompile Include="..\sgb\gb_barcodeboy.cpp" />
     <ClCompile Include="..\sgb\gb_bardigun.cpp" />
     <ClCompile Include="..\sgb\gb_mobile.cpp" />
+    <ClCompile Include="..\sgb\gb_printer.cpp" />
     <ClCompile Include="..\sgb\gb_kisslink.cpp" />
     <ClCompile Include="..\sgb\gb_tvremote.cpp" />
     <ClCompile Include="..\sgb\gb_irpet.cpp" />

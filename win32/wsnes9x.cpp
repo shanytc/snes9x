@@ -51,6 +51,7 @@
 #include "debug_viewer_common.h"
 #include "win32_webcam.h"
 #include "wbarcodes.h"
+#include "wgbprinter.h"
 
 #include "../snes9x.h"
 #include "../memmap.h"
@@ -144,6 +145,7 @@ INT_PTR CALLBACK DlgAboutProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 INT_PTR CALLBACK DlgEmulatorProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
 static void WinGBRtcSettings();
 static void UpdateRtcPopup(bool show);
+static void UpdatePrinterItem(bool show);
 INT_PTR CALLBACK DlgEmulatorHacksProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
 INT_PTR CALLBACK DlgColorCorrectionProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -4615,6 +4617,17 @@ LRESULT CALLBACK WinProc(
 			GBMobileConnect (!S9xSGBMobileConnected ());
 			S9xSetInfoString (GBMobileAdapter ? "Mobile Adapter GB connected to player 1's link port" : "Mobile Adapter GB disconnected");
 			break;
+		case ID_EMULATION_GB_PRINTER:
+			// Checked while its window is open; it takes the port from a reader.
+			if (WinGBPrinterDialog ())
+				WinCloseGBPrinter ();
+			else
+			{
+				S9xBarcodeReaderConnect (false);
+				WinBarcodeConnectChanged ();
+				WinShowGBPrinter (GUI.hWnd);
+			}
+			break;
 		case ID_EMULATION_GB_MOBILE_FOLDER:
 			GBMobileOpenFolder ();
 			break;
@@ -6501,6 +6514,8 @@ void S9xOnSNESPadRead()
 					continue;
 				if (WinBarcodeDialog() && IsDialogMessage (WinBarcodeDialog(), &msg))
 					continue;
+				if (WinGBPrinterDialog() && IsDialogMessage (WinGBPrinterDialog(), &msg))
+					continue;
 				if (WinViewerTakesHotkey (msg))
 					continue;
 
@@ -7524,6 +7539,8 @@ int WINAPI WinMain(
                 continue;
             if (WinBarcodeDialog() && IsDialogMessage (WinBarcodeDialog(), &msg))
                 continue;
+            if (WinGBPrinterDialog() && IsDialogMessage (WinGBPrinterDialog(), &msg))
+                continue;
             if (WinViewerTakesHotkey (msg))
                 continue;
 
@@ -7891,8 +7908,8 @@ static void UpdateTestsMenu ()
 }
 
 // Emulation menu entries that depend on what is loaded: each is on the menu
-// only while its hardware runs. They follow Game Boy Link, Game Boy Model and
-// Real Time Clock, which also come and go, so the group's slot is counted from them.
+// only while its hardware runs. They follow Game Boy Link, Game Boy Model, Game Boy
+// Printer and Real Time Clock, which also come and go, so the group's slot is counted from them.
 static void UpdateHardwarePopups ()
 {
 	// Resource order; `has` is a command inside the popup, 0 for the separator.
@@ -7916,6 +7933,7 @@ static void UpdateHardwarePopups ()
 	auto above = [&probe](HMENU m) {
 		return (GetMenuItemInfo(m, ID_EMULATION_GB_LINK, FALSE, &probe) ? 1 : 0) +
 		       (GetMenuItemInfo(m, ID_EMULATION_BIOS,    FALSE, &probe) ? 1 : 0) +
+		       (GetMenuItemInfo(m, ID_EMULATION_GB_PRINTER, FALSE, &probe) ? 1 : 0) +
 		       (GetMenuItemInfo(m, ID_EMULATION_GB_RTC,  FALSE, &probe) ? 1 : 0);
 	};
 
@@ -9020,6 +9038,7 @@ static void CheckMenuStates ()
 				DrawMenuBar(GUI.hWnd);
 			}
 		}
+		UpdatePrinterItem(gb_loaded);
 		UpdateRtcPopup(gb_loaded && S9xSGBCartHasClock());
 		// Again, now that Game Boy Link, Game Boy Model and Real Time Clock are
 		// settled: Run Ahead's divider follows them.
@@ -12422,8 +12441,35 @@ static void WinGBRtcSettings ()
 		                                    : "RTC on: the PC's clock");
 }
 
+// Emulation > Game Boy Printer, right below Game Boy Model while a Game Boy game is
+// up. The SGB1 has no link port to plug it into.
+static void UpdatePrinterItem (bool show)
+{
+	HMENU parent = NULL;
+	int   pos    = 0;
+	const bool in_menu = FindMenuItemParentPos (GUI.hMenu, ID_EMULATION_GB_PRINTER, &parent, &pos);
+	if (in_menu && !show)
+	{
+		RemoveMenu (parent, ID_EMULATION_GB_PRINTER, MF_BYCOMMAND);
+		DrawMenuBar (GUI.hWnd);
+	}
+	else if (!in_menu && show && FindMenuItemParentPos (GUI.hMenu, ID_EMULATION_BIOS, &parent, &pos))
+	{
+		InsertMenu (parent, (UINT)(pos + 1), MF_BYPOSITION | MF_STRING, ID_EMULATION_GB_PRINTER, TEXT("Game Boy Prin&ter"));
+		if (LocaleIsTranslated ())
+			LocalizeMenu (parent);
+		DrawMenuBar (GUI.hWnd);
+	}
+	if (show)
+	{
+		const bool open = WinGBPrinterDialog () != NULL;
+		EnableMenuItem (GUI.hMenu, ID_EMULATION_GB_PRINTER, MF_BYCOMMAND | (open || S9xSGBBarcodeBoyHasPort () ? MF_ENABLED : MF_GRAYED));
+		CheckMenuItem (GUI.hMenu, ID_EMULATION_GB_PRINTER, MF_BYCOMMAND | (open ? MF_CHECKED : MF_UNCHECKED));
+	}
+}
+
 // Emulation > Real Time Clock comes and goes with a cart that keeps a clock, right below
-// Game Boy Model, which is up whenever a Game Boy game is.
+// Game Boy Printer, which is up whenever a Game Boy game is.
 static void UpdateRtcPopup (bool show)
 {
 	static HMENU s_rtc = NULL;
@@ -12442,7 +12488,7 @@ static void UpdateRtcPopup (bool show)
 		RemoveMenu (parent, ID_EMULATION_GB_RTC, MF_BYCOMMAND);
 		DrawMenuBar (GUI.hWnd);
 	}
-	else if (!in_menu && show && FindMenuItemParentPos (GUI.hMenu, ID_EMULATION_BIOS, &parent, &pos))
+	else if (!in_menu && show && FindMenuItemParentPos (GUI.hMenu, ID_EMULATION_GB_PRINTER, &parent, &pos))
 	{
 		MENUITEMINFO ins = {};
 		ins.cbSize     = sizeof (ins);

@@ -61,6 +61,8 @@ TABLES = [
     # Color Correction: the Toggle backdrop colors and the DMG palette presets.
     ("w", "win32/wsnes9x.cpp", r'\bnames\[S9X_BACKDROP_STEPS\]\s*=\s*\{.*?\};', TEXT_STR),
     ("w", "win32/wsnes9x.cpp", r'\bkGBPalettePresets\[\]\s*=\s*\{.*?\n\};', TEXT_STR),
+    # The Game Boy Printer window's Color list.
+    ("w", "win32/wgbprinter.cpp", r'\bkInks\[\]\s*=\s*\{.*?\n?\};', TEXT_STR),
     # Kaillera client status lines with no arguments; the dialog passes them to _L().
     ("w", "win32/kaillera_client.cpp", None, r'sprintf\(KClient\.statusMsg,\s*' + C_STR + r'\s*\)'),
     ("w", "win32/debug_viewer_marquee.cpp", r'\bkTips\[[^\]]*\]\s*=\s*\{.*?\};', r'_T\(\s*' + C_STR + r'\s*\)'),
@@ -99,6 +101,7 @@ DYNAMIC_OK = {
                           "MOVIE_INFO_DIRECTORY", "MOVIE_INFO_MISMATCH", "MOVIE_INFO_MOVIEROM",
                           "MOVIE_INFO_ROMINFO", "MOVIE_INFO_ROMNOTSTORED"},
     "win32/CLayerStackList.cpp": {"text"},
+    "win32/wgbprinter.cpp": {"ink"},
     "win32/debug_viewer_marquee.cpp": {"kTips"},
     "win32/control_tips.cpp": {"t"},
     "win32/debug_viewer_common.cpp": {"kRateNames", "names"},

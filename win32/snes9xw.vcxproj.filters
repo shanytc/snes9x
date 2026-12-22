@@ -114,6 +114,9 @@
     <ClInclude Include="wbarcodes.h">
       <Filter>GUI</Filter>
     </ClInclude>
+    <ClInclude Include="wgbprinter.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
     <ClInclude Include="wlocale.h">
       <Filter>GUI</Filter>
     </ClInclude>
@@ -268,6 +271,9 @@
       <Filter>SGB</Filter>
     </ClInclude>
     <ClInclude Include="..\sgb\gb_mobile.h">
+      <Filter>SGB</Filter>
+    </ClInclude>
+    <ClInclude Include="..\sgb\gb_printer.h">
       <Filter>SGB</Filter>
     </ClInclude>
     <ClInclude Include="..\sgb\gb_kisslink.h">
@@ -812,6 +818,9 @@
     <ClCompile Include="wbarcodes.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
+    <ClCompile Include="wgbprinter.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
     <ClCompile Include="wlocale.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
@@ -978,6 +987,9 @@
       <Filter>SGB</Filter>
     </ClCompile>
     <ClCompile Include="..\sgb\gb_mobile.cpp">
+      <Filter>SGB</Filter>
+    </ClCompile>
+    <ClCompile Include="..\sgb\gb_printer.cpp">
       <Filter>SGB</Filter>
     </ClCompile>
     <ClCompile Include="..\sgb\gb_kisslink.cpp">

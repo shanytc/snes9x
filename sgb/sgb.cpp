@@ -30,6 +30,7 @@
 #include "gb_barcodeboy.h"
 #include "gb_bardigun.h"
 #include "gb_mobile.h"
+#include "gb_printer.h"
 #include "gb_cart.h"
 #include "sgb_packet.h"
 #include "sgb_state.h"
@@ -3649,7 +3650,8 @@ constexpr uint32_t SGB_STATE_MAGIC   = 0x21424753u;  // 'S''G''B''!' LE
 // v20: add the ICD2 joypad-ID lock (bsnes joypLock); older states load it at power-on 1.
 // v21: add the Mobile Adapter GB's packet in flight and its server's connections.
 // v22: add the Gambatte-tested PPU, memory and APU timing state (master's v13).
-constexpr uint32_t SGB_STATE_VERSION = 22;
+// v23: add the Game Boy Printer's packet in flight, image memory and print in progress.
+constexpr uint32_t SGB_STATE_VERSION = 23;
 
 enum class IoMode : uint8_t { Size, Save, Load };
 
@@ -4155,6 +4157,15 @@ void VisitState(Emulator::Impl &impl, IoCtx &c)
 		if (c.mode == IoMode::Save) MobileStateSave(ma.data());
 		IoBytes(c, ma.data(), ma.size());
 		if (c.mode == IoMode::Load && c.ok) MobileStateLoad(ma.data());
+	}
+
+	// v23: the Game Boy Printer, mid-packet, mid-print or idle.
+	if (c.version >= 23)
+	{
+		std::vector<uint8_t> pr(PrinterStateBytes());
+		if (c.mode == IoMode::Save) PrinterStateSave(pr.data());
+		IoBytes(c, pr.data(), pr.size());
+		if (c.mode == IoMode::Load && c.ok) PrinterStateLoad(pr.data());
 	}
 }
 
@@ -6052,7 +6063,7 @@ bool S9xSGBBarcodeBoyHasPort(void)
 // One scanner on the port at a time: plugging one in unplugs the other.
 void S9xSGBBarcodeBoyConnect(bool on)
 {
-	if (on) { SGB::BardigunConnect(false); SGB::MobileConnect(false); }
+	if (on) { SGB::BardigunConnect(false); SGB::MobileConnect(false); SGB::PrinterConnect(false); }
 	SGB::BarcodeBoyConnect(on);
 }
 
@@ -6078,7 +6089,7 @@ const char *S9xSGBBarcodeBoyGame(void)
 
 void S9xSGBBardigunConnect(bool on)
 {
-	if (on) { SGB::BarcodeBoyConnect(false); SGB::MobileConnect(false); }
+	if (on) { SGB::BarcodeBoyConnect(false); SGB::MobileConnect(false); SGB::PrinterConnect(false); }
 	SGB::BardigunConnect(on);
 }
 
@@ -6105,13 +6116,30 @@ const char *S9xSGBBardigunGame(void)
 // Plugging the adapter in unplugs a card scanner, and the other way round.
 void S9xSGBMobileConnect(bool on)
 {
-	if (on) { SGB::BarcodeBoyConnect(false); SGB::BardigunConnect(false); }
+	if (on) { SGB::BarcodeBoyConnect(false); SGB::BardigunConnect(false); SGB::PrinterConnect(false); }
 	SGB::MobileConnect(on);
 }
 
 bool S9xSGBMobileConnected(void) { return SGB::MobileConnected(); }
 
 void S9xSGBMobileSetPaths(const char *config, const char *root) { SGB::MobileSetPaths(config, root); }
+
+// The printer takes the port from whatever else is plugged into it.
+void S9xSGBPrinterConnect(bool on)
+{
+	if (on) { SGB::BarcodeBoyConnect(false); SGB::BardigunConnect(false); SGB::MobileConnect(false); }
+	SGB::PrinterConnect(on);
+}
+
+bool     S9xSGBPrinterConnected(void)     { return SGB::PrinterConnected(); }
+unsigned S9xSGBPrinterPaperRevision(void) { return SGB::PrinterPaperRevision(); }
+int      S9xSGBPrinterPaperRows(void)     { return SGB::PrinterPaperRows(); }
+unsigned S9xSGBPrinterPaperTrimmed(void)  { return SGB::PrinterPaperTrimmed(); }
+void     S9xSGBPrinterPaperCopy(std::vector<uint8_t> &out) { SGB::PrinterPaperCopy(out); }
+void     S9xSGBPrinterTearOff(void)       { SGB::PrinterTearOff(); }
+bool     S9xSGBPrinterPrinting(void)      { return SGB::PrinterPrinting(); }
+int      S9xSGBPrinterProgress(void)      { return SGB::PrinterProgress(); }
+void     S9xSGBPrinterHurry(void)         { SGB::PrinterHurry(); }
 
 int S9xSGBLinkGetRole(void)         { return static_cast<int>(SGB::SerialLinkGetRole()); }
 int S9xSGBLinkPlayerCount(void)     { return SGB::SerialLinkPlayerCount(); }

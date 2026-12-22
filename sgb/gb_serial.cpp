@@ -24,6 +24,7 @@
 #include "gb_barcodeboy.h"
 #include "gb_bardigun.h"
 #include "gb_mobile.h"
+#include "gb_printer.h"
 #include "gb_link.h"
 #include "gb_memory.h"
 #include "gb_ppu.h"
@@ -869,7 +870,7 @@ void StepResolvedActive(Serial &s, Memory &mem, int32_t tcycles)
 // The Mobile Adapter GB only talks to a Game Boy Color game.
 bool MobileHere(const Serial &s) { return MobileConnected() && s.cgb; }
 
-bool ScannerConnected(const Serial &s) { return BarcodeBoyConnected() || BardigunConnected() || MobileHere(s); }
+bool ScannerConnected(const Serial &s) { return BarcodeBoyConnected() || BardigunConnected() || PrinterConnected() || MobileHere(s); }
 
 // A card scanner holds the port while no Game Boy Link session does.
 bool ScannerOnPort(const Serial &s)
@@ -906,6 +907,11 @@ void ScannerStep(Serial &s, Memory &mem, int32_t tcycles, int32_t real)
 	if (MobileHere(s))
 	{
 		MobileClock(real);
+		return;
+	}
+	if (PrinterConnected())
+	{
+		PrinterClock(real);
 		return;
 	}
 	if (BardigunConnected())
@@ -2113,6 +2119,7 @@ void SerialAfterStateLoad(Serial &s, Memory &mem)
 		// The scanner's answer to that byte came back with the state.
 		if (ScannerOnPort(s))
 			s.peer_data = MobileHere(s)       ? MobileReply()
+			            : PrinterConnected()  ? PrinterReply()
 			            : BardigunConnected() ? BardigunReply() : BarcodeBoyReply();
 	}
 	else
@@ -2314,8 +2321,8 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 	if (ScannerOnPort(s))
 	{
 		// Barcode Boy: the game clocks the knock itself, then listens on
-		// the external clock while the scanner clocks a card in. Bardigun
-		// and the Mobile Adapter: the game clocks every byte.
+		// the external clock while the scanner clocks a card in. Bardigun,
+		// the Mobile Adapter and the printer: the game clocks every byte.
 		s.active = s.passive = false;
 		if ((value & 0x81) == 0x81)
 		{
@@ -2325,6 +2332,7 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 			s.bit_period = BitPeriod(s, mem, value);
 			s.bit_timer  = FirstBitDelay(mem, s.bit_period);
 			s.peer_data  = MobileHere(s)       ? MobileExchange(mem.serial_data)
+			             : PrinterConnected()  ? PrinterExchange(mem.serial_data)
 			             : BardigunConnected() ? BardigunExchange()
 			                                   : BarcodeBoyExchange(mem.serial_data);
 		}

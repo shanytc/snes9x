@@ -51,8 +51,9 @@ class GBTilemapViewerWindow : public PPUViewerWindow
     ppuviewer::Image exportPicture();
     /* The map, or the Layer stack in BG map space; `overlays` adds the grid
      * and viewport. Core thread. */
-    void renderMap(ppuviewer::Image &out, bool for_export, bool overlays,
-                   const layerstack::Order *rows = nullptr); // null: the list's order
+    // Returns the colour to fill around the picture on screen.
+    ppuviewer::Pixel renderMap(ppuviewer::Image &out, bool for_export, bool overlays,
+                               const layerstack::Order *rows = nullptr); // null: the list's order
     /* The state with the map the canvas shows: the stack is always the BG's. */
     gbviewer::TilemapViewerState shownState() const;
 

@@ -74,6 +74,9 @@ struct ToolDesc {
 	const char  *hotkeyConfig;   // config name of a CustomKeys.Tools key
 	UINT         extraCommand;   // a command of the tool's, on the menu below it (0: none)
 	const TCHAR *extraText;
+	int          splitDlu;       // the picture starts at this x (dialog units): a bar there narrows the panel left of it
+	                             // (the bar shows and hides the panel's controls: the tool must not hide them itself)
+	int          bottomPanelDlu; // controls from this y (dialog units) keep to the bottom edge
 };
 
 HWND CreateLua(HWND)
@@ -89,24 +92,26 @@ const ToolAnchor kGBTileAnchors[]    = { { IDC_GBTV_CANVAS, A_SIZE_X | A_SIZE_Y 
 const ToolAnchor kGBTilemapAnchors[] = { { IDC_GBMV_CANVAS, A_SIZE_X | A_SIZE_Y } };
 const ToolAnchor kGBSpriteAnchors[]  = { { IDC_GBSV_CANVAS, A_SIZE_X | A_SIZE_Y } };
 const ToolAnchor kHexAnchors[]       = { { IDC_HEX_GRID, A_SIZE_X | A_SIZE_Y }, { IDC_HEX_STATUS, A_MOVE_Y | A_SIZE_X } };
+const ToolAnchor kCheatSearchAnchors[] = { { IDC_ADDYS, A_SIZE_X | A_SIZE_Y }, { IDOK, A_MOVE_X | A_MOVE_Y },
+                                           { IDCANCEL, A_MOVE_X | A_MOVE_Y } };
 #define ANCHORS(a) a, (int)_countof(a)
 
 // The tools, in Tools menu order. Add a row (and a ToolId) for a new tool.
 const ToolDesc kTools[TOOL_COUNT] = {
-	// The cheat editor lays itself out; Cheat Search is fixed.
+	// The cheat editor lays itself out; Cheat Search stretches its list, buttons right, options at the bottom.
 	{ "CheatEditor", TOOLS_MENU_CHEAT_EDITOR, HOTKEYS_TOOL_CHEAT_EDITOR, ID_CHEAT_ENTER,
 	  NEEDS_GAME, 0, WinCreateCheatEditorDialog, NULL, &GUI.cheatEditorPos, true, true, true,
 	  NULL, 0, 0, &CustomKeys.CheatEditorDialog, &CustomKeysExtra.CheatEditorDialog, NULL },
 	{ "CheatSearch", TOOLS_MENU_CHEAT_SEARCH, HOTKEYS_TOOL_CHEAT_SEARCH, ID_CHEAT_SEARCH,
-	  NEEDS_GAME_WINDOWED, 0, WinCreateCheatSearchDialog, NULL, &GUI.cheatSearchPos, false, true, true,
-	  NULL, 0, 0, &CustomKeys.CheatSearchDialog, &CustomKeysExtra.CheatSearchDialog, NULL,
-	  ID_CHEAT_APPLY, TOOLS_MENU_APPLY_CHEATS },
+	  NEEDS_GAME_WINDOWED, 0, WinCreateCheatSearchDialog, NULL, &GUI.cheatSearchPos, true, true, true,
+	  ANCHORS(kCheatSearchAnchors), 210, &CustomKeys.CheatSearchDialog, &CustomKeysExtra.CheatSearchDialog, NULL,
+	  ID_CHEAT_APPLY, TOOLS_MENU_APPLY_CHEATS, 0, 160 },
 	{ "TileViewer", TOOLS_MENU_TILE_VIEWER, HOTKEYS_TOOL_TILE_VIEWER, ID_DEBUG_VRAM_VIEWER,
 	  NEEDS_SNES, 1, WinCreateVRAMViewerDialog, NULL, &GUI.vramViewerPos, true, true, false,
 	  ANCHORS(kTileAnchors), 0, NULL, NULL, "ToolTileViewer" },
 	{ "TilemapViewer", TOOLS_MENU_TILEMAP_VIEWER, HOTKEYS_TOOL_TILEMAP_VIEWER, ID_DEBUG_TILEMAP_VIEWER,
 	  NEEDS_SNES, 1, WinCreateTilemapViewerDialog, NULL, &GUI.tilemapViewerPos, true, true, false,
-	  ANCHORS(kTilemapAnchors), 0, NULL, NULL, "ToolTilemapViewer" },
+	  ANCHORS(kTilemapAnchors), 0, NULL, NULL, "ToolTilemapViewer", 0, NULL, 300 },
 	{ "SpriteViewer", TOOLS_MENU_SPRITE_VIEWER, HOTKEYS_TOOL_SPRITE_VIEWER, ID_DEBUG_SPRITE_VIEWER,
 	  NEEDS_SNES, 1, WinCreateSpriteViewerDialog, NULL, &GUI.spriteViewerPos, true, true, false,
 	  ANCHORS(kSpriteAnchors), 272, NULL, NULL, "ToolSpriteViewer" },
@@ -145,6 +150,12 @@ struct Instance {
 	RECT floatRect = {};         // a tool keeping its own place: where it floated
 	SIZE initClient = {}, minClient = {};
 	std::vector<LayoutChild> layout;
+	// The panel bar (splitDlu): the panel shows the controls up to stops[stop] (pixels).
+	int splitPx = 0, gapPx = 0;
+	std::vector<int> stops;
+	int stop = 0;
+	bool dragging = false;
+	DWORD lastBarClick = 0;
 };
 
 // A Tool Window: a tabbed window holding the tools the Tool Window Manager put in it.
@@ -158,12 +169,14 @@ struct Host {
 	HWND wnd = NULL, tabs = NULL;
 	bool fresh = false;          // just made, not placed yet
 	bool closing = false;
+	bool batch = false;          // tabs coming in behind the one in front: none is selected
 };
 
 // A tool in no Tool Window has its own window.
 struct ToolState {
 	bool open = false;           // config: its own window was open when the emulator closed
 	bool pending = false;        // reopens once what it shows is loaded
+	int panelHidden = 0;         // config: panel columns its bar hides, from the right
 };
 
 const int kMaxHosts = 8;
@@ -245,6 +258,22 @@ tstr HostName(const Host *h)
 	return h->name.empty() ? DefaultHostName(HostIndex(h)) : h->name;
 }
 
+tstr TabText(int t);
+Instance *SelectedInstance(const Host *h);
+
+// Its caption: the tab in front, else its name.
+void UpdateHostTitle(Host *h)
+{
+	if (!h->wnd)
+		return;
+	const Instance *sel = SelectedInstance(h);
+	const tstr title = sel ? TabText(sel->tool) : HostName(h);
+	TCHAR now[256] = {};
+	GetWindowText(h->wnd, now, _countof(now));
+	if (title != now)   // a caption set again repaints for nothing
+		SetWindowText(h->wnd, title.c_str());
+}
+
 bool InHost(const Host *h, int t)
 {
 	return std::find(h->tools.begin(), h->tools.end(), t) != h->tools.end();
@@ -298,6 +327,15 @@ void BringUp(HWND w, bool activate)
 		SetForegroundWindow(w);
 }
 
+// Kept off screen by the compositor (Windows 8+), though shown: it can be painted before it is seen.
+void Cloak(HWND w, BOOL on)
+{
+	typedef HRESULT(WINAPI * SetAttr)(HWND, DWORD, LPCVOID, DWORD);
+	static const SetAttr set = (SetAttr)GetProcAddress(LoadLibrary(TEXT("dwmapi")), "DwmSetWindowAttribute");
+	if (set)
+		set(w, 13 /* DWMWA_CLOAK */, &on, sizeof(on));
+}
+
 void CopyIcons(HWND w)
 {
 	for (WPARAM size : { (WPARAM)ICON_BIG, (WPARAM)ICON_SMALL })
@@ -344,6 +382,8 @@ bool Contains(const RECT &outer, const RECT &inner)
 	       inner.top >= outer.top && inner.bottom <= outer.bottom;
 }
 
+void UpdateMinClient(Instance *s);
+
 // Records where each control sits, and how small the window may get.
 void BuildLayout(Instance *s)
 {
@@ -351,8 +391,8 @@ void BuildLayout(Instance *s)
 	HWND dlg = s->hwnd;
 	s->layout.clear();
 
-	RECT panel = { d.rightPanelDlu, 0, 0, 0 };
-	if (d.rightPanelDlu)
+	RECT panel = { d.rightPanelDlu, d.bottomPanelDlu, 0, 0 };
+	if (d.rightPanelDlu || d.bottomPanelDlu)
 		MapDialogRect(dlg, &panel);
 	for (HWND c = GetWindow(dlg, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT))
 	{
@@ -369,6 +409,8 @@ void BuildLayout(Instance *s)
 			}
 		if (!listed && d.rightPanelDlu && k.rc.left >= panel.left)
 			k.flags = A_MOVE_X;
+		if (!listed && d.bottomPanelDlu && k.rc.top >= panel.top)
+			k.flags |= A_MOVE_Y;
 		s->layout.push_back(k);
 	}
 	// A group box stretches with the control it frames, and a strip as tall as a
@@ -388,15 +430,89 @@ void BuildLayout(Instance *s)
 		}
 	}
 
-	// The smallest client that keeps every fixed control in and a stretched
-	// one at least kStretch across.
+	// The panel bar's stops: 0 and each right edge no panel control straddles.
+	s->splitPx = 0;
+	s->stops.clear();
+	if (d.splitDlu)
+	{
+		RECT sp = { d.splitDlu, 0, 0, 0 };
+		MapDialogRect(dlg, &sp);
+		int maxRight = 0;
+		std::vector<int> rights;
+		for (const LayoutChild &k : s->layout)
+			if (k.rc.left < sp.left)
+			{
+				rights.push_back(k.rc.right);
+				maxRight = (std::max)(maxRight, (int)k.rc.right);
+			}
+		if (maxRight > 0 && maxRight < sp.left)
+		{
+			std::sort(rights.begin(), rights.end());
+			rights.erase(std::unique(rights.begin(), rights.end()), rights.end());
+			s->stops.push_back(0);
+			for (int r : rights)
+			{
+				bool straddled = false;
+				for (const LayoutChild &k : s->layout)
+					if (k.rc.left < sp.left && k.rc.left < r && k.rc.right > r)
+						straddled = true;
+				if (!straddled)
+					s->stops.push_back(r);
+			}
+			s->splitPx = sp.left;
+			s->gapPx = sp.left - maxRight;
+			const int last = (int)s->stops.size() - 1;
+			s->stop = (std::max)(0, last - (std::max)(0, s_tools[s->tool].panelHidden));
+		}
+	}
+	UpdateMinClient(s);
+}
+
+// How far the picture side moves left: the panel's hidden width.
+int PanelShrink(const Instance *s)
+{
+	if (!s->splitPx)
+		return 0;
+	const int right = s->stops[s->stop];
+	return s->splitPx - (right ? right + s->gapPx : s->gapPx);
+}
+
+// A panel control the bar hides.
+bool PanelHides(const Instance *s, const LayoutChild &k)
+{
+	return s->splitPx && k.rc.left < s->splitPx && k.rc.right > s->stops[s->stop];
+}
+
+// The bar between the panel and the picture, in client pixels.
+RECT PanelBar(const Instance *s)
+{
+	RECT cr;
+	GetClientRect(s->hwnd, &cr);
+	const int x = s->splitPx - PanelShrink(s);
+	return { x - s->gapPx, 0, x, cr.bottom };
+}
+
+// The smallest client that keeps every shown fixed control in and a stretched
+// one at least kStretch across.
+void UpdateMinClient(Instance *s)
+{
+	// A right column above a bottom row: smaller than at first, they would run into each other.
+	if (kTools[s->tool].rightPanelDlu && kTools[s->tool].bottomPanelDlu)
+	{
+		s->minClient = s->initClient;
+		return;
+	}
 	const int kStretch = 64, kMargin = 6;
+	const int shrink = PanelShrink(s);
 	int minW = 0, minH = 0;
 	for (const LayoutChild &k : s->layout)
 	{
-		const int w = (k.flags & A_SIZE_X) ? k.rc.left + kStretch + (s->initClient.cx - k.rc.right)
+		if (PanelHides(s, k))
+			continue;
+		const int left = (s->splitPx && k.rc.left >= s->splitPx) ? shrink : 0;   // the picture side moved left
+		const int w = (k.flags & A_SIZE_X) ? k.rc.left - left + kStretch + (s->initClient.cx - k.rc.right)
 		            : (k.flags & A_MOVE_X) ? s->initClient.cx - k.rc.left
-		            : k.rc.right + kMargin;
+		            : k.rc.right - left + kMargin;
 		const int h = (k.flags & A_SIZE_Y) ? k.rc.top + kStretch + (s->initClient.cy - k.rc.bottom)
 		            : (k.flags & A_MOVE_Y) ? s->initClient.cy - k.rc.top
 		            : k.rc.bottom + kMargin;
@@ -414,23 +530,77 @@ void ApplyLayout(Instance *s)
 	RECT cr;
 	GetClientRect(s->hwnd, &cr);
 	const int dx = cr.right - s->initClient.cx, dy = cr.bottom - s->initClient.cy;
+	const int shrink = PanelShrink(s);
+	HWND focus = GetFocus();
+	bool focusHidden = false;
 	HDWP dwp = BeginDeferWindowPos((int)s->layout.size());
 	for (const LayoutChild &k : s->layout)
 	{
-		if (!k.flags || !dwp)
+		if ((!k.flags && !s->splitPx) || !dwp)
 			continue;
-		const int x = k.rc.left + ((k.flags & A_MOVE_X) ? dx : 0);
+		const bool picture = s->splitPx && k.rc.left >= s->splitPx && !(k.flags & A_MOVE_X);
+		const int x = k.rc.left + ((k.flags & A_MOVE_X) ? dx : 0) - (picture ? shrink : 0);
 		const int y = k.rc.top  + ((k.flags & A_MOVE_Y) ? dy : 0);
-		const int w = k.rc.right - k.rc.left + ((k.flags & A_SIZE_X) ? dx : 0);
+		const int w = k.rc.right - k.rc.left + ((k.flags & A_SIZE_X) ? dx + (picture ? shrink : 0) : 0);
 		const int h = k.rc.bottom - k.rc.top + ((k.flags & A_SIZE_Y) ? dy : 0);
 		UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
 		if (!(k.flags & (A_SIZE_X | A_SIZE_Y)))
 			flags |= SWP_NOSIZE;   // a combo's height is its drop-down's
+		if (s->splitPx && k.rc.left < s->splitPx)
+		{
+			const bool hide = PanelHides(s, k);
+			flags |= hide ? SWP_HIDEWINDOW : SWP_SHOWWINDOW;
+			focusHidden |= hide && focus && (focus == k.hwnd || IsChild(k.hwnd, focus));
+		}
 		dwp = DeferWindowPos(dwp, k.hwnd, NULL, x, y, (std::max)(w, 1), (std::max)(h, 1), flags);
 	}
 	if (dwp)
 		EndDeferWindowPos(dwp);
+	if (focusHidden)
+		SetFocus(s->hwnd);
 	InvalidateRect(s->hwnd, NULL, TRUE);
+}
+
+// The bar dragged or double-clicked: show the panel up to stop `stop`.
+void SetPanelStop(Instance *s, int stop)
+{
+	stop = (std::max)(0, (std::min)(stop, (int)s->stops.size() - 1));
+	if (stop == s->stop)
+		return;
+	s->stop = stop;
+	UpdateMinClient(s);
+	ApplyLayout(s);
+	s_tools[s->tool].panelHidden = (int)s->stops.size() - 1 - stop;
+}
+
+// The stop whose bar sits nearest x.
+int NearestPanelStop(const Instance *s, int x)
+{
+	int best = 0, bestDist = INT_MAX;
+	for (int i = 0; i < (int)s->stops.size(); i++)
+	{
+		const int bar = s->stops[i] ? s->stops[i] + s->gapPx / 2 : s->gapPx / 2;
+		if (abs(x - bar) < bestDist)
+		{
+			bestDist = abs(x - bar);
+			best = i;
+		}
+	}
+	return best;
+}
+
+// A grip of dots in the middle of the bar.
+void PaintPanelBar(const Instance *s)
+{
+	const RECT bar = PanelBar(s);
+	HDC dc = GetDC(s->hwnd);
+	const int cx = (bar.left + bar.right) / 2, cy = (bar.top + bar.bottom) / 2;
+	for (int i = -2; i <= 2; i++)
+	{
+		RECT dot = { cx - 1, cy + i * 5 - 1, cx + 1, cy + i * 5 + 1 };
+		FillRect(dc, &dot, GetSysColorBrush(COLOR_BTNSHADOW));
+	}
+	ReleaseDC(s->hwnd, dc);
 }
 
 // ------------------------------------------------------------ floating
@@ -525,8 +695,12 @@ Instance *Adopt(int t, HWND w)
 	}
 	if (d.anchors)
 		BuildLayout(s);
+	if (s->splitPx)
+		ApplyLayout(s);   // the panel as narrow as it was left
 	if (d.dockable)
 		AddDockItem(s);
+	// A taskbar button even while owned (Always on Top); seen at its next show.
+	SetWindowLongPtr(w, GWL_EXSTYLE, GetWindowLongPtr(w, GWL_EXSTYLE) | WS_EX_APPWINDOW);
 	s->floatStyle = GetWindowLongPtr(w, GWL_STYLE) & ~WS_VISIBLE;
 	s->floatExStyle = GetWindowLongPtr(w, GWL_EXSTYLE);
 	s_instances.push_back(std::move(made));
@@ -598,23 +772,47 @@ Instance *OpenIn(Host *h, int t, bool activate)
 }
 
 void SelectTab(Instance *s);
+void ShowFront(Host *h, int want, bool activate);
+
+// Tools ts into Tool Window h, `want` first: up at once, with the rest docked behind it. False: none docked.
+bool DockTools(Host *h, std::vector<int> ts, int want, bool activate)
+{
+	auto it = std::find(ts.begin(), ts.end(), want);
+	if (it != ts.end())
+		std::rotate(ts.begin(), it, it + 1);
+	bool docked = false, up = h->wnd && IsWindowVisible(h->wnd);
+	h->batch = true;
+	for (int t : ts)
+	{
+		if (!OpenIn(h, t, false))
+			continue;
+		h->pending.erase(std::remove(h->pending.begin(), h->pending.end(), t), h->pending.end());
+		docked = true;
+		if (!up && h->wnd)
+		{
+			Cloak(h->wnd, TRUE);   // first seen whole, painted now and not after the other tabs are made
+			ShowFront(h, want, activate);
+			RedrawWindow(h->wnd, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
+			Cloak(h->wnd, FALSE);
+			up = true;
+		}
+	}
+	h->batch = false;
+	if (docked && h->wnd)
+		ShowFront(h, want, activate);
+	return docked;
+}
 
 // A Tool Window with its tools: `clicked` (-1: none) whatever, the rest when they can show something.
 void OpenHost(Host *h, int clicked, bool activate)
 {
-	const std::vector<int> tools = h->tools;
-	for (int t : tools)
-	{
-		if (t != clicked && !OpensQuietly(t))
-			continue;
-		if (OpenIn(h, t, false))
-			h->pending.erase(std::remove(h->pending.begin(), h->pending.end(), t), h->pending.end());
-	}
-	if (!h->wnd)
-		return;
-	if (Instance *f = FindInstance(clicked >= 0 ? clicked : h->front, h))
-		SelectTab(f);
-	BringUp(h->wnd, activate);
+	std::vector<int> ts;
+	for (int t : h->tools)
+		if (t == clicked || OpensQuietly(t))
+			ts.push_back(t);
+	const int want = clicked >= 0 ? clicked : h->front;
+	if (!DockTools(h, ts, want, activate) && h->wnd)
+		ShowFront(h, want, activate);
 }
 
 // A tool's menu entry or hotkey: every Tool Window it is in, else its own window.
@@ -709,6 +907,7 @@ void ShowSelected(Host *h)
 		if (s->hwnd && s->host == h && s.get() != sel)
 			ShowWindow(s->hwnd, SW_HIDE);
 	SetHostMenu(h, sel ? sel->menu : NULL);
+	UpdateHostTitle(h);
 	if (!sel)
 		return;
 	h->front = sel->tool;
@@ -725,6 +924,19 @@ void SelectTab(Instance *s)
 		return;
 	TabCtrl_SetCurSel(s->host->tabs, i);
 	ShowSelected(s->host);
+}
+
+// After tabs came in hidden: tool `want` in front (else the selected tab, else the first), the Tool Window up.
+void ShowFront(Host *h, int want, bool activate)
+{
+	Instance *f = FindInstance(want, h);
+	if (!f)
+		f = SelectedInstance(h);
+	if (!f && TabCount(h))
+		f = TabInstance(h, 0);
+	if (f)
+		SelectTab(f);
+	BringUp(h->wnd, activate);
 }
 
 // After a drag: its tools in the order the tabs now stand, closed ones keeping their places.
@@ -864,15 +1076,19 @@ LRESULT CALLBACK TabsProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_P
 				if (Host *to = DropHost(h))
 					if (s)
 						MoveTo(s, to, true);
+				WinSaveConfigFile();   // the new order kept now, not only at a normal exit
 			}
 		}
 		break;
 	case WM_CAPTURECHANGED:
 		if (s_dragTab >= 0)
 		{
-			if (s_dragMoved)
-				SaveTabOrder(h);
 			s_dragTab = -1;
+			if (s_dragMoved)
+			{
+				SaveTabOrder(h);
+				WinSaveConfigFile();
+			}
 		}
 		break;
 	case WM_NCDESTROY:
@@ -896,7 +1112,10 @@ void InsertTab(Instance *s)
 	item.mask = TCIF_TEXT | TCIF_PARAM;
 	item.pszText = &text[0];
 	item.lParam = (LPARAM)s;
+	Instance *sel = SelectedInstance(h);
 	TabCtrl_InsertItem(h->tabs, at, &item);
+	if (sel)
+		TabCtrl_SetCurSel(h->tabs, TabIndexOf(sel));   // a tab put before it leaves the same one in front
 }
 
 void RemoveTab(Instance *s)
@@ -908,7 +1127,7 @@ void RemoveTab(Instance *s)
 	const bool selected = TabCtrl_GetCurSel(h->tabs) == i;
 	TabCtrl_DeleteItem(h->tabs, i);
 	const int count = TabCount(h);
-	if (selected && count)
+	if (selected && count && !h->closing)   // closing: no tab shown just to go, the one in front kept
 	{
 		TabCtrl_SetCurSel(h->tabs, (std::min)(i, count - 1));
 		ShowSelected(h);
@@ -1078,7 +1297,7 @@ bool EnsureHost(Host *h)
 		SystemParametersInfo(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
 		s_tabFont = CreateFontIndirect(&ncm.lfMessageFont);
 	}
-	h->wnd = CreateWindowEx(0, kHostClass, HostName(h).c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+	h->wnd = CreateWindowEx(WS_EX_APPWINDOW, kHostClass, HostName(h).c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
 	                        CW_USEDEFAULT, CW_USEDEFAULT, 320, 240, ToolWindows_Owner(), NULL, g_hInst, h);
 	if (!h->wnd)
 		return false;
@@ -1163,6 +1382,12 @@ void Dock(Instance *s, Host *h, bool activate)
 		FitHost(h, s);
 		LayoutHost(h);
 	}
+	if (h->batch)
+	{
+		if (IsWindowVisible(h->wnd))
+			UpdateWindow(h->tabs);   // its tab shows as it comes in
+		return;
+	}
 	SelectTab(s);
 	BringUp(h->wnd, activate);
 }
@@ -1220,6 +1445,77 @@ LRESULT CALLBACK ToolProc(HWND w, UINT msg, WPARAM wParam, LPARAM lParam, UINT_P
 	}
 	case WM_EXITSIZEMOVE:
 		SaveFloating(s);
+		break;
+	case WM_SETCURSOR:
+		if (s->splitPx && (HWND)wParam == w && LOWORD(lParam) == HTCLIENT)
+		{
+			POINT pt;
+			GetCursorPos(&pt);
+			ScreenToClient(w, &pt);
+			const RECT bar = PanelBar(s);
+			if (s->dragging || PtInRect(&bar, pt))
+			{
+				SetCursor(LoadCursor(NULL, IDC_SIZEWE));
+				return TRUE;
+			}
+		}
+		break;
+	case WM_LBUTTONDOWN:
+		if (s->splitPx)
+		{
+			const POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+			const RECT bar = PanelBar(s);
+			if (!PtInRect(&bar, pt))
+				break;
+			const DWORD now = (DWORD)GetMessageTime();
+			if (s->lastBarClick && now - s->lastBarClick <= GetDoubleClickTime())
+			{
+				s->lastBarClick = 0;   // a double-click: the whole panel back
+				SetPanelStop(s, (int)s->stops.size() - 1);
+				return 0;
+			}
+			s->lastBarClick = now;
+			s->dragging = true;
+			SetCapture(w);
+			return 0;
+		}
+		break;
+	case WM_LBUTTONDBLCLK:   // a class with CS_DBLCLKS sends this for the second click
+		if (s->splitPx)
+		{
+			const POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+			const RECT bar = PanelBar(s);
+			if (!PtInRect(&bar, pt))
+				break;
+			s->lastBarClick = 0;
+			SetPanelStop(s, (int)s->stops.size() - 1);
+			return 0;
+		}
+		break;
+	case WM_MOUSEMOVE:
+		if (s->dragging)
+		{
+			SetPanelStop(s, NearestPanelStop(s, GET_X_LPARAM(lParam)));
+			return 0;
+		}
+		break;
+	case WM_LBUTTONUP:
+		if (s->dragging)
+		{
+			ReleaseCapture();   // ends the drag at WM_CAPTURECHANGED
+			return 0;
+		}
+		break;
+	case WM_CAPTURECHANGED:
+		s->dragging = false;
+		break;
+	case WM_PAINT:
+		if (s->splitPx)
+		{
+			const LRESULT r = DefSubclassProc(w, msg, wParam, lParam);
+			PaintPanelBar(s);
+			return r;
+		}
 		break;
 	case WM_INITMENU:
 	case WM_INITMENUPOPUP:
@@ -1298,16 +1594,17 @@ void OpenPending()
 	for (auto &h : s_hosts)
 	{
 		const std::vector<int> waiting = h->pending;
+		std::vector<int> ts;
 		for (int t : waiting)
 		{
 			if (!Available(t))
 				continue;
 			h->pending.erase(std::remove(h->pending.begin(), h->pending.end(), t), h->pending.end());
 			if (OpensQuietly(t) && InHost(h.get(), t))
-				OpenIn(h.get(), t, false);
+				ts.push_back(t);
 			opened = true;
 		}
-		if (h->wnd)
+		if (!DockTools(h.get(), ts, h->front, false) && h->wnd)
 			if (Instance *f = FindInstance(h->front, h.get()))
 				SelectTab(f);
 	}
@@ -1591,8 +1888,7 @@ void ManagerApply(HWND dlg, Manager &m)
 			CloseHost(h.get());
 	removed.clear();
 	for (auto &h : s_hosts)
-		if (h->wnd)
-			SetWindowText(h->wnd, HostName(h.get()).c_str());
+		UpdateHostTitle(h.get());
 }
 
 INT_PTR CALLBACK ManagerProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM)
@@ -2002,6 +2298,8 @@ const std::vector<ToolConfigItem> &ToolWindows_ConfigItems(const char *category)
 			}
 		}
 		addBool(key + ":Open", s_tools[t].open, false, "open in its own window when the emulator last closed (reopens with Tools > Reopen Tool Window at Game Load)");
+		if (d.splitDlu)
+			addInt(key + ":PanelHidden", s_tools[t].panelHidden, 0, "columns of the left panel hidden by dragging the bar beside it (0 = none)");
 	}
 	addBool("Tools:KeepAboveGame",   s_keepAbove, false, "true to keep tool windows above the game window (Tools > Tool Window Always on Top)");
 	addBool("Tools:ReopenAtLaunch",  s_reopen, true, "true to reopen the tools that were open when the emulator closed (Tools > Reopen Tool Window at Game Load)");

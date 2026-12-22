@@ -23,6 +23,7 @@
 #include "debug_viewer_common.h"
 #include "debug_viewer_marquee.h"
 #include "wlanguage.h"
+#include "win32_display.h"
 #include "../display.h"
 #include "../conffile.h"
 #include "../biosmanager.h"
@@ -943,6 +944,35 @@ void WinRegisterConfigItems()
 	AddBoolC("ExtendHeight", Settings.ShowOverscan, false, "true to display an extra 15 pixels at the bottom, which few games use. Also increases AVI output size from 256x224 to 256x240.");
 	AddIntC("Widescreen", GUI.WidescreenColumns, 0, "widescreen width for supported games, in extra columns per side: 0 (none), 48 (352 wide, 16:9), 64 (384, 2:1), 96 (448, experimental), 112 (480, experimental); the patch is applied in memory only");
 	AddBoolC("AlwaysCenterImage", GUI.AlwaysCenterImage,false, "true to center the image even if larger than window");
+	// Video > 3D Display > Settings...
+	AddIntC("3DDisplay:BG1Depth", Win3DOptions().layerDepth[0], 8, "BG1's thickness under Apply Depth, in pixels (0-32, 0 flat)");
+	AddIntC("3DDisplay:BG2Depth", Win3DOptions().layerDepth[1], 8, "BG2's thickness under Apply Depth, in pixels (0-32, 0 flat)");
+	AddIntC("3DDisplay:BG3Depth", Win3DOptions().layerDepth[2], 8, "BG3's thickness under Apply Depth, in pixels (0-32, 0 flat)");
+	AddIntC("3DDisplay:BG4Depth", Win3DOptions().layerDepth[3], 8, "BG4's thickness under Apply Depth, in pixels (0-32, 0 flat)");
+	AddIntC("3DDisplay:SpritesDepth", Win3DOptions().layerDepth[4], 8, "the sprites' thickness under Apply Depth, in pixels (0-32, 0 flat); with DepthByTile, a 16-wide sprite's");
+	AddIntC("3DDisplay:BackdropDepth", Win3DOptions().layerDepth[5], 8, "the backdrop's thickness under Apply Depth, in pixels (0-32, 0 flat)");
+	AddIntC("3DDisplay:BG1Position", Win3DOptions().layerPosition[0], 0, "BG1's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+	AddIntC("3DDisplay:BG2Position", Win3DOptions().layerPosition[1], 0, "BG2's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+	AddIntC("3DDisplay:BG3Position", Win3DOptions().layerPosition[2], 0, "BG3's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+	AddIntC("3DDisplay:BG4Position", Win3DOptions().layerPosition[3], 0, "BG4's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+	AddIntC("3DDisplay:SpritesPosition", Win3DOptions().layerPosition[4], 0, "the sprites' place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+	AddIntC("3DDisplay:BackdropPosition", Win3DOptions().layerPosition[5], 0, "the backdrop's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+	AddBoolC("3DDisplay:DepthByTile", Win3DOptions().tiles, true, "true to make solid tiles and bigger sprites stand out further under Apply Depth");
+	AddIntC("3DDisplay:SolidTiles", Win3DOptions().solidTiles, 200, "a solid tile's thickness with DepthByTile, in percent of its layer's (100-400)");
+	AddIntC("3DDisplay:Roundness", Win3DOptions().roundness, 4, "Apply Smoothing's corner rounding, in quarter pixels (1-12)");
+	AddIntC("3DDisplay:EdgeRadius", Win3DOptions().edgeRadius, 2, "Apply Round Sharp Edges' radius, in pixels (1-12)");
+	AddIntC("3DDisplay:Shape", Win3DOptions().shape, 0, "the layers' shape under Apply Depth: 0 slabs, 1 clay, 2 voxels");
+	AddIntC("3DDisplay:LightDirection", Win3DOptions().lightDirection, 315, "where the light comes from, in degrees clockwise from straight above (0-359)");
+	AddIntC("3DDisplay:LightHeight", Win3DOptions().lightHeight, 60, "how high the light is over the layers, in degrees (10-80)");
+	AddIntC("3DDisplay:BG1Shadow", Win3DOptions().layerShadow[0], 50, "how dark BG1's shadow is under Apply Shadows, in percent (0-100, 0 none)");
+	AddIntC("3DDisplay:BG2Shadow", Win3DOptions().layerShadow[1], 50, "how dark BG2's shadow is under Apply Shadows, in percent (0-100, 0 none)");
+	AddIntC("3DDisplay:BG3Shadow", Win3DOptions().layerShadow[2], 50, "how dark BG3's shadow is under Apply Shadows, in percent (0-100, 0 none)");
+	AddIntC("3DDisplay:BG4Shadow", Win3DOptions().layerShadow[3], 50, "how dark BG4's shadow is under Apply Shadows, in percent (0-100, 0 none)");
+	AddIntC("3DDisplay:SpritesShadow", Win3DOptions().layerShadow[4], 50, "how dark the sprites' shadow is under Apply Shadows, in percent (0-100, 0 none)");
+	AddIntC("3DDisplay:ShadowTilt", Win3DOptions().shadowTilt, 0, "shadows leaned back from the foot of each shape, in degrees: 0 on the layers behind, 90 on the ground (0-90)");
+	AddIntC("3DDisplay:TiltShiftBlur", Win3DOptions().blur, 4, "Apply Tilt-Shift's blur (1-10)");
+	AddIntC("3DDisplay:Haze", Win3DOptions().hazeAmount, 50, "Apply Haze's strength, in percent (0-100)");
+	AddIntC("3DDisplay:EyeDistance", Win3DOptions().eyeDistance, 6, "Stereo 3D's distance between the eyes (1-20)");
 	AddIntC("Window:Width", GUI.window_size.right, 512, "256=1x, 512=2x, 768=3x, 1024=4x, etc. (usually)");
 	AddIntC("Window:Height", GUI.window_size.bottom, 448, "224=1x, 448=2x, 672=3x,  896=4x, etc. (usually)");
 	AddIntC("Window:Left", GUI.window_size.left, 0, "in pixels from left edge of screen");
@@ -1099,6 +1129,7 @@ void WinRegisterConfigItems()
 	AddBoolC("SnapToGrid", ViewerMarqueeSnap(), false, "true for the viewers' Snap to Grid: the Rectangle Select takes whole tiles");
 	AddIntC("TileViewer:Zoom", ViewerPref(VP_TILE).zoom, 3, "SNES Tile Viewer zoom, 1-9");
 	AddBoolC("TileViewer:Grid", ViewerPref(VP_TILE).grid, false, "true to show the tile grid");
+	AddIntC("TileViewer:Background", ViewerPref(VP_TILE).bg, 0, "0=backdrop (color 0), 1=transparent, 2=magenta, 3=cyan, 4=white, 5=black");
 	AddIntC("TileViewer:RefreshRate", ViewerPref(VP_TILE).rateMs, 0, VIEWER_RATE_COMMENT);
 	AddIntC("TilemapViewer:Zoom", ViewerPref(VP_TILEMAP).zoom, 1, "SNES Tilemap Viewer zoom, 1-9");
 	AddBoolC("TilemapViewer:Grid", ViewerPref(VP_TILEMAP).grid, false, "true to show the tile grid");
@@ -1112,6 +1143,7 @@ void WinRegisterConfigItems()
 	AddBoolC("SpriteViewer:ScreenOutline", ViewerPref(VP_SPRITE).overlay, true, "true to outline the visible screen");
 	AddIntC("GBTileViewer:Zoom", ViewerPref(VP_GB_TILE).zoom, 3, "GB Tile Viewer zoom, 1-9");
 	AddBoolC("GBTileViewer:Grid", ViewerPref(VP_GB_TILE).grid, false, "true to show the tile grid");
+	AddIntC("GBTileViewer:Background", ViewerPref(VP_GB_TILE).bg, 0, "0=palette, 1=transparent, 2=magenta, 3=cyan, 4=white, 5=black");
 	AddIntC("GBTileViewer:RefreshRate", ViewerPref(VP_GB_TILE).rateMs, 0, VIEWER_RATE_COMMENT);
 	AddIntC("GBTilemapViewer:Zoom", ViewerPref(VP_GB_TILEMAP).zoom, 1, "GB Tilemap Viewer zoom, 1-9");
 	AddBoolC("GBTilemapViewer:Grid", ViewerPref(VP_GB_TILEMAP).grid, false, "true to show the tile grid");
@@ -1333,6 +1365,7 @@ void WinRegisterConfigItems()
 	ADD(GBTiltFlip);
 	ADDN(GBTiltSens[0],GBTiltSensUp); ADDN(GBTiltSens[1],GBTiltSensDown);
 	ADD(GBTiltMode);
+	ADD(View3D); ADD(View3DOSD); ADD(View3DReset);
 #undef ADD
 #undef ADDN
 
@@ -1383,6 +1416,7 @@ void WinRegisterConfigItems()
 	ADDXALL(GBTiltFlip);
 	ADDXALLN(GBTiltSens[0],GBTiltSensUp); ADDXALLN(GBTiltSens[1],GBTiltSensDown);
 	ADDXALL(GBTiltMode);
+	ADDXALL(View3D); ADDXALL(View3DOSD); ADDXALL(View3DReset);
 #undef ADDX
 #undef ADDXN
 #undef ADDXALL

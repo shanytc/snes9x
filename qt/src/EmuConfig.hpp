@@ -93,6 +93,7 @@ struct EmuConfig
         bool layer_stack;
         bool copy_highlighted;
         bool overlay;        // screen outline / viewport
+        int panel_width = -1; // SNES Tilemap Viewer: its info panel's width, 0 hidden, -1 as made
     };
     ViewerPrefs viewers[num_viewers] = {
         { 3, false, 0, 0, false, false, false },    // SNES Tile Viewer
@@ -131,7 +132,7 @@ struct EmuConfig
     int window_icon;
     bool write_icon_to_launcher;
 
-    // View->Always on Top / Lock Screen Resize, as on win32's Video menu.
+    // Video->Always on Top / Lock Screen Resize, as on win32's Video menu.
     // Keeping the window above others helps when following a FAQ on the same
     // screen, and locking the frame stops an accidental drag from resizing the
     // picture while a Super Scope is being aimed with the mouse.
@@ -162,6 +163,23 @@ struct EmuConfig
     bool blend_hires;
     // Smooth Mode 7 by blending texels (Settings.BilinearMode7, display only).
     bool bilinear_mode7;
+    // Video > 3D Display > Settings...: each layer's depth (BG1-4, sprites, backdrop), depth by
+    // tile and sprite, solid tiles' depth in percent, Apply Smoothing's roundness (layer3d::Options).
+    int view3d_layer_depth[6];
+    int view3d_layer_position[6];   // each layer moved nearer (+) or farther (-), in lines
+    bool view3d_depth_by_tile;
+    int view3d_solid_tiles;
+    int view3d_roundness;
+    int view3d_edge_radius;   // Apply Round Sharp Edges' radius, in pixels
+    // Shape, the light, Tilt-Shift's blur, Haze and Stereo 3D's eye distance (layer3d::Options).
+    int view3d_shape;
+    int view3d_light_direction;
+    int view3d_light_height;
+    int view3d_layer_shadow[6];   // BG1-4, sprites, backdrop: how dark each one's shadow is
+    int view3d_shadow_tilt;
+    int view3d_blur;
+    int view3d_haze;
+    int view3d_eye_distance;
     // Widescreen for a supported game, as extra columns per side; 0 is none.
     int widescreen;
     enum HighResolutionEffect
@@ -419,7 +437,7 @@ struct EmuConfig
     // Game Boy tilt keys, the BIOS Manager, the coin-op front panels, the
     // Super Disc's Insert/Eject, the barcode readers and the Tools menu's
     // windows last.
-    static const int num_shortcuts = 124;
+    static const int num_shortcuts = 128;
 
     /* Save states are organized in banks of slots, as on win32. The state
      * file extension is the flat index, bank * save_slots_per_bank + slot. */

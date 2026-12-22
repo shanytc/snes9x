@@ -27,6 +27,17 @@
 #include "COpenGL.h"
 #include "CVulkan.h"
 #include "IS9xDisplayOutput.h"
+#include "../common/video/layer_3d.hpp"
+#include "../fscompat.h"
+#include "../display.h"
+#include "wlanguage.h"
+#include "control_tips.h"
+#include "SDLInput.h"
+#include "rsrc/resource.h"
+#include <commctrl.h>
+#include <tchar.h>
+#include <algorithm>
+#include <windowsx.h>
 
 #include "../filter/hq2x.h"
 #include "../filter/2xsai.h"
@@ -86,6 +97,855 @@ static void CheckOverscanOffset()
 	Src.Surface = (BYTE*)(GFX.Screen + lines_to_skip * (int)GFX.RealPPL);
 }
 
+// ------------------------------------------------------------ Video > 3D View
+
+static bool s_view3D = false;
+static layer3d::Options s_options;   // the menu's switches and the Settings dialog's amounts
+static layer3d::View s_view = layer3d::DefaultView();
+static std::vector<uint16> s_buffer3D;   // as GFX.ScreenBuffer: room above for the overscan offset
+
+bool Win3DView()
+{
+	return s_view3D;
+}
+
+// How wide a pixel of the w x h 3D frame shows next to its height, and the 2D picture's shape.
+static void Shape3D(int w, int h, float *par, float *aspect)
+{
+	RECT r;
+	GetClientRect(g_hWndRender ? g_hWndRender : GUI.hWnd, &r);
+	if (!GUI.Stretch || r.right <= 0 || r.bottom <= 0)
+	{
+		*par = 1.0f;
+		*aspect = (float)w / h;
+		return;
+	}
+	const float window = (float)r.right / r.bottom;
+	*par = window / ((float)w / h);
+	unsigned int cw, ch;
+	WinGetContentSize(&cw, &ch);
+	*aspect = GUI.AspectRatio && cw && ch ? (float)cw / ch : window;   // stretched to fit: the window's
+}
+
+// The layers stacked in 3D in place of the picture, OSD over them; false: show the picture.
+static bool Render3D()
+{
+	if (Settings.StopEmulation || !LayerCapture.Valid || s_buffer3D.empty())
+		return false;
+
+	// Twice the picture's own size, so it fills the same frame on screen.
+	const int w = (SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2;
+	const int h = (Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2;
+	uint16 *dst = &s_buffer3D[GFX.RealPPL * 32];
+	float par, aspect;
+	Shape3D(w, h, &par, &aspect);
+	if (!layer3d::Render(s_view, dst, GFX.RealPPL, w, h, par, aspect, s_options))
+		return false;
+
+	// The OSD, the filter choice and the drivers take the frame from GFX.Screen and its
+	// size from IPPU: lent the 3D frame's while it is shown, the game's given back after.
+	uint16 *screen = GFX.Screen;
+	const int rw = IPPU.RenderedScreenWidth, rh = IPPU.RenderedScreenHeight;
+	GFX.Screen = dst;
+	IPPU.RenderedScreenWidth = w;
+	IPPU.RenderedScreenHeight = h;
+
+	if (Settings.AutoDisplayMessages)
+		S9xDisplayMessages(dst, GFX.RealPPL, w, h, 1);
+	SelectRenderMethod();
+	SSurface frame = Src;
+	frame.Surface = (BYTE *)dst;
+	frame.Pitch = GFX.Pitch;
+	frame.Width = w;
+	frame.Height = h;
+	// Stretched, the 3D frame takes the whole window, so turned layers have the room the 2D
+	// picture's bars leave: shown as with Keep Aspect Ratio off, for this frame alone.
+	const bool keepAspect = GUI.AspectRatio;
+	GUI.AspectRatio = false;
+	S9xDisplayOutput->Render(frame);
+	GUI.AspectRatio = keepAspect;
+
+	GFX.Screen = screen;
+	IPPU.RenderedScreenWidth = rw;
+	IPPU.RenderedScreenHeight = rh;
+	return true;
+}
+
+// Running, the next frame shows a change; paused or stopped, nothing else would.
+static void Show3DChange()
+{
+	if (Settings.Paused || Settings.ForcedPause || Settings.StopEmulation)
+		WinRefreshDisplay();
+}
+
+static void Run3DTimer(bool on);
+
+static HWND s_3dSettings = NULL;          // Video > 3D Display > Settings..., while open
+static void Show3DSettings(HWND dlg);
+
+// A switch flipped from the menu or a hotkey: the dialog, if open, follows.
+static void Sync3DSettings()
+{
+	if (s_3dSettings)
+		Show3DSettings(s_3dSettings);
+}
+
+bool WinSet3DView(bool on)
+{
+	if (on == s_view3D)
+		return true;
+	if (on)
+	{
+		if (!S9xSetLayerCapture(TRUE))
+			return false;
+		s_buffer3D.assign(GFX.ScreenBuffer.size(), 0);
+		S9xCaptureLayersStill();   // shown at once, not from the next frame on
+	}
+	else
+	{
+		S9xSetLayerCapture(FALSE);
+		s_buffer3D.clear();
+		s_buffer3D.shrink_to_fit();
+	}
+	s_view3D = on;
+	Run3DTimer(on);
+	Show3DChange();
+	Sync3DSettings();
+	return true;
+}
+
+void WinReset3DView()
+{
+	s_view = layer3d::DefaultView();
+	if (s_view3D)
+		Show3DChange();
+}
+
+bool Win3DViewFrames()
+{
+	return s_options.frames;
+}
+
+void WinSet3DViewFrames(bool on)
+{
+	s_options.frames = on;
+	if (s_view3D)
+		Show3DChange();
+}
+
+bool Win3DViewDepth()
+{
+	return s_options.depth;
+}
+
+void WinSet3DViewDepth(bool on)
+{
+	s_options.depth = on;
+	if (s_view3D)
+		Show3DChange();
+	Sync3DSettings();
+}
+
+bool Win3DViewSmooth()
+{
+	return s_options.smooth;
+}
+
+void WinSet3DViewSmooth(bool on)
+{
+	s_options.smooth = on;
+	if (s_view3D)
+		Show3DChange();
+	Sync3DSettings();
+}
+
+bool Win3DViewAntiAlias()
+{
+	return s_options.antialias;
+}
+
+void WinSet3DViewAntiAlias(bool on)
+{
+	s_options.antialias = on;
+	if (s_view3D)
+		Show3DChange();
+	Sync3DSettings();
+}
+
+bool Win3DSwitch(bool layer3d::Options::*flag)
+{
+	return s_options.*flag;
+}
+
+void WinSet3DSwitch(bool layer3d::Options::*flag, bool on)
+{
+	s_options.*flag = on;
+	if (flag == &layer3d::Options::painter && on)
+		S9xSetInfoString(VIDEO_INFO_3D_PAINTER);
+	if (s_view3D)
+		Show3DChange();
+	Sync3DSettings();
+}
+
+int Win3DShape()
+{
+	return s_options.shape;
+}
+
+void WinSet3DShape(int shape)
+{
+	s_options.shape = shape;
+	if (s_view3D)
+		Show3DChange();
+	Sync3DSettings();
+}
+
+int Win3DStereo()
+{
+	return s_options.stereo;
+}
+
+void WinSet3DStereo(int mode)
+{
+	s_options.stereo = mode;
+	if (s_view3D)
+		Show3DChange();
+	Sync3DSettings();
+}
+
+void Win3DClearPaint()
+{
+	layer3d::ClearPaint();
+	if (s_view3D)
+		Show3DChange();
+}
+
+layer3d::Options &Win3DOptions()
+{
+	return s_options;
+}
+
+// The save dialog for an export; false when cancelled. path: UTF-8.
+static bool Ask3DFile(HWND owner, const TCHAR *filter, const TCHAR *ext, const char *suffix, std::string &path)
+{
+	TCHAR file[MAX_PATH] = {};
+	const std::string name = S9xBasenameNoExt(Memory.ROMFilename) + suffix;
+	lstrcpyn(file, _tFromChar(name.c_str()), MAX_PATH);
+	OPENFILENAME ofn = { sizeof(ofn) };
+	ofn.hwndOwner = owner;
+	ofn.lpstrFilter = filter;
+	ofn.lpstrFile = file;
+	ofn.nMaxFile = MAX_PATH;
+	ofn.lpstrInitialDir = S9xGetDirectoryT(SCREENSHOT_DIR);
+	ofn.lpstrDefExt = ext;
+	ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+	if (!GetSaveFileName(&ofn))
+		return false;
+	path = _tToChar(file);
+	return true;
+}
+
+// Paused while asked, so the frame saved is the one shown.
+void Win3DSaveTurntable(HWND owner)
+{
+	if (!s_view3D || Settings.StopEmulation)
+		return;
+	std::string path;
+	S9xSetPause(PAUSE_FREEZE_FILE);
+	const bool asked = Ask3DFile(owner, TEXT("Animated GIF\0*.gif\0\0"), TEXT("gif"), "-turntable.gif", path);
+	if (asked)
+	{
+		float par, aspect;
+		Shape3D((SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2, (Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2, &par, &aspect);
+		HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
+		const bool ok = layer3d::SaveTurntable(path.c_str(), s_view, s_options, aspect);
+		SetCursor(old);
+		if (ok)
+			S9xSetInfoString(VIDEO_INFO_3D_GIF_SAVED);
+		else
+			MessageBox(owner, VIDEO_3D_SAVE_FAILED, TEXT("SuperSnes9x"), MB_OK | MB_ICONWARNING);
+	}
+	S9xClearPause(PAUSE_FREEZE_FILE);
+}
+
+void Win3DExportModel(HWND owner)
+{
+	if (!s_view3D || Settings.StopEmulation)
+		return;
+	std::string path;
+	S9xSetPause(PAUSE_FREEZE_FILE);
+	const bool asked = Ask3DFile(owner, TEXT("Wavefront OBJ (*.obj)\0*.obj\0STL (*.stl)\0*.stl\0\0"), TEXT("obj"), "-3d.obj", path);
+	if (asked)
+	{
+		float par, aspect;
+		Shape3D((SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2, (Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2, &par, &aspect);
+		HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
+		const bool ok = layer3d::ExportModel(path.c_str(), s_options, aspect);
+		SetCursor(old);
+		if (ok)
+			S9xSetInfoString(VIDEO_INFO_3D_MODEL_SAVED);
+		else
+			MessageBox(owner, VIDEO_3D_SAVE_FAILED, TEXT("SuperSnes9x"), MB_OK | MB_ICONWARNING);
+	}
+	S9xClearPause(PAUSE_FREEZE_FILE);
+}
+
+// While 3D is on, about 30 times a second: the pad's tilt read, and paused, the picture redrawn
+// as long as it moves by itself.
+static const UINT_PTR kAnimate3DTimer = 0x3D3D;
+static void CALLBACK Animate3D(HWND, UINT, UINT_PTR, DWORD)
+{
+	if (!s_view3D)
+		return;
+	if (s_options.leanTilt)
+	{
+		float x = 0.0f, y = 0.0f;
+		const bool have = SDLInput_GetTiltMotion(&x, &y);
+		layer3d::SetTilt(x, y, have);
+	}
+	if (layer3d::Animating(s_options))
+		Show3DChange();
+}
+
+static void Run3DTimer(bool on)
+{
+	if (on)
+		SetTimer(GUI.hWnd, kAnimate3DTimer, 33, Animate3D);
+	else
+		KillTimer(GUI.hWnd, kAnimate3DTimer);
+}
+
+// ------------------------------------------------------------ Video > 3D Display > Settings...
+
+extern HINSTANCE g_hInst;
+
+HWND Win3DSettingsWindow()
+{
+	return s_3dSettings;
+}
+
+// A Settings slider: its number box (typed into too), range, page step and default, and the
+// amount it sets.
+struct Amount3D
+{
+	int slider, number;
+	int *value;
+	int low, high, page, fallback;
+	const TCHAR *unit;
+	bool sign;   // "+" before a nearer position
+};
+
+static std::vector<Amount3D> Amounts3D(layer3d::Options &o)
+{
+	using namespace layer3d;
+	static const Options d;
+	std::vector<Amount3D> list;
+	for (int l = 0; l < kLayers; l++)
+	{
+		list.push_back({ IDC_3D_DEPTH_FIRST + l, IDC_3D_DEPTH_VAL_FIRST + l, &o.layerDepth[l], kLayerDepthMin, kLayerDepthMax, 0, d.layerDepth[l], TEXT(""), false });
+		list.push_back({ IDC_3D_POSITION_FIRST + l, IDC_3D_POSITION_VAL_FIRST + l, &o.layerPosition[l], kLayerPositionMin, kLayerPositionMax, 10, d.layerPosition[l], TEXT(""), true });
+	}
+	list.push_back({ IDC_3D_SOLIDTILES, IDC_3D_SOLIDTILES_VAL, &o.solidTiles, kSolidTilesMin, kSolidTilesMax, 25, d.solidTiles, TEXT("%"), false });
+	list.push_back({ IDC_3D_ROUNDNESS, IDC_3D_ROUNDNESS_VAL, &o.roundness, kRoundnessMin, kRoundnessMax, 0, d.roundness, TEXT(""), false });
+	list.push_back({ IDC_3D_EDGERADIUS, IDC_3D_EDGERADIUS_VAL, &o.edgeRadius, kEdgeRadiusMin, kEdgeRadiusMax, 0, d.edgeRadius, TEXT(""), false });
+	list.push_back({ IDC_3D_LIGHTDIR, IDC_3D_LIGHTDIR_VAL, &o.lightDirection, kLightDirectionMin, kLightDirectionMax, 15, d.lightDirection, TEXT("\xb0"), false });
+	list.push_back({ IDC_3D_LIGHTHEIGHT, IDC_3D_LIGHTHEIGHT_VAL, &o.lightHeight, kLightHeightMin, kLightHeightMax, 5, d.lightHeight, TEXT("\xb0"), false });
+	list.push_back({ IDC_3D_SHADOWTILT, IDC_3D_SHADOWTILT_VAL, &o.shadowTilt, kShadowTiltMin, kShadowTiltMax, 10, d.shadowTilt, TEXT("\xb0"), false });
+	for (int l = 0; l < kLayers - 1; l++)   // the backdrop casts none
+		list.push_back({ IDC_3D_SHADOW_FIRST + l, IDC_3D_SHADOW_VAL_FIRST + l, &o.layerShadow[l], kShadowStrengthMin, kShadowStrengthMax, 10, d.layerShadow[l], TEXT("%"), false });
+	list.push_back({ IDC_3D_BLUR, IDC_3D_BLUR_VAL, &o.blur, kBlurMin, kBlurMax, 0, d.blur, TEXT(""), false });
+	list.push_back({ IDC_3D_HAZE, IDC_3D_HAZE_VAL, &o.hazeAmount, kHazeAmountMin, kHazeAmountMax, 10, d.hazeAmount, TEXT("%"), false });
+	list.push_back({ IDC_3D_EYE, IDC_3D_EYE_VAL, &o.eyeDistance, kEyeDistanceMin, kEyeDistanceMax, 0, d.eyeDistance, TEXT(""), false });
+	return list;
+}
+
+static void Format3DNumber(const Amount3D &m, int value, TCHAR text[24])
+{
+	_stprintf(text, m.sign && value > 0 ? TEXT("+%d%s") : TEXT("%d%s"), value, m.unit);
+}
+
+static void Show3DNumber(HWND dlg, const Amount3D &m)
+{
+	TCHAR text[24];
+	Format3DNumber(m, *m.value, text);
+	SetDlgItemText(dlg, m.number, text);
+}
+
+// The number typed into m's box, clamped to its range; false while it is no number yet ("", "-").
+static bool Typed3DNumber(HWND dlg, const Amount3D &m)
+{
+	TCHAR text[32], *end;
+	GetDlgItemText(dlg, m.number, text, 32);
+	const long typed = _tcstol(text, &end, 10);
+	if (end == text)
+		return false;
+	*m.value = (int)std::clamp(typed, (long)m.low, (long)m.high);
+	return true;
+}
+
+// The sliders, their numbers and the switches as the options stand.
+static void Show3DSettings(HWND dlg)
+{
+	const layer3d::Options &a = s_options;
+	auto check = [dlg](int id, bool on) { CheckDlgButton(dlg, id, on ? BST_CHECKED : BST_UNCHECKED); };
+	auto enable = [dlg](int id, bool on) { EnableWindow(GetDlgItem(dlg, id), s_view3D && on); };   // 3D off: all greyed, as in the menu
+	for (const Amount3D &m : Amounts3D(s_options))
+	{
+		SendDlgItemMessage(dlg, m.slider, TBM_SETPOS, TRUE, *m.value);
+		if (GetFocus() != GetDlgItem(dlg, m.number))   // being typed into: left as typed
+			Show3DNumber(dlg, m);
+	}
+	SendDlgItemMessage(dlg, IDC_3D_SHAPE, CB_SETCURSEL, a.shape, 0);
+	SendDlgItemMessage(dlg, IDC_3D_STEREO, CB_SETCURSEL, s_options.stereo, 0);
+	check(IDC_3D_ENABLE, s_view3D);
+	check(IDC_3D_TILES, a.tiles);
+	check(IDC_3D_APPLYDEPTH, s_options.depth);
+	check(IDC_3D_APPLYSMOOTH, s_options.smooth);
+	check(IDC_3D_APPLYROUND, s_options.roundEdges);
+	check(IDC_3D_APPLYAA, s_options.antialias);
+	check(IDC_3D_APPLYSHADOWS, s_options.shadows);
+	check(IDC_3D_APPLYTILT, s_options.tiltShift);
+	check(IDC_3D_APPLYHAZE, s_options.haze);
+	// A switched-off feature's amounts are greyed.
+	for (int id : { IDC_3D_APPLYDEPTH, IDC_3D_APPLYSMOOTH, IDC_3D_APPLYROUND, IDC_3D_APPLYAA, IDC_3D_APPLYSHADOWS,
+	                IDC_3D_APPLYTILT, IDC_3D_APPLYHAZE, IDC_3D_STEREO, IDC_3D_PROFILE, IDC_3D_PROFILE_SAVE,
+	                IDC_3D_PROFILE_LOAD, IDC_3D_PROFILE_DELETE, IDC_3D_DEFAULTS })
+		enable(id, true);
+	for (int l = 0; l < layer3d::kLayers; l++)
+	{
+		enable(IDC_3D_POSITION_FIRST + l, true);
+		enable(IDC_3D_POSITION_VAL_FIRST + l, true);
+	}
+	for (int l = 0; l < layer3d::kLayers; l++)
+	{
+		enable(IDC_3D_DEPTH_FIRST + l, s_options.depth);
+		enable(IDC_3D_DEPTH_VAL_FIRST + l, s_options.depth);
+	}
+	enable(IDC_3D_TILES, s_options.depth);
+	enable(IDC_3D_SOLIDTILES, s_options.depth && a.tiles);
+	enable(IDC_3D_SOLIDTILES_VAL, s_options.depth && a.tiles);
+	enable(IDC_3D_SHAPE, s_options.depth);
+	enable(IDC_3D_ROUNDNESS, s_options.smooth);
+	enable(IDC_3D_ROUNDNESS_VAL, s_options.smooth);
+	enable(IDC_3D_EDGERADIUS, s_options.depth && s_options.roundEdges);   // edges only with depth
+	enable(IDC_3D_EDGERADIUS_VAL, s_options.depth && s_options.roundEdges);
+	for (int id : { IDC_3D_LIGHTDIR, IDC_3D_LIGHTDIR_VAL, IDC_3D_LIGHTHEIGHT, IDC_3D_LIGHTHEIGHT_VAL, IDC_3D_SHADOWTILT, IDC_3D_SHADOWTILT_VAL })
+		enable(id, s_options.shadows);
+	for (int l = 0; l < layer3d::kLayers - 1; l++)
+	{
+		enable(IDC_3D_SHADOW_FIRST + l, s_options.shadows);
+		enable(IDC_3D_SHADOW_VAL_FIRST + l, s_options.shadows);
+	}
+	enable(IDC_3D_BLUR, s_options.tiltShift);
+	enable(IDC_3D_BLUR_VAL, s_options.tiltShift);
+	enable(IDC_3D_HAZE, s_options.haze);
+	enable(IDC_3D_HAZE_VAL, s_options.haze);
+	enable(IDC_3D_EYE, s_options.stereo != layer3d::kStereoOff);
+	enable(IDC_3D_EYE_VAL, s_options.stereo != layer3d::kStereoOff);
+}
+
+// ---- Profile: named settings in the Profiles folder (layer3d::kProfileFile), as the tile
+// viewers keep their layer stacks. Picking a name loads it; typing one names the next Save.
+
+static std::string Combo3DProfile(HWND dlg)
+{
+	TCHAR buf[256];
+	GetDlgItemText(dlg, IDC_3D_PROFILE, buf, 256);
+	return layer3d::ProfileName(std::string(WideToUtf8(buf)));
+}
+
+static void Fill3DProfiles(HWND dlg, const std::string &keep)
+{
+	HWND combo = GetDlgItem(dlg, IDC_3D_PROFILE);
+	SendMessage(combo, CB_RESETCONTENT, 0, 0);
+	for (const std::string &name : layer3d::ProfileNames())
+		SendMessage(combo, CB_ADDSTRING, 0, (LPARAM)(const TCHAR *)Utf8ToWide(name.c_str()));
+	SetWindowText(combo, Utf8ToWide(keep.c_str()));
+}
+
+static void Load3DProfile(HWND dlg, const std::string &name)
+{
+	if (!layer3d::LoadProfile(name, s_options))
+	{
+		MessageBeep(MB_ICONWARNING);
+		return;
+	}
+	Show3DSettings(dlg);
+	if (s_view3D)
+		Show3DChange();
+}
+
+static void Save3DProfile(HWND dlg)
+{
+	const std::string name = Combo3DProfile(dlg);
+	if (name.empty())
+	{
+		MessageBox(dlg, _L(TEXT("Type a name for the profile first.")), _L(TEXT("3D Display Settings")), MB_OK | MB_ICONINFORMATION);
+		return;
+	}
+	if (!layer3d::SaveProfile(name, s_options))
+	{
+		MessageBox(dlg, _L(TEXT("Could not write the profile to the Profiles folder.")), _L(TEXT("3D Display Settings")), MB_OK | MB_ICONERROR);
+		return;
+	}
+	Fill3DProfiles(dlg, name);
+}
+
+static void Delete3DProfile(HWND dlg)
+{
+	const std::string name = Combo3DProfile(dlg);
+	const std::vector<std::string> names = layer3d::ProfileNames();
+	if (std::find(names.begin(), names.end(), name) == names.end())
+	{
+		MessageBeep(MB_ICONWARNING);
+		return;
+	}
+	TCHAR msg[400];
+	_sntprintf(msg, 400, _L(TEXT("Delete the profile \"%s\"?")), (const TCHAR *)Utf8ToWide(name.c_str()));
+	msg[399] = 0;
+	if (MessageBox(dlg, msg, _L(TEXT("3D Display Settings")), MB_YESNO | MB_ICONQUESTION) != IDYES)
+		return;
+	if (!layer3d::DeleteProfile(name))
+	{
+		MessageBox(dlg, _L(TEXT("Could not write the profile to the Profiles folder.")), _L(TEXT("3D Display Settings")), MB_OK | MB_ICONERROR);
+		return;
+	}
+	Fill3DProfiles(dlg, "");
+}
+
+static INT_PTR CALLBACK Dlg3DSettings(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+	auto pos = [dlg](int id) { return (int)SendDlgItemMessage(dlg, id, TBM_GETPOS, 0, 0); };
+	auto checked = [dlg](int id) { return IsDlgButtonChecked(dlg, id) == BST_CHECKED; };
+	auto shown = [dlg] {   // an amount changed: the dialog and the picture follow
+		Show3DSettings(dlg);
+		if (s_view3D)
+			Show3DChange();
+	};
+	switch (msg)
+	{
+	case WM_INITDIALOG:
+		LocalizeDialog(dlg);
+		AttachControlTips(dlg, IDD_3D_SETTINGS, true);   // greyed too: with 3D off, all but Enable is
+		for (const Amount3D &m : Amounts3D(s_options))
+		{
+			// Not TBM_SETRANGE: its halves are unsigned, and a position goes below zero.
+			SendDlgItemMessage(dlg, m.slider, TBM_SETRANGEMIN, FALSE, m.low);
+			SendDlgItemMessage(dlg, m.slider, TBM_SETRANGEMAX, FALSE, m.high);
+			// A small move doesn't place the thumb for the new range (0 stayed drawn at the left): moved
+			// to the top, then the end away from the value, so Show3DSettings' move to it is a real one.
+			SendDlgItemMessage(dlg, m.slider, TBM_SETPOS, TRUE, m.high);
+			if (*m.value - m.low >= m.high - *m.value)
+				SendDlgItemMessage(dlg, m.slider, TBM_SETPOS, TRUE, m.low);
+			if (m.page)
+				SendDlgItemMessage(dlg, m.slider, TBM_SETPAGESIZE, 0, m.page);
+			SendDlgItemMessage(dlg, m.number, EM_LIMITTEXT, 8, 0);
+		}
+		for (const TCHAR *s : { SETTINGS_3D_SHAPE_SLABS, SETTINGS_3D_SHAPE_CLAY, SETTINGS_3D_SHAPE_VOXELS })
+			SendDlgItemMessage(dlg, IDC_3D_SHAPE, CB_ADDSTRING, 0, (LPARAM)s);
+		for (const TCHAR *s : { SETTINGS_3D_STEREO_OFF, SETTINGS_3D_STEREO_ANAGLYPH, SETTINGS_3D_STEREO_SBS, SETTINGS_3D_STEREO_CROSS })
+			SendDlgItemMessage(dlg, IDC_3D_STEREO, CB_ADDSTRING, 0, (LPARAM)s);
+		SendDlgItemMessage(dlg, IDC_3D_PROFILE, CB_LIMITTEXT, 120, 0);
+		Fill3DProfiles(dlg, "");
+		Show3DSettings(dlg);
+		return TRUE;
+	case WM_HSCROLL:   // a slider moved: the picture follows at once
+		for (const Amount3D &m : Amounts3D(s_options))
+			*m.value = pos(m.slider);
+		shown();
+		return TRUE;
+	case WM_CONTEXTMENU:   // a slider right-clicked: a menu to put just that one back to its default
+		for (const Amount3D &m : Amounts3D(s_options))
+		{
+			const HWND slider = GetDlgItem(dlg, m.slider);
+			if ((HWND)wParam != slider)
+				continue;
+			TCHAR number[24], item[160];
+			Format3DNumber(m, m.fallback, number);
+			_sntprintf(item, 160, TEXT("%s (%s)"), _L(TEXT("Reset to Default")), number);
+			item[159] = 0;
+			HMENU menu = CreatePopupMenu();
+			AppendMenu(menu, MF_STRING | (*m.value == m.fallback ? MF_GRAYED : 0), 1, item);
+			POINT at = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+			if (at.x == -1 && at.y == -1)   // from the keyboard: below the slider
+			{
+				RECT r;
+				GetWindowRect(slider, &r);
+				at = { r.left, r.bottom };
+			}
+			const int chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, at.x, at.y, 0, dlg, NULL);
+			DestroyMenu(menu);
+			if (chosen == 1)
+			{
+				*m.value = m.fallback;
+				shown();
+			}
+			return TRUE;
+		}
+		return FALSE;
+	case WM_COMMAND:
+		// A number box: what is typed applies at once; left, it shows the amount as it stands.
+		if (HIWORD(wParam) == EN_CHANGE || HIWORD(wParam) == EN_KILLFOCUS)
+			for (const Amount3D &m : Amounts3D(s_options))
+			{
+				if (LOWORD(wParam) != m.number)
+					continue;
+				if (HIWORD(wParam) == EN_KILLFOCUS)
+					Show3DNumber(dlg, m);
+				else if (GetFocus() == (HWND)lParam && Typed3DNumber(dlg, m))   // typed, not set by Show3DSettings
+					shown();
+				return TRUE;
+			}
+		switch (LOWORD(wParam))
+		{
+		case IDC_3D_TILES:
+			s_options.tiles = checked(IDC_3D_TILES);
+			break;
+		case IDC_3D_SHAPE:
+			if (HIWORD(wParam) != CBN_SELCHANGE)
+				return FALSE;
+			WinSet3DShape((int)SendDlgItemMessage(dlg, IDC_3D_SHAPE, CB_GETCURSEL, 0, 0));
+			return TRUE;
+		case IDC_3D_STEREO:
+			if (HIWORD(wParam) != CBN_SELCHANGE)
+				return FALSE;
+			WinSet3DStereo((int)SendDlgItemMessage(dlg, IDC_3D_STEREO, CB_GETCURSEL, 0, 0));
+			return TRUE;
+		case IDC_3D_ENABLE:   // the menu's Enable
+			if (WinSet3DView(checked(IDC_3D_ENABLE)))
+				S9xMessage(S9X_INFO, S9X_MOVIE_INFO, s_view3D ? VIDEO_INFO_3D_VIEW_ON : VIDEO_INFO_3D_VIEW_OFF);
+			break;
+		case IDC_3D_APPLYDEPTH:   // the menu's switches: the same as there, the dialog following
+			WinSet3DViewDepth(checked(IDC_3D_APPLYDEPTH));
+			return TRUE;
+		case IDC_3D_APPLYSMOOTH:
+			WinSet3DViewSmooth(checked(IDC_3D_APPLYSMOOTH));
+			return TRUE;
+		case IDC_3D_APPLYAA:
+			WinSet3DViewAntiAlias(checked(IDC_3D_APPLYAA));
+			return TRUE;
+		case IDC_3D_APPLYROUND:
+			WinSet3DSwitch(&layer3d::Options::roundEdges, checked(IDC_3D_APPLYROUND));
+			return TRUE;
+		case IDC_3D_APPLYSHADOWS:
+			WinSet3DSwitch(&layer3d::Options::shadows, checked(IDC_3D_APPLYSHADOWS));
+			return TRUE;
+		case IDC_3D_APPLYTILT:
+			WinSet3DSwitch(&layer3d::Options::tiltShift, checked(IDC_3D_APPLYTILT));
+			return TRUE;
+		case IDC_3D_APPLYHAZE:
+			WinSet3DSwitch(&layer3d::Options::haze, checked(IDC_3D_APPLYHAZE));
+			return TRUE;
+		case IDC_3D_PROFILE:
+			if (HIWORD(wParam) == CBN_DROPDOWN)
+				Fill3DProfiles(dlg, Combo3DProfile(dlg));   // saved from elsewhere since, maybe
+			else if (HIWORD(wParam) == CBN_SELCHANGE)
+			{
+				const LRESULT sel = SendDlgItemMessage(dlg, IDC_3D_PROFILE, CB_GETCURSEL, 0, 0);
+				TCHAR buf[256];
+				if (sel >= 0 && SendDlgItemMessage(dlg, IDC_3D_PROFILE, CB_GETLBTEXTLEN, sel, 0) < 256)
+				{
+					SendDlgItemMessage(dlg, IDC_3D_PROFILE, CB_GETLBTEXT, sel, (LPARAM)buf);
+					Load3DProfile(dlg, std::string(WideToUtf8(buf)));
+				}
+			}
+			return TRUE;
+		case IDC_3D_PROFILE_SAVE:
+			Save3DProfile(dlg);
+			return TRUE;
+		case IDC_3D_PROFILE_LOAD:
+			Load3DProfile(dlg, Combo3DProfile(dlg));
+			return TRUE;
+		case IDC_3D_PROFILE_DELETE:
+			Delete3DProfile(dlg);
+			return TRUE;
+		case IDC_3D_DEFAULTS:   // the amounts only: the menu's switches stay as they are
+		{
+			const layer3d::Options defaults;
+			layer3d::Options &edited = s_options;
+			edited.tiles = defaults.tiles;
+			std::copy(defaults.layerDepth, defaults.layerDepth + layer3d::kLayers, edited.layerDepth);
+			std::copy(defaults.layerPosition, defaults.layerPosition + layer3d::kLayers, edited.layerPosition);
+			edited.solidTiles = defaults.solidTiles;
+			edited.roundness = defaults.roundness;
+			edited.edgeRadius = defaults.edgeRadius;
+			edited.shape = defaults.shape;
+			edited.lightDirection = defaults.lightDirection;
+			edited.lightHeight = defaults.lightHeight;
+			std::copy(defaults.layerShadow, defaults.layerShadow + layer3d::kLayers, edited.layerShadow);
+			edited.shadowTilt = defaults.shadowTilt;
+			edited.blur = defaults.blur;
+			edited.hazeAmount = defaults.hazeAmount;
+			edited.eyeDistance = defaults.eyeDistance;
+			break;
+		}
+		case IDOK:   // Enter in a number box: the number taken and selected, the dialog kept open
+			for (const Amount3D &m : Amounts3D(s_options))
+				if (GetFocus() == GetDlgItem(dlg, m.number))
+				{
+					Show3DNumber(dlg, m);
+					SendDlgItemMessage(dlg, m.number, EM_SETSEL, 0, -1);
+					return TRUE;
+				}
+			DestroyWindow(dlg);
+			return TRUE;
+		case IDCANCEL:
+			DestroyWindow(dlg);
+			return TRUE;
+		default:
+			return FALSE;
+		}
+		Show3DSettings(dlg);
+		if (s_view3D)
+			Show3DChange();
+		return TRUE;
+	case WM_CLOSE:
+		DestroyWindow(dlg);
+		return TRUE;
+	case WM_DESTROY:
+		s_3dSettings = NULL;
+		return TRUE;
+	}
+	return FALSE;
+}
+
+void Win3DSettingsDialog(HWND parent)
+{
+	if (s_3dSettings)
+	{
+		SetForegroundWindow(s_3dSettings);
+		return;
+	}
+	s_3dSettings = CreateDialogParam(g_hInst, MAKEINTRESOURCE(IDD_3D_SETTINGS), parent, Dlg3DSettings, 0);
+}
+
+// The mouse turns (left drag), moves (right or middle drag), zooms (wheel) and spreads
+// (Ctrl+wheel) the stack; a double-click puts the view back. With the Tile Painter on, a click
+// that doesn't move paints: left raises, right lowers, middle changes the shape. Every move tells
+// the renderer where the pointer is. True: the message is taken.
+bool Win3DViewMouse(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+	static int drag = 0, lastX = 0, lastY = 0, wheel = 0;
+	static DWORD lastClick = 0;
+	static POINT clickAt = {}, pressAt = {};
+	static bool moved = false, tracking = false;
+
+	if (!s_view3D)
+		return false;
+
+	auto fraction = [hWnd](int x, int y, float *fx, float *fy) {
+		RECT r;
+		GetClientRect(hWnd, &r);
+		*fx = r.right > 0 ? (float)x / r.right : 0.5f;
+		*fy = r.bottom > 0 ? (float)y / r.bottom : 0.5f;
+	};
+	switch (msg)
+	{
+		case WM_LBUTTONDOWN:
+		case WM_RBUTTONDOWN:
+		case WM_MBUTTONDOWN:
+		{
+			const int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
+			if (msg == WM_LBUTTONDOWN && !s_options.painter)
+			{
+				const DWORD now = GetMessageTime();
+				if (lastClick && now - lastClick <= GetDoubleClickTime() &&
+				    abs(x - clickAt.x) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 &&
+				    abs(y - clickAt.y) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2)
+				{
+					lastClick = 0;
+					drag = 0;
+					WinReset3DView();
+					return true;
+				}
+				lastClick = now;
+				clickAt = { x, y };
+			}
+			drag = msg == WM_LBUTTONDOWN ? 1 : 2;
+			lastX = x;
+			lastY = y;
+			pressAt = { x, y };
+			moved = false;
+			SetCapture(hWnd);
+			return true;
+		}
+		case WM_MOUSEMOVE:
+		{
+			SetCursor(GUI.Arrow);
+			GUI.CursorTimer = 60;
+			const int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
+			if (!tracking)   // told when it leaves
+			{
+				TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, hWnd, 0 };
+				tracking = TrackMouseEvent(&tme) != FALSE;
+			}
+			float fx, fy;
+			fraction(x, y, &fx, &fy);
+			layer3d::SetPointer(fx, fy, true);
+			if (!drag)
+			{
+				if (s_options.painter || s_options.leanMouse)
+					Show3DChange();
+				return true;
+			}
+			// Painting, a click only turns into a drag past 3 pixels.
+			if (s_options.painter && !moved && abs(x - pressAt.x) <= 3 && abs(y - pressAt.y) <= 3)
+				return true;
+			moved = true;
+			if (drag == 1)
+				layer3d::Rotate(s_view, x - lastX, y - lastY);
+			else
+			{
+				RECT r;
+				GetClientRect(hWnd, &r);
+				layer3d::Pan(s_view, x - lastX, y - lastY, r.right, r.bottom);
+			}
+			lastX = x;
+			lastY = y;
+			Show3DChange();
+			return true;
+		}
+		case WM_MOUSELEAVE:
+			tracking = false;
+			layer3d::SetPointer(0.0f, 0.0f, false);
+			if (s_options.painter || s_options.leanMouse)
+				Show3DChange();
+			return true;
+		case WM_LBUTTONUP:
+		case WM_RBUTTONUP:
+		case WM_MBUTTONUP:
+			if (drag && s_options.painter && !moved)
+			{
+				float fx, fy;
+				fraction(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), &fx, &fy);
+				if (layer3d::Paint(fx, fy, msg == WM_LBUTTONUP ? 1 : msg == WM_RBUTTONUP ? -1 : 0))
+					Show3DChange();
+			}
+			drag = 0;
+			if (GetCapture() == hWnd)
+				ReleaseCapture();
+			return true;
+		case WM_CAPTURECHANGED:
+			drag = 0;
+			return false;
+		case WM_MOUSEWHEEL:
+		{
+			wheel += GET_WHEEL_DELTA_WPARAM(wParam);
+			const int notches = wheel / WHEEL_DELTA;
+			wheel -= notches * WHEEL_DELTA;
+			if (!notches)
+				return true;
+			if (GET_KEYSTATE_WPARAM(wParam) & MK_CONTROL)
+				layer3d::Spread(s_view, notches);
+			else
+				layer3d::Zoom(s_view, notches);
+			Show3DChange();
+			return true;
+		}
+	}
+	return false;
+}
+
 /*  WinRefreshDisplay
 repeats the last rendered frame
 */
@@ -98,7 +958,8 @@ void WinRefreshDisplay(void)
 
 	SelectRenderMethod ();
 
-	S9xDisplayOutput->Render(Src);
+	if (!s_view3D || !Render3D())
+		S9xDisplayOutput->Render(Src);
 	GUI.FlipCounter++;
 }
 

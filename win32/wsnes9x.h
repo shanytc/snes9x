@@ -554,6 +554,9 @@ struct SCustomKeys {
 	SCustomKey GBTiltSens[2];        // tilt sensitivity up, down
 	SCustomKey GBTiltMode;           // keys only -> analog stick -> motion controls
 	SCustomKey Tools[TOOL_HOTKEY_SLOTS];  // tool_windows.cpp's tools, then its Tool Window
+	SCustomKey View3D;               // Video > 3D Display: Enable, Toggle Backgrounds OSD, Reset View
+	SCustomKey View3DOSD;
+	SCustomKey View3DReset;
 };
 
 struct SCustomKeyExtra {
@@ -636,6 +639,9 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra GBTiltSens[2];
 	SCustomKeyExtra GBTiltMode;
 	SCustomKeyExtra Tools[TOOL_HOTKEY_SLOTS];
+	SCustomKeyExtra View3D;
+	SCustomKeyExtra View3DOSD;
+	SCustomKeyExtra View3DReset;
 };
 
 struct SJoypad {
@@ -787,6 +793,9 @@ void WinRunFrameInModalLoop();	// one frame from inside a window's modal loop (m
 void WinApplyResizeLock();
 void WinApplyAlwaysOnTop();
 void WinApplyContentWindowSize();
+// The Hex Editor's Add Watch (cheat-search address; format 1 unsigned, 2 signed, 3 hex) and Add Cheat.
+bool WinAddWatch(int flat, int size, int format);
+void WinAddCheatDialog(HWND parent, uint32 address, int size, uint32 value);
 void GetSlotFilename(int slot, char filename[_MAX_PATH + 1]);
 void FreezeUnfreezeSlot(int slot, bool8 freeze);
 void FreezeUnfreezeDialog(bool8 freeze);

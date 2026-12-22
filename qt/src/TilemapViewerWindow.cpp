@@ -17,7 +17,11 @@
 #include <QRadioButton>
 #include <QScrollArea>
 #include <QSpinBox>
+#include <QSplitter>
 #include <QVBoxLayout>
+
+#include <algorithm>
+#include <functional>
 
 // Last, so snes9x.h's macros don't leak into the Qt headers above.
 #include "snes9x.h"
@@ -43,6 +47,37 @@ void draw_grid(pv::Image &image, int cell)
             if (x % cell == 0 || y % cell == 0)
                 image.row(y)[x] = 0x80808080u;
 }
+
+const int kPanelWidth = 260; // the info panel as made
+
+// The bar between the panel and the map: a double-click brings the whole panel back.
+class PanelSplitter : public QSplitter
+{
+  public:
+    using QSplitter::QSplitter;
+    std::function<void()> on_double_click;
+
+  protected:
+    QSplitterHandle *createHandle() override
+    {
+        return new Handle(orientation(), this);
+    }
+
+  private:
+    class Handle : public QSplitterHandle
+    {
+      public:
+        using QSplitterHandle::QSplitterHandle;
+
+      protected:
+        void mouseDoubleClickEvent(QMouseEvent *) override
+        {
+            auto owner = static_cast<PanelSplitter *>(splitter());
+            if (owner->on_double_click)
+                owner->on_double_click();
+        }
+    };
+};
 
 } // namespace
 
@@ -293,8 +328,6 @@ void TilemapViewerWindow::createWidgets()
 
     auto side_widget = new QWidget;
     side_widget->setLayout(side);
-    side_widget->setFixedWidth(260);
-    outer->addWidget(side_widget);
 
     auto canvas_box = new QGroupBox(tr("Tilemap"));
     auto canvas_layout = new QVBoxLayout(canvas_box);
@@ -313,7 +346,27 @@ void TilemapViewerWindow::createWidgets()
     });
     ppuConnectWheelZoom(canvas, zoom_combo);
     canvas_layout->addWidget(marqueeArea(canvas, [this] { return exportPicture(); }, QStringLiteral("tilemap.png")));
-    outer->addWidget(canvas_box, 1);
+
+    // A draggable bar between the panel and the map; dragged to the edge, the panel hides.
+    auto splitter = new PanelSplitter(Qt::Horizontal);
+    splitter->addWidget(side_widget);
+    splitter->addWidget(canvas_box);
+    splitter->setStretchFactor(0, 0);
+    splitter->setStretchFactor(1, 1);
+    splitter->setCollapsible(0, true);
+    splitter->setCollapsible(1, false);
+    const int width = prefs.panel_width >= 0 ? prefs.panel_width : kPanelWidth;
+    splitter->setSizes({ width, std::max(1, 800 - width) });
+    connect(splitter, &QSplitter::splitterMoved, this, [this, splitter] {
+        app->config->viewers[EmuConfig::eViewerTilemap].panel_width = splitter->sizes().value(0);
+    });
+    splitter->on_double_click = [this, splitter] {
+        const QList<int> sizes = splitter->sizes();
+        const int total = sizes.value(0) + sizes.value(1);
+        splitter->setSizes({ kPanelWidth, std::max(1, total - kPanelWidth) });
+        app->config->viewers[EmuConfig::eViewerTilemap].panel_width = splitter->sizes().value(0);
+    };
+    outer->addWidget(splitter);
 
     applyEnabledState();
 }
@@ -407,19 +460,24 @@ void TilemapViewerWindow::rerender()
     pv::TilemapInfo info;
     StackInfo stacked;
     std::vector<int> hardware;
+    pv::Pixel fill = 0;
     runOnCore([&] {
         if (stack)
         {
             info = pv::resolve_tilemap(state);
             stacked = renderStack(picture, false, order);
+            pv::Pixel palette[256];
+            pv::snapshot_palette(palette);
+            fill = pv::tilemap_background_color(state.background, palette, false);
         }
         else
-            pv::render_tilemap(state, picture, &info);
+            fill = pv::render_tilemap(state, picture, &info);
         hardware = layerstack::snes_hardware_rows(info.mode);
     });
 
     stack_list->sync(hardware, info.mode);
     canvas->setImage(picture);
+    canvas->setBackgroundAround(QColor::fromRgb(fill));
     // Snap to Grid's cell: the tiles shown.
     canvas->setMarqueeGrid(stack ? stacked.tile : (info.mode7 ? 8 : info.tile_size));
     seedAutomaticFields(info);

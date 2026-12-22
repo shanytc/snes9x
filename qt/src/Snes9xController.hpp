@@ -1,11 +1,13 @@
 #ifndef __SNES9X_CONTROLLER_HPP
 #define __SNES9X_CONTROLLER_HPP
+#include <atomic>
 #include <functional>
 #include <vector>
 #include <cstdint>
 #include <string>
 
 #include "EmuConfig.hpp"
+#include "common/video/layer_3d.hpp"
 
 class Snes9xController
 {
@@ -98,6 +100,31 @@ class Snes9xController
 
     std::function<void(uint16_t *, int, int, int, double)> screen_output_function = nullptr;
     std::function<void(int16_t *, int)> sound_output_function = nullptr;
+
+    /* Video > 3D Display, as on win32: the layers stacked in 3D in place of the picture.
+     * set3DView and presentAgain on the emulation thread; the rest from anywhere. */
+    bool set3DView(bool on);
+    bool view3D() const;
+    void set3DFrames(bool on); // the planes' outlines and names
+    bool view3DFrames() const;
+    void set3DDepth(bool on); // Apply Depth: each layer a box, its pixels standing out
+    bool view3DDepth() const;
+    void set3DSmooth(bool on); // Apply Smoothing: outlines rounded, pixel steps straightened
+    bool view3DSmooth() const;
+    void set3DAntiAlias(bool on); // Apply AntiAliasing: the edges between surfaces smoothed
+    bool view3DAntiAlias() const;
+    // The Settings dialog's amounts (layerDepth[], tiles, solidTiles, roundness, shape, the light,
+    // blur, haze, eye distance); the menu's switches in `amounts` are left alone.
+    void set3DAmounts(const layer3d::Options &amounts);
+    layer3d::Options view3DOptions() const;
+    void change3DView(const std::function<void(layer3d::View &)> &change);
+    layer3d::View view3DView() const;
+    // The other switches (Shadows, Diorama Mode, Motion, Stereo 3D...), changed in place.
+    void change3DOptions(const std::function<void(layer3d::Options &)> &change);
+    void presentAgain();       // paused: the stack, or the picture, shown again as things are now
+    // How wide a w x h 3D frame's pixel shows, and the flat picture's shape.
+    std::function<void(int, int, float *, float *)> shape_3d = nullptr;
+    std::atomic<bool> presenting_3d{ false }; // a 3D frame is going out: it takes the whole canvas
 
     bool active = false;
 

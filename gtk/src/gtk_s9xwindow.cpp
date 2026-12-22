@@ -36,6 +36,7 @@
 #include "gtk_ppu_viewer.h"
 #include "gtk_lua_window.h"
 #include "gtk_tool_windows.h"
+#include "gtk_3d_view.h"
 #include "lua/lua_engine.h"
 #include "common/audio/audio_waveform.hpp"
 #include "common/desktop/xdg_app_icon.hpp"
@@ -356,6 +357,10 @@ void Snes9xWindow::connect_signals()
     drawing_area->signal_button_press_event().connect(sigc::mem_fun(*this, &Snes9xWindow::button_press));
     drawing_area->signal_button_release_event().connect(sigc::mem_fun(*this, &Snes9xWindow::button_release));
     drawing_area->signal_motion_notify_event().connect(sigc::mem_fun(*this, &Snes9xWindow::motion_notify));
+    // Video -> 3D zooms and spreads its stack with the wheel.
+    drawing_area->add_events(Gdk::SCROLL_MASK | Gdk::LEAVE_NOTIFY_MASK);
+    drawing_area->signal_scroll_event().connect([](GdkEventScroll *event) { return S9x3DViewScroll(event); });
+    drawing_area->signal_leave_notify_event().connect([](GdkEventCrossing *event) { return S9x3DViewLeave(event); });
 
     get_object<Gtk::MenuItem>("continue_item")->signal_activate().connect([&] {
         unpause_from_user();
@@ -734,10 +739,123 @@ void Snes9xWindow::connect_signals()
         apply_resize_lock();
     });
 
-    get_object<Gtk::Menu>("view_menu_menu")->signal_show().connect([this] {
+    // win32's Video->Show Input; the hotkey shows as its accelerator.
+    auto show_input_item = get_object<Gtk::CheckMenuItem>("show_input_item");
+    show_input_item->signal_toggled().connect([this] {
+        if (!syncing_menu)
+            toggle_input_display();
+    });
+
+    // win32's Video->3D Display: the switches flip in place, the menu staying open; the rest
+    // greyed while it is off.
+    static const struct { const char *item; int which; } switches_3d[] = {
+        { "view_3d_shadows_item", S9X_3D_SHADOWS }, { "view_3d_lights_item", S9X_3D_GAME_LIGHTS },
+        { "view_3d_occlusion_item", S9X_3D_OCCLUSION }, { "view_3d_diorama_item", S9X_3D_DIORAMA },
+        { "view_3d_tilt_item", S9X_3D_TILT_SHIFT }, { "view_3d_haze_item", S9X_3D_HAZE },
+        { "view_3d_turntable_item", S9X_3D_TURNTABLE }, { "view_3d_lean_mouse_item", S9X_3D_LEAN_MOUSE },
+        { "view_3d_sway_item", S9X_3D_SWAY }, { "view_3d_lean_scroll_item", S9X_3D_LEAN_SCROLL },
+        { "view_3d_lean_tilt_item", S9X_3D_LEAN_TILT }, { "view_3d_mode7_item", S9X_3D_MODE7_FLOOR },
+        { "view_3d_painter_item", S9X_3D_PAINTER }, { "view_3d_round_item", S9X_3D_ROUND_EDGES } };
+    static const char *const shape_items_3d[layer3d::kShapeCount] = {
+        "view_3d_shape_slabs_item", "view_3d_shape_clay_item", "view_3d_shape_voxels_item" };
+    static const char *const stereo_items_3d[layer3d::kStereoCount] = {
+        "view_3d_stereo_off_item", "view_3d_stereo_anaglyph_item", "view_3d_stereo_sbs_item", "view_3d_stereo_crosseye_item" };
+    // The 3D items as the options stand; the caller holds syncing_menu.
+    auto update_3d_menu = [this] {
+        const bool on = S9x3DViewOn(), game = on && config->rom_loaded;
+        get_object<Gtk::CheckMenuItem>("view_3d_enable_item")->set_active(on);
+        get_object<Gtk::CheckMenuItem>("view_3d_depth_item")->set_active(S9x3DViewDepth());
+        get_object<Gtk::CheckMenuItem>("view_3d_smooth_item")->set_active(S9x3DViewSmooth());
+        get_object<Gtk::CheckMenuItem>("view_3d_aa_item")->set_active(S9x3DViewAntiAlias());
+        get_object<Gtk::CheckMenuItem>("view_3d_osd_item")->set_active(S9x3DViewFrames());
+        for (const char *name : { "view_3d_reset_item", "view_3d_depth_item", "view_3d_smooth_item", "view_3d_aa_item",
+                                  "view_3d_osd_item", "view_3d_shape_item", "view_3d_stereo_item", "view_3d_motion_item" })
+            get_object<Gtk::MenuItem>(name)->set_sensitive(on);
+        for (const auto &s : switches_3d)
+        {
+            auto item = get_object<Gtk::CheckMenuItem>(s.item);
+            item->set_active(S9x3DViewSwitch(s.which));
+            item->set_sensitive(on);
+        }
+        get_object<Gtk::CheckMenuItem>(shape_items_3d[std::clamp(S9x3DViewShape(), 0, layer3d::kShapeCount - 1)])->set_active(true);
+        get_object<Gtk::CheckMenuItem>(stereo_items_3d[std::clamp(S9x3DViewStereo(), 0, layer3d::kStereoCount - 1)])->set_active(true);
+        for (const char *name : { "view_3d_clear_paint_item", "view_3d_turntable_gif_item", "view_3d_export_model_item" })
+            get_object<Gtk::MenuItem>(name)->set_sensitive(game);
+    };
+    auto view_3d_enable = get_object<Gtk::CheckMenuItem>("view_3d_enable_item");
+    view_3d_enable->signal_toggled().connect([this, view_3d_enable, update_3d_menu] {
+        if (syncing_menu)
+            return;
+        S9xSet3DView(view_3d_enable->get_active());
+        syncing_menu = true;
+        update_3d_menu();   // the capture may not have started
+        syncing_menu = false;
+    });
+    keep_menu_open_on_toggle(view_3d_enable.get());
+    for (const auto &s : switches_3d)
+    {
+        auto item = get_object<Gtk::CheckMenuItem>(s.item);
+        const int which = s.which;
+        item->signal_toggled().connect([this, item, which] {
+            if (!syncing_menu)
+                S9xSet3DViewSwitch(which, item->get_active());
+        });
+        keep_menu_open_on_toggle(item.get());
+    }
+    for (int i = 0; i < layer3d::kShapeCount; i++)
+    {
+        auto item = get_object<Gtk::RadioMenuItem>(shape_items_3d[i]);
+        item->signal_toggled().connect([this, item, i] {
+            if (!syncing_menu && item->get_active())
+                S9xSet3DViewShape(i);
+        });
+    }
+    for (int i = 0; i < layer3d::kStereoCount; i++)
+    {
+        auto item = get_object<Gtk::RadioMenuItem>(stereo_items_3d[i]);
+        item->signal_toggled().connect([this, item, i] {
+            if (!syncing_menu && item->get_active())
+                S9xSet3DViewStereo(i);
+        });
+    }
+    keep_menu_open_on_enter(get_object<Gtk::Menu>("view_3d_motion_menu").get());
+    get_object<Gtk::MenuItem>("view_3d_clear_paint_item")->signal_activate().connect([] { S9xClear3DPaint(); });
+    get_object<Gtk::MenuItem>("view_3d_turntable_gif_item")->signal_activate().connect([] { S9xSave3DTurntable(); });
+    get_object<Gtk::MenuItem>("view_3d_export_model_item")->signal_activate().connect([] { S9xExport3DModel(); });
+    auto view_3d_depth = get_object<Gtk::CheckMenuItem>("view_3d_depth_item");
+    view_3d_depth->signal_toggled().connect([this, view_3d_depth] {
+        if (!syncing_menu)
+            S9xSet3DViewDepth(view_3d_depth->get_active());
+    });
+    keep_menu_open_on_toggle(view_3d_depth.get());
+    auto view_3d_smooth = get_object<Gtk::CheckMenuItem>("view_3d_smooth_item");
+    view_3d_smooth->signal_toggled().connect([this, view_3d_smooth] {
+        if (!syncing_menu)
+            S9xSet3DViewSmooth(view_3d_smooth->get_active());
+    });
+    keep_menu_open_on_toggle(view_3d_smooth.get());
+    auto view_3d_aa = get_object<Gtk::CheckMenuItem>("view_3d_aa_item");
+    view_3d_aa->signal_toggled().connect([this, view_3d_aa] {
+        if (!syncing_menu)
+            S9xSet3DViewAntiAlias(view_3d_aa->get_active());
+    });
+    keep_menu_open_on_toggle(view_3d_aa.get());
+    auto view_3d_osd = get_object<Gtk::CheckMenuItem>("view_3d_osd_item");
+    view_3d_osd->signal_toggled().connect([this, view_3d_osd] {
+        if (!syncing_menu)
+            S9xSet3DViewFrames(view_3d_osd->get_active());
+    });
+    keep_menu_open_on_toggle(view_3d_osd.get());
+    keep_menu_open_on_enter(get_object<Gtk::Menu>("view_3d_menu").get());
+    get_object<Gtk::MenuItem>("view_3d_reset_item")->signal_activate().connect([] { S9xReset3DView(); });
+    get_object<Gtk::MenuItem>("view_3d_settings_item")->signal_activate().connect([] { S9xOpen3DSettings(); });
+
+    get_object<Gtk::Menu>("view_menu_menu")->signal_show().connect([this, update_3d_menu] {
         syncing_menu = true;
         get_object<Gtk::CheckMenuItem>("always_on_top_item")->set_active(config->always_on_top);
         get_object<Gtk::CheckMenuItem>("lock_screen_resize_item")->set_active(config->lock_screen_resize);
+        get_object<Gtk::CheckMenuItem>("show_input_item")->set_active(Settings.DisplayPressedKeys != 0);
+        update_3d_menu();
 
         int current = current_size_multiple();
         for (int i = 1; i <= 10; i++)
@@ -1071,6 +1189,9 @@ void Snes9xWindow::connect_signals()
 
 bool Snes9xWindow::button_press(GdkEventButton *event)
 {
+    if (S9x3DViewButton(event))   // Video -> 3D takes the mouse while on
+        return true;
+
     if (!S9xIsMousePluggedIn() && event->button == 3)
     {
         get_object<Gtk::Menu>("view_menu_menu")->popup_at_pointer(nullptr);
@@ -1084,6 +1205,9 @@ bool Snes9xWindow::button_press(GdkEventButton *event)
 
 bool Snes9xWindow::button_release(GdkEventButton *event)
 {
+    if (S9x3DViewButton(event))
+        return true;
+
     S9xReportButton(BINDING_MOUSE_BUTTON0 + event->button - 1, false);
 
     return false;
@@ -1091,6 +1215,9 @@ bool Snes9xWindow::button_release(GdkEventButton *event)
 
 bool Snes9xWindow::motion_notify(GdkEventMotion *event)
 {
+    if (S9x3DViewMotion(event))
+        return true;
+
     if (!config->rom_loaded || last_width <= 0 || last_height <= 0)
         return false;
 
@@ -1435,6 +1562,12 @@ static void keep_menu_open_on_enter(Gtk::Menu *menu)
         gtk_check_menu_item_set_active(check, !gtk_check_menu_item_get_active(check));
         return true;
     }, false);
+}
+
+void Snes9xWindow::toggle_input_display()
+{
+    Settings.DisplayPressedKeys = Settings.DisplayPressedKeys ? 0 : 2;
+    S9xSetInfoString(Settings.DisplayPressedKeys ? _("Input display enabled.") : _("Input display disabled."));
 }
 
 void Snes9xWindow::redraw_if_paused()
@@ -3935,6 +4068,10 @@ void Snes9xWindow::update_accelerators()
         { "reset_item", "SoftReset" },
         { "hard_reset_item", "Reset" },
         { "exit_item", "GTK_quit" },
+        { "show_input_item", "GTK_show_input" },
+        { "view_3d_enable_item", "GTK_3d_enable" },
+        { "view_3d_osd_item", "GTK_3d_osd" },
+        { "view_3d_reset_item", "GTK_3d_reset" },
         // Special UI assignment
         { "hide_ui", "Escape Key" }
     };

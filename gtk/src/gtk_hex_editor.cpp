@@ -9,10 +9,14 @@
 
 #include "gtk_hex_editor.h"
 #include "gtk_tool_windows.h"
+#include "gtk_cheat_search.h"
 #include "gtk_config.h"
 #include "gtk_s9x.h"
 #include "memdomains.h"
 #include "lua/lua_engine.h"
+#ifdef RETROACHIEVEMENTS_SUPPORT
+#include "retroachievements.h"
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -103,6 +107,8 @@ class Snes9xHexEditor : public Gtk::Window
     void find(bool forward);
     void freeze_selection(bool freeze);
     void copy_selection();
+    void add_cheat();
+    void add_watch();
     void popup_menu(GdkEventButton *event);
     bool query_tooltip(int x, int y, const Glib::RefPtr<Gtk::Tooltip> &tooltip);
     void update_status();
@@ -117,8 +123,11 @@ class Snes9xHexEditor : public Gtk::Window
     Gtk::Scrollbar scrollbar;
     Gtk::Label status;
     Gtk::Menu menu;
-    Gtk::MenuItem freeze_item, unfreeze_item, unfreeze_all_item, copy_item, goto_item;
-    Gtk::SeparatorMenuItem menu_separator;
+    Gtk::MenuItem freeze_item, unfreeze_item, unfreeze_all_item, copy_item, goto_item, add_cheat_item, add_watch_item;
+    Gtk::SeparatorMenuItem menu_separator, cheat_separator;
+    // What the menu's Add Cheat / Add Watch act on: 1-4 selected bytes from cheat_from.
+    uint32_t cheat_from = 0, cheat_address = 0;
+    int cheat_bytes = 0, watch_flat = -1;
 
     std::vector<Choice> choices;
     std::string signature;
@@ -222,6 +231,8 @@ Snes9xHexEditor::Snes9xHexEditor()
       unfreeze_all_item(_("Unfreeze All")),
       copy_item(_("Copy")),
       goto_item(_("Go To...")),
+      add_cheat_item(_("Add Cheat...")),
+      add_watch_item(_("Add Watch")),
       font("Monospace 10")
 {
     set_title(_("Hex Editor"));
@@ -283,6 +294,9 @@ Snes9xHexEditor::Snes9xHexEditor()
     menu.append(menu_separator);
     menu.append(copy_item);
     menu.append(goto_item);
+    menu.append(cheat_separator);
+    menu.append(add_cheat_item);
+    menu.append(add_watch_item);
     menu.attach_to_widget(area);
     menu.show_all();
 
@@ -335,6 +349,8 @@ Snes9xHexEditor::Snes9xHexEditor()
     });
     copy_item.signal_activate().connect([this] { copy_selection(); });
     goto_item.signal_activate().connect([this] { goto_entry.grab_focus(); });
+    add_cheat_item.signal_activate().connect([this] { add_cheat(); });
+    add_watch_item.signal_activate().connect([this] { add_watch(); });
 
     // The editor's own keys from anywhere in it: find, go to.
     outer.signal_key_press_event().connect([this](GdkEventKey *event) -> bool {
@@ -888,7 +904,39 @@ void Snes9xHexEditor::popup_menu(GdkEventButton *event)
     unfreeze_item.set_sensitive(has);
     unfreeze_all_item.set_sensitive(S9xMemFrozenCount() > 0);
     copy_item.set_sensitive(has);
+
+    // The selected 1-4 bytes as a cheat (Cheat Editor) or a watch (on the game screen).
+    const uint32_t lo = selection_low(), hi = selection_high();
+    cheat_from = lo;
+    cheat_bytes = has && hi - lo < 4 && hi < size() ? (int)(hi - lo + 1) : 0;
+    bool hardcore = false;
+#ifdef RETROACHIEVEMENTS_SUPPORT
+    hardcore = RA_IsHardcoreModeActive();
+#endif
+    const bool can_cheat = cheat_bytes && !hardcore &&
+                           S9xMemCheatAddress(system, current(), lo, cheat_bytes, &cheat_address);
+    watch_flat = cheat_bytes ? S9xMemCheatFlat(system, current(), lo, cheat_bytes) : -1;
+    add_cheat_item.set_sensitive(can_cheat);
+    add_watch_item.set_sensitive(watch_flat >= 0);
     menu.popup_at_pointer((GdkEvent *)event);
+}
+
+void Snes9xHexEditor::add_cheat()
+{
+    if (!cheat_bytes)
+        return;
+    uint32_t v = 0;   // the bytes as they are now, low byte first
+    for (int i = 0; i < cheat_bytes; i++)
+        v |= (uint32_t)value(cheat_from + i) << (8 * i);
+    S9xCheatSearchAddCheat(*S9xToolWindowsDialogParent(this), cheat_address, cheat_bytes, v);
+}
+
+void Snes9xHexEditor::add_watch()
+{
+    if (watch_flat < 0 || S9xCheatSearchAddWatch(watch_flat, cheat_bytes, 3))   // shown in hex
+        return;
+    message = _("All 16 watches are in use. Clear Watches in Cheat Search frees them.");
+    update_status();
 }
 
 bool Snes9xHexEditor::query_tooltip(int x, int y, const Glib::RefPtr<Gtk::Tooltip> &tooltip)

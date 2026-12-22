@@ -676,6 +676,26 @@
        <string>Tools: Tool Window</string>
       </property>
      </row>
+     <row>
+      <property name="text">
+       <string>Show Input</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Toggle 3D Display</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>3D Display: Toggle Backgrounds OSD</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>3D Display: Reset View</string>
+      </property>
+     </row>
      <column>
       <property name="text">
        <string>Binding #1</string>

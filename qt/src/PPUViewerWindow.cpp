@@ -1090,6 +1090,19 @@ void PPUImageView::setBackground(QColor color)
     update();
 }
 
+void PPUImageView::setBackgroundAround(QColor color)
+{
+    setBackground(color);
+    QWidget *viewport = parentWidget();
+    if (!viewport || !qobject_cast<QScrollArea *>(viewport->parentWidget()))
+        return;
+    QPalette p = viewport->palette();
+    if (p.color(viewport->backgroundRole()) == color)
+        return;
+    p.setColor(viewport->backgroundRole(), color);
+    viewport->setPalette(p);
+}
+
 void PPUImageView::applySize()
 {
     if (fit_to_widget)

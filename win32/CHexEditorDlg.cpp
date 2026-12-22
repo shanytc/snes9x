@@ -19,6 +19,9 @@
 #include "rsrc/resource.h"
 #include "../snes9x.h"
 #include "../memdomains.h"
+#ifdef RETROACHIEVEMENTS_SUPPORT
+#include "../retroachievements.h"
+#endif
 
 extern HINSTANCE g_hInst;
 
@@ -572,6 +575,27 @@ void PaintGrid(HWND w)
 	EndPaint(w, &ps);
 }
 
+// The selection for Add Cheat / Add Watch: 1-4 bytes from *at; 0: more than that.
+int CheatBytes(uint32 *at)
+{
+	uint32 lo, hi;
+	SelectionRange(&lo, &hi);
+	*at = lo;
+	return hi - lo < 4 && hi < G().size ? (int)(hi - lo + 1) : 0;
+}
+
+// `size` bytes from `at` as one run of the cheat search's memory; -1: not.
+int CheatFlat(uint32 at, int size)
+{
+	return S9xMemCheatFlat(G().system, Current(), at, size);
+}
+
+// The cheat address of `size` bytes from `at`; false: no cheat can go there.
+bool CheatAddress(uint32 at, int size, uint32 *address)
+{
+	return S9xMemCheatAddress(G().system, Current(), at, size, address);
+}
+
 void ContextMenu(HWND w, int x, int y)
 {
 	if (x == -1 && y == -1)
@@ -603,6 +627,20 @@ void ContextMenu(HWND w, int x, int y)
 	AppendMenu(menu, MF_SEPARATOR, 0, NULL);
 	AppendMenu(menu, MF_STRING | (G().size ? 0 : MF_GRAYED), 4, _L(TEXT("Copy")));
 	AppendMenu(menu, MF_STRING, 5, _L(TEXT("Go To...")));
+
+	// The selected 1-4 bytes as a cheat (Cheat Editor) or a watch (on the game screen).
+	uint32 at = 0, cheatAt = 0;
+	const int bytes = CheatBytes(&at);
+	bool hardcore = false;
+#ifdef RETROACHIEVEMENTS_SUPPORT
+	hardcore = RA_IsHardcoreModeActive();
+#endif
+	const bool canCheat = bytes && !hardcore && CheatAddress(at, bytes, &cheatAt);
+	const int watchFlat = bytes ? CheatFlat(at, bytes) : -1;
+	AppendMenu(menu, MF_SEPARATOR, 0, NULL);
+	AppendMenu(menu, MF_STRING | (canCheat ? 0 : MF_GRAYED), 6, _L(TEXT("Add Cheat...")));
+	AppendMenu(menu, MF_STRING | (watchFlat >= 0 ? 0 : MF_GRAYED), 7, _L(TEXT("Add Watch")));
+
 	const int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, w, NULL);
 	DestroyMenu(menu);
 	switch (cmd)
@@ -614,6 +652,21 @@ void ContextMenu(HWND w, int x, int y)
 	case 5:
 		SetFocus(GetDlgItem(G().dlg, IDC_HEX_GOTO));
 		SendDlgItemMessage(G().dlg, IDC_HEX_GOTO, EM_SETSEL, 0, -1);
+		break;
+	case 6:
+	{
+		uint32 value = 0;
+		for (int i = 0; i < bytes; i++)
+			value |= (uint32)ByteAt(at + i) << (8 * i);
+		WinAddCheatDialog(G().dlg, cheatAt, bytes, value);
+		break;
+	}
+	case 7:
+		if (!WinAddWatch(watchFlat, bytes, 3))
+		{
+			G().message = _L(TEXT("All 16 watches are in use. Clear Watches in Cheat Search frees them."));
+			SetStatus();
+		}
 		break;
 	}
 }

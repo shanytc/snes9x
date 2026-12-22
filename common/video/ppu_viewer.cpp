@@ -778,7 +778,7 @@ uint32_t address_mask(int source)
     return source == kSourceVRAM ? 0xFFFFu : 0xFFFFFFu;
 }
 
-void render_tiles(const TileViewerState &state, Image &out)
+Pixel render_tiles(const TileViewerState &state, Image &out, bool for_export)
 {
     Pixel palette[256];
     build_tile_palette(state, palette);
@@ -808,8 +808,8 @@ void render_tiles(const TileViewerState &state, Image &out)
         height = 8;
 
     out.resize(tiles_x * 8, height);
-    /* Colour 0 is transparent, so pre-fill with the backdrop it stands for. */
-    out.fill(palette[0]);
+    /* Colour 0 is transparent, so pre-fill with the backdrop or key colour it stands for. */
+    out.fill(tilemap_background_color(state.background, palette, for_export));
 
     int drawable = ((height / 8) / rows_per_band) * per_band;
     if (drawable > total_tiles)
@@ -819,6 +819,7 @@ void render_tiles(const TileViewerState &state, Image &out)
 
     if (state.show_grid)
         draw_grid(out, 8);
+    return tilemap_background_color(state.background, palette, false);
 }
 
 int tile_at_pixel(const TileViewerState &state, int x, int y)
@@ -986,8 +987,8 @@ Pixel tilemap_background_color(int background, const Pixel palette[256], bool fo
     return viewer_bg_color(background - 1, for_export);
 }
 
-void render_tilemap(const TilemapViewerState &state, Image &out, TilemapInfo *out_info,
-                    bool for_export)
+Pixel render_tilemap(const TilemapViewerState &state, Image &out, TilemapInfo *out_info,
+                     bool for_export)
 {
     const TilemapInfo info = resolve_tilemap(state);
     if (out_info)
@@ -999,12 +1000,13 @@ void render_tilemap(const TilemapViewerState &state, Image &out, TilemapInfo *ou
     /* Colour 0 of every tile is left untouched, so this shows through the map
      * wherever it is transparent, not just past its edges. */
     const Pixel background = tilemap_background_color(state.background, palette, for_export);
+    const Pixel fill = tilemap_background_color(state.background, palette, false);
 
     if (!info.valid)
     {
         out.resize(8, 8);
         out.fill(background);
-        return;
+        return fill;
     }
 
     if (info.mode7)
@@ -1014,7 +1016,7 @@ void render_tilemap(const TilemapViewerState &state, Image &out, TilemapInfo *ou
         draw_mode7_map(palette, out);
         if (state.show_grid)
             draw_grid(out, 8);
-        return;
+        return fill;
     }
 
     const int width = info.width_tiles * info.tile_size;
@@ -1036,6 +1038,7 @@ void render_tilemap(const TilemapViewerState &state, Image &out, TilemapInfo *ou
 
     if (state.show_grid)
         draw_grid(out, info.tile_size);
+    return fill;
 }
 
 /* ---- Sprite Viewer ------------------------------------------------------- */

@@ -181,7 +181,7 @@ const char *palette_mode_name(int mode)
 
 /* ---- Tile Viewer --------------------------------------------------------- */
 
-void render_tiles(const TileViewerState &state, Image &out)
+Pixel render_tiles(const TileViewerState &state, Image &out, bool for_export)
 {
     const int tiles_x = std::clamp(state.width_tiles, 8, 32);
     const int rows = (kTileCount + tiles_x - 1) / tiles_x;
@@ -189,6 +189,11 @@ void render_tiles(const TileViewerState &state, Image &out)
 
     Pixel pal[4];
     build_palette(state.palette_mode, state.palette_index, pal);
+    // Colour-0 pixels show the background: palette colour 0 or a key colour.
+    const bool keyed = state.background != kMapBackgroundPalette;
+    const Pixel fill = keyed ? ppuviewer::viewer_bg_color(state.background - 1, false) : pal[0];
+    if (keyed)
+        pal[0] = ppuviewer::viewer_bg_color(state.background - 1, for_export);
     out.fill(pal[0]);
 
     if (const uint8_t *vram = S9xViewGBVRAM())
@@ -204,6 +209,7 @@ void render_tiles(const TileViewerState &state, Image &out)
 
     if (state.show_grid)
         draw_grid(out);
+    return fill;
 }
 
 int tile_at_pixel(const TileViewerState &state, int x, int y)
@@ -244,7 +250,7 @@ const char *map_background_name(int background)
     return ppuviewer::viewer_bg_name(background - 1);
 }
 
-void render_tilemap(const TilemapViewerState &state, Image &out, bool for_export)
+Pixel render_tilemap(const TilemapViewerState &state, Image &out, bool for_export)
 {
     out.resize(256, 256);
 
@@ -270,10 +276,12 @@ void render_tilemap(const TilemapViewerState &state, Image &out, bool for_export
     }
     else
         build_palette(kPalBGP, 0, pal);
+    Pixel fill = cgb ? cgb_pal[0][0] : pal[0];
 
     // Key colour 0 of every palette so index-0 pixels show the chosen background.
     if (state.background != kMapBackgroundPalette)
     {
+        fill = ppuviewer::viewer_bg_color(state.background - 1, false);
         const Pixel key = ppuviewer::viewer_bg_color(state.background - 1, for_export);
         pal[0] = key;
         for (auto &p : cgb_pal)
@@ -305,6 +313,7 @@ void render_tilemap(const TilemapViewerState &state, Image &out, bool for_export
     if (state.show_viewport)
         outline_wrapped(out, state.map == kMapBG ? r.scx : 0, state.map == kMapBG ? r.scy : 0,
                         0xFFFF3030u);
+    return fill;
 }
 
 TilemapCell tilemap_cell(const TilemapViewerState &state, int x, int y)

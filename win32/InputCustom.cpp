@@ -394,6 +394,9 @@ int GetNumHotKeysAssignedTo (WORD Key, int modifiers)
 		for(int i = 0 ; i < 2 ; i++)
 			if(MATCHES_KEY(GBTiltSens[i]))  count++;
 		if(MATCHES_KEY(GBTiltMode))        count++;
+		if(MATCHES_KEY(View3D))            count++;
+		if(MATCHES_KEY(View3DOSD))         count++;
+		if(MATCHES_KEY(View3DReset))       count++;
 		for(int i = 0 ; i < TOOL_HOTKEY_SLOTS ; i++)
 			if(MATCHES_KEY(Tools[i]))       count++;
 
@@ -1066,6 +1069,13 @@ static void TranslateKeyWithModifiers(int wParam, int modifiers, char * outStr)
 		// and append the translated non-modifier key
 		TranslateKey(wParam,outStr);
 	}
+}
+
+void TranslateHotkey(WORD key, WORD modifiers, char *out)
+{
+	*out = 0;
+	if (key && key != VK_ESCAPE)
+		TranslateKeyWithModifiers(key, modifiers, out);
 }
 
 // Format multiple hotkey bindings (key+modifiers) as comma-separated text

@@ -149,6 +149,7 @@ struct Host
     bool open = false;                 // config: open when the emulator closed
     std::vector<int> pending;          // its tools that open once what they show is loaded
     bool closing = false;
+    bool batch = false;                // opening several tabs: shown once all are in (ShowFront)
     std::unique_ptr<ToolHost> window;
 };
 
@@ -547,11 +548,23 @@ Instance *OpenIn(Host *h, int t, bool activate)
 }
 
 void SelectTab(Instance *i);
+void ShowFront(Host *h, int want, bool activate);
+
+// The tab to show first, so the window opens on it; the others join hidden behind it.
+void FrontFirst(std::vector<int> &tools, int want)
+{
+    auto front = std::find(tools.begin(), tools.end(), want);
+    if (front != tools.end())
+        std::rotate(tools.begin(), front, front + 1);
+}
 
 // A Tool Window with its tools: `clicked` (-1: none) whatever, the rest when they can show something.
 void OpenHost(Host *h, int clicked, bool activate)
 {
-    const std::vector<int> tools = h->tools;
+    std::vector<int> tools = h->tools;
+    const int want = clicked >= 0 ? clicked : h->front;
+    FrontFirst(tools, want);
+    h->batch = true;   // one tab shown at the end, not each as it comes in
     for (int t : tools)
     {
         if (t != clicked && !OpensQuietly(t))
@@ -559,11 +572,9 @@ void OpenHost(Host *h, int clicked, bool activate)
         if (OpenIn(h, t, false))
             h->pending.erase(std::remove(h->pending.begin(), h->pending.end(), t), h->pending.end());
     }
-    if (!h->window)
-        return;
-    if (Instance *f = FindInstance(clicked >= 0 ? clicked : h->front, h))
-        SelectTab(f);
-    BringUp(h->window.get(), activate);
+    h->batch = false;
+    if (h->window)
+        ShowFront(h, want, activate);
 }
 
 // A tool's menu entry or hotkey: every Tool Window it is in, else its own window.
@@ -596,6 +607,46 @@ void SelectTab(Instance *i)
     const int k = i->host->window->notebook.page_num(*i->content);
     if (k >= 0)
         i->host->window->notebook.set_current_page(k);
+}
+
+// Its caption: the tab in front (`page`, else the selected one), else its name.
+void UpdateHostTitle(Host *h, Gtk::Widget *page = nullptr)
+{
+    if (!h->window)
+        return;
+    const Instance *sel = page ? InstanceOfPage(page) : SelectedInstance(h);
+    const Glib::ustring title = sel ? TabText(sel->tool) : HostName(h);
+    if (h->window->get_title() != title)
+        h->window->set_title(title);
+}
+
+// After tabs came in hidden: tool `want` in front (else the selected tab, else the first), the Tool Window up.
+void ShowFront(Host *h, int want, bool activate)
+{
+    if (!h->window)
+        return;
+    Instance *f = FindInstance(want, h);
+    if (!f)
+        f = SelectedInstance(h);
+    if (!f && h->window->notebook.get_n_pages() > 0)
+        f = InstanceOfPage(h->window->notebook.get_nth_page(0));
+    if (f)
+        SelectTab(f);
+    UpdateHostTitle(h);
+    BringUp(h->window.get(), activate);
+}
+
+// The config written now, not only at exit: what is open as it stands.
+void SaveConfigNow()
+{
+    for (int t = 0; t < TOOL_COUNT; t++)
+    {
+        const Instance *own = FindInstance(t, nullptr);
+        s_tools[t].open = (own && InstanceOpen(own)) || s_tools[t].pending;
+    }
+    for (auto &h : s_hosts)
+        h->open = h->window != nullptr || !h->pending.empty();
+    gui_config->save_config_file();
 }
 
 // The tools of its tabs, in the order they stand.
@@ -801,13 +852,18 @@ ToolHost::ToolHost(Host *host_) : host(host_)
     notebook.signal_switch_page().connect([this](Gtk::Widget *page, guint) {
         if (!host)
             return;
+        UpdateHostTitle(host, page);
+        if (host->closing)
+            return;   // closing takes the tabs out one by one: the front stays as it was
         if (Instance *i = InstanceOfPage(page))
             host->front = i->tool;
     });
-    // A tab dragged to a new place: kept for next time.
+    // A tab dragged to a new place: kept for next time, in the config at once.
     notebook.signal_page_reordered().connect([this](Gtk::Widget *, guint) {
-        if (host && !host->closing)
-            SaveTabOrder(host);
+        if (!host || host->closing)
+            return;
+        SaveTabOrder(host);
+        SaveConfigNow();
     });
     // A tab dropped here from another Tool Window: Move To, done by the drag.
     notebook.signal_page_added().connect([this](Gtk::Widget *page, guint) {
@@ -827,6 +883,7 @@ ToolHost::ToolHost(Host *host_) : host(host_)
             host->tools.push_back(t);
         i->host = host;
         SaveTabOrder(host);
+        SaveConfigNow();
         bool twice = false;   // this Tool Window had a copy already: the dragged one goes
         for (auto &o : s_instances)
             twice = twice || (o.get() != i && o->tool == t && o->host == host);
@@ -838,7 +895,12 @@ ToolHost::ToolHost(Host *host_) : host(host_)
         else
             SelectTab(i);
     });
-    notebook.signal_page_removed().connect([this](Gtk::Widget *, guint) { HostMaybeEmpty(host); });
+    notebook.signal_page_removed().connect([this](Gtk::Widget *, guint) {
+        if (!host)
+            return;
+        UpdateHostTitle(host);   // the last tab gone: its name again
+        HostMaybeEmpty(host);
+    });
     add(notebook);
     notebook.show();
 }
@@ -951,6 +1013,8 @@ void Dock(Instance *i, Host *h, bool activate)
         if (fresh)
             PlaceHost(h, w);
     }
+    if (h->batch)
+        return;   // the opener shows its front tab once all are in
     // Opened quietly with the rest, it leaves the tab in front as it is.
     if (activate || host->notebook.get_n_pages() == 1)
         SelectTab(i);
@@ -1025,16 +1089,22 @@ void OpenPending()
     }
     for (auto &h : s_hosts)
     {
-        const std::vector<int> waiting = h->pending;
+        std::vector<int> waiting = h->pending;
+        FrontFirst(waiting, h->front);
+        bool docked = false;
+        h->batch = true;   // shown once, on its front tab
         for (int t : waiting)
         {
             if (!Available(t))
                 continue;
             h->pending.erase(std::remove(h->pending.begin(), h->pending.end(), t), h->pending.end());
-            if (OpensQuietly(t) && InHost(h.get(), t))
-                OpenIn(h.get(), t, false);
+            if (OpensQuietly(t) && InHost(h.get(), t) && OpenIn(h.get(), t, false))
+                docked = true;
         }
-        if (h->window)
+        h->batch = false;
+        if (docked)
+            ShowFront(h.get(), h->front, false);
+        else if (h->window)
             if (Instance *f = FindInstance(h->front, h.get()))
                 SelectTab(f);
     }
@@ -1284,8 +1354,7 @@ void ManagerApply(Manager &m)
         Glib::signal_idle().connect_once([gone] { delete gone; });
     }
     for (auto &h : s_hosts)
-        if (h->window)
-            h->window->set_title(HostName(h.get()));
+        UpdateHostTitle(h.get());
 }
 
 void ShowManager()

@@ -35,6 +35,7 @@ struct TMVState {
     int  zoom;                // 1..9
     bool showGrid;
     int  bgType;              // 0 = backdrop (CGRAM 0), else 1 + ViewerBgColor
+    uint32 fillColor = 0xFF000000u;   // the background on screen, around the map too
     bool autoUpdate;
     int  rateMs;              // auto update rate, 0 = every frame
     bool copyHighlighted;     // Copy / Export: only the highlighted stack rows
@@ -353,6 +354,7 @@ void Render(HWND hDlg, bool forExport = false) {
     // Fill with the backdrop (palette[0], as bsnes does) or the chosen key colour.
     uint32 bg = BackgroundColor(st, pal, forExport);
     for (int i = 0; i < kSrcMax * kSrcMax; ++i) st->bits[i] = bg;
+    st->fillColor = BackgroundColor(st, pal, false);
 
     int mode = CurrentMode(st);
     st->stackList.Sync(layerstack::snes_hardware_rows(mode), layerstack::snes_row_name, mode);
@@ -420,7 +422,7 @@ void HandleDrawItem(HWND hDlg, DRAWITEMSTRUCT *dis) {
     int dstW = dis->rcItem.right - dis->rcItem.left;
     int dstH = dis->rcItem.bottom - dis->rcItem.top;
 
-    FillRect(dis->hDC, &dis->rcItem, (HBRUSH)GetStockObject(BLACK_BRUSH));
+    FillViewerBackground(dis->hDC, dis->rcItem, st->fillColor);
 
     int scale = st->zoom < 1 ? 1 : st->zoom;
     int srcW = dstW / scale;

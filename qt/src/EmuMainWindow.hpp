@@ -1,11 +1,13 @@
 #ifndef __EMU_MAIN_WINDOW_HPP
 #define __EMU_MAIN_WINDOW_HPP
 
+#include <functional>
 #include <QAction>
 #include <QMainWindow>
 #include <QPointer>
 #include <QTimer>
 #include "EmuCanvas.hpp"
+#include "common/video/layer_3d.hpp"
 #include "snes9x.h"   // memmap.h relies on its types/macros being in scope
 #include "memmap.h"   // S9X_NUM_GBBOOT_POLICIES sizes the BIOS menu array
 
@@ -35,7 +37,7 @@ class EmuMainWindow : public QMainWindow
     bool event(QEvent *event) override;
     bool eventFilter(QObject *, QEvent *event) override;
     void resizeToMultiple(int multiple);
-    // View->Always on Top / Lock Screen Resize, as on win32's Video menu.
+    // Video->Always on Top / Lock Screen Resize, as on win32's Video menu.
     void applyAlwaysOnTop();
     void applyResizeLock();
     void populateRecentlyUsed();
@@ -78,6 +80,24 @@ class EmuMainWindow : public QMainWindow
     QWidget *existingLuaWindow();       // null until then
     // A Tools menu shortcut (ToolWindows' table names them).
     void toolShortcut(const std::string &name);
+    // Video > Show Input and its shortcut: the pressed buttons on screen.
+    void toggleInputDisplay();
+    QString withShortcut(const QString &text, const char *shortcut);
+    // Video > 3D: the layers stacked in 3D in place of the picture.
+    void set3DView(bool on);
+    void reset3DView();
+    void open3DSettings(); // Video > 3D Display > Settings..., non-modal
+    void sync3DSettings(); // that dialog, if open, follows the menu's Apply switches
+    void set3DFrames(bool on);
+    // A Video > 3D Display switch changed: drawn at once, the Settings dialog following.
+    void set3DSwitch(const std::function<void(layer3d::Options &)> &change);
+    // Settings amounts changed: drawn at once, and kept with the config.
+    void edit3DAmounts(const std::function<void(layer3d::Options &)> &edit);
+    void keep3DAmounts(); // the amounts into the config
+    // A saved profile (layer3d::kProfileFile) in place of the switches and amounts; false: none by that name.
+    bool load3DProfile(const std::string &name);
+    void save3DTurntable();          // Save Turntable GIF...
+    void export3DModel();            // Export 3D Model...
     void runLuaScript(const std::string &path);
     // The Lua debugger stopped a script (or let it go on); the editor shows it.
     void luaDebugStopped(int script, bool stopped);
@@ -102,12 +122,26 @@ class EmuMainWindow : public QMainWindow
     void idle();
     void createWidgets();
     std::string promptRenameMSU1Pack(const std::string &filename);
-    // The window size View->Set Size gives a multiple, and which multiple the
+    // The window size Video->Set Size gives a multiple, and which multiple the
     // window currently has (0 for none of them).
     QSize sizeForMultiple(int multiple);
     int currentSizeMultiple();
     // Resize past a Lock Screen Resize, which only takes away the drag border.
     void resizeLocked(const QSize &size);
+    // Video > 3D: the canvas mouse turns, moves and zooms the stack; true: the event is taken.
+    bool view3DMouse(QEvent *event);
+    void show3DChange(); // paused: the change drawn now
+    int view3d_drag = 0; // 1 turning, 2 moving
+    QPointF view3d_last;
+    int view3d_wheel = 0;
+    QPointF view3d_press;                         // Tile Painter: where the button went down
+    Qt::MouseButton view3d_press_button = Qt::NoButton;
+    bool view3d_moved = false;                    // dragged past 3 px since: no paint
+    // Paused, redraws while the stack moves by itself or the pointer moved (throttled to ~30 a second).
+    void update3DAnimation();
+    void tick3DAnimation();
+    QTimer view3d_anim_timer;
+    bool view3d_pointer_dirty = false;
 
     static const size_t recent_menu_size = 10;
 
@@ -117,6 +151,8 @@ class EmuMainWindow : public QMainWindow
     // The Tools menu's windows; a child of this window.
     ToolWindows *tools = nullptr;
     QPointer<LuaScriptWindow> lua_window;
+    QPointer<QDialog> view3d_settings;
+    std::function<void()> view3d_settings_sync; // the open dialog's checks and greying, from the core
 
     bool manual_pause = false;
     bool focus_pause = false;

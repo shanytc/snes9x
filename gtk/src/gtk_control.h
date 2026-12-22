@@ -170,7 +170,13 @@ enum {
     // Graphics Layer 3/4 and Toggle backdrop: the core's commands, then a redraw while paused.
     PORT_LAYER_BG2          = 168,
     PORT_LAYER_BG3          = 169,
-    PORT_BACKDROP           = 170
+    PORT_BACKDROP           = 170,
+    // Video -> Show Input: the pressed buttons on screen
+    PORT_SHOW_INPUT         = 171,
+    // Video -> 3D Display: Enable, Toggle Backgrounds OSD, Reset View
+    PORT_3D_ENABLE          = 172,
+    PORT_3D_OSD             = 173,
+    PORT_3D_RESET           = 174
 };
 
 typedef struct BindingLink
@@ -185,7 +191,7 @@ extern const int b_breaks[];
 const int NUM_JOYPAD_LINKS = 24;
 // Emulator-wide entries in b_links, after the NUM_JOYPAD_LINKS joypad ones; a
 // static_assert in gtk_control.cpp pins it to that table's real length.
-const int NUM_EMU_LINKS = 131;
+const int NUM_EMU_LINKS = 135;
 
 typedef struct JoypadBinding
 {

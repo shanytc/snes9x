@@ -568,6 +568,33 @@
 #define ID_EMULATION_PAUSEWHENINACTIVE  40167
 #define ID_VIDEO_SHOWFRAMERATE          40168
 #define ID_VIDEO_SHOWFRAMENUMBER        40197
+#define ID_VIDEO_SHOWINPUT              44581
+#define ID_VIDEO_3DVIEW                 44582
+#define ID_VIDEO_3D_OSD                 44583
+#define ID_VIDEO_3D_RESET               44584
+#define ID_VIDEO_3D_DEPTH               44585
+#define ID_VIDEO_3D_SMOOTH              44586
+#define ID_VIDEO_3D_SETTINGS            44587
+#define ID_VIDEO_3D_AA                  44588
+#define ID_VIDEO_3D_SHADOWS             44589
+#define ID_VIDEO_3D_GAMELIGHTS          44590
+#define ID_VIDEO_3D_OCCLUSION           44591
+#define ID_VIDEO_3D_DIORAMA             44592
+#define ID_VIDEO_3D_TILTSHIFT           44593
+#define ID_VIDEO_3D_HAZE                44594
+#define ID_VIDEO_3D_TURNTABLE           44595
+#define ID_VIDEO_3D_SHAPE_FIRST         44596   // Slabs, Clay, Voxels: 44596-44598
+#define ID_VIDEO_3D_STEREO_FIRST        44599   // Off, Red/Cyan, Side by Side, Cross-Eye: 44599-44602
+#define ID_VIDEO_3D_LEANMOUSE           44603
+#define ID_VIDEO_3D_SWAY                44604
+#define ID_VIDEO_3D_LEANSCROLL          44605
+#define ID_VIDEO_3D_LEANTILT            44606
+#define ID_VIDEO_3D_MODE7               44607
+#define ID_VIDEO_3D_PAINTER             44608
+#define ID_VIDEO_3D_CLEARPAINT          44609
+#define ID_VIDEO_3D_ROUNDEDGES          44610
+#define ID_VIDEO_3D_SAVEGIF             44611
+#define ID_VIDEO_3D_EXPORT              44612
 #define ID_VIDEO_ALWAYSONTOP            40216
 #define ID_VIDEO_LOCKRESIZE             40217
 #define ID_WINDOW_SIZE_1X               40169
@@ -939,6 +966,52 @@
 #define IDC_GBSV_SHOW_ABOVE             3309
 #define IDC_GBSV_SHOW_BEHIND            3310
 #define IDC_GBSV_SELECTED_TOP           3311
+// Tile viewers' Background combos; Cheat Search's live Curr. Value check.
+#define IDC_VRAMV_BGCOLOR               3751
+#define IDC_GBTV_BGCOLOR                3752
+#define IDC_C_LIVEVALUES                3753
+// Video > 3D Display > Settings...
+#define IDD_3D_SETTINGS                 206
+#define IDC_3D_DEPTH_FIRST              3754   // BG1-4, sprites, backdrop: 3754-3759
+#define IDC_3D_DEPTH_VAL_FIRST          3760   // their numbers: 3760-3765
+#define IDC_3D_TILES                    3766
+#define IDC_3D_SOLIDTILES               3767
+#define IDC_3D_SOLIDTILES_VAL           3768
+#define IDC_3D_ROUNDNESS                3769
+#define IDC_3D_ROUNDNESS_VAL            3770
+#define IDC_3D_DEFAULTS                 3771
+#define IDC_3D_APPLYDEPTH               3772   // the menu's switches, in the dialog too
+#define IDC_3D_APPLYSMOOTH              3773
+#define IDC_3D_APPLYAA                  3774
+#define IDC_3D_SHAPE                    3775
+#define IDC_3D_APPLYSHADOWS             3776
+#define IDC_3D_LIGHTDIR                 3777
+#define IDC_3D_LIGHTDIR_VAL             3778
+#define IDC_3D_LIGHTHEIGHT              3779
+#define IDC_3D_LIGHTHEIGHT_VAL          3780
+#define IDC_3D_SHADOWTILT               3781
+#define IDC_3D_SHADOWTILT_VAL           3782
+#define IDC_3D_APPLYTILT                3783
+#define IDC_3D_BLUR                     3784
+#define IDC_3D_BLUR_VAL                 3785
+#define IDC_3D_APPLYHAZE                3786
+#define IDC_3D_HAZE                     3787
+#define IDC_3D_HAZE_VAL                 3788
+#define IDC_3D_STEREO                   3789
+#define IDC_3D_EYE                      3790
+#define IDC_3D_EYE_VAL                  3791
+#define IDC_3D_SHADOW_FIRST             3793   // BG1-4, sprites: 3793-3797
+#define IDC_3D_SHADOW_VAL_FIRST         3798   // their numbers: 3798-3802
+#define IDC_3D_ENABLE                   3803   // the menu's Enable
+#define IDC_3D_PROFILE                  3804   // saved settings in the Profiles folder
+#define IDC_3D_PROFILE_SAVE             3805
+#define IDC_3D_PROFILE_LOAD             3806
+#define IDC_3D_PROFILE_DELETE           3807
+#define IDC_3D_POSITION_FIRST           3808   // BG1-4, sprites, backdrop: 3808-3813
+#define IDC_3D_POSITION_VAL_FIRST       3814   // their numbers: 3814-3819
+#define IDC_3D_APPLYROUND               3820   // Apply Round Sharp Edges
+#define IDC_3D_EDGERADIUS               3821
+#define IDC_3D_EDGERADIUS_VAL           3822
 // Viewers' Rate combos and the stacks' Copy-highlighted checks.
 #define IDC_VRAMV_RATE                  3312
 #define IDC_TMV_RATE                    3313
@@ -1144,9 +1217,9 @@
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        206
-#define _APS_NEXT_COMMAND_VALUE         44581
-#define _APS_NEXT_CONTROL_VALUE         3751
+#define _APS_NEXT_RESOURCE_VALUE        207
+#define _APS_NEXT_COMMAND_VALUE         44613
+#define _APS_NEXT_CONTROL_VALUE         3823
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

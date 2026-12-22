@@ -90,6 +90,7 @@ struct EmuApplication
     std::atomic<int> tilt_analog_percent{ 100 };
     bool tilt_sens_held[2] = {};          // Tilt Sensitivity +/- down: they repeat
     std::chrono::steady_clock::time_point tilt_sens_due[2];
+    std::chrono::steady_clock::time_point view3d_tilt_due; // Lean with Controller Tilt's next read
 
     // After a layer or backdrop change while paused: draw the frame again with it.
     void redrawIfPaused();

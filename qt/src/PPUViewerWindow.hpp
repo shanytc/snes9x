@@ -44,6 +44,8 @@ class PPUImageView : public QWidget
      * rather than to the zoom factor. What the sprite preview wants. */
     void setFitToWidget(bool fit);
     void setBackground(QColor color);
+    /* The same colour in the scroll area around the picture too, as win32 fills its canvas. */
+    void setBackgroundAround(QColor color);
 
     const QImage &image() const { return picture; }
 

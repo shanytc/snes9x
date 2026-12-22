@@ -15,6 +15,7 @@
 #include "gtk_display.h"
 #include "gtk_tool_windows.h"
 #include "gtk_ppu_viewer.h"
+#include "gtk_3d_view.h"
 #include "conffile.h"
 #include "gfx.h"
 #include "memmap.h"
@@ -82,6 +83,21 @@ Snes9xConfig::~Snes9xConfig()
 
 int Snes9xConfig::load_defaults()
 {
+    {
+        // Video -> 3D Display -> Settings...'s amounts; the menu's switches are not saved.
+        layer3d::Options &o = S9x3DOptions();
+        const layer3d::Options fresh;
+        for (int l = 0; l < layer3d::kLayers; l++)
+        {
+            o.layerDepth[l] = fresh.layerDepth[l];
+            o.layerPosition[l] = fresh.layerPosition[l];
+        }
+        o.tiles = fresh.tiles;
+        o.solidTiles = fresh.solidTiles;
+        o.roundness = fresh.roundness;
+        o.edgeRadius = fresh.edgeRadius;
+    }
+
     full_screen_on_open = false;
     change_display_resolution = false;
     xrr_index = 0;
@@ -381,6 +397,33 @@ int Snes9xConfig::save_config_file()
     outint("Gamma", Settings.Gamma, "Gamma adjustment (-100..+100, 0 = no change)");
     outint("Contrast", Settings.Contrast, "Contrast adjustment (-100..+100, 0 = no change)");
     outint("Saturation", Settings.Saturation, "Saturation adjustment (-100..+100, 0 = no change)");
+    // Video -> 3D Display -> Settings... (win32's 3DDisplay: keys, the colon dropped).
+    {
+        const char *const layers[layer3d::kLayers] = { "BG1", "BG2", "BG3", "BG4", "Sprites", "Backdrop" };
+        for (int l = 0; l < layer3d::kLayers; l++)
+            outint(std::string("3DDisplay") + layers[l] + "Depth", S9x3DOptions().layerDepth[l],
+                   std::string("The ") + layers[l] + " layer's thickness under Apply Depth, in pixels (0-32, 0: flat)");
+        for (int l = 0; l < layer3d::kLayers; l++)
+            outint(std::string("3DDisplay") + layers[l] + "Position", S9x3DOptions().layerPosition[l],
+                   std::string("The ") + layers[l] + " layer's place in the stack, moved nearer (+) or farther (-), in lines (-120 to 120)");
+    }
+    outbool("3DDisplayDepthByTile", S9x3DOptions().tiles, "Give solid tiles and bigger sprites their own depth under Apply Depth");
+    outint("3DDisplaySolidTiles", S9x3DOptions().solidTiles, "A solid tile's thickness with 3DDisplayDepthByTile, in percent of its layer's (100-400)");
+    outint("3DDisplayRoundness", S9x3DOptions().roundness, "Apply Smoothing's corner rounding, in quarter pixels (1-12)");
+    outint("3DDisplayEdgeRadius", S9x3DOptions().edgeRadius, "Apply Round Sharp Edges' radius, in pixels (1-12)");
+    outint("3DDisplayShape", S9x3DOptions().shape, "The layers' shape under Apply Depth: 0 slabs, 1 clay, 2 voxels");
+    outint("3DDisplayLightDirection", S9x3DOptions().lightDirection, "Where Apply Shadows' light comes from, in degrees clockwise from straight above (0-359)");
+    outint("3DDisplayLightHeight", S9x3DOptions().lightHeight, "How high Apply Shadows' light stands, in degrees up from the layers (10-80)");
+    {
+        const char *const casters[] = { "BG1", "BG2", "BG3", "BG4", "Sprites" };   // the backdrop casts none
+        for (int l = 0; l < 5; l++)
+            outint(std::string("3DDisplay") + casters[l] + "Shadow", S9x3DOptions().layerShadow[l],
+                   std::string("How dark the ") + casters[l] + " layer's shadow is under Apply Shadows, in percent (0-100, 0: none)");
+    }
+    outint("3DDisplayShadowTilt", S9x3DOptions().shadowTilt, "Apply Shadows' tilt, in degrees: 0 on the layers behind, 90 lying on the ground (0-90)");
+    outint("3DDisplayTiltShiftBlur", S9x3DOptions().blur, "How much Apply Tilt-Shift blurs (1-10)");
+    outint("3DDisplayHaze", S9x3DOptions().hazeAmount, "How thick Apply Haze is, in percent (0-100)");
+    outint("3DDisplayEyeDistance", S9x3DOptions().eyeDistance, "Stereo 3D's distance between the eyes (1-20)");
     
     
     // NTSC composite-video filter knobs; only used when the NTSC software filter
@@ -740,6 +783,44 @@ int Snes9xConfig::load_config_file()
     inint("Gamma", Settings.Gamma);
     inint("Contrast", Settings.Contrast);
     inint("Saturation", Settings.Saturation);
+    {
+        layer3d::Options &o = S9x3DOptions();
+        const char *const layers[layer3d::kLayers] = { "BG1", "BG2", "BG3", "BG4", "Sprites", "Backdrop" };
+        for (int l = 0; l < layer3d::kLayers; l++)
+        {
+            inint(std::string("3DDisplay") + layers[l] + "Depth", o.layerDepth[l]);
+            o.layerDepth[l] = std::clamp(o.layerDepth[l], layer3d::kLayerDepthMin, layer3d::kLayerDepthMax);
+            inint(std::string("3DDisplay") + layers[l] + "Position", o.layerPosition[l]);
+            o.layerPosition[l] = std::clamp(o.layerPosition[l], layer3d::kLayerPositionMin, layer3d::kLayerPositionMax);
+        }
+        inbool("3DDisplayDepthByTile", o.tiles);
+        inint("3DDisplaySolidTiles", o.solidTiles);
+        inint("3DDisplayRoundness", o.roundness);
+        inint("3DDisplayEdgeRadius", o.edgeRadius);
+        o.solidTiles = std::clamp(o.solidTiles, layer3d::kSolidTilesMin, layer3d::kSolidTilesMax);
+        o.roundness = std::clamp(o.roundness, layer3d::kRoundnessMin, layer3d::kRoundnessMax);
+        o.edgeRadius = std::clamp(o.edgeRadius, layer3d::kEdgeRadiusMin, layer3d::kEdgeRadiusMax);
+        inint("3DDisplayShape", o.shape);
+        inint("3DDisplayLightDirection", o.lightDirection);
+        inint("3DDisplayLightHeight", o.lightHeight);
+        const char *const casters[] = { "BG1", "BG2", "BG3", "BG4", "Sprites" };
+        for (int l = 0; l < 5; l++)
+        {
+            inint(std::string("3DDisplay") + casters[l] + "Shadow", o.layerShadow[l]);
+            o.layerShadow[l] = std::clamp(o.layerShadow[l], layer3d::kShadowStrengthMin, layer3d::kShadowStrengthMax);
+        }
+        inint("3DDisplayShadowTilt", o.shadowTilt);
+        inint("3DDisplayTiltShiftBlur", o.blur);
+        inint("3DDisplayHaze", o.hazeAmount);
+        inint("3DDisplayEyeDistance", o.eyeDistance);
+        o.shape = std::clamp(o.shape, 0, layer3d::kShapeCount - 1);
+        o.lightDirection = std::clamp(o.lightDirection, layer3d::kLightDirectionMin, layer3d::kLightDirectionMax);
+        o.lightHeight = std::clamp(o.lightHeight, layer3d::kLightHeightMin, layer3d::kLightHeightMax);
+        o.shadowTilt = std::clamp(o.shadowTilt, layer3d::kShadowTiltMin, layer3d::kShadowTiltMax);
+        o.blur = std::clamp(o.blur, layer3d::kBlurMin, layer3d::kBlurMax);
+        o.hazeAmount = std::clamp(o.hazeAmount, layer3d::kHazeAmountMin, layer3d::kHazeAmountMax);
+        o.eyeDistance = std::clamp(o.eyeDistance, layer3d::kEyeDistanceMin, layer3d::kEyeDistanceMax);
+    }
 
     section = "NTSC";
     indouble("Hue", ntsc_setup.hue);

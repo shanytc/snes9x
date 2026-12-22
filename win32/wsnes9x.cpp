@@ -1461,6 +1461,24 @@ static void LinkHotkeyRelease (WPARAM key)
 		}
 }
 
+// Video > Show Input and the Show pressed keys hotkey.
+static void ToggleInputDisplay ()
+{
+	Settings.DisplayPressedKeys = Settings.DisplayPressedKeys?0:2;
+
+	if(Settings.DisplayPressedKeys==2)
+		S9xMessage(S9X_INFO, S9X_MOVIE_INFO, INPUT_INFO_DISPLAY_ENABLED);
+	else
+		S9xMessage(S9X_INFO, S9X_MOVIE_INFO, INPUT_INFO_DISPLAY_DISABLED);
+}
+
+// Video > 3D View: on, the picture's layers stacked in 3D; off, the picture as ever.
+static void Toggle3DView ()
+{
+	if (WinSet3DView(!Win3DView()))
+		S9xMessage(S9X_INFO, S9X_MOVIE_INFO, Win3DView() ? VIDEO_INFO_3D_VIEW_ON : VIDEO_INFO_3D_VIEW_OFF);
+}
+
 int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 {
 	auto MatchesAnyBinding = [](WPARAM wParam, WORD primary, const WORD* extra) -> bool {
@@ -1868,13 +1886,25 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 		}
 		if(HKmatch(ShowPressed))
 		{
-			Settings.DisplayPressedKeys = Settings.DisplayPressedKeys?0:2;
-
-			if(Settings.DisplayPressedKeys==2)
-				S9xMessage(S9X_INFO, S9X_MOVIE_INFO, INPUT_INFO_DISPLAY_ENABLED);
-			else
-				S9xMessage(S9X_INFO, S9X_MOVIE_INFO, INPUT_INFO_DISPLAY_DISABLED);
-
+			ToggleInputDisplay();
+			hitHotKey = true;
+		}
+		// Video > 3D Display: the two switches fire once per press, not on the key's repeat.
+		if(HKmatch(View3D))
+		{
+			if (LinkHotkeyPressEdge (wParam))
+				Toggle3DView();
+			hitHotKey = true;
+		}
+		if(HKmatch(View3DOSD))
+		{
+			if (LinkHotkeyPressEdge (wParam) && Win3DView())   // greyed in the menu with 3D off
+				WinSet3DViewFrames(!Win3DViewFrames());
+			hitHotKey = true;
+		}
+		if(HKmatch(View3DReset))
+		{
+			WinReset3DView();
 			hitHotKey = true;
 		}
 		if(HKmatch(SaveScreenShot))
@@ -2471,7 +2501,36 @@ static bool startingMovie = false;
 HWND cheatSearchHWND = NULL;
 // A search ran since load/Reset; opening the window keeps the list then.
 static bool cheatSearchNarrowed = false;
+// Prev. Value: what the last search compared against (RAM, SRAM, IRAM), as the base
+// moves on to that search's values. Empty: the base itself.
+static std::vector<uint8> cheatPrevShown[3];
+// Curr. Value follows the game; off, it shows the values of the last search.
+static bool cheatLiveValues = true;
+
+static void CheatSearchKeepPrev ()
+{
+	cheatPrevShown[0].assign(Cheat.CWRAM, Cheat.CWRAM + (Cheat.RAM ? Cheat.ram_size : 0));
+	cheatPrevShown[1].assign(Cheat.CSRAM, Cheat.CSRAM + (Cheat.SRAM ? Cheat.sram_size : 0));
+	cheatPrevShown[2].assign(Cheat.CIRAM, Cheat.CIRAM + (Cheat.IRAM ? Cheat.iram_size : 0));
+}
+
+static void CheatSearchClearPrev ()
+{
+	for (auto &v : cheatPrevShown)
+		v.clear();
+}
 HWND cheatEditorHWND = NULL;
+
+// The cheat dialogs are modeless: Tab and Shift+Tab move between their fields here.
+static bool WinCheatDialogTab (MSG &msg)
+{
+	if (msg.message != WM_KEYDOWN || msg.wParam != VK_TAB || GetKeyState(VK_CONTROL) < 0)
+		return false;
+	for (HWND dlg : { cheatEditorHWND, cheatSearchHWND })
+		if (dlg && (msg.hwnd == dlg || IsChild(dlg, msg.hwnd)))
+			return IsDialogMessage(dlg, &msg) != FALSE;
+	return false;
+}
 
 void DlgApplySavedPos(HWND hDlg, const sDialogPos& pos)
 {
@@ -2682,13 +2741,51 @@ static void MenuToggleBarcodeInPlace (void)
 }
 
 // The S-PPU and GB-PPU layer switches toggle in place too, so several can be flipped
-// in one visit to the menu.
-static HMENU s_sppu_hmenu = NULL, s_gbppu_hmenu = NULL;
+// in one visit to the menu; so do Video > 3D's, the picture following each click.
+static HMENU s_sppu_hmenu = NULL, s_gbppu_hmenu = NULL, s_3d_hmenu = NULL;
+static HMENU s_3dshape_hmenu = NULL, s_3dstereo_hmenu = NULL, s_3dmotion_hmenu = NULL;
+
+// Video > 3D Display's switches by menu item; null: not one of them.
+typedef bool layer3d::Options::*Switch3DFlag;
+static Switch3DFlag Switch3D (UINT id)
+{
+	switch (id)
+	{
+		case ID_VIDEO_3D_SHADOWS:    return &layer3d::Options::shadows;
+		case ID_VIDEO_3D_ROUNDEDGES: return &layer3d::Options::roundEdges;
+		case ID_VIDEO_3D_GAMELIGHTS: return &layer3d::Options::gameLights;
+		case ID_VIDEO_3D_OCCLUSION:  return &layer3d::Options::occlusion;
+		case ID_VIDEO_3D_DIORAMA:    return &layer3d::Options::diorama;
+		case ID_VIDEO_3D_TILTSHIFT:  return &layer3d::Options::tiltShift;
+		case ID_VIDEO_3D_HAZE:       return &layer3d::Options::haze;
+		case ID_VIDEO_3D_TURNTABLE:  return &layer3d::Options::turntable;
+		case ID_VIDEO_3D_LEANMOUSE:  return &layer3d::Options::leanMouse;
+		case ID_VIDEO_3D_SWAY:       return &layer3d::Options::sway;
+		case ID_VIDEO_3D_LEANSCROLL: return &layer3d::Options::leanScroll;
+		case ID_VIDEO_3D_LEANTILT:   return &layer3d::Options::leanTilt;
+		case ID_VIDEO_3D_MODE7:      return &layer3d::Options::mode7Floor;
+		case ID_VIDEO_3D_PAINTER:    return &layer3d::Options::painter;
+		default:                     return nullptr;
+	}
+}
+
+static bool Shape3DItem (UINT id)
+{
+	return id >= ID_VIDEO_3D_SHAPE_FIRST && id < ID_VIDEO_3D_SHAPE_FIRST + layer3d::kShapeCount;
+}
+
+static bool Stereo3DItem (UINT id)
+{
+	return id >= ID_VIDEO_3D_STEREO_FIRST && id < ID_VIDEO_3D_STEREO_FIRST + layer3d::kStereoCount;
+}
 
 static bool MenuLayerToggle (UINT id)
 {
 	return (id >= ID_DEBUG_SHOW_BG1 && id <= ID_DEBUG_SHOW_SPRITES) || id == ID_DEBUG_CLIPWINDOWS ||
-	       (id >= ID_DEBUG_GB_SHOW_BG && id <= ID_DEBUG_GB_SHOW_OBJ);
+	       (id >= ID_DEBUG_GB_SHOW_BG && id <= ID_DEBUG_GB_SHOW_OBJ) ||
+	       id == ID_VIDEO_3DVIEW || id == ID_VIDEO_3D_OSD || id == ID_VIDEO_3D_DEPTH ||
+	       id == ID_VIDEO_3D_SMOOTH || id == ID_VIDEO_3D_AA || Switch3D (id) || Shape3DItem (id) ||
+	       Stereo3DItem (id);
 }
 
 static void MenuToggleLayerInPlace (UINT id)
@@ -2701,7 +2798,7 @@ static void MenuToggleLayerInPlace (UINT id)
 // A click (or Enter) on a layer switch in either PPU popup: true when it was taken.
 static bool MenuLayerFilter (const MSG *msg)
 {
-	const HMENU menus[2] = { s_sppu_hmenu, s_gbppu_hmenu };
+	const HMENU menus[6] = { s_sppu_hmenu, s_gbppu_hmenu, s_3d_hmenu, s_3dshape_hmenu, s_3dstereo_hmenu, s_3dmotion_hmenu };
 	for (HMENU m : menus)
 	{
 		if (!m)
@@ -2780,6 +2877,8 @@ LRESULT CALLBACK WinProc(
 #ifdef NETPLAY_SUPPORT
     TCHAR hostname [100];
 #endif
+	if (Win3DViewMouse(hWnd, uMsg, wParam, lParam))   // 3D View has the mouse while on
+		return 0;
     switch (uMsg)
     {
 	case WM_CREATE:
@@ -3579,6 +3678,66 @@ LRESULT CALLBACK WinProc(
 			break;
 		case ID_VIDEO_SHOWFRAMENUMBER:
 			Settings.DisplayFrameNumber = !Settings.DisplayFrameNumber;
+			break;
+		case ID_VIDEO_SHOWINPUT:
+			ToggleInputDisplay();
+			break;
+		case ID_VIDEO_3DVIEW:
+			Toggle3DView();
+			break;
+		case ID_VIDEO_3D_OSD:
+			WinSet3DViewFrames(!Win3DViewFrames());
+			break;
+		case ID_VIDEO_3D_DEPTH:
+			WinSet3DViewDepth(!Win3DViewDepth());
+			break;
+		case ID_VIDEO_3D_SMOOTH:
+			WinSet3DViewSmooth(!Win3DViewSmooth());
+			break;
+		case ID_VIDEO_3D_AA:
+			WinSet3DViewAntiAlias(!Win3DViewAntiAlias());
+			break;
+		case ID_VIDEO_3D_SHADOWS:
+		case ID_VIDEO_3D_ROUNDEDGES:
+		case ID_VIDEO_3D_GAMELIGHTS:
+		case ID_VIDEO_3D_OCCLUSION:
+		case ID_VIDEO_3D_DIORAMA:
+		case ID_VIDEO_3D_TILTSHIFT:
+		case ID_VIDEO_3D_HAZE:
+		case ID_VIDEO_3D_TURNTABLE:
+		case ID_VIDEO_3D_LEANMOUSE:
+		case ID_VIDEO_3D_SWAY:
+		case ID_VIDEO_3D_LEANSCROLL:
+		case ID_VIDEO_3D_LEANTILT:
+		case ID_VIDEO_3D_MODE7:
+		case ID_VIDEO_3D_PAINTER:
+			WinSet3DSwitch(Switch3D(LOWORD(wParam)), !Win3DSwitch(Switch3D(LOWORD(wParam))));
+			break;
+		case ID_VIDEO_3D_SHAPE_FIRST:
+		case ID_VIDEO_3D_SHAPE_FIRST + 1:
+		case ID_VIDEO_3D_SHAPE_FIRST + 2:
+			WinSet3DShape(LOWORD(wParam) - ID_VIDEO_3D_SHAPE_FIRST);
+			break;
+		case ID_VIDEO_3D_STEREO_FIRST:
+		case ID_VIDEO_3D_STEREO_FIRST + 1:
+		case ID_VIDEO_3D_STEREO_FIRST + 2:
+		case ID_VIDEO_3D_STEREO_FIRST + 3:
+			WinSet3DStereo(LOWORD(wParam) - ID_VIDEO_3D_STEREO_FIRST);
+			break;
+		case ID_VIDEO_3D_CLEARPAINT:
+			Win3DClearPaint();
+			break;
+		case ID_VIDEO_3D_SAVEGIF:
+			Win3DSaveTurntable(hWnd);
+			break;
+		case ID_VIDEO_3D_EXPORT:
+			Win3DExportModel(hWnd);
+			break;
+		case ID_VIDEO_3D_RESET:
+			WinReset3DView();
+			break;
+		case ID_VIDEO_3D_SETTINGS:
+			Win3DSettingsDialog(hWnd);
 			break;
 		case ID_VIDEO_COLORCORRECTION:
 			if (s_hColorDlg)
@@ -4409,6 +4568,10 @@ LRESULT CALLBACK WinProc(
 		s_barcodes_hmenu = MenuPopupWith (GUI.hMenu, ID_INPUT_BARCODE_CONNECT);
 		s_sppu_hmenu  = MenuPopupWith (GUI.hMenu, ID_DEBUG_SHOW_BG1);
 		s_gbppu_hmenu = MenuPopupWith (GUI.hMenu, ID_DEBUG_GB_SHOW_BG);
+		s_3d_hmenu    = MenuPopupWith (GUI.hMenu, ID_VIDEO_3DVIEW);
+		s_3dshape_hmenu  = MenuPopupWith (GUI.hMenu, ID_VIDEO_3D_SHAPE_FIRST);
+		s_3dstereo_hmenu = MenuPopupWith (GUI.hMenu, ID_VIDEO_3D_STEREO_FIRST);
+		s_3dmotion_hmenu = MenuPopupWith (GUI.hMenu, ID_VIDEO_3D_LEANMOUSE);
 		S9xSetPause (PAUSE_MENU);
 		CheckMenuStates ();
 		HookDipMenu(Settings.NSS);
@@ -5536,11 +5699,15 @@ void S9xOnSNESPadRead()
 
 				if (ToolWindows_TakesKey (&msg))   // Ctrl+Tab in the Tool Window, Lua tab included
 					continue;
+				if (WinCheatDialogTab (msg))
+					continue;
 				if (WinToolTakesHotkey (msg))   // a Tools hotkey in any tool window, Lua's included
 					continue;
 				if (WinLuaHandleMessage(&msg))
 					continue;
 				if (s_hSoundOptsDlg && IsDialogMessage (s_hSoundOptsDlg, &msg))
+					continue;
+				if (Win3DSettingsWindow() && IsDialogMessage (Win3DSettingsWindow(), &msg))
 					continue;
 				if (s_hColorDlg && IsDialogMessage (s_hColorDlg, &msg))
 					continue;
@@ -6454,6 +6621,8 @@ int WINAPI WinMain(
 
             if (ToolWindows_TakesKey (&msg))   // Ctrl+Tab in the Tool Window, Lua tab included
                 continue;
+            if (WinCheatDialogTab (msg))
+                continue;
             if (WinToolTakesHotkey (msg))   // a Tools hotkey in any tool window, Lua's included
                 continue;
             if (WinLuaHandleMessage(&msg))
@@ -6464,6 +6633,8 @@ int WINAPI WinMain(
 #endif
 
             if (s_hSoundOptsDlg && IsDialogMessage (s_hSoundOptsDlg, &msg))
+                continue;
+            if (Win3DSettingsWindow() && IsDialogMessage (Win3DSettingsWindow(), &msg))
                 continue;
             if (s_hColorDlg && IsDialogMessage (s_hColorDlg, &msg))
                 continue;
@@ -7139,6 +7310,64 @@ static void CheckMenuStates ()
 	mii.fState = Settings.DisplayFrameNumber ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_VIDEO_SHOWFRAMENUMBER, FALSE, &mii);
 
+	mii.fState = Settings.DisplayPressedKeys ? MFS_CHECKED : MFS_UNCHECKED;
+    SetMenuItemInfo (GUI.hMenu, ID_VIDEO_SHOWINPUT, FALSE, &mii);
+
+	// These hotkeys can be rebound, so their names are filled in here.
+	auto withHotkey = [](UINT id, const TCHAR *label, const SCustomKey &hk) {
+		char key[128];
+		TranslateHotkey(hk.key, hk.modifiers, key);
+		std::wstring text = _L(label);
+		if (*key)
+			text += std::wstring(L"\t") + (wchar_t *)Utf8ToWide(key);
+		MENUITEMINFO ti = { sizeof(ti) };
+		ti.fMask = MIIM_STRING;
+		ti.dwTypeData = (LPTSTR)text.c_str();
+		SetMenuItemInfo (GUI.hMenu, id, FALSE, &ti);
+	};
+	withHotkey(ID_VIDEO_SHOWINPUT, TEXT("Show &Input"), CustomKeys.ShowPressed);
+	withHotkey(ID_VIDEO_3DVIEW, TEXT("&Enable"), CustomKeys.View3D);
+	withHotkey(ID_VIDEO_3D_OSD, TEXT("Toggle &Backgrounds OSD"), CustomKeys.View3DOSD);
+	withHotkey(ID_VIDEO_3D_RESET, TEXT("&Reset View"), CustomKeys.View3DReset);
+
+	mii.fState = Win3DView() ? MFS_CHECKED : MFS_UNCHECKED;
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3DVIEW, FALSE, &mii);
+	mii.fState = (Win3DView() ? MFS_ENABLED : MFS_GRAYED) | (Win3DViewFrames() ? MFS_CHECKED : MFS_UNCHECKED);
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_OSD, FALSE, &mii);
+	mii.fState = Win3DView() ? MFS_ENABLED : MFS_GRAYED;
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_RESET, FALSE, &mii);
+	mii.fState = (Win3DView() ? MFS_ENABLED : MFS_GRAYED) | (Win3DViewDepth() ? MFS_CHECKED : MFS_UNCHECKED);
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_DEPTH, FALSE, &mii);
+	mii.fState = (Win3DView() ? MFS_ENABLED : MFS_GRAYED) | (Win3DViewSmooth() ? MFS_CHECKED : MFS_UNCHECKED);
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_SMOOTH, FALSE, &mii);
+	mii.fState = (Win3DView() ? MFS_ENABLED : MFS_GRAYED) | (Win3DViewAntiAlias() ? MFS_CHECKED : MFS_UNCHECKED);
+	SetMenuItemInfo (GUI.hMenu, ID_VIDEO_3D_AA, FALSE, &mii);
+	for (UINT id = ID_VIDEO_3D_SHADOWS; id <= ID_VIDEO_3D_EXPORT; id++)   // the rest: greyed with 3D off
+	{
+		bool on = false;
+		if (Switch3D (id))
+			on = Win3DSwitch (Switch3D (id));
+		else if (Shape3DItem (id))
+			on = Win3DShape () == (int) (id - ID_VIDEO_3D_SHAPE_FIRST);
+		else if (Stereo3DItem (id))
+			on = Win3DStereo () == (int) (id - ID_VIDEO_3D_STEREO_FIRST);
+		const bool needsGame = id == ID_VIDEO_3D_CLEARPAINT || id == ID_VIDEO_3D_SAVEGIF || id == ID_VIDEO_3D_EXPORT;
+		mii.fState = (Win3DView () && !(needsGame && Settings.StopEmulation) ? MFS_ENABLED : MFS_GRAYED) |
+		             (on ? MFS_CHECKED : MFS_UNCHECKED);
+		SetMenuItemInfo (GUI.hMenu, id, FALSE, &mii);
+	}
+	CheckMenuRadioItem (GUI.hMenu, ID_VIDEO_3D_SHAPE_FIRST, ID_VIDEO_3D_SHAPE_FIRST + layer3d::kShapeCount - 1,   // bullets
+	                    ID_VIDEO_3D_SHAPE_FIRST + Win3DShape (), MF_BYCOMMAND);
+	CheckMenuRadioItem (GUI.hMenu, ID_VIDEO_3D_STEREO_FIRST, ID_VIDEO_3D_STEREO_FIRST + layer3d::kStereoCount - 1,
+	                    ID_VIDEO_3D_STEREO_FIRST + Win3DStereo (), MF_BYCOMMAND);
+	if (s_3d_hmenu)   // Shape, Stereo 3D and Motion themselves, greyed with 3D off
+		for (int i = 0; i < GetMenuItemCount (s_3d_hmenu); i++)
+		{
+			const HMENU sub = GetSubMenu (s_3d_hmenu, i);
+			if (sub && (sub == s_3dshape_hmenu || sub == s_3dstereo_hmenu || sub == s_3dmotion_hmenu))
+				EnableMenuItem (s_3d_hmenu, i, MF_BYPOSITION | (Win3DView () ? MF_ENABLED : MF_GRAYED));
+		}
+
 	mii.fState = (Settings.Paused && !Settings.StopEmulation) ? MFS_CHECKED : MFS_UNCHECKED;
     SetMenuItemInfo (GUI.hMenu, ID_FILE_PAUSE, FALSE, &mii);
 
@@ -7777,6 +8006,7 @@ static bool LoadROMPlain(const TCHAR *filename)
     {
 		S9xStartCheatSearch (&Cheat);
 		cheatSearchNarrowed = false;
+		CheatSearchClearPrev();
         ReInitSound();
 		ResetFrameTimer();
         return (TRUE);
@@ -7791,6 +8021,7 @@ static bool LoadROMMulti(const TCHAR *filename, const TCHAR *filename2)
 	{
 		S9xStartCheatSearch(&Cheat);
 		cheatSearchNarrowed = false;
+		CheatSearchClearPrev();
 		ReInitSound();
 		ResetFrameTimer();
 		return (TRUE);
@@ -19541,7 +19772,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.ScopeTurbo,  &CustomKeysExtra.ScopeTurbo,  HOTKEYS_LABEL_3_13 },
         { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
     },
-    // Tab 3: Display (15 items in 2 columns of 9 + 6)
+    // Tab 3: Display (18 items in 2 columns of 9)
     {
         // Column 1
         { &CustomKeys.BGL1,              &CustomKeysExtra.BGL1,              HOTKEYS_LABEL_2_1 },
@@ -19560,7 +19791,9 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.ShowPressed,       &CustomKeysExtra.ShowPressed,       HOTKEYS_LABEL_2_12 },
         { &CustomKeys.FrameCount,        &CustomKeysExtra.FrameCount,        HOTKEYS_LABEL_2_13 },
         { &CustomKeys.ReadOnly,          &CustomKeysExtra.ReadOnly,          HOTKEYS_LABEL_2_14 },
-        { NULL, NULL, _T("") }, { NULL, NULL, _T("") }, { NULL, NULL, _T("") },
+        { &CustomKeys.View3D,            &CustomKeysExtra.View3D,            HOTKEYS_3D_ENABLE },
+        { &CustomKeys.View3DOSD,         &CustomKeysExtra.View3DOSD,         HOTKEYS_3D_OSD },
+        { &CustomKeys.View3DReset,       &CustomKeysExtra.View3DReset,       HOTKEYS_3D_RESET },
     },
     // Tab 4: SFC Box front-panel controls. Always visible; the hotkeys
     // themselves only act while a Super Famicom Box cart/BIOS is loaded.
@@ -21132,6 +21365,24 @@ static bool CheatAddrLive(int addr, int byteSz)
 	return Cheat.IRAM && (addr - 0x30000) + byteSz < (int)Cheat.iram_size;
 }
 
+// Curr. Value: the game's, or with live values off the last search's.
+static int CheatCurrValue(int addr, int byteSz)
+{
+	if (!cheatLiveValues)
+		return CheatGetValue(addr, byteSz, Cheat.CWRAM, Cheat.CSRAM, Cheat.CIRAM);
+	return CheatAddrLive(addr, byteSz) ? CheatGetValue(addr, byteSz, Cheat.RAM, Cheat.SRAM, Cheat.IRAM) : 0;
+}
+
+// Prev. Value: what the last search compared against, else (none kept there) the base.
+static int CheatPrevValue(int addr, int byteSz)
+{
+	const int region = addr < 0x20000 ? 0 : addr < 0x30000 ? 1 : 2;
+	const int offset = addr - (region == 0 ? 0 : region == 1 ? 0x20000 : 0x30000);
+	if (offset + byteSz < (int)cheatPrevShown[region].size())
+		return CheatGetValue(addr, byteSz, cheatPrevShown[0].data(), cheatPrevShown[1].data(), cheatPrevShown[2].data());
+	return CheatGetValue(addr, byteSz, Cheat.CWRAM, Cheat.CSRAM, Cheat.CIRAM);
+}
+
 static void CheatSearchBuildIndex(int byteSub)
 {
 	cheatSearchAddrs.clear();
@@ -21169,11 +21420,11 @@ static void CheatSearchSortIndex(int column, bool ascending, int byteSz)
 			if (column == 0) {
 				va = a; vb = b;
 			} else if (column == 1) {
-				va = CheatAddrLive(a, byteSz) ? CheatGetValue(a, byteSz, Cheat.RAM, Cheat.SRAM, Cheat.IRAM) : 0;
-				vb = CheatAddrLive(b, byteSz) ? CheatGetValue(b, byteSz, Cheat.RAM, Cheat.SRAM, Cheat.IRAM) : 0;
+				va = CheatCurrValue(a, byteSz);
+				vb = CheatCurrValue(b, byteSz);
 			} else {
-				va = CheatGetValue(a, byteSz, Cheat.CWRAM, Cheat.CSRAM, Cheat.CIRAM);
-				vb = CheatGetValue(b, byteSz, Cheat.CWRAM, Cheat.CSRAM, Cheat.CIRAM);
+				va = CheatPrevValue(a, byteSz);
+				vb = CheatPrevValue(b, byteSz);
 			}
 			return ascending ? (va < vb) : (va > vb);
 		});
@@ -21377,6 +21628,49 @@ INT_PTR CALLBACK DlgCheatMask(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 	return FALSE;
 }
 
+// A watch on the game screen of `size` bytes at cheat-search address `flat`; false: all slots in use.
+bool WinAddWatch (int flat, int size, int format)
+{
+	const unsigned int maxWatches = sizeof(watches)/sizeof(*watches);
+	const uint32 address = flat + 0x7E0000;
+	unsigned int i;
+	for(i = 0; i < maxWatches; i++)
+		if(!watches[i].on || watches[i].address == address)
+			break;
+	if(i >= maxWatches)
+		return false;
+
+	watches[i].on = true;
+	watches[i].size = size;
+	watches[i].format = format;
+	watches[i].address = address;
+	watches[i].buf[0] = '\0';
+	if(Cheat.gb_mode)
+		sprintf(watches[i].desc, "%04X", S9xCheatFlatToAddress(flat));
+	else if(address < 0x7E0000 + 0x20000)
+		sprintf(watches[i].desc, "%6X", address);
+	else if(address < 0x7E0000 + 0x30000)
+		sprintf(watches[i].desc, "s%05X", address - 0x7E0000 - 0x20000);
+	else
+		sprintf(watches[i].desc, "i%05X", address - 0x7E0000 - 0x30000);
+	InvalidateRect (GUI.hWnd, NULL, true);
+	return true;
+}
+
+// The Add Cheat dialog for `size` bytes at cheat address `address`, which hold `value` now.
+void WinAddCheatDialog (HWND parent, uint32 address, int size, uint32 value)
+{
+	struct ICheat cht = {};
+	cht.size = size;
+	cht.format = 3;   // hex
+	cht.address = address;
+	cht.new_val = value;
+	cht.saved_val = value;
+	DialogBoxParam(g_hInst, MAKEINTRESOURCE(IDD_CHEAT_FROM_SEARCH), parent, DlgCheatSearchAdd, (LPARAM)&cht);
+	if (cheatEditorHWND)
+		SendMessage(cheatEditorHWND, WM_CHEATS_ADDED, 0, 0);
+}
+
 INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	static S9xCheatDataSize bytes;
@@ -21510,7 +21804,11 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 
 			// Opened with no search yet: compare against RAM as it is now.
 			if (!cheatSearchNarrowed)
+			{
 				S9xStartCheatSearch(&Cheat);
+				CheatSearchClearPrev();
+			}
+			CheckDlgButton(hDlg, IDC_C_LIVEVALUES, cheatLiveValues ? BST_CHECKED : BST_UNCHECKED);
 			CheatSearchBuildIndex(bytes);
 			{
 					int l = (int)cheatSearchAddrs.size();
@@ -21618,18 +21916,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					}
 					if(j=nmlvdi->item.iSubItem==1)
 					{
-						int q=0, r=0;
-						if(!CheatAddrLive(i, bytes))
-							q = 0;
-						else if(i < 0x20000)
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.RAM[i+r])<<(8*r);
-						else if(i < 0x30000)
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.SRAM[(i-0x20000)+r])<<(8*r);
-						else
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.IRAM[(i-0x30000)+r])<<(8*r);
+						int q = CheatCurrValue(i, bytes);
 						//needs to account for size
 						switch(val_type)
 						{
@@ -21678,16 +21965,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					}
 					if(j=nmlvdi->item.iSubItem==2)
 					{
-						int q=0, r=0;
-						if(i < 0x20000)
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.CWRAM[i+r])<<(8*r);
-						else if(i < 0x30000)
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.CSRAM[(i-0x20000)+r])<<(8*r);
-						else
-							for(r=0;r<=bytes;r++)
-								q+=(Cheat.CIRAM[(i-0x30000)+r])<<(8*r);
+						int q = CheatPrevValue(i, bytes);
 						//needs to account for size
 						switch(val_type)
 						{
@@ -21985,6 +22263,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 			case IDC_C_RESET:
 				S9xStartCheatSearch(&Cheat);
 				cheatSearchNarrowed = false;
+				CheatSearchClearPrev();
 				cheatSortColumn = -1;
 				cheatSortAscending = true;
 				CheatSearchBuildIndex(bytes);
@@ -22042,7 +22321,6 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 				{
 					HWND hLV = GetDlgItem(hDlg, IDC_ADDYS);
 					std::vector<int> addrs = CheatSearchGetSelectedAddresses(hLV);
-					const unsigned int maxWatches = sizeof(watches)/sizeof(*watches);
 
 					int watchSize = 1;
 					if(bytes==S9X_16_BITS) watchSize=2;
@@ -22050,36 +22328,8 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					else if(bytes==S9X_32_BITS) watchSize=4;
 
 					for (size_t n = 0; n < addrs.size(); n++)
-					{
-						uint32 address;
-						address = addrs[n] + 0x7E0000;
-
-						unsigned int i;
-						for(i = 0; i < maxWatches; i++)
-							if(!watches[i].on || watches[i].address == address)
-								break;
-						if(i >= maxWatches)
+						if (!WinAddWatch(addrs[n], watchSize, val_type))
 							break; // no more watch slots
-
-						watches[i].on = true;
-						watches[i].size = watchSize;
-						watches[i].format = val_type;
-						watches[i].address = address;
-						watches[i].buf[0] = '\0';
-						if(Cheat.gb_mode)
-							sprintf(watches[i].desc, "%04X", S9xCheatFlatToAddress(addrs[n]));
-						else if(address < 0x7E0000 + 0x20000)
-							sprintf(watches[i].desc, "%6X", address);
-						else if(address < 0x7E0000 + 0x30000)
-							sprintf(watches[i].desc, "s%05X", address - 0x7E0000 - 0x20000);
-						else
-							sprintf(watches[i].desc, "i%05X", address - 0x7E0000 - 0x30000);
-					}
-					{
-						RECT rect;
-						GetClientRect (GUI.hWnd, &rect);
-						InvalidateRect (GUI.hWnd, &rect, true);
-					}
 				}
 				break;
 			case IDC_C_COPY_ADDRESS:
@@ -22256,6 +22506,12 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 				break;
 
 			case IDC_REFRESHLIST:
+				if (cheatLiveValues)
+					ListView_RedrawItems(GetDlgItem(hDlg, IDC_ADDYS),0, 0x32000);
+				break;
+
+			case IDC_C_LIVEVALUES:
+				cheatLiveValues = IsDlgButtonChecked(hDlg, IDC_C_LIVEVALUES) == BST_CHECKED;
 				ListView_RedrawItems(GetDlgItem(hDlg, IDC_ADDYS),0, 0x32000);
 				break;
 
@@ -22374,9 +22630,11 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 				SetWindowText(hDlg, title);
 				}
 
-				// if non-modal, update "Prev. Value" column after Search
+				// if non-modal, the next search compares against these values;
+				// Prev. Value keeps showing what this one compared against
 				if(cheatSearchHWND)
 				{
+					CheatSearchKeepPrev();
 					if (Cheat.RAM && Cheat.ram_size)
 						CopyMemory(Cheat.CWRAM, Cheat.RAM, Cheat.ram_size);
 					if (Cheat.SRAM && Cheat.sram_size)
@@ -22396,6 +22654,7 @@ INT_PTR CALLBACK DlgCheatSearch(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 					CopyMemory(Cheat.CSRAM, Cheat.SRAM, Cheat.sram_size);
 				if (Cheat.IRAM && Cheat.iram_size)
 					CopyMemory(Cheat.CIRAM, Cheat.IRAM, Cheat.iram_size);
+				CheatSearchClearPrev();
 				/* fall through */
 			case IDCANCEL:
                 if(cheatSearchHWND)

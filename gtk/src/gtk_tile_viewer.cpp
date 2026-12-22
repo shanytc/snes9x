@@ -56,6 +56,7 @@ class Snes9xTileViewer : public PPUViewerWindow
     Gtk::CheckButton grid_check{ _("Show Grid") };
     Gtk::CheckButton auto_update_check{ _("Auto update") };
     Gtk::CheckButton cgram_check{ _("Use CGRAM") };
+    Gtk::ComboBoxText background_combo;
     Gtk::Button refresh_button{ _("Refresh") };
     Gtk::ComboBoxText rate_combo;
     Gtk::ComboBoxText source_combo;
@@ -224,6 +225,24 @@ Snes9xTileViewer::Snes9xTileViewer()
     });
     side.pack_start(cgram_check, Gtk::PACK_SHRINK);
 
+    // Where a tile has no pixel: the backdrop (colour 0) or a key colour.
+    auto background_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+    background_row->pack_start(*Gtk::manage(new Gtk::Label(_("Background:"))), Gtk::PACK_SHRINK);
+    for (int i = 0; i < pv::kTilemapBackgroundCount; i++)
+        background_combo.append(_(pv::tilemap_background_name(i)));
+    if (pref.background >= 0 && pref.background < pv::kTilemapBackgroundCount)
+        state.background = pref.background;
+    background_combo.set_active(state.background);
+    background_combo.signal_changed().connect([this] {
+        const int index = background_combo.get_active_row_number();
+        if (index < 0)
+            return;
+        state.background = S9xViewerPref(S9X_VIEWER_TILE).background = index;
+        rerender();
+    });
+    background_row->pack_start(background_combo, Gtk::PACK_EXPAND_WIDGET);
+    side.pack_start(*background_row, Gtk::PACK_SHRINK);
+
     auto palette_frame = Gtk::manage(new Gtk::Frame(_("Palette (click to select offset)")));
     palette_area.signal_selection_changed.connect([this](int index) {
         state.palette_offset = index;
@@ -322,6 +341,7 @@ Snes9xTileViewer::Snes9xTileViewer()
     S9xToolTip(width_spin, _("Tiles per row, 8 to 64."));
     S9xToolTip(layout_combo, _("Normal: tiles in memory order. 8x16 and 16x16 put the tiles of each 8x16 or 16x16 sprite together, as the PPU joins them."));
     S9xToolTip(cgram_check, _("Color the tiles with the game's palette (CGRAM). Off: shades of grey, handy when the palette is black."));
+    S9xToolTip(background_combo, _("What shows where a tile has no pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."));
     S9xToolTip(palette_area, _("The game's 256 colors. Click a row to color the tiles with that palette."));
 
     show_address();
@@ -376,7 +396,7 @@ void Snes9xTileViewer::rerender()
 {
     S9xViewFrozenScope scope(frozen_view());
     pv::Pixel palette[256];
-    pv::render_tiles(state, picture);
+    canvas.set_background(pv::render_tiles(state, picture));   // around the tiles too
     pv::snapshot_palette(palette);
 
     canvas.set_image(picture);
@@ -396,13 +416,14 @@ void Snes9xTileViewer::refresh()
 }
 
 /* What Copy, Export and the selection tools take. The grid is a reading aid,
- * not part of the tiles: leave it out however the checkbox is set. */
+ * not part of the tiles: leave it out however the checkbox is set. A
+ * Transparent background comes out as alpha 0. */
 void Snes9xTileViewer::render_export(pv::Image &out)
 {
     S9xViewFrozenScope scope(frozen_view());
     pv::TileViewerState without_grid = state;
     without_grid.show_grid = false;
-    pv::render_tiles(without_grid, out);
+    pv::render_tiles(without_grid, out, true);
 }
 
 void Snes9xTileViewer::show_canvas_menu(GdkEventButton *event)

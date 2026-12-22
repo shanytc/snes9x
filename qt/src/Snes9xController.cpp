@@ -5,7 +5,9 @@
 #include "fscompat.h"
 #include <filesystem>
 #include <algorithm>
+#include <atomic>
 #include <cstring>
+#include <mutex>
 namespace fs = std::filesystem;
 
 #include "snes9x.h"
@@ -178,6 +180,39 @@ void Snes9xController::updateSettings(EmuConfig *config)
     Settings.DisplayFrameRate = config->show_frame_rate;
 
     Settings.DisplayPressedKeys = config->show_pressed_keys;
+    {
+        // Video > 3D Display > Settings...: the amounts, kept to their ranges.
+        layer3d::Options amounts;
+        for (int l = 0; l < layer3d::kLayers; l++)
+            amounts.layerDepth[l] = config->view3d_layer_depth[l] =
+                std::clamp(config->view3d_layer_depth[l], layer3d::kLayerDepthMin, layer3d::kLayerDepthMax);
+        for (int l = 0; l < layer3d::kLayers; l++)
+            amounts.layerPosition[l] = config->view3d_layer_position[l] =
+                std::clamp(config->view3d_layer_position[l], layer3d::kLayerPositionMin, layer3d::kLayerPositionMax);
+        amounts.tiles = config->view3d_depth_by_tile;
+        amounts.solidTiles = config->view3d_solid_tiles =
+            std::clamp(config->view3d_solid_tiles, layer3d::kSolidTilesMin, layer3d::kSolidTilesMax);
+        amounts.roundness = config->view3d_roundness =
+            std::clamp(config->view3d_roundness, layer3d::kRoundnessMin, layer3d::kRoundnessMax);
+        amounts.edgeRadius = config->view3d_edge_radius =
+            std::clamp(config->view3d_edge_radius, layer3d::kEdgeRadiusMin, layer3d::kEdgeRadiusMax);
+        amounts.shape = config->view3d_shape = std::clamp(config->view3d_shape, 0, layer3d::kShapeCount - 1);
+        amounts.lightDirection = config->view3d_light_direction =
+            std::clamp(config->view3d_light_direction, layer3d::kLightDirectionMin, layer3d::kLightDirectionMax);
+        amounts.lightHeight = config->view3d_light_height =
+            std::clamp(config->view3d_light_height, layer3d::kLightHeightMin, layer3d::kLightHeightMax);
+        for (int l = 0; l < layer3d::kLayers; l++)
+            amounts.layerShadow[l] = config->view3d_layer_shadow[l] =
+                std::clamp(config->view3d_layer_shadow[l], layer3d::kShadowStrengthMin, layer3d::kShadowStrengthMax);
+        amounts.shadowTilt = config->view3d_shadow_tilt =
+            std::clamp(config->view3d_shadow_tilt, layer3d::kShadowTiltMin, layer3d::kShadowTiltMax);
+        amounts.blur = config->view3d_blur = std::clamp(config->view3d_blur, layer3d::kBlurMin, layer3d::kBlurMax);
+        amounts.hazeAmount = config->view3d_haze =
+            std::clamp(config->view3d_haze, layer3d::kHazeAmountMin, layer3d::kHazeAmountMax);
+        amounts.eyeDistance = config->view3d_eye_distance =
+            std::clamp(config->view3d_eye_distance, layer3d::kEyeDistanceMin, layer3d::kEyeDistanceMax);
+        set3DAmounts(amounts);
+    }
 
     Settings.DisplayIndicators = config->show_indicators;
 
@@ -385,10 +420,12 @@ bool Snes9xController::openFile(const std::string &filename)
     // rate or screen size. (LoadROM itself ends any movie.)
     S9xAVIStop();
     active = false;
+    Settings.StopEmulation = true; // as on win32: set for every load, cleared once a game runs
     auto result = Memory.LoadROM(filename.c_str());
     if (result)
     {
         active = true;
+        Settings.StopEmulation = false;
         Memory.LoadSRAM(S9xGetFilename(".srm", SRAM_DIR).c_str());
         run_ahead_buffer.clear();
     }
@@ -561,6 +598,231 @@ void Snes9xController::updateSoundBufferLevel(int empty, int total)
     S9xUpdateDynamicRate(empty, total);
 }
 
+/* ---- Video > 3D ----------------------------------------------------------- */
+
+namespace {
+
+std::atomic<bool> s_view3d{ false };
+std::mutex s_view3d_mutex;                  // the view and the options: changed on the UI thread
+layer3d::View s_view3d_view = layer3d::DefaultView();
+layer3d::Options s_view3d_options;          // the menu's switches and the Settings dialog's amounts
+std::vector<uint16_t> s_view3d_buffer;      // as GFX.ScreenBuffer: room above for the overscan offset
+
+// The picture last handed to the canvas, to show again when 3D goes off while paused.
+struct ShownFrame
+{
+    uint16_t *data = nullptr;
+    int width = 0, height = 0, pitch = 0;
+    double rate = 60.0;
+};
+ShownFrame s_game_frame;
+// The last frame went out as the stack: GFX.Screen holds the game's, not yet reshaped.
+bool s_last_was_3d = false;
+
+// The frame, through the software filter for its size, to the canvas; what it was handed.
+// The filters can only grow the image, so `filter_buffer` sized for the largest frame
+// seen so far is never shrunk: the canvas may draw from it again.
+ShownFrame Display(uint16_t *data, int width, int height, int pitch, int filter, double frame_rate,
+                   std::vector<uint16_t> &filter_buffer)
+{
+    auto &display = Snes9xController::get()->screen_output_function;
+    if (filter != 0)
+    {
+        int filtered_width = width;
+        int filtered_height = height;
+        S9xSoftwareFilterScale(filter, filtered_width, filtered_height);
+        if (filter_buffer.size() < (size_t)filtered_width * filtered_height)
+            filter_buffer.resize(filtered_width * filtered_height);
+
+        S9xApplySoftwareFilter(filter,
+                               (uint8_t *)data, pitch,
+                               (uint8_t *)filter_buffer.data(), filtered_width * 2,
+                               width, height);
+        display(filter_buffer.data(), filtered_width, filtered_height, filtered_width * 2, frame_rate);
+        return { filter_buffer.data(), filtered_width, filtered_height, filtered_width * 2, frame_rate };
+    }
+    display(data, width, height, pitch, frame_rate);
+    return { data, width, height, pitch, frame_rate };
+}
+
+// The layers stacked in 3D in place of the picture, OSD over them; false: show the picture.
+bool Present3D()
+{
+    auto controller = Snes9xController::get();
+    if (!s_view3d || !controller->screen_output_function || Settings.StopEmulation ||
+        !LayerCapture.Valid || s_view3d_buffer.empty())
+        return false;
+
+    // Twice the picture's own size, so it fills the same frame on screen.
+    const int w = (SNES_WIDTH + 2 * S9xWidescreenColumns()) * 2;
+    const int h = (Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT) * 2;
+    uint16_t *dst = &s_view3d_buffer[GFX.RealPPL * 32];
+    layer3d::View view;
+    layer3d::Options options;
+    {
+        std::lock_guard<std::mutex> lock(s_view3d_mutex);
+        view = s_view3d_view;
+        options = s_view3d_options;
+    }
+    float par = 1.0f, aspect = (float)w / h;
+    if (controller->shape_3d)
+        controller->shape_3d(w, h, &par, &aspect);
+    if (!layer3d::Render(view, dst, GFX.RealPPL, w, h, par, aspect, options))
+        return false;
+
+    // The OSD draws into GFX.Screen at IPPU's size: lent the 3D frame's while it draws.
+    if (Settings.AutoDisplayMessages)
+    {
+        uint16 *screen = GFX.Screen;
+        const int rw = IPPU.RenderedScreenWidth, rh = IPPU.RenderedScreenHeight;
+        GFX.Screen = dst;
+        IPPU.RenderedScreenWidth = w;
+        IPPU.RenderedScreenHeight = h;
+        S9xDisplayMessages(dst, GFX.RealPPL, w, h, 1);
+        GFX.Screen = screen;
+        IPPU.RenderedScreenWidth = rw;
+        IPPU.RenderedScreenHeight = rh;
+    }
+
+    // Twice the picture's size: the hi-res frames' filter, as win32 picks.
+    static std::vector<uint16_t> filter_buffer;
+    controller->presenting_3d = true;
+    Display(dst, w, h, GFX.Pitch, controller->software_filter_hires, Settings.PAL ? 50.0 : 60.098813,
+            filter_buffer);
+    controller->presenting_3d = false;
+    return true;
+}
+
+} // namespace
+
+bool Snes9xController::set3DView(bool on)
+{
+    if (on == s_view3d)
+        return true;
+    if (on)
+    {
+        if (!S9xSetLayerCapture(TRUE))
+            return false;
+        // Kept once made: the canvas may still be showing it after 3D goes off.
+        if (s_view3d_buffer.empty())
+            s_view3d_buffer.assign(GFX.ScreenBuffer.size(), 0);
+        S9xCaptureLayersStill(); // shown at once, not from the next frame on
+    }
+    else
+        S9xSetLayerCapture(FALSE);
+    s_view3d = on;
+    return true;
+}
+
+bool Snes9xController::view3D() const
+{
+    return s_view3d;
+}
+
+void Snes9xController::set3DFrames(bool on)
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    s_view3d_options.frames = on;
+}
+
+bool Snes9xController::view3DFrames() const
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_options.frames;
+}
+
+void Snes9xController::set3DDepth(bool on)
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    s_view3d_options.depth = on;
+}
+
+bool Snes9xController::view3DDepth() const
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_options.depth;
+}
+
+void Snes9xController::set3DSmooth(bool on)
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    s_view3d_options.smooth = on;
+}
+
+bool Snes9xController::view3DSmooth() const
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_options.smooth;
+}
+
+void Snes9xController::set3DAntiAlias(bool on)
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    s_view3d_options.antialias = on;
+}
+
+bool Snes9xController::view3DAntiAlias() const
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_options.antialias;
+}
+
+void Snes9xController::set3DAmounts(const layer3d::Options &amounts)
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    std::copy(amounts.layerDepth, amounts.layerDepth + layer3d::kLayers, s_view3d_options.layerDepth);
+    std::copy(amounts.layerPosition, amounts.layerPosition + layer3d::kLayers, s_view3d_options.layerPosition);
+    s_view3d_options.tiles = amounts.tiles;
+    s_view3d_options.solidTiles = amounts.solidTiles;
+    s_view3d_options.roundness = amounts.roundness;
+    s_view3d_options.edgeRadius = amounts.edgeRadius;
+    s_view3d_options.shape = amounts.shape;
+    s_view3d_options.lightDirection = amounts.lightDirection;
+    s_view3d_options.lightHeight = amounts.lightHeight;
+    std::copy(amounts.layerShadow, amounts.layerShadow + layer3d::kLayers, s_view3d_options.layerShadow);
+    s_view3d_options.shadowTilt = amounts.shadowTilt;
+    s_view3d_options.blur = amounts.blur;
+    s_view3d_options.hazeAmount = amounts.hazeAmount;
+    s_view3d_options.eyeDistance = amounts.eyeDistance;
+}
+
+layer3d::Options Snes9xController::view3DOptions() const
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_options;
+}
+
+void Snes9xController::change3DView(const std::function<void(layer3d::View &)> &change)
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    change(s_view3d_view);
+}
+
+void Snes9xController::change3DOptions(const std::function<void(layer3d::Options &)> &change)
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    change(s_view3d_options);
+}
+
+layer3d::View Snes9xController::view3DView() const
+{
+    std::lock_guard<std::mutex> lock(s_view3d_mutex);
+    return s_view3d_view;
+}
+
+void Snes9xController::presentAgain()
+{
+    if (!active || Settings.StopEmulation || !Settings.Paused || !screen_output_function)
+        return;
+    if (Present3D())
+        s_last_was_3d = true;
+    else if (s_last_was_3d) // the game's frame never went out: through the usual path now
+        S9xDeinitUpdate(IPPU.RenderedScreenWidth, IPPU.RenderedScreenHeight);
+    else if (s_game_frame.data)
+        screen_output_function(s_game_frame.data, s_game_frame.width, s_game_frame.height,
+                               s_game_frame.pitch, s_game_frame.rate);
+}
+
 bool8 S9xDeinitUpdate(int width, int height)
 {
     if (S9xAcidSgbChild)
@@ -616,6 +878,11 @@ bool8 S9xDeinitUpdate(int width, int height)
     if (!Settings.Paused)
         S9xAVICaptureFrame(screen_view, GFX.Pitch, width, height);
 
+    // Video > 3D: the layers stacked in 3D take the picture's place.
+    s_last_was_3d = Present3D();
+    if (s_last_was_3d)
+        return true;
+
     auto controller = Snes9xController::get();
     auto hires_effect = controller->high_resolution_effect;
     // "Hi-res" is a frame drawn at two pixels per SNES column, whatever the
@@ -654,28 +921,8 @@ bool8 S9xDeinitUpdate(int width, int height)
         !S9xSoftwareFilterBlendsHires(filter))
         S9xBlendHires(screen_view, GFX.Pitch, width, height);
 
-    if (filter != 0)
-    {
-        // The filters can only grow the image, so the scratch buffer sized for
-        // the largest frame seen so far is never shrunk.
-        static std::vector<uint16_t> filter_buffer;
-
-        int filtered_width = width;
-        int filtered_height = height;
-        S9xSoftwareFilterScale(filter, filtered_width, filtered_height);
-        if (filter_buffer.size() < (size_t)filtered_width * filtered_height)
-            filter_buffer.resize(filtered_width * filtered_height);
-
-        S9xApplySoftwareFilter(filter,
-                               (uint8_t *)screen_view, GFX.Pitch,
-                               (uint8_t *)filter_buffer.data(), filtered_width * 2,
-                               width, height);
-        display(filter_buffer.data(), filtered_width, filtered_height, filtered_width * 2, frame_rate);
-        return true;
-    }
-
-    display(screen_view, width, height, GFX.Pitch, frame_rate);
-
+    static std::vector<uint16_t> filter_buffer;
+    s_game_frame = Display(screen_view, width, height, GFX.Pitch, filter, frame_rate, filter_buffer);
     return true;
 }
 

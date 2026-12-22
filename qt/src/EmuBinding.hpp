@@ -12,7 +12,7 @@ struct EmuBinding
     static EmuBinding keyboard(int keycode, bool shift = false, bool alt = false, bool ctrl = false, bool super = false);
     static EmuBinding from_config_string(std::string str);
     std::string to_config_string();
-    bool operator==(const EmuBinding &);
+    bool operator==(const EmuBinding &) const;
 
     static const uint32_t MOUSE_POINTER = 0x0f000000;
     static const uint32_t MOUSE_BUTTON1 = 0x0f000001;

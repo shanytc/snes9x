@@ -202,6 +202,12 @@ void EmuApplication::startGame()
             window->output((uint8_t *)data, width, height, QImage::Format_RGB16, stride_bytes, frame_rate);
         }
     };
+    core->shape_3d = [&](int width, int height, float *par, float *aspect) {
+        *par = 1.0f;
+        *aspect = (float)width / height;
+        if (window->canvas)
+            window->canvas->shape3D(width, height, par, aspect);
+    };
 
     updateSettings();
     updateBindings();
@@ -827,6 +833,23 @@ void EmuApplication::handleBinding(const std::string &name, bool pressed)
     {
         window->toolShortcut(name);
     }
+    else if (pressed && name == "ShowInput")
+    {
+        window->toggleInputDisplay();
+    }
+    else if (pressed && name == "View3D")
+    {
+        window->set3DView(!core->view3D());
+    }
+    else if (pressed && name == "View3DOSD")
+    {
+        if (core->view3D()) // greyed in the menu with 3D off
+            window->set3DFrames(!core->view3DFrames());
+    }
+    else if (pressed && name == "View3DReset")
+    {
+        window->reset3DView();
+    }
     else if (pressed && name.compare(0, 7, "GBModel") == 0)
     {
         // Same route as the menu entry, gates included.
@@ -1095,6 +1118,18 @@ void EmuApplication::updateTilt()
     tilt_source = source;
     tilt_keys_percent = config->gb_tilt_sensitivity;
     tilt_analog_percent = config->gbTiltSensitivityOf(mode);
+
+    // Video > 3D Display > Motion > Lean with Controller Tilt: the pad's motion sensor, ~60 times a second.
+    if (core->view3D() && now >= view3d_tilt_due)
+    {
+        view3d_tilt_due = now + std::chrono::milliseconds(16);
+        if (core->view3DOptions().leanTilt)
+        {
+            float tx = 0.0f, ty = 0.0f;
+            const bool have = input_manager->getTiltMotion(&tx, &ty);
+            layer3d::SetTilt(tx, ty, have);
+        }
+    }
 }
 
 void EmuApplication::feedTilt()

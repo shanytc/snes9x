@@ -152,7 +152,7 @@ void HandleDrawItem(HWND hDlg, DRAWITEMSTRUCT *dis) {
     if (!st || dis->CtlID != IDC_GBSV_CANVAS || !st->tileBmp) return;
     int w = dis->rcItem.right - dis->rcItem.left;
     int hh = dis->rcItem.bottom - dis->rcItem.top;
-    FillRect(dis->hDC, &dis->rcItem, (HBRUSH)GetStockObject(BLACK_BRUSH));
+    FillViewerBackground(dis->hDC, dis->rcItem, ViewerBgBGRA(st->bgType, false));
     int scale = st->zoom < 1 ? 1 : st->zoom;
     int srcW = w / scale, srcH = hh / scale;
     if (srcW > st->curSrcW - st->viewX) srcW = st->curSrcW - st->viewX;

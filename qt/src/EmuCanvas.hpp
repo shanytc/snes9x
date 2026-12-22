@@ -10,7 +10,7 @@ class EmuConfig;
  * keeps its own -- the aspect setting names the shape, as on win32, so square
  * pixels leave the 160x144 picture unstretched and the other choices give it
  * the same display shape a SNES picture gets. Shared by the blit and by
- * View->Set Size, so a window sized from the menu has no bars.
+ * Video->Set Size, so a window sized from the menu has no bars.
  */
 void S9xQtDisplayAspect(EmuConfig *config, int *num, int *den);
 
@@ -39,6 +39,9 @@ class EmuCanvas : public QWidget
     }
 
     QRect applyAspect(const QRect &viewport);
+    // Video > 3D: how wide a pixel of a w x h 3D frame shows next to its height (it takes the
+    // whole canvas while the picture is scaled), and the flat picture's shape.
+    void shape3D(int w, int h, float *par, float *aspect);
 
     struct Parameter
     {
@@ -84,6 +87,7 @@ class EmuCanvas : public QWidget
         QImage::Format format;
         int bytes_per_line;
         double frame_rate;
+        bool full_window = false;   // a 3D frame: the whole canvas while the picture is scaled
     } output_data;
 
     QWidget *parent{};

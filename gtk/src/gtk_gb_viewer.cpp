@@ -185,6 +185,7 @@ class Snes9xGBTileViewer : public PPUViewerWindow
     Gtk::SpinButton index_spin;
     Gtk::ComboBoxText bank_combo;
     Gtk::SpinButton width_spin;
+    Gtk::ComboBoxText background_combo;
     Gtk::Label tile_info;
     PPUImageArea canvas;
     Gtk::ScrolledWindow scroller;
@@ -197,6 +198,9 @@ Snes9xGBTileViewer::Snes9xGBTileViewer()
     set_default_size(670, 540);
 
     state.show_grid = S9xViewerPref(S9X_VIEWER_GB_TILE).grid;
+    const int background = S9xViewerPref(S9X_VIEWER_GB_TILE).background;
+    if (background >= 0 && background < gv::kMapBackgroundCount)
+        state.background = background;
     grid_check.set_active(state.show_grid);
     grid_check.signal_toggled().connect([this] {
         state.show_grid = S9xViewerPref(S9X_VIEWER_GB_TILE).grid = grid_check.get_active();
@@ -257,6 +261,20 @@ Snes9xGBTileViewer::Snes9xGBTileViewer()
         refresh();
     });
     form->attach(width_spin, 1, row++, 1, 1);
+
+    // Where a tile has colour 0: the palette's own, or a key colour.
+    form->attach(*form_label(_("Background:")), 0, row, 1, 1);
+    for (int i = 0; i < gv::kMapBackgroundCount; i++)
+        background_combo.append(_(gv::map_background_name(i)));
+    background_combo.set_active(state.background);
+    background_combo.signal_changed().connect([this] {
+        const int index = background_combo.get_active_row_number();
+        if (index < 0)
+            return;
+        state.background = S9xViewerPref(S9X_VIEWER_GB_TILE).background = index;
+        refresh();
+    });
+    form->attach(background_combo, 1, row++, 3, 1);
     side.pack_start(*form, Gtk::PACK_SHRINK);
 
     setup_info_label(tile_info);
@@ -289,6 +307,7 @@ Snes9xGBTileViewer::Snes9xGBTileViewer()
     S9xToolTip(index_spin, _("Which of the Game Boy Color's 8 palettes, 0-7."));
     S9xToolTip(bank_combo, _("VRAM bank. The Game Boy Color has a second bank of tiles."));
     S9xToolTip(width_spin, _("Tiles per row, 8 to 32."));
+    S9xToolTip(background_combo, _("Palette: color 0 as the game shows it. A key color replaces color 0; Transparent exports as see-through PNG pixels."));
 
     outer.show_all();   // the window itself is shown by gtk_tool_windows.cpp
     refresh();
@@ -308,17 +327,18 @@ void Snes9xGBTileViewer::show_tile_info()
 void Snes9xGBTileViewer::refresh()
 {
     S9xViewFrozenScope scope(frozen_view());
-    gv::render_tiles(state, picture);
+    canvas.set_background(gv::render_tiles(state, picture));   // around the tiles too
     canvas.set_image(picture);
 }
 
-// What Copy, Export and the selection tools take: the grid is a reading aid, not part of the tiles.
+// What Copy, Export and the selection tools take: the grid is a reading aid, not part of the tiles;
+// a Transparent background comes out as alpha 0.
 void Snes9xGBTileViewer::render_export(pv::Image &out)
 {
     S9xViewFrozenScope scope(frozen_view());
     gv::TileViewerState without_grid = state;
     without_grid.show_grid = false;
-    gv::render_tiles(without_grid, out);
+    gv::render_tiles(without_grid, out, true);
 }
 
 /* ---- GB Tilemap Viewer --------------------------------------------------- */
@@ -539,6 +559,9 @@ void Snes9xGBTilemapViewer::refresh()
     if (stack)
     {
         render_stack(picture, false);
+        // What the stack shows where nothing is drawn: the key colour, else its dark grey.
+        canvas.set_background(pv::viewer_bg_color(
+            state.background != gv::kMapBackgroundPalette ? state.background - 1 : pv::kViewerBgTransparent, false));
         if (state.show_grid)
             draw_map_grid(picture);
         if (state.show_viewport)
@@ -549,7 +572,7 @@ void Snes9xGBTilemapViewer::refresh()
         }
     }
     else
-        gv::render_tilemap(state, picture);
+        canvas.set_background(gv::render_tilemap(state, picture));   // around the map too
     canvas.set_image(picture);
     show_cell_info();
 }
@@ -728,6 +751,7 @@ void Snes9xGBSpriteViewer::refresh()
 {
     S9xViewFrozenScope scope(frozen_view());
     gv::render_sprites(state, picture);
+    canvas.set_background(pv::viewer_bg_color(state.background, false));   // around the sprites too
     canvas.set_image(picture);
     show_sprite_info();
 }

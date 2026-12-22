@@ -207,7 +207,7 @@ class Snes9xConfig
      * "" to follow the system locale. Applied at the next start. */
     std::string language;
 
-    /* View->Always on Top / Lock Screen Resize, as on win32's Video menu.
+    /* Video->Always on Top / Lock Screen Resize, as on win32's Video menu.
      * Keeping the window above others helps when following a FAQ on the same
      * screen, and locking the frame stops an accidental drag from resizing the
      * picture while a Super Scope is being aimed with the mouse. */

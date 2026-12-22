@@ -25,6 +25,9 @@ class HexView : public QAbstractScrollArea
     std::function<void(const std::function<void()> &)> run_on_core;
     std::function<void()> on_status;    // the cursor, selection or domain changed
     std::function<void()> on_goto;      // the context menu's Go To...
+    // Add Cheat... (cheat address, 1-4 bytes, their value now) and Add Watch (false: no slot free).
+    std::function<void(uint32_t address, int size, uint32_t value)> on_add_cheat;
+    std::function<bool(int flat, int size)> on_add_watch;
 
     void setDomain(int system, int domain);
     void setColumns(int columns);

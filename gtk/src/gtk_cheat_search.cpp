@@ -49,6 +49,25 @@ std::set<int>    masked_addrs;
 bool        narrowed = false;
 std::string search_game;   // the game the search's previous values came from
 
+// Prev. Value: what the last search compared against (RAM, SRAM, IRAM), as the base
+// moves on to that search's values. Empty: the base itself.
+std::vector<uint8> prev_shown[3];
+// Curr. Value follows the game; off, it shows the values of the last search.
+bool live_values = true;
+
+void KeepPrevShown()
+{
+    prev_shown[0].assign(Cheat.CWRAM, Cheat.CWRAM + (Cheat.RAM ? Cheat.ram_size : 0));
+    prev_shown[1].assign(Cheat.CSRAM, Cheat.CSRAM + (Cheat.SRAM ? Cheat.sram_size : 0));
+    prev_shown[2].assign(Cheat.CIRAM, Cheat.CIRAM + (Cheat.IRAM ? Cheat.iram_size : 0));
+}
+
+void ClearPrevShown()
+{
+    for (auto &v : prev_shown)
+        v.clear();
+}
+
 // The running game, to notice a load (win32 restarts the search in LoadROM).
 std::string GameKey()
 {
@@ -62,6 +81,7 @@ void StartSearch()
     S9xStartCheatSearch(&Cheat);
     narrowed = false;
     search_game = GameKey();
+    ClearPrevShown();
 }
 
 std::string FormatAddress(int addr)
@@ -126,13 +146,21 @@ bool AddrLive(int addr, int byteSz)
     return Cheat.IRAM && (addr - 0x30000) + byteSz < (int)Cheat.iram_size;
 }
 
+// Curr. Value: the game's, or with live values off the last search's.
 uint32 CurrentValue(int addr)
 {
+    if (!live_values)
+        return GetValue(addr, bytes, Cheat.CWRAM, Cheat.CSRAM, Cheat.CIRAM);
     return AddrLive(addr, bytes) ? GetValue(addr, bytes, Cheat.RAM, Cheat.SRAM, Cheat.IRAM) : 0;
 }
 
+// Prev. Value: what the last search compared against, else (none kept there) the base.
 uint32 PreviousValue(int addr)
 {
+    const int region = addr < 0x20000 ? 0 : addr < 0x30000 ? 1 : 2;
+    const int offset = addr - (region == 0 ? 0 : region == 1 ? 0x20000 : 0x30000);
+    if (offset + (int)bytes < (int)prev_shown[region].size())
+        return GetValue(addr, bytes, prev_shown[0].data(), prev_shown[1].data(), prev_shown[2].data());
     return GetValue(addr, bytes, Cheat.CWRAM, Cheat.CSRAM, Cheat.CIRAM);
 }
 
@@ -267,6 +295,34 @@ void ShowMessage(Gtk::Window &parent, const Glib::ustring &title, const Glib::us
     box.set_title(title);
     box.run();
     box.hide();
+}
+
+// An on-screen watch of `size` bytes at cheat-search address `flat`; false: all slots in use.
+bool AddWatch(int flat, int size, int format)
+{
+    const unsigned int max_watches = sizeof(watches) / sizeof(*watches);
+    const uint32 address = flat + 0x7E0000;
+    unsigned int i;
+    for (i = 0; i < max_watches; i++)
+        if (!watches[i].on || watches[i].address == address)
+            break;
+    if (i >= max_watches)
+        return false;
+
+    watches[i].on = true;
+    watches[i].size = size;
+    watches[i].format = format;
+    watches[i].address = address;
+    watches[i].buf[0] = '\0';
+    if (Cheat.gb_mode)
+        snprintf(watches[i].desc, sizeof watches[i].desc, "%04X", (unsigned)S9xCheatFlatToAddress(flat));
+    else if (address < 0x7E0000 + 0x20000)
+        snprintf(watches[i].desc, sizeof watches[i].desc, "%6X", address);
+    else if (address < 0x7E0000 + 0x30000)
+        snprintf(watches[i].desc, sizeof watches[i].desc, "s%05X", address - 0x7E0000 - 0x20000);
+    else
+        snprintf(watches[i].desc, sizeof watches[i].desc, "i%05X", address - 0x7E0000 - 0x30000);
+    return true;
 }
 
 std::string WatchName(uint32 address)
@@ -580,6 +636,7 @@ class CheatSearchWindow : public Gtk::Window
     Gtk::RadioButton *data_size[4] = {};
     Gtk::Label enter_label;
     Gtk::Entry value_entry;
+    Gtk::CheckButton live_check;
 
     Gtk::Menu menu;
     Gtk::MenuItem menu_search, menu_reset, menu_add, menu_watch, menu_copy, menu_remove;
@@ -631,6 +688,7 @@ CheatSearchWindow::CheatSearchWindow()
       ok_button(_("_OK"), true),
       cancel_button(_("_Cancel"), true),
       enter_label(_("Enter a Value:")),
+      live_check(_("Update current values")),
       menu_search(_("_Search"), true),
       menu_reset(_("_Reset"), true),
       menu_add(_("Add C_heat"), true),
@@ -708,6 +766,14 @@ CheatSearchWindow::CheatSearchWindow()
     data_size[3] = radio(size_group, *box, N_("4 bytes"), N_("Values of four bytes."));
     outer.pack_start(options_row, Gtk::PACK_SHRINK);
 
+    // Off: Curr. Value holds the last search's values instead of following the game.
+    live_check.set_active(live_values);
+    live_check.signal_toggled().connect([this] {
+        live_values = live_check.get_active();
+        view.queue_draw();
+    });
+    outer.pack_start(live_check, Gtk::PACK_SHRINK);
+
     enter_row.pack_start(enter_label, Gtk::PACK_SHRINK);
     value_entry.set_width_chars(14);
     enter_row.pack_start(value_entry, Gtk::PACK_SHRINK);
@@ -767,6 +833,7 @@ CheatSearchWindow::CheatSearchWindow()
     // OK keeps the current values as the previous ones, then both close the tool.
     ok_button.signal_clicked().connect([this] {
         KeepCurrentAsPrevious();
+        ClearPrevShown();
         S9xToolWindowsCloseWindow(this);
     });
     cancel_button.signal_clicked().connect([this] { S9xToolWindowsCloseWindow(this); });
@@ -843,6 +910,7 @@ CheatSearchWindow::CheatSearchWindow()
     S9xToolTip(load_watch_button, _("Load watches saved before."));
     S9xToolTip(save_watch_button, _("Save the watches to a file."));
     S9xToolTip(value_entry, _("The value (or address) to compare with."));
+    S9xToolTip(live_check, _("Keep Curr. Value up to date as the game runs. Off: it shows the values of the last search."));
 
     timer = Glib::signal_timeout().connect([this] {
         tick();
@@ -1040,7 +1108,9 @@ void CheatSearchWindow::search()
     narrowed = true;
     BuildIndex();
     SortIndex();
-    // Modeless: the "Prev. Value" column moves on to the values searched against.
+    // Modeless: the next search compares against these values; Prev. Value keeps
+    // showing what this one compared against.
+    KeepPrevShown();
     KeepCurrentAsPrevious();
     refresh_list();
 }
@@ -1081,32 +1151,9 @@ void CheatSearchWindow::add_cheat()
 
 void CheatSearchWindow::add_watch()
 {
-    const std::vector<int> addrs = selected_addresses();
-    const unsigned int max_watches = sizeof(watches) / sizeof(*watches);
-    for (int flat : addrs)
-    {
-        const uint32 address = flat + 0x7E0000;
-        unsigned int i;
-        for (i = 0; i < max_watches; i++)
-            if (!watches[i].on || watches[i].address == address)
-                break;
-        if (i >= max_watches)
+    for (int flat : selected_addresses())
+        if (!AddWatch(flat, SizeBytes(), val_type))
             break;   // no more watch slots
-
-        watches[i].on = true;
-        watches[i].size = SizeBytes();
-        watches[i].format = val_type;
-        watches[i].address = address;
-        watches[i].buf[0] = '\0';
-        if (Cheat.gb_mode)
-            snprintf(watches[i].desc, sizeof watches[i].desc, "%04X", (unsigned)S9xCheatFlatToAddress(flat));
-        else if (address < 0x7E0000 + 0x20000)
-            snprintf(watches[i].desc, sizeof watches[i].desc, "%6X", address);
-        else if (address < 0x7E0000 + 0x30000)
-            snprintf(watches[i].desc, sizeof watches[i].desc, "s%05X", address - 0x7E0000 - 0x20000);
-        else
-            snprintf(watches[i].desc, sizeof watches[i].desc, "i%05X", address - 0x7E0000 - 0x30000);
-    }
 }
 
 void CheatSearchWindow::clear_watches()
@@ -1223,7 +1270,7 @@ void CheatSearchWindow::edit_masks()
 }
 
 // Every half second: a new game restarts the search (win32 does it in LoadROM),
-// and a list sorted by value follows the values.
+// and with Update current values on, Curr. Value (and a list sorted by value) follows the game.
 void CheatSearchWindow::tick()
 {
     if (GameKey() != search_game)
@@ -1232,9 +1279,10 @@ void CheatSearchWindow::tick()
         after_index_change();
         return;
     }
-    if (sort_column >= 0 && S9xToolWindowsShowing(this))
+    if (live_values && S9xToolWindowsShowing(this))
     {
-        SortIndex();
+        if (sort_column >= 0)
+            SortIndex();
         view.queue_draw();
     }
 }
@@ -1252,6 +1300,17 @@ Gtk::Window *S9xCreateCheatSearchWindow()
 Gtk::Window *S9xCheatSearchWindow()
 {
     return s_window;
+}
+
+bool S9xCheatSearchAddWatch(int flat, int size, int format)
+{
+    return AddWatch(flat, size, format);
+}
+
+void S9xCheatSearchAddCheat(Gtk::Window &parent, unsigned int address, int size, unsigned int value)
+{
+    if (AddCheatDialog(parent, address, value, value, size, 3))   // shown in hex
+        S9xCheatsRefresh();   // the Cheat Editor's list, when it is open
 }
 
 void S9xCheatSearchGameLoaded()

@@ -15,3 +15,9 @@ Gtk::Window *S9xCreateCheatSearchWindow();   // made hidden, or the one there is
 Gtk::Window *S9xCheatSearchWindow();         // the one there is, or nullptr
 void S9xCloseCheatSearchWindow();            // hides it and saves the game's cheats
 void S9xCheatSearchGameLoaded();             // after a load: a new search, as win32's LoadROM starts one
+
+/* The Hex Editor's Add Watch: `size` bytes at cheat-search address `flat` on the
+ * game screen (format 1 unsigned, 2 signed, 3 hex); false when all slots are in use. */
+bool S9xCheatSearchAddWatch(int flat, int size, int format);
+/* Its Add Cheat: the Cheat Details dialog for `size` bytes at cheat address `address`, holding `value`. */
+void S9xCheatSearchAddCheat(Gtk::Window &parent, unsigned int address, int size, unsigned int value);

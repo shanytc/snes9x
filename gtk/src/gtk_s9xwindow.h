@@ -96,6 +96,8 @@ class Snes9xWindow : public GtkBuilderWindow
     void show_rom_info();
     void show_about_dialog();
     void show_color_correction_dialog();
+    // Video -> Show Input and its hotkey: the pressed buttons on screen.
+    void toggle_input_display();
 
     /* GTK-base-related functions */
     void show();
@@ -117,7 +119,7 @@ class Snes9xWindow : public GtkBuilderWindow
     void toggle_ui();
     void resize_to_multiple(int factor);
     void resize_viewport(int width, int height);
-    /* View->Always on Top / Lock Screen Resize, as on win32's Video menu. */
+    /* Video->Always on Top / Lock Screen Resize, as on win32's Video menu. */
     void apply_always_on_top();
     void apply_resize_lock();
     void set_window_size_pin(int width, int height);

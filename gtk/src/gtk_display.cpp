@@ -11,6 +11,7 @@
 #include "gtk_display.h"
 #include "gtk_display_driver.h"
 #include "gtk_display_driver_gtk.h"
+#include "gtk_3d_view.h"
 
 #include "snes9x.h"
 #include "gfx.h"
@@ -113,7 +114,7 @@ double S9xGetAspect()
      * picture is held to, as it does on win32: square pixels leave the Game
      * Boy's own 160x144 unstretched, and the other choices give it the same
      * display shape a SNES picture gets at its nominal 224 lines. Holding the
-     * blit to that means a window sized from View->Change Size has no bars. */
+     * blit to that means a window sized from Video->Change Size has no bars. */
     if (S9xContentIsGameBoy())
     {
         switch (gui_config->aspect_ratio)
@@ -160,11 +161,18 @@ double S9xGetAspect()
     return aspect;
 }
 
+// The frame on screen is Video -> 3D's: scaled to fit, it takes the whole drawing area, so
+// turned layers have the room the picture's bars leave.
+static bool frame_3d = false;
+
 S9xRect S9xApplyAspect(int src_width,
                        int src_height,
                        int dst_width,
                        int dst_height)
 {
+    if (frame_3d && gui_config->scale_to_fit)
+        return { 0, 0, dst_width, dst_height };
+
     double screen_aspect = (double)dst_width / (double)dst_height;
     double snes_aspect = S9xGetAspect();
     bool integer = gui_config->aspect_ratio & 1;
@@ -882,6 +890,29 @@ void S9xQueryDrivers()
 #endif
 }
 
+// A finished frame to the driver, through the software filter in effect (active_filter).
+static void present_frame(uint16_t *view, int width, int height, int pitch)
+{
+    if (active_filter > 0)
+    {
+        int scaled_width = width;
+        int scaled_height = height;
+
+        apply_filter_scale(scaled_width, scaled_height);
+
+        if ((int)scaled_image.size() < (scaled_width * scaled_height * 2))
+        {
+            scaled_image.resize(scaled_width * scaled_height * 2);
+        }
+
+        S9xFilter((uint8_t *)view, pitch * 2, &scaled_image[0], scaled_width * 2, width, height);
+        driver->update((uint16_t *)&scaled_image[0], width, height, scaled_width);
+        return;
+    }
+
+    driver->update(view, width, height, pitch);
+}
+
 bool8 S9xDeinitUpdate(int width, int height)
 {
     if (S9xAcidSgbChild) // an Acid Tests SGB child shows nothing
@@ -936,6 +967,20 @@ bool8 S9xDeinitUpdate(int width, int height)
     if (!Settings.Paused && !NetPlay.Paused)
         S9xAVICaptureFrame(screen_view, GFX.Pitch, width, height);
 
+    // Video -> 3D: the layers stacked in 3D take the game frame's place on screen.
+    {
+        uint16_t *frame;
+        int frame_width, frame_height, frame_pitch;
+        if (S9x3DViewFrame(&frame, &frame_width, &frame_height, &frame_pitch))
+        {
+            active_filter = gui_config->hires_scale_method;   // twice the picture's size, as hi-res
+            frame_3d = true;
+            present_frame(frame, frame_width, frame_height, frame_pitch);
+            return true;
+        }
+        frame_3d = false;
+    }
+
     /* "Hi-res" is a frame drawn at two pixels per SNES column, whatever the
        column count is - widescreen adds columns without doubling them. */
     const bool native_hires = (width > S9xWideWidth());
@@ -972,25 +1017,7 @@ bool8 S9xDeinitUpdate(int width, int height)
         native_hires && double_width && active_filter != FILTER_NTSC)
         S9xBlendHires(screen_view, GFX.Pitch, width, height);
 
-    if (active_filter > 0)
-    {
-        int scaled_width = width;
-        int scaled_height = height;
-
-        apply_filter_scale(scaled_width, scaled_height);
-
-        if ((int)scaled_image.size() < (scaled_width * scaled_height * 2))
-        {
-            scaled_image.resize(scaled_width * scaled_height * 2);
-        }
-
-        S9xFilter((uint8_t *)screen_view, GFX.Pitch, &scaled_image[0], scaled_width * 2, width, height);
-        driver->update((uint16_t *)&scaled_image[0], width, height, scaled_width);
-
-        return true;
-    }
-
-    driver->update(screen_view, width, height, GFX.RealPPL);
+    present_frame(screen_view, width, height, GFX.RealPPL);
 
     return true;
 }

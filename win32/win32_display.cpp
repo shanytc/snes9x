@@ -632,6 +632,11 @@ static INT_PTR CALLBACK Dlg3DSettings(HWND dlg, UINT msg, WPARAM wParam, LPARAM 
 			// Not TBM_SETRANGE: its halves are unsigned, and a position goes below zero.
 			SendDlgItemMessage(dlg, m.slider, TBM_SETRANGEMIN, FALSE, m.low);
 			SendDlgItemMessage(dlg, m.slider, TBM_SETRANGEMAX, FALSE, m.high);
+			// A small move doesn't place the thumb for the new range (0 stayed drawn at the left): moved
+			// to the top, then the end away from the value, so Show3DSettings' move to it is a real one.
+			SendDlgItemMessage(dlg, m.slider, TBM_SETPOS, TRUE, m.high);
+			if (*m.value - m.low >= m.high - *m.value)
+				SendDlgItemMessage(dlg, m.slider, TBM_SETPOS, TRUE, m.low);
 			if (m.page)
 				SendDlgItemMessage(dlg, m.slider, TBM_SETPAGESIZE, 0, m.page);
 			SendDlgItemMessage(dlg, m.number, EM_LIMITTEXT, 8, 0);

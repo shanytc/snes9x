@@ -229,6 +229,10 @@ namespace SGB {
 				{ 0x003C61, 3, { 0x00, 0x00, 0x00 }, { 0xC2, 0xCD, 0x47 } },
 				{ 0x003C64, 3, { 0x00, 0x00, 0x00 }, { 0x07, 0xC3, 0x29 } },   // ... call $0747 / jp $0829
 				{ 0x003C67, 1, { 0x00 }, { 0x08 } } } },
+			// Pocket Jockey: a caller checks for the host's $E6 seven times, a frame apart. If its first byte lands just as the
+			// host arms, $E6 comes one check late: the host is through, the caller starts over and both wait forever. Check once more.
+			{ 0x06A0, "POCKET JOCKEY", "host's answer waited for one more frame", 1,
+			  { { 0x0033A6, 2, { 0xFE, 0x07 }, { 0xFE, 0x08 } } } },   // cp 8
 		};
 
 		bool TitleMatches(const uint8_t *rom, const char *title)

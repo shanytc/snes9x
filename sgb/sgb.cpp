@@ -6140,6 +6140,9 @@ void     S9xSGBPrinterTearOff(void)       { SGB::PrinterTearOff(); }
 bool     S9xSGBPrinterPrinting(void)      { return SGB::PrinterPrinting(); }
 int      S9xSGBPrinterProgress(void)      { return SGB::PrinterProgress(); }
 void     S9xSGBPrinterHurry(void)         { SGB::PrinterHurry(); }
+void     S9xSGBPrinterSetFault(int fault) { SGB::PrinterSetFault(fault); }
+int      S9xSGBPrinterGetFault(void)      { return SGB::PrinterGetFault(); }
+unsigned S9xSGBPrinterCuts(void)          { return SGB::PrinterCuts(); }
 
 int S9xSGBLinkGetRole(void)         { return static_cast<int>(SGB::SerialLinkGetRole()); }
 int S9xSGBLinkPlayerCount(void)     { return SGB::SerialLinkPlayerCount(); }

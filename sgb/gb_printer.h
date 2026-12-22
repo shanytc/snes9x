@@ -34,6 +34,13 @@ bool     PrinterPrinting();
 int      PrinterProgress();   // percent of the print in progress
 void     PrinterHurry();        // finishes the print in progress at once
 
+// A fault to simulate, numbered as the printer's manual and the games' error
+// screens do. It lasts until set back to none; unplugging clears it too.
+enum PrinterFault : int { kFaultNone, kFaultBattery, kFaultCable, kFaultJam, kFaultTemperature };
+void     PrinterSetFault(int fault);
+int      PrinterGetFault();
+unsigned PrinterCuts();         // prints stopped half way, by a fault or by the game, ever
+
 // gb_serial, while the printer holds the port. Exchange: what shifts back for
 // a byte the game clocks. Clock: `cycles` real T-cycles passing.
 uint8_t PrinterExchange(uint8_t in);

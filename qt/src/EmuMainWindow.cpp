@@ -3609,25 +3609,58 @@ void EmuMainWindow::open3DSettings()
     columns->addLayout(left);
     columns->addLayout(right);
     layout->addWidget(body);
+    // The number beside a slider, typed into too: "+" before a nearer position, and Enter takes
+    // the number instead of pressing Close.
+    class Number : public QSpinBox
+    {
+      public:
+        bool sign = false;
+
+      protected:
+        QString textFromValue(int value) const override
+        {
+            return (sign && value > 0 ? "+" : "") + QSpinBox::textFromValue(value);
+        }
+        void keyPressEvent(QKeyEvent *event) override
+        {
+            QSpinBox::keyPressEvent(event);
+            if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+                event->accept();
+        }
+    };
     struct Row
     {
         QSlider *slider;
-        QLabel *label, *value;
-        QString suffix;
+        QLabel *label;
+        Number *value;
     };
-    auto addRow = [](QGridLayout *grid, int row, const QString &text, int lo, int hi, const QString &suffix) {
+    auto addNumber = [](QSlider *slider, const QString &suffix, bool sign) {
+        auto number = new Number;
+        number->sign = sign;
+        number->setRange(slider->minimum(), slider->maximum());
+        number->setSuffix(suffix);
+        number->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        number->setCorrectionMode(QAbstractSpinBox::CorrectToNearestValue);   // out of range: the nearest end
+        number->setAlignment(Qt::AlignCenter);
+        number->setMinimumWidth(48);
+        QObject::connect(number, &QSpinBox::valueChanged, slider, &QSlider::setValue);
+        QObject::connect(number, &QAbstractSpinBox::editingFinished, number, [number, slider] {
+            const QSignalBlocker quiet(number);
+            number->setValue(slider->value());   // as the amount stands, should the slider have moved meanwhile
+        });
+        return number;
+    };
+    auto addRow = [addNumber](QGridLayout *grid, int row, const QString &text, int lo, int hi, const QString &suffix) {
         auto label = new QLabel(text);
         label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         auto slider = new QSlider(Qt::Horizontal);
         slider->setRange(lo, hi);
         slider->setMinimumWidth(180);
-        auto value = new QLabel;
-        value->setMinimumWidth(40);
-        value->setAlignment(Qt::AlignCenter);
+        auto value = addNumber(slider, suffix, false);
         grid->addWidget(label, row, 0);
         grid->addWidget(slider, row, 1);
         grid->addWidget(value, row, 2);
-        return Row{ slider, label, value, suffix };
+        return Row{ slider, label, value };
     };
     struct Choice
     {
@@ -3665,12 +3698,10 @@ void EmuMainWindow::open3DSettings()
         slider->setRange(layer3d::kLayerPositionMin, layer3d::kLayerPositionMax);
         slider->setPageStep(10);
         slider->setMinimumWidth(180);
-        auto value = new QLabel;
-        value->setMinimumWidth(40);
-        value->setAlignment(Qt::AlignCenter);
+        auto value = addNumber(slider, "", true);
         depth_grid->addWidget(slider, l + 1, 3);
         depth_grid->addWidget(value, l + 1, 4);
-        positions.push_back(Row{ slider, nullptr, value, "+" });   // "+": signed
+        positions.push_back(Row{ slider, nullptr, value });
     }
     auto tiles = new QCheckBox(tr("Depth by tile and sprite"));
     depth_grid->addWidget(tiles, layer3d::kLayers + 1, 0, 1, 3);
@@ -3745,11 +3776,39 @@ void EmuMainWindow::open3DSettings()
 
     right->addStretch();
 
+    // Right-click a slider: just that one back to its default (the action's data), greyed when it is.
+    const layer3d::Options standard;
+    auto resettable = [reset = tr("Reset to Default")](const Row &row, int fallback) {
+        const QString shown = (row.value->sign && fallback > 0 ? "+" : "") + QString::number(fallback) + row.value->suffix();
+        auto action = new QAction(reset + " (" + shown + ")", row.slider);
+        action->setData(fallback);
+        QObject::connect(action, &QAction::triggered, row.slider, [slider = row.slider, fallback] { slider->setValue(fallback); });
+        row.slider->addAction(action);
+        row.slider->setContextMenuPolicy(Qt::ActionsContextMenu);
+    };
+    for (int l = 0; l < layer3d::kLayers; l++)
+    {
+        resettable(layers[l], standard.layerDepth[l]);
+        resettable(positions[l], standard.layerPosition[l]);
+    }
+    resettable(solid, standard.solidTiles);
+    resettable(round, standard.roundness);
+    resettable(edge, standard.edgeRadius);
+    resettable(light_dir, standard.lightDirection);
+    resettable(light_height, standard.lightHeight);
+    resettable(shadow_tilt, standard.shadowTilt);
+    for (size_t l = 0; l < layer_shadows.size(); l++)
+        resettable(layer_shadows[l], standard.layerShadow[l]);
+    resettable(blur, standard.blur);
+    resettable(haze, standard.hazeAmount);
+    resettable(eye, standard.eyeDistance);
+
     auto buttons = new QHBoxLayout;
     auto defaults = new QPushButton(tr("&Defaults"));
     auto close = new QPushButton(tr("&Close"));
     close->setDefault(true);
     buttons->addWidget(defaults);
+    buttons->addWidget(new QLabel(tr("Right-click a slider to reset just that one.")));
     buttons->addStretch();
     buttons->addWidget(close);
     layout->addLayout(buttons);
@@ -3800,9 +3859,13 @@ void EmuMainWindow::open3DSettings()
         auto set = [](const Row &row, int value, bool enabled) {
             QSignalBlocker quiet(row.slider);
             row.slider->setValue(value);
-            const int shown = row.slider->value();
-            row.value->setText(row.suffix == "+" ? (shown > 0 ? "+" : "") + QString::number(shown)
-                                                 : QString::number(shown) + row.suffix);
+            if (!row.value->hasFocus())   // being typed into: left as typed
+            {
+                const QSignalBlocker quiet_number(row.value);
+                row.value->setValue(row.slider->value());
+            }
+            for (QAction *reset : row.slider->actions())
+                reset->setEnabled(row.slider->value() != reset->data().toInt());
             for (QWidget *w : { (QWidget *)row.slider, (QWidget *)row.label, (QWidget *)row.value })
                 if (w)
                     w->setEnabled(enabled);

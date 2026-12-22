@@ -428,6 +428,7 @@ list(APPEND SOURCES
     ../sgb/gb_barcodeboy.cpp
     ../sgb/gb_bardigun.cpp
     ../sgb/gb_mobile.cpp
+    ../sgb/gb_printer.cpp
     ../sgb/gb_kisslink.cpp
     ../sgb/gb_tvremote.cpp
     ../sgb/gb_irpet.cpp

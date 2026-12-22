@@ -1189,6 +1189,21 @@
 #define ID_EMULATION_GB_MOBILE          44466
 #define ID_EMULATION_GB_MOBILE_CONNECT  44467
 #define ID_EMULATION_GB_MOBILE_FOLDER   44468
+#define ID_EMULATION_GB_PRINTER         44842
+#define IDD_GBPRINTER                   207
+#define IDC_GBPRINTER_PAPER             3823
+#define IDC_GBPRINTER_STATUS            3824
+#define IDC_GBPRINTER_HURRY             3825
+#define IDC_GBPRINTER_TEAR              3826
+#define IDC_GBPRINTER_ZOOM              3827
+#define IDC_GBPRINTER_PROGRESS          3828
+#define IDC_GBPRINTER_INFO              3829
+#define IDC_GBPRINTER_COPY              3830
+#define IDC_GBPRINTER_SAVE              3831
+#define IDC_GBPRINTER_PDF               3832
+#define IDC_GBPRINTER_PRINT             3833
+#define IDC_GBPRINTER_SENDTO            3834
+#define IDC_GBPRINTER_INK               3835
 #define ID_EMULATION_GB_LINK_RESET_ON_LINK   40330
 #define ID_EMULATION_GB_LINK_RESET_ON_UNLINK 40331
 #define ID_EMULATION_GB_LINK_POWERON         44458
@@ -1285,9 +1300,9 @@
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        207
-#define _APS_NEXT_COMMAND_VALUE         44842
-#define _APS_NEXT_CONTROL_VALUE         3823
+#define _APS_NEXT_RESOURCE_VALUE        208
+#define _APS_NEXT_COMMAND_VALUE         44843
+#define _APS_NEXT_CONTROL_VALUE         3836
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

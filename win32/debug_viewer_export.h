@@ -51,4 +51,8 @@ bool ShowSaveDialog(HWND parent, TCHAR *outPath, int outPathLen,
                     const TCHAR *defaultName, const TCHAR *filter,
                     const TCHAR *defaultExt);
 
+// A free numbered path for `name` in the screenshots folder ("printout.png" ->
+// "<folder>\\printout_001.png"). Returns where the file name starts in it.
+int NumberedScreenshotPath(const TCHAR *name, TCHAR *out, int outLen);
+
 #endif // DEBUG_VIEWER_EXPORT_H

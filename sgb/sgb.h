@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <cstddef>
+#include <vector>
 
 namespace SGB {
 
@@ -703,6 +704,19 @@ const char *S9xSGBBardigunGame(void);
 void S9xSGBMobileConnect(bool on);
 bool S9xSGBMobileConnected(void);
 void S9xSGBMobileSetPaths(const char *config, const char *root);
+// The Game Boy Printer on the same port (sgb/gb_printer.h); connecting it
+// unplugs the devices above. The paper is one 8-bit grey strip 160 pixels wide:
+// Rows grows while a print comes out, Revision changes with its contents.
+void     S9xSGBPrinterConnect(bool on);
+bool     S9xSGBPrinterConnected(void);
+unsigned S9xSGBPrinterPaperRevision(void);
+int      S9xSGBPrinterPaperRows(void);
+unsigned S9xSGBPrinterPaperTrimmed(void);
+void     S9xSGBPrinterPaperCopy(std::vector<uint8_t> &out);
+void     S9xSGBPrinterTearOff(void);
+bool     S9xSGBPrinterPrinting(void);
+int      S9xSGBPrinterProgress(void);
+void     S9xSGBPrinterHurry(void);
 void S9xSGBSplitSetJoypad(int player /*2..SGB_MAX_LINK_PLAYERS*/, uint16_t snes_pad_mask);
 // Players 6+ past the frontend's SNES pads: their own Joypad #N, handed in
 // once per host frame; present = that pad is enabled.

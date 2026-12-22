@@ -9929,6 +9929,10 @@ msgstr ""
 msgid "Reset View"
 msgstr ""
 
+#: win32/rsrc/snes9x.rc
+msgid "Right-click a slider to reset just that one."
+msgstr ""
+
 #: qt/src/EmuMainWindow.cpp
 msgid "Round off the sharp edge where each raised face meets its sides. Needs Apply Depth."
 msgstr ""

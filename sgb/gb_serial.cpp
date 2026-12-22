@@ -541,6 +541,7 @@ void SerialPcHook(uint16_t pc, uint8_t, const CpuState &st)
 {
 	// Split tags the executing seat; a single-core instance session
 	// watches the primary, so multi-window runs get the PC trace too.
+	if (g_trace_seat >= kLinkMaxSeats) return;   // a big table's seats outnumber the wire
 	Memory *m; int seat;
 	if (g_trace_seat >= 0) { m = g_splitlink.m[g_trace_seat]; seat = g_trace_seat; }
 	else                   { m = g_active_mem;                seat = 0; }

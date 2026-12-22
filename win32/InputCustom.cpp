@@ -425,10 +425,16 @@ int GetNumHotKeysAssignedTo (WORD Key, int modifiers)
 int GetNumButtonsAssignedTo (WORD Key)
 {
 	int count = 0;
-	for(int J = 0; J < 5*2; J++)
+	// Pads 1-5 and their turbo rows (8-12), then the link pads 6-18.
+	int rows[10 + NUM_JOYPAD_PADS - 5], nrows = 0;
+	for(int n = 0; n < 5; n++) { rows[nrows++] = n; rows[nrows++] = n + 8; }
+	for(int n = 6; n <= NUM_JOYPAD_PADS; n++) rows[nrows++] = JoypadBindIndex(n);
+	for(int r = 0; r < nrows; r++)
 	{
+		const int J = rows[r];
+		const int owner = JoypadIsTurboRow(J) ? J - 8 : J;
 		// don't want to report conflicts with disabled keys
-		if(!Joypad[J%5].Enabled || Key == 0 || Key == VK_ESCAPE)
+		if(!Joypad[owner].Enabled || Key == 0 || Key == VK_ESCAPE)
 			continue;
 
 		// Check primary bindings

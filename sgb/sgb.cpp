@@ -4409,7 +4409,7 @@ ScopedActiveEmulator::~ScopedActiveEmulator() { g_active_emu = prev_; }
 
 // C-style facade used by snes9x integration code.
 bool S9xSGBInit(void)               { return SGB::Instance().Init(); }
-// Split-screen seats (players 2..4). Owned here rather than in the SGB
+// Split-screen seats (players 2..SGB_MAX_LINK_PLAYERS). Owned here rather than in the SGB
 // namespace so every facade below can reach them; managed by the
 // S9xSGBSplit* section further down.
 namespace {
@@ -4644,6 +4644,14 @@ bool SplitPosExternal(int i)
 	return i >= 1 && SeatExternal(i - 1);
 }
 
+// The take-turns games: one host (player 1) registers the others one at a
+// time, each linking up, entering and unplugging. Their cable, like infrared,
+// joins player 1 and the next linked player only (Unlink passes it on).
+bool SplitOnePartner(void)
+{
+	return S9xSGBCartMaxPlayers() > 4 && !S9xSGBCartIsFaceball();
+}
+
 // Player 1 and the next linked player at the table face each other while
 // Infra-Red or GB KISS is on: one partner at a time, as one GBC faces another.
 void SplitAttachIr(void)
@@ -4672,8 +4680,11 @@ void SplitAttachLink(bool fresh)
 	SGB::Memory   *mm[SGB_MAX_LINK_PLAYERS] = {};
 	const int n = SplitCollect(cs);
 	int present = 0;
+	const bool one_partner = SplitOnePartner();
 	for (int i = 0; i < n; ++i)
 	{
+		// A take-turns game's host has one cable: the first linked player holds it.
+		if (one_partner && present >= 2) break;
 		if (!cs[i])
 		{
 			// An external seat whose machine has not loaded yet has no core:
@@ -4691,10 +4702,10 @@ void SplitAttachLink(bool fresh)
 	if (present < 2) { SGB::SerialSplitDetach(); return; }
 
 	// Adapter-only games ride the DMG-07 even as a 2-seat split; five
-	// seats up is reachable only for Faceball and wires its ring cable.
-	// A third player puts the adapter on the table for good: down to two
-	// players again, the emptied places are its unplugged ports.
-	const bool ring = present >= 5;
+	// seats up on the wire is Faceball's ring cable. A third player puts
+	// the adapter on the table for good: down to two players again, the
+	// emptied places are its unplugged ports.
+	const bool ring = present >= 5 && S9xSGBCartIsFaceball();
 	if (present > 2 || S9xSGBCartNeedsDmg07()) g_split_hub = true;
 
 	// The adapter takes the places as they are, empty ports and all; the
@@ -4716,6 +4727,10 @@ constexpr int kEchoStep = 0;
 constexpr int kEchoCap  = (SGB_MAX_LINK_PLAYERS - 4) * kEchoStep + 1;
 uint16_t g_echo_hist[kEchoCap];
 uint32_t g_echo_frames = 0;
+
+// Players 6+ that have a Joypad #N of their own (S9xSGBSplitSetOwnPad).
+bool     g_own_pad_present[SGB_MAX_LINK_PLAYERS + 1] = {};
+uint16_t g_own_pad[SGB_MAX_LINK_PLAYERS + 1]         = {};
 
 // Faceball's $554C spawn placer retries forever when the stage cannot seat
 // everyone: master camped there white, every slave round-waiting. A working
@@ -4777,7 +4792,7 @@ uint32_t PhaseFbHash(const uint8_t *fb)
 	return h;
 }
 
-// i: 0 = master, 1..14 = seats. Quiet unless the wire trace is on; motion
+// i: 0 = master, 1.. = seats. Quiet unless the wire trace is on; motion
 // storms are muted by the 10-frame gap so only blink-style edges print.
 void PhaseProbe(int i, const uint8_t *fb)
 {
@@ -5017,7 +5032,7 @@ static int64_t g_master_handoff_t = -1;   // master's t_cycles leaving its boot 
 // Every console runs off its own crystal: each seat's clock sits a fixed few tens
 // of ppm off the master's, so consoles whose frames line up drift apart (Jinsei).
 static constexpr int16_t kSeatPpm[SGB_MAX_LINK_PLAYERS] = {
-	0, 60, -45, 30, -70, 50, -20, 75, -55, 15, -35, 65, -10, 45, -65 };
+	0, 60, -45, 30, -70, 50, -20, 75, -55, 15, -35, 65, -10, 45, -65, 25, -50, 55 };
 static int64_t g_seat_clock_frac[SGB_MAX_LINK_PLAYERS];
 
 int32_t S9xSGBSplitSeatCycles(int player, int32_t master_cycles)
@@ -5291,30 +5306,60 @@ bool S9xSGBSplitStateLoad(const uint8_t *buf, size_t size)
 // mid-byte; anything less loads each console and keeps the cable as it is.
 namespace {
 
-constexpr uint32_t kSeatTrailerMagic = 0x314B4E4C;   // "LNK1"
+constexpr uint32_t kSeatTrailerMagic   = 0x324B4E4C;   // "LNK2": an 18-seat table
+constexpr uint32_t kSeatTrailerMagicV1 = 0x314B4E4C;   // "LNK1": the 15-seat table
 
-struct SeatTrailerHead
+template <int Seats>
+struct SeatTrailerHeadN
 {
 	uint32_t magic, head_size;
 	uint32_t players;          // places at the table
 	uint32_t present;          // bit k: seat k had a Game Boy of ours
-	uint8_t  unlinked[SGB_MAX_LINK_PLAYERS - 1];
-	uint8_t  off_wire[SGB_MAX_LINK_PLAYERS - 1];
+	uint8_t  unlinked[Seats - 1];
+	uint8_t  off_wire[Seats - 1];
 	uint8_t  hub, whole;       // whole: the master and every seat saved together
-	int64_t  t[SGB_MAX_LINK_PLAYERS];   // each console's clock at the save, -1 = not ours
-	int64_t  clock_frac[SGB_MAX_LINK_PLAYERS];
+	int64_t  t[Seats];         // each console's clock at the save, -1 = not ours
+	int64_t  clock_frac[Seats];
 	int32_t  slave_accum;
 	uint32_t cable_size, ir_size;
 	uint32_t img_w, img_h;     // the session's preview, in the first seat file only
 	char     title[17];        // this file's cart
 	uint16_t global_sum;
 };
+using SeatTrailerHead   = SeatTrailerHeadN<SGB_MAX_LINK_PLAYERS>;
+using SeatTrailerHeadV1 = SeatTrailerHeadN<15>;
+
+// An LNK1 head in today's layout; its missing seats were never at that table.
+SeatTrailerHead SeatTrailerFromV1(const SeatTrailerHeadV1 &o)
+{
+	SeatTrailerHead h = {};
+	h.magic = kSeatTrailerMagic;
+	h.head_size = sizeof h;
+	h.players = o.players;
+	h.present = o.present;
+	std::memcpy(h.unlinked, o.unlinked, sizeof o.unlinked);
+	std::memcpy(h.off_wire, o.off_wire, sizeof o.off_wire);
+	h.hub = o.hub;
+	h.whole = o.whole;
+	for (int i = 0; i < SGB_MAX_LINK_PLAYERS; ++i) h.t[i] = -1;
+	std::memcpy(h.t, o.t, sizeof o.t);
+	std::memcpy(h.clock_frac, o.clock_frac, sizeof o.clock_frac);
+	h.slave_accum = o.slave_accum;
+	h.cable_size = o.cable_size;
+	h.ir_size = o.ir_size;
+	h.img_w = o.img_w;
+	h.img_h = o.img_h;
+	std::memcpy(h.title, o.title, sizeof h.title);
+	h.global_sum = o.global_sum;
+	return h;
+}
 
 struct SeatFile
 {
 	std::vector<uint8_t> data;
 	size_t               blob = 0;      // bytes of the Game Boy state
 	SeatTrailerHead      head = {};
+	size_t               head_bytes = 0;   // the trailer head as stored (LNK1 is shorter)
 	bool                 trailer = false;
 };
 
@@ -5446,14 +5491,26 @@ bool SeatReadState(const std::string &path, SeatFile &out)
 	if ((size_t)plen > out.data.size() - 12) return false;
 	out.blob = 12 + (size_t)plen;
 	const size_t rest = out.data.size() - out.blob;
-	if (rest >= sizeof out.head)
+	uint32_t magic = 0, head_size = 0;
+	if (rest >= 8)
 	{
-		std::memcpy(&out.head, out.data.data() + out.blob, sizeof out.head);
-		out.trailer = out.head.magic == kSeatTrailerMagic && out.head.head_size == sizeof out.head &&
-		              out.head.img_w <= 2048 && out.head.img_h <= 2048 &&
-		              rest == sizeof out.head + (size_t)out.head.cable_size + out.head.ir_size +
-		                      (size_t)out.head.img_w * out.head.img_h * 2;
+		std::memcpy(&magic, out.data.data() + out.blob, 4);
+		std::memcpy(&head_size, out.data.data() + out.blob + 4, 4);
 	}
+	if (magic == kSeatTrailerMagic && head_size == sizeof(SeatTrailerHead) && rest >= head_size)
+		std::memcpy(&out.head, out.data.data() + out.blob, sizeof out.head);
+	else if (magic == kSeatTrailerMagicV1 && head_size == sizeof(SeatTrailerHeadV1) && rest >= head_size)
+	{
+		SeatTrailerHeadV1 old;
+		std::memcpy(&old, out.data.data() + out.blob, sizeof old);
+		out.head = SeatTrailerFromV1(old);
+	}
+	else
+		return true;   // no trailer: the Game Boy state alone
+	out.head_bytes = head_size;
+	out.trailer = out.head.img_w <= 2048 && out.head.img_h <= 2048 &&
+	              rest == head_size + (size_t)out.head.cable_size + out.head.ir_size +
+	                      (size_t)out.head.img_w * out.head.img_h * 2;
 	return true;
 }
 
@@ -5566,7 +5623,7 @@ unsigned S9xSGBSplitLoadSeatStates(const char *state_file, unsigned *missing)
 		if (!have_first)
 		{
 			first = f.head;
-			extra.assign(f.data.begin() + f.blob + sizeof f.head, f.data.end());
+			extra.assign(f.data.begin() + f.blob + f.head_bytes, f.data.end());
 			have_first = true;
 		}
 	}
@@ -5643,7 +5700,7 @@ bool S9xSGBSplitStatePreview(const char *state_file, uint16_t **image, int *w, i
 		const size_t bytes = (size_t)f.head.img_w * f.head.img_h * sizeof(uint16_t);
 		uint16_t *px = static_cast<uint16_t *>(std::malloc(bytes));
 		if (!px) return false;
-		std::memcpy(px, f.data.data() + f.blob + sizeof f.head + f.head.cable_size + f.head.ir_size, bytes);
+		std::memcpy(px, f.data.data() + f.blob + f.head_bytes + f.head.cable_size + f.head.ir_size, bytes);
 		*image = px;
 		*w = (int)f.head.img_w;
 		*h = (int)f.head.img_h;
@@ -5849,14 +5906,31 @@ bool S9xSGBCartNeedsDmg07(void)
 }
 
 // Faceball 2000: the published ROM still carries the 16-player code
-// written for its never-released ring cable; only it may open a 5..15
-// seat session. Header title, space-padded like the cart stores it.
+// written for its never-released ring cable, wired for 5..15 seats.
+// Header title, space-padded like the cart stores it.
 bool S9xSGBCartIsFaceball(void)
 {
 	SGB::Emulator &prim = SGB::Instance();
 	if (!prim.HasROM()) return false;
 	return std::strcmp(prim.DebugImpl()->cart.header.title,
 	                   "FACEBALL 2000   ") == 0;
+}
+
+int S9xSGBCartMaxPlayers(void)
+{
+	// Header titles; the take-turns games are 2-player links the host repeats.
+	static const struct { const char *title; int players; } kBigTables[] = {
+		{ "FACEBALL 2000   ", 15 },   // ring cable, the enumeration nibble's ceiling
+		{ "POCKET JOCKEY",    18 },   // Shin Keiba Kizoku Pocket Jockey: 18 gates
+		{ "SS SPINNER",       10 },   // Chousoku Spinner: 10 bibs, over infrared
+	};
+	static_assert(SGB_MAX_LINK_PLAYERS >= 18, "the seat arrays hold the largest table");
+	SGB::Emulator &prim = SGB::Instance();
+	if (!prim.HasROM()) return 4;
+	const char *title = prim.DebugImpl()->cart.header.title;
+	for (const auto &t : kBigTables)
+		if (std::strcmp(title, t.title) == 0) return t.players;
+	return 4;
 }
 
 bool S9xSGBCartHasGbKiss(void)
@@ -6168,8 +6242,8 @@ bool S9xSGBSplitStart(int players, const char *battery_base_path, unsigned place
 	S9xSGBSplitStop(battery_base_path);
 
 	if (players < 2) return false;
-	// Only Faceball's ring cable seats more than the DMG-07's four.
-	const int max_players = S9xSGBCartIsFaceball() ? SGB_MAX_LINK_PLAYERS : 4;
+	// Past the DMG-07's four: Faceball's ring and the take-turns games only.
+	const int max_players = S9xSGBCartMaxPlayers();
 	if (players > max_players) players = max_players;
 	if (!SGB::Instance().HasROM()) return false;
 
@@ -6314,7 +6388,7 @@ static void SplitClearPlace(int player)
 bool S9xSGBSplitAddSeat(int player)
 {
 	const int k = player - 2;
-	const int max_players = S9xSGBCartIsFaceball() ? SGB_MAX_LINK_PLAYERS : 4;
+	const int max_players = S9xSGBCartMaxPlayers();
 	if (g_split_players < 2 || k < 0 || player > max_players || S9xSGBSplitSeatPresent(player))
 		return false;
 
@@ -6617,9 +6691,19 @@ void S9xSGBSplitEchoPush(uint16_t pad)
 	++g_echo_frames;
 }
 
-uint16_t S9xSGBSplitEchoPad(int player)
+void S9xSGBSplitSetOwnPad(int player, bool present, uint16_t snes_pad_mask)
+{
+	if (player < 6 || player > SGB_MAX_LINK_PLAYERS) return;
+	g_own_pad_present[player] = present;
+	g_own_pad[player]         = present ? snes_pad_mask : 0;
+}
+
+uint16_t S9xSGBSplitSeatPad(int player)
 {
 	if (player < 5 || player > SGB_MAX_LINK_PLAYERS) return 0;
+	if (player >= 6 && g_own_pad_present[player]) return g_own_pad[player];
+	// No pad of their own: Faceball's bots replay Joypad #5, anyone else idles.
+	if (player >= 6 && !S9xSGBCartIsFaceball()) return 0;
 	const uint32_t delay = static_cast<uint32_t>(player - 4) * kEchoStep;
 	if (!g_echo_frames || delay >= g_echo_frames) return 0;
 	return g_echo_hist[(g_echo_frames - 1 - delay) % kEchoCap];
@@ -6841,13 +6925,15 @@ void S9xSGBSplitRunFrame(void)
 }
 
 // Tile grid for the one-window blit: the original 2x2 quadrants up to
-// four seats, a 5-wide grid past that — every tile native 160x144, so
-// fifteen seats compose to 800x432. The host composition buffer's row
-// stride (GFX_SCREEN_PITCH) is sized for exactly that; the window
-// scaling squeezes it to fit like any other source.
+// four seats, a 5-wide grid to fifteen (800x432), then 6-wide (eighteen
+// compose to 960x432) — every tile native 160x144. The host composition
+// buffer's row stride (GFX_SCREEN_PITCH) holds six; the window scaling
+// squeezes the grid to fit like any other source.
+static_assert(6 * SGB_GB_SCREEN_W <= GFX_SCREEN_PITCH, "six tiles fit one row of the buffer");
+static_assert(3 * SGB_GB_SCREEN_H <= MAX_SNES_HEIGHT, "three tile rows fit the buffer");
 static int SplitGridCols(void)
 {
-	return g_split_players <= 4 ? 2 : 5;
+	return g_split_players <= 4 ? 2 : g_split_players <= 15 ? 5 : 6;
 }
 
 static int SplitGridRows(void)

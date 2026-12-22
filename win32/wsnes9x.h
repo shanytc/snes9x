@@ -845,9 +845,16 @@ enum
 };
 
 // Joypad[]: pads 1-8, their turbo rows (8-15), then the Sunsoft Pachinko's bindings,
-// with Up = Stronger, Left = Weaker and Down = Stop.
+// with Up = Stronger, Left = Weaker and Down = Stop, then pads 9-18 (Game Boy link
+// players past the SNES's eight; no turbo rows).
 #define PACHINKO_PAD		16
-#define NUM_JOYPAD_BINDS	17
+#define GB_EXTRA_PAD0		17
+#define NUM_JOYPAD_PADS		18
+#define NUM_JOYPAD_BINDS	(GB_EXTRA_PAD0 + NUM_JOYPAD_PADS - 8)
+
+// Joypad[] index of pad n (1..NUM_JOYPAD_PADS), and whether an index is a turbo row.
+inline int JoypadBindIndex(int n) { return n <= 8 ? n - 1 : GB_EXTRA_PAD0 + (n - 9); }
+inline bool JoypadIsTurboRow(int index) { return index >= 8 && index < 16; }
 
 /*****************************************************************************/
 

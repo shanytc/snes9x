@@ -3347,6 +3347,12 @@ LRESULT CALLBACK WinProc(
 			FreezeUnfreezeSlot(cmd_id - ID_FILE_LOAD0, FALSE);
 			break;
 		}
+		else if (cmd_id >= ID_EMULATION_GB_LINK_SAME_5 && cmd_id <= ID_EMULATION_GB_LINK_SAME_18)
+		{
+			// The 5..max submenu, there only for S9xSGBCartMaxPlayers' big tables.
+			WinToggleGBLink (1, cmd_id - ID_EMULATION_GB_LINK_SAME_5 + 5);
+			break;
+		}
 		else if (cmd_id >= ID_EMULATION_GB_SEAT_LINK0 + 2 &&
 		         cmd_id <= ID_EMULATION_GB_SEAT_LINK0 + SGB_MAX_LINK_PLAYERS)
 		{
@@ -4555,21 +4561,6 @@ LRESULT CALLBACK WinProc(
 			break;
 		case ID_EMULATION_GB_LINK_SAME_4:
 			WinGBLinkPlayerItem (4);
-			break;
-		case ID_EMULATION_GB_LINK_SAME_5:
-		case ID_EMULATION_GB_LINK_SAME_6:
-		case ID_EMULATION_GB_LINK_SAME_7:
-		case ID_EMULATION_GB_LINK_SAME_8:
-		case ID_EMULATION_GB_LINK_SAME_9:
-		case ID_EMULATION_GB_LINK_SAME_10:
-		case ID_EMULATION_GB_LINK_SAME_11:
-		case ID_EMULATION_GB_LINK_SAME_12:
-		case ID_EMULATION_GB_LINK_SAME_13:
-		case ID_EMULATION_GB_LINK_SAME_14:
-		case ID_EMULATION_GB_LINK_SAME_15:
-			// Faceball 2000's ring cable: the game's own lobby counts
-			// whoever joins (the submenu only exists for that cart).
-			WinToggleGBLink (1, (int)((wParam & 0xffff) - ID_EMULATION_GB_LINK_SAME_5 + 5));
 			break;
 		case ID_EMULATION_GB_LINK_DIFF:
 			WinToggleGBLink (2, 2);
@@ -7191,11 +7182,11 @@ static void WinEmulateFrame (void)
 		if (Settings.SGB_BIOSModeActive && S9xSGBViewerHostActive ())
 		{
 			// One window = one player, and every seat reads its own
-			// joypad number, so no window needs focus. Faceball's
-			// 15-player mode: seats 5+ replay Joypad #5 on a delay.
+			// joypad number, so no window needs focus (Faceball's
+			// bots without one replay Joypad #5).
 			S9xSGBSplitEchoPush ((uint16)MovieGetJoypad (4));
 			for (int p = 2; p <= S9xSGBSplitPlayers (); p++)
-				S9xSGBSplitSetJoypad (p, p >= 5 ? S9xSGBSplitEchoPad (p)
+				S9xSGBSplitSetJoypad (p, p >= 5 ? S9xSGBSplitSeatPad (p)
 				                                : (uint16)MovieGetJoypad (p - 1));
 			S9xSGBDebugSgbCompare (GFX.Screen, GFX.RealPPL, PPU.CGDATA);
 			// RunFrame does this for BIOS-less sessions; this path is
@@ -8819,26 +8810,35 @@ static void CheckMenuStates ()
 					}
 				}
 			}
-			// Faceball 2000 alone gets the ring submenu (5..15 Players),
-			// right under Player 4; every other cart never sees it. The
-			// popup is built once and re-attached as carts come and go —
-			// RemoveMenu detaches without destroying it.
+			// Carts that seat more than four get a 5..max Players submenu right
+			// under Player 4, rebuilt when a cart with another max loads.
 			if (s_gb_same_hmenu)
 			{
 				static HMENU s_ring_hmenu = NULL;
-				MENUITEMINFO probe15 = {};
-				probe15.cbSize = sizeof(probe15);
-				probe15.fMask  = MIIM_ID;
-				const bool in15   = GetMenuItemInfo (s_gb_same_hmenu,
+				static int   s_ring_max   = 0;
+				MENUITEMINFO probe_big = {};
+				probe_big.cbSize = sizeof(probe_big);
+				probe_big.fMask  = MIIM_ID;
+				bool       in_big   = GetMenuItemInfo (s_gb_same_hmenu,
 				                                     ID_EMULATION_GB_LINK_SAME_RING_POPUP,
-				                                     FALSE, &probe15) != FALSE;
-				const bool want15 = S9xSGBCartIsFaceball ();
-				if (want15 && !in15)
+				                                     FALSE, &probe_big) != FALSE;
+				const int  most     = S9xSGBCartMaxPlayers ();
+				const bool want_big = most > 4;
+				if (in_big && most != s_ring_max)
 				{
-					if (!s_ring_hmenu)
+					// RemoveMenu detaches the popup without destroying it.
+					RemoveMenu (s_gb_same_hmenu, ID_EMULATION_GB_LINK_SAME_RING_POPUP,
+					            MF_BYCOMMAND);
+					in_big = false;
+				}
+				if (want_big && !in_big)
+				{
+					if (s_ring_max != most)
 					{
-						s_ring_hmenu = CreatePopupMenu ();
-						for (int p = 5; p <= 15; p++)
+						if (!s_ring_hmenu) s_ring_hmenu = CreatePopupMenu ();
+						while (DeleteMenu (s_ring_hmenu, 0, MF_BYPOSITION)) {}
+						s_ring_max = most;
+						for (int p = 5; p <= most; p++)
 						{
 							TCHAR label[32];
 							_sntprintf (label, 32, TEXT("%d Players"), p);
@@ -8851,21 +8851,20 @@ static void CheckMenuStates ()
 					mring.fMask      = MIIM_ID | MIIM_SUBMENU | MIIM_STRING;
 					mring.wID        = ID_EMULATION_GB_LINK_SAME_RING_POPUP;
 					mring.hSubMenu   = s_ring_hmenu;
-					mring.dwTypeData = (LPTSTR)TEXT("5-15 &Players");
+					TCHAR range[32];
+					_sntprintf (range, 32, TEXT("5-%d &Players"), most);
+					mring.dwTypeData = range;
 					InsertMenuItem (s_gb_same_hmenu, 3, TRUE, &mring);
 					if (LocaleIsTranslated ()) LocalizeMenu (s_gb_same_hmenu);
 				}
-				else if (!want15 && in15)
-					RemoveMenu (s_gb_same_hmenu, ID_EMULATION_GB_LINK_SAME_RING_POPUP,
-					            MF_BYCOMMAND);
-				if (want15)
+				if (want_big)
 				{
 					// The popup greys with its Current Game family; the live
 					// seat count owns the tick inside it.
 					mii.fState = (gblink == 2) ? MFS_DISABLED : MFS_ENABLED;
 					SetMenuItemInfo (GUI.hMenu, ID_EMULATION_GB_LINK_SAME_RING_POPUP,
 					                 FALSE, &mii);
-					for (int p = 5; p <= 15; p++)
+					for (int p = 5; p <= most; p++)
 					{
 						mii.fState = (gblink == 1 && players == p) ? MFS_CHECKED : same_off;
 						SetMenuItemInfo (GUI.hMenu,
@@ -17654,9 +17653,7 @@ void WinToggleGBLink (int mode, int players, unsigned places)
 	// instance still rides sockets.
 	if (mode == GBLINK_SAME && !Settings.GBLinkPeerInstance)
 	{
-		// Faceball's ring sessions share the window too: past four seats
-		// the blit drops to half-resolution tiles (5-wide grid) to fit
-		// the SNES-sized surface.
+		// Tables past four seats share the window too, on a 5- or 6-wide grid.
 		if (GBLinkSplitScreen && !Settings.SGB_BIOSModeActive)
 			WinStartGBSplit (players, places);
 		else
@@ -18678,7 +18675,7 @@ static bool GBSeatMachineRun (GBSeatMachine *m, DWORD budget)
 	s->target = m->target;
 	s->pay    = m->pay;
 	// A ghost's player got up: nobody holds its pad.
-	s->pad    = S9xSGBSplitSeatGhost (m->player) ? 0 : m->player >= 5 ? S9xSGBSplitEchoPad (m->player)
+	s->pad    = S9xSGBSplitSeatGhost (m->player) ? 0 : m->player >= 5 ? S9xSGBSplitSeatPad (m->player)
 	          : (uint16)MovieGetJoypad (m->player - 1);   // Faceball: seats 5+ replay Joypad #5
 	S9xSGBSplitCableTopology (&s->topo);
 	size_t n = s->topo.count >= 2 ? S9xSGBSplitHandoffBytes () : 0;
@@ -19026,14 +19023,14 @@ static void WinGBTableSeat (const int *players, int count)
 	GBTableAnnounce (msg, GBLinkResetOnLink);
 }
 
-// Faceball's ring count picked while its table plays: seat or unseat players
+// A 5+ player count picked while the table plays: seat or unseat players
 // to it, the lowest empty places filling first, the highest getting up first.
 static void WinGBTableResize (int want)
 {
 	const int now = S9xSGBSplitPresentPlayers ();
 	if (want > now)
 	{
-		const int most = S9xSGBCartIsFaceball () ? SGB_MAX_LINK_PLAYERS : 4;
+		const int most = S9xSGBCartMaxPlayers ();
 		int seat[SGB_MAX_LINK_PLAYERS], n = 0;
 		for (int p = 2; p <= most && now + n < want; p++)
 			if (!S9xSGBSplitSeatPresent (p)) seat[n++] = p;
@@ -19486,7 +19483,7 @@ static void WinStartGBViewerSession (int players, unsigned places)
 	}
 	if (S9xSGBSplitPlayers () != players)
 	{
-		// The engine seated fewer than asked: the 15-seat arrays span
+		// The engine seated fewer than asked: the seat arrays span
 		// sgb/ and win32/, so a shortfall means mixed objects from an
 		// incremental build. Say so instead of showing white windows.
 		char warn[96];
@@ -21245,7 +21242,7 @@ void EnableDisableKeyFields (int index, HWND hDlg)
 	}
 
 	bool enableUnTurboable;
-	if(index < 5)
+	if(!JoypadIsTurboRow(index))
 	{
 		SetDlgItemText(hDlg,IDC_LABEL_RIGHT,INPUTCONFIG_LABEL_RIGHT);
 		SetDlgItemText(hDlg,IDC_LABEL_UPLEFT,INPUTCONFIG_LABEL_UPLEFT);
@@ -23456,7 +23453,7 @@ static void set_buttoninfo(int index, HWND hDlg)
 	SendMultiBindToControl(hDlg, IDC_R,      Joypad[index].R,      JoypadExtra[index].R);
 	SendMultiBindToControl(hDlg, IDC_START,  Joypad[index].Start,  JoypadExtra[index].Start);
 	SendMultiBindToControl(hDlg, IDC_SELECT, Joypad[index].Select, JoypadExtra[index].Select);
-	if(index < 5)
+	if(!JoypadIsTurboRow(index))
 	{
 		SendMultiBindToControl(hDlg, IDC_UPLEFT,   Joypad[index].Left_Up,    JoypadExtra[index].Left_Up);
 		SendMultiBindToControl(hDlg, IDC_UPRIGHT,  Joypad[index].Right_Up,   JoypadExtra[index].Right_Up);
@@ -23560,7 +23557,9 @@ static void UpdateDeviceInfo(HWND hDlg, int index)
 	}
 	if (prefer < 0)
 	{
-		prefer = (index == PACHINKO_PAD) ? 0 : (index < 5) ? index : (index - 8);
+		prefer = (index == PACHINKO_PAD) ? 0 : JoypadIsTurboRow(index) ? (index - 8) :
+		         (index < 8) ? index : (index - GB_EXTRA_PAD0 + 8);
+		if (prefer > 15) prefer = 0;
 		if (prefer < 0) prefer = 0;
 	}
 
@@ -23788,7 +23787,7 @@ static int PadHeldButtons(int index)
 	}
 	PAD_HELD(A, PADPIC_A); PAD_HELD(B, PADPIC_B); PAD_HELD(X, PADPIC_X); PAD_HELD(Y, PADPIC_Y);
 	PAD_HELD(L, PADPIC_L); PAD_HELD(R, PADPIC_R); PAD_HELD(Start, PADPIC_START); PAD_HELD(Select, PADPIC_SELECT);
-	if (index < 8)
+	if (!JoypadIsTurboRow(index))
 	{
 		PAD_HELD(Up, PADPIC_UP); PAD_HELD(Down, PADPIC_DOWN); PAD_HELD(Left, PADPIC_LEFT); PAD_HELD(Right, PADPIC_RIGHT);
 		PAD_HELD(Left_Up, PADPIC_LEFT | PADPIC_UP); PAD_HELD(Right_Up, PADPIC_RIGHT | PADPIC_UP);
@@ -23948,10 +23947,25 @@ static LRESULT CALLBACK ControllerComboSubclassProc(HWND hWnd, UINT msg, WPARAM 
 	return DefSubclassProc(hWnd, msg, wParam, lParam);
 }
 
-// Controller list row -> Joypad[] index: pads 1-5, their turbo rows (8-12), then the Sunsoft Pachinko.
+// Pads listed past #5: the loaded Game Boy cart's link players beyond five
+// (Faceball 2000 15, Pocket Jockey 18, Chousoku Spinner 10), else none.
+static int InputConfigExtraPads()
+{
+	const int seats = min(S9xSGBCartMaxPlayers(), (int)NUM_JOYPAD_PADS);
+	return seats > 5 ? seats - 5 : 0;
+}
+
+static int s_inputExtraPads = 0;   // the list's pads past #5, fixed when it opens
+
+// Controller list row -> Joypad[] index: pads 1-5, the extra link pads 6..N,
+// the turbo rows of pads 1-5 (8-12), then the Sunsoft Pachinko.
 static int InputConfigPadIndex(int row)
 {
-	return row == 10 ? PACHINKO_PAD : row > 4 ? row + 3 : row;
+	if (row < 5) return row;
+	row -= 5;
+	if (row < s_inputExtraPads) return JoypadBindIndex(6 + row);
+	row -= s_inputExtraPads;
+	return row < 5 ? 8 + row : PACHINKO_PAD;
 }
 
 INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -23996,7 +24010,8 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 		SetDlgItemText(hDlg,IDC_LABEL_BLUE,INPUTCONFIG_LABEL_BLUE);
 		SetDlgItemText(hDlg,IDC_PACHINKO_NOTE,INPUTCONFIG_PACHINKO_NOTE);
 
-		for(i=5;i<10;i++)
+		// Turbo rows have no diagonals (indices 5-7 are pads 6-8, which do).
+		for(i=8;i<16;i++)
 			Joypad[i].Left_Up = Joypad[i].Right_Up = Joypad[i].Left_Down = Joypad[i].Right_Down = 0;
 
 		memcpy(pads, Joypad, sizeof(pads));
@@ -24010,7 +24025,9 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 		for( i=0;i<256;i++)
 			GetAsyncKeyState(i);
 
-		for(i=1;i<6;i++)
+		// Pads 6+ only while a Game Boy cart that seats them is loaded.
+		s_inputExtraPads = InputConfigExtraPads();
+		for(i=1;i<6+s_inputExtraPads;i++)
 		{
 			_sntprintf(temp,256,_L(INPUTCONFIG_JPCOMBO),i);
 			SendDlgItemMessage(hDlg,IDC_JPCOMBO,CB_ADDSTRING,0,(LPARAM)(LPCTSTR)temp);
@@ -24349,7 +24366,7 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 				index = SendDlgItemMessage(hDlg,IDC_JPCOMBO,CB_GETCURSEL,0,0);
 				SendDlgItemMessage(hDlg,IDC_JPCOMBO,CB_SETCURSEL,(WPARAM)index,0);
 				index = InputConfigPadIndex(index);
-				if(index < 8)
+				if(!JoypadIsTurboRow(index) && index != PACHINKO_PAD)
 				{
 					SendDlgItemMessage(hDlg,IDC_JPTOGGLE,BM_SETCHECK, Joypad[index].Enabled ? (WPARAM)BST_CHECKED : (WPARAM)BST_UNCHECKED, 0);
 					EnableWindow(GetDlgItem(hDlg,IDC_JPTOGGLE),TRUE);

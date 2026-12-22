@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
@@ -381,6 +382,95 @@ void S9xExport3DModel()
 namespace
 {
 
+// A Settings slider with its number beside it, typed into too (applied as typed); right-click the
+// slider for a menu putting just it back to its default. set_sensitive greys both.
+class Amount : public Gtk::Box
+{
+  public:
+    Amount(int low, int high, int fallback, const std::string &suffix, bool sign);
+    double get_value() const { return adjustment->get_value(); }
+    void set_value(double value) { adjustment->set_value(value); }
+    auto signal_value_changed() { return scale.signal_value_changed(); }
+
+  private:
+    std::string text(int value) const; // "+" before a nearer position, then the unit
+    const int fallback;
+    const std::string suffix;
+    const bool sign;
+    bool typing = false, formatting = false;
+    Glib::RefPtr<Gtk::Adjustment> adjustment;
+    Gtk::Scale scale;
+    Gtk::SpinButton number;
+    Gtk::Menu menu;
+    Gtk::MenuItem reset;
+};
+
+Amount::Amount(int low, int high, int fallback, const std::string &suffix, bool sign)
+    : Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6),
+      fallback(fallback),
+      suffix(suffix),
+      sign(sign),
+      adjustment(Gtk::Adjustment::create(low, low, high, 1.0, 4.0, 0.0)),
+      scale(adjustment),
+      number(adjustment),
+      reset(std::string(_("Reset to Default")) + " (" + text(fallback) + ")")
+{
+    scale.set_draw_value(false);
+    scale.set_digits(0);
+    scale.set_size_request(200, -1);
+    scale.set_hexpand(true);
+    number.set_width_chars(5);
+    number.set_alignment(0.5f);
+    pack_start(scale, Gtk::PACK_EXPAND_WIDGET);
+    pack_start(number, Gtk::PACK_SHRINK);
+
+    // Typed: applied at once, the text left as typed until Enter or leaving the box.
+    number.signal_changed().connect([this] {
+        const std::string typed = number.get_text();
+        char *end;
+        const long value = std::strtol(typed.c_str(), &end, 10);
+        if (formatting || end == typed.c_str())
+            return;
+        typing = true;
+        adjustment->set_value(value); // clamped to the range
+        typing = false;
+    });
+    number.signal_input().connect([this](double *value) -> int {
+        const std::string typed = number.get_text();
+        char *end;
+        const long parsed = std::strtol(typed.c_str(), &end, 10);
+        if (end == typed.c_str())
+            return GTK_INPUT_ERROR;
+        *value = (double)parsed;
+        return 1;
+    }, false);
+    number.signal_output().connect([this]() -> bool {
+        if (!typing)
+        {
+            formatting = true;
+            number.set_text(text((int)adjustment->get_value()));
+            formatting = false;
+        }
+        return true;
+    }, false);
+
+    reset.signal_activate().connect([this] { adjustment->set_value(fallback); });
+    menu.append(reset);
+    menu.show_all();
+    scale.signal_button_press_event().connect([this](GdkEventButton *event) -> bool {
+        if (event->type != GDK_BUTTON_PRESS || event->button != 3)
+            return false;
+        reset.set_sensitive((int)adjustment->get_value() != fallback);
+        menu.popup_at_pointer((GdkEvent *)event);
+        return true;
+    }, false);
+}
+
+std::string Amount::text(int value) const
+{
+    return (sign && value > 0 ? "+" : "") + std::to_string(value) + suffix;
+}
+
 // Video -> 3D Display -> Settings... (win32's IDD_3D_SETTINGS): the amounts the switches use and
 // the switches themselves, each change shown at once.
 class Settings3DWindow : public Gtk::Window
@@ -390,7 +480,7 @@ class Settings3DWindow : public Gtk::Window
     void sync(); // the controls as the options stand
 
   private:
-    Gtk::Scale *slider(int low, int high, const char *suffix);
+    Amount *slider(int low, int high, int fallback, const char *suffix, bool sign = false);
     void changed();
 
     void sensitivity(); // a switched-off feature's amounts greyed
@@ -411,14 +501,14 @@ class Settings3DWindow : public Gtk::Window
     Gtk::Box *body = nullptr;               // all but Enable, greyed with 3D off as in the menu
     Gtk::Button *defaults_button = nullptr;
     Gtk::ComboBoxText shape, stereo;
-    Gtk::Scale *depth[layer3d::kLayers] = {};
-    Gtk::Scale *position[layer3d::kLayers] = {};   // each layer nearer (+) or farther (-)
-    Gtk::Scale *solid_tiles = nullptr, *roundness = nullptr, *edge_radius = nullptr;
+    Amount *depth[layer3d::kLayers] = {};
+    Amount *position[layer3d::kLayers] = {};   // each layer nearer (+) or farther (-)
+    Amount *solid_tiles = nullptr, *roundness = nullptr, *edge_radius = nullptr;
     Gtk::Label *edge_label = nullptr;
     static const int kCasters = layer3d::kLayers - 1; // BG1-4 and the sprites; the backdrop casts none
-    Gtk::Scale *light_direction = nullptr, *light_height = nullptr, *shadow_tilt = nullptr;
-    Gtk::Scale *shadow[kCasters] = {};
-    Gtk::Scale *blur = nullptr, *haze = nullptr, *eye_distance = nullptr;
+    Amount *light_direction = nullptr, *light_height = nullptr, *shadow_tilt = nullptr;
+    Amount *shadow[kCasters] = {};
+    Amount *blur = nullptr, *haze = nullptr, *eye_distance = nullptr;
     Gtk::Label *depth_label[layer3d::kLayers] = {}, *solid_label = nullptr, *roundness_label = nullptr, *shape_label = nullptr;
     Gtk::Label *direction_label = nullptr, *height_label = nullptr, *tilt_label = nullptr;
     Gtk::Label *shadow_label[kCasters] = {};
@@ -428,22 +518,11 @@ class Settings3DWindow : public Gtk::Window
 
 std::unique_ptr<Settings3DWindow> settings_window;
 
-Gtk::Scale *Settings3DWindow::slider(int low, int high, const char *suffix)
+Amount *Settings3DWindow::slider(int low, int high, int fallback, const char *suffix, bool sign)
 {
-    auto scale = Gtk::manage(new Gtk::Scale(Gtk::Adjustment::create(low, low, high, 1.0, 4.0, 0.0)));
-    scale->set_digits(0);
-    scale->set_value_pos(Gtk::POS_RIGHT);
-    scale->set_size_request(200, -1);
-    scale->set_hexpand(true);
-    if (*suffix)
-    {
-        const std::string text = suffix;
-        scale->signal_format_value().connect([text](double value) -> Glib::ustring {
-            return std::to_string((int)value) + text;
-        });
-    }
-    scale->signal_value_changed().connect([this] { changed(); });
-    return scale;
+    auto amount = Gtk::manage(new Amount(low, high, fallback, suffix, sign));
+    amount->signal_value_changed().connect([this] { changed(); });
+    return amount;
 }
 
 Settings3DWindow::Settings3DWindow()
@@ -483,6 +562,7 @@ Settings3DWindow::Settings3DWindow()
         grid->attach(control, 1, row, 1, 1);
     };
     const char *const degrees = "\xC2\xB0";
+    const layer3d::Options standard; // each slider's default, for its right-click menu
 
     body = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 12));
     auto left = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 12));
@@ -500,16 +580,13 @@ Settings3DWindow::Settings3DWindow()
     const char *const names[layer3d::kLayers] = { _("BG1:"), _("BG2:"), _("BG3:"), _("BG4:"), _("Sprites:"), _("Backdrop:") };
     for (int l = 0; l < layer3d::kLayers; l++)
     {
-        depth[l] = slider(layer3d::kLayerDepthMin, layer3d::kLayerDepthMax, "");
+        depth[l] = slider(layer3d::kLayerDepthMin, layer3d::kLayerDepthMax, standard.layerDepth[l], "");
         depth_label[l] = row_label(names[l]);
         add_row(depth_grid, l + 1, depth_label[l], *depth[l]);
-        position[l] = slider(layer3d::kLayerPositionMin, layer3d::kLayerPositionMax, "");
-        position[l]->signal_format_value().connect([](double value) -> Glib::ustring {
-            return (value > 0 ? "+" : "") + std::to_string((int)value);
-        }, false);
+        position[l] = slider(layer3d::kLayerPositionMin, layer3d::kLayerPositionMax, standard.layerPosition[l], "", true);
         depth_grid->attach(*position[l], 2, l + 1, 1, 1);
     }
-    solid_tiles = slider(layer3d::kSolidTilesMin, layer3d::kSolidTilesMax, "%");
+    solid_tiles = slider(layer3d::kSolidTilesMin, layer3d::kSolidTilesMax, standard.solidTiles, "%");
     solid_label = row_label(_("Solid tiles:"));
     depth_grid->attach(tiles, 0, layer3d::kLayers + 1, 2, 1);
     add_row(depth_grid, layer3d::kLayers + 2, solid_label, *solid_tiles);
@@ -524,11 +601,11 @@ Settings3DWindow::Settings3DWindow()
     auto smooth_frame = Gtk::manage(new Gtk::Frame(_("Smoothing")));
     auto smooth_grid = new_grid();
     smooth_grid->attach(apply_smooth, 0, 0, 2, 1);
-    roundness = slider(layer3d::kRoundnessMin, layer3d::kRoundnessMax, "");
+    roundness = slider(layer3d::kRoundnessMin, layer3d::kRoundnessMax, standard.roundness, "");
     roundness_label = row_label(_("Roundness:"));
     add_row(smooth_grid, 1, roundness_label, *roundness);
     smooth_grid->attach(apply_round, 0, 2, 2, 1);
-    edge_radius = slider(layer3d::kEdgeRadiusMin, layer3d::kEdgeRadiusMax, "");
+    edge_radius = slider(layer3d::kEdgeRadiusMin, layer3d::kEdgeRadiusMax, standard.edgeRadius, "");
     edge_label = row_label(_("Edge radius:"));
     add_row(smooth_grid, 3, edge_label, *edge_radius);
     smooth_frame->add(*smooth_grid);
@@ -552,13 +629,13 @@ Settings3DWindow::Settings3DWindow()
     auto light_frame = Gtk::manage(new Gtk::Frame(_("Lighting")));
     auto light_grid = new_grid();
     light_grid->attach(apply_shadows, 0, 0, 2, 1);
-    light_direction = slider(layer3d::kLightDirectionMin, layer3d::kLightDirectionMax, degrees);
+    light_direction = slider(layer3d::kLightDirectionMin, layer3d::kLightDirectionMax, standard.lightDirection, degrees);
     direction_label = row_label(_("Light direction:"));
     add_row(light_grid, 1, direction_label, *light_direction);
-    light_height = slider(layer3d::kLightHeightMin, layer3d::kLightHeightMax, degrees);
+    light_height = slider(layer3d::kLightHeightMin, layer3d::kLightHeightMax, standard.lightHeight, degrees);
     height_label = row_label(_("Light height:"));
     add_row(light_grid, 2, height_label, *light_height);
-    shadow_tilt = slider(layer3d::kShadowTiltMin, layer3d::kShadowTiltMax, degrees);
+    shadow_tilt = slider(layer3d::kShadowTiltMin, layer3d::kShadowTiltMax, standard.shadowTilt, degrees);
     tilt_label = row_label(_("Shadow tilt:"));
     add_row(light_grid, 3, tilt_label, *shadow_tilt);
     // How dark each layer's shadow is (0: it casts none).
@@ -566,7 +643,7 @@ Settings3DWindow::Settings3DWindow()
                                             _("Sprite shadow:") };
     for (int l = 0; l < kCasters; l++)
     {
-        shadow[l] = slider(layer3d::kShadowStrengthMin, layer3d::kShadowStrengthMax, "%");
+        shadow[l] = slider(layer3d::kShadowStrengthMin, layer3d::kShadowStrengthMax, standard.layerShadow[l], "%");
         shadow_label[l] = row_label(casters[l]);
         add_row(light_grid, 4 + l, shadow_label[l], *shadow[l]);
     }
@@ -576,11 +653,11 @@ Settings3DWindow::Settings3DWindow()
     auto diorama_frame = Gtk::manage(new Gtk::Frame(_("Diorama")));
     auto diorama_grid = new_grid();
     diorama_grid->attach(apply_tilt, 0, 0, 2, 1);
-    blur = slider(layer3d::kBlurMin, layer3d::kBlurMax, "");
+    blur = slider(layer3d::kBlurMin, layer3d::kBlurMax, standard.blur, "");
     blur_label = row_label(_("Blur:"));
     add_row(diorama_grid, 1, blur_label, *blur);
     diorama_grid->attach(apply_haze, 0, 2, 2, 1);
-    haze = slider(layer3d::kHazeAmountMin, layer3d::kHazeAmountMax, "%");
+    haze = slider(layer3d::kHazeAmountMin, layer3d::kHazeAmountMax, standard.hazeAmount, "%");
     haze_label = row_label(_("Haze:"));
     add_row(diorama_grid, 3, haze_label, *haze);
     diorama_frame->add(*diorama_grid);
@@ -594,7 +671,7 @@ Settings3DWindow::Settings3DWindow()
     stereo.append(_("Cross-Eye"));
     auto stereo_label = row_label(_("Mode:"));
     add_row(stereo_grid, 0, stereo_label, stereo);
-    eye_distance = slider(layer3d::kEyeDistanceMin, layer3d::kEyeDistanceMax, "");
+    eye_distance = slider(layer3d::kEyeDistanceMin, layer3d::kEyeDistanceMax, standard.eyeDistance, "");
     eye_label = row_label(_("Eye distance:"));
     add_row(stereo_grid, 1, eye_label, *eye_distance);
     stereo_frame->add(*stereo_grid);
@@ -607,6 +684,7 @@ Settings3DWindow::Settings3DWindow()
     defaults_button = Gtk::manage(new Gtk::Button(_("D_efaults"), true));
     auto close_button = Gtk::manage(new Gtk::Button(_("_Close"), true));
     buttons->pack_start(*defaults_button, Gtk::PACK_SHRINK);
+    buttons->pack_start(*Gtk::manage(new Gtk::Label(_("Right-click a slider to reset just that one."))), Gtk::PACK_SHRINK);
     buttons->pack_end(*close_button, Gtk::PACK_SHRINK);
     box->pack_start(*buttons, Gtk::PACK_SHRINK);
     add(*box);

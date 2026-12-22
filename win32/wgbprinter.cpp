@@ -51,6 +51,7 @@ int                  g_minH     = 0;
 int                  g_sent     = 0;   // rows of the paper already sent on, or there before
 unsigned             g_trimmed  = 0;
 int                  g_waited   = 0;
+unsigned             g_cuts     = 0;
 int                  g_markFrom = 0;   // the rows a right-click menu is about, outlined
 int                  g_markTo   = 0;
 tstring              g_notice;         // how the last sent print went, until the next one
@@ -210,7 +211,8 @@ void PaintPaper(HWND view)
 	box(0, page, rc.right, rc.bottom, body);
 	box(0, page, rc.right, page + 1, RGB(232, 233, 236));
 	box(mid - half, page, mid + half, page + lip, RGB(58, 60, 68));
-	const COLORREF lamp = S9xSGBPrinterPrinting() ? RGB(70, 200, 90) : RGB(150, 60, 70);
+	const COLORREF lamp = S9xSGBPrinterGetFault() ? ((GetTickCount() / 400) & 1 ? RGB(255, 70, 50) : RGB(90, 40, 40))
+	                    : S9xSGBPrinterPrinting() ? RGB(70, 200, 90) : RGB(150, 60, 70);
 	box(rc.right - Px(18), page + Px(9), rc.right - Px(10), page + Px(14), lamp);
 	BitBlt(dc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
 	SelectObject(mem, old);
@@ -285,6 +287,13 @@ const TCHAR *StatusText()
 		return _L(TEXT("The Super Game Boy (SGB1) has no link port."));
 	if (S9xSGBLinkIsEnabled() || S9xSGBSplitActive())
 		return _L(TEXT("A Game Boy Link session holds the link port."));
+	switch (S9xSGBPrinterGetFault())
+	{
+		case SGB::kFaultBattery:     return _L(TEXT("Error 01: the batteries are low."));
+		case SGB::kFaultCable:       return _L(TEXT("Error 02: the cable is loose."));
+		case SGB::kFaultJam:         return _L(TEXT("Error 03: the paper is jammed."));
+		case SGB::kFaultTemperature: return _L(TEXT("Error 04: it is too hot or too cold."));
+	}
 	if (S9xSGBPrinterPrinting())
 	{
 		g_notice.clear();
@@ -309,7 +318,7 @@ void Refresh(bool force)
 	const int      rows     = S9xSGBPrinterPaperRows();
 	const bool     printing = S9xSGBPrinterPrinting();
 	static bool    was_printing = false;
-	if (printing != was_printing)
+	if (printing != was_printing || S9xSGBPrinterGetFault())
 		InvalidateRect(PaperView(), NULL, FALSE);   // the lamp
 	was_printing = printing;
 	SendDlgItemMessage(g_dlg, IDC_GBPRINTER_PROGRESS, PBM_SETPOS, S9xSGBPrinterProgress(), 0);
@@ -680,10 +689,45 @@ void Send(const std::vector<uint8_t> &strip)
 		Notice(_L(TEXT("Failed to save the printout.")));
 }
 
+// Stands for whatever the real printer would need: new batteries, a cable pushed home.
+void SetFault(int fault)
+{
+	S9xSGBPrinterSetFault(fault);
+	SetDlgItemText(g_dlg, IDC_GBPRINTER_FAULT, fault ? _L(TEXT("Fix the &Error")) : _L(TEXT("Simulate &Error")));
+	InvalidateRect(PaperView(), NULL, FALSE);
+}
+
+// The manual's error messages. With one on, the button is what fixes it.
+void FaultButton(HWND button)
+{
+	if (S9xSGBPrinterGetFault())
+	{
+		SetFault(SGB::kFaultNone);
+		return;
+	}
+	HMENU menu = CreatePopupMenu();
+	AppendMenu(menu, MF_STRING, SGB::kFaultBattery,     _L(TEXT("Error 01: Low batteries")));
+	AppendMenu(menu, MF_STRING, SGB::kFaultCable,       _L(TEXT("Error 02: Loose cable")));
+	AppendMenu(menu, MF_STRING, SGB::kFaultJam,         _L(TEXT("Error 03: Paper jam")));
+	AppendMenu(menu, MF_STRING, SGB::kFaultTemperature, _L(TEXT("Error 04: Too hot or too cold")));
+	RECT rc;
+	GetWindowRect(button, &rc);
+	const int pick = (int)TrackPopupMenu(menu, TPM_RETURNCMD, rc.left, rc.bottom, 0, g_dlg, NULL);
+	DestroyMenu(menu);
+	if (pick && g_dlg)
+		SetFault(pick);
+}
+
 // A print is over once the paper is fed out behind it. Games print tall pictures in parts
 // with no feed between them; one that never feeds goes after a while.
 void SendFinished()
 {
+	// A print stopped half way is spoiled: it stays on the paper only.
+	if (g_cuts != S9xSGBPrinterCuts())
+	{
+		g_cuts = S9xSGBPrinterCuts();
+		g_sent = Rows();
+	}
 	if (g_sent >= Rows() || S9xSGBPrinterPrinting())
 		return;
 	if (g_paper[g_paper.size() - 1] != SGB::kPrinterFed && (Settings.Paused || ++g_waited < kPatience))
@@ -845,6 +889,7 @@ INT_PTR CALLBACK DlgPrinter(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			SetWindowSubclass(GetDlgItem(hDlg, IDC_GBPRINTER_INK), ListProc, 0, 0);
 			Refresh(true);
 			g_sent = Rows();
+			g_cuts = S9xSGBPrinterCuts();
 			SetTimer(hDlg, kTimer, 50, NULL);
 			return TRUE;
 		}
@@ -891,6 +936,10 @@ INT_PTR CALLBACK DlgPrinter(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				case IDC_GBPRINTER_HURRY:
 					S9xSGBPrinterHurry();
 					Refresh(false);
+					return TRUE;
+
+				case IDC_GBPRINTER_FAULT:
+					FaultButton((HWND)lParam);
 					return TRUE;
 
 				case IDC_GBPRINTER_TEAR:

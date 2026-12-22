@@ -717,6 +717,9 @@ void     S9xSGBPrinterTearOff(void);
 bool     S9xSGBPrinterPrinting(void);
 int      S9xSGBPrinterProgress(void);
 void     S9xSGBPrinterHurry(void);
+void     S9xSGBPrinterSetFault(int fault);   // SGB::PrinterFault: 0 none, 1-4 the manual's errors
+int      S9xSGBPrinterGetFault(void);
+unsigned S9xSGBPrinterCuts(void);
 void S9xSGBSplitSetJoypad(int player /*2..SGB_MAX_LINK_PLAYERS*/, uint16_t snes_pad_mask);
 // Players 6+ past the frontend's SNES pads: their own Joypad #N, handed in
 // once per host frame; present = that pad is enabled.

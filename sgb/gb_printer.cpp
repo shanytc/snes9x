@@ -14,6 +14,7 @@
 #include "gb_printer.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <mutex>
 
@@ -29,7 +30,11 @@ enum : uint8_t
 	kBusy          = 0x02,
 	kFull          = 0x04,   // the image is complete, or being printed
 	kUnprocessed   = 0x08,
-	kPacketError   = 0x10
+	kPacketError   = 0x10,
+	kPaperJam      = 0x20,
+	kOtherError    = 0x40,   // the temperature, to the games
+	kLowBattery    = 0x80,
+	kFaults        = kPaperJam | kOtherError | kLowBattery
 };
 
 enum : uint8_t
@@ -46,6 +51,8 @@ constexpr int kMaxPaper   = 32768;               // rows kept: more than a roll 
 
 constexpr int32_t kSecond  = 4194304;
 constexpr int32_t kTimeout = kSecond / 10;       // idle this long, the printer starts over
+constexpr int32_t kJamAfter = 4610000 * 5 / 2;   // two and a half bands
+constexpr int32_t kFaultHold = kSecond;          // idle this long, a fault is forgotten until the next print
 constexpr int32_t kStart   = kSecond / 40;       // from the print command to reading busy
 
 // What the printer itself remembers; a savestate carries it.
@@ -56,6 +63,7 @@ struct State
 	uint8_t  compressed = 0;
 	uint8_t  status     = 0;      // as of the last inquiry; other packets read it as it stands
 	uint8_t  reply      = 0;      // what the game's byte shifts back
+	uint8_t  fault      = 0;      // the kFaults bit that stopped a print
 	uint8_t  complete   = 0;      // an empty data packet closed the image
 	uint16_t length     = 0;
 	uint16_t got        = 0;
@@ -74,10 +82,12 @@ constexpr size_t kStateBytes = 6 + 5 * 2 + 4 * 4 + kMaxPayload + kImageBytes;
 
 State g_state;
 bool  g_connected = false;
+std::atomic<int>      g_fault{ kFaultNone };
+std::atomic<unsigned> g_cuts{ 0 };
 void (*g_log)(uint8_t, const uint8_t *, int, uint8_t) = nullptr;
 
 // The paper. The frontend may read it from another thread.
-struct Sheet { uint32_t print; int64_t born; int rows; };
+struct Sheet { uint32_t print; int64_t born; int rows; std::vector<uint8_t> cut; };
 
 std::mutex           g_lock;
 std::vector<uint8_t> g_paper;
@@ -170,7 +180,7 @@ void Print(State &st)
 	}
 	// Older prints can no longer be replayed; only the newest few matter.
 	while (!g_sheets.empty() && g_ran - g_sheets.front().born > kReplay) g_sheets.erase(g_sheets.begin());
-	g_sheets.push_back({ st.prints, g_ran, std::min(rows, kMaxPaper) });
+	g_sheets.push_back({ st.prints, g_ran, std::min(rows, kMaxPaper), {} });
 	++g_revision;
 }
 
@@ -206,11 +216,41 @@ void Store(State &st)
 
 void StartOver(State &st)
 {
+	st.fault     = 0;
 	st.phase     = kMagic1;
 	st.reply     = 0;
 	st.status    = 0;
 	st.complete  = 0;
 	st.image_len = 0;
+}
+
+// The print in progress ends here; what is not out yet never comes.
+void CutPrint(State &st)
+{
+	std::lock_guard<std::mutex> hold(g_lock);
+	const int rows = Pending();
+	st.left = 0;
+	if (rows)
+	{
+		// Kept for a replay of these frames, which starts with the print still going.
+		g_sheets.back().cut.assign(g_paper.end() - static_cast<ptrdiff_t>(rows) * kPrinterWidth, g_paper.end());
+		DropLastRows(rows);
+	}
+	++g_cuts;
+}
+
+// Batteries and temperature fail a print as it starts; paper jams a little way in.
+void CheckFault(State &st)
+{
+	const int     fault = g_fault;
+	const int32_t done  = st.total - st.left;
+	const uint8_t bit   = fault == kFaultBattery ? kLowBattery : fault == kFaultJam ? kPaperJam : fault == kFaultTemperature ? kOtherError : 0;
+	if (!bit || done < (fault == kFaultJam ? std::min(kJamAfter, st.total / 2) : kStart)) return;
+	CutPrint(st);
+	st.image_len = 0;
+	st.complete  = 0;
+	st.fault     = bit;
+	st.idle      = 0;
 }
 
 // The checksum is in: what the status byte will say. An inquiry looks at the
@@ -222,7 +262,8 @@ void Judge(State &st)
 	else if (st.length > kMaxPayload)   st.status |= kPacketError;
 	else if (st.command == kInquiry)
 	{
-		if (st.left > 0) st.status |= st.total - st.left < kStart ? kFull : kFull | kBusy;   // a refused packet's 08 stays
+		if (st.fault) st.status = static_cast<uint8_t>(st.fault | kFull);
+		else if (st.left > 0) st.status |= st.total - st.left < kStart ? kFull : kFull | kBusy;   // a refused packet's 08 stays
 		else             st.status = st.complete ? kFull : 0;
 	}
 	else if (st.left > 0 && st.command != kBreak)
@@ -235,17 +276,12 @@ void Execute(State &st)
 	if (st.status & (kChecksumError | kPacketError)) return;
 	if (st.command == kBreak)
 	{
-		if (st.left > 0)
-		{
-			std::lock_guard<std::mutex> hold(g_lock);
-			const int rows = Pending();
-			st.left = 0;
-			DropLastRows(rows);
-		}
+		if (st.left > 0) CutPrint(st);
 		StartOver(st);
 		return;
 	}
 	if (st.left > 0) return;   // busy: only an inquiry or a break gets in
+	if (st.fault && st.command != kInit) return;
 
 	switch (st.command)
 	{
@@ -291,6 +327,7 @@ void PrinterConnect(bool on)
 {
 	if (on == g_connected) return;
 	g_connected = on;
+	g_fault     = kFaultNone;
 	if (on) return;
 	// Unplugged: the print in progress still comes out, the rest is forgotten.
 	std::lock_guard<std::mutex> hold(g_lock);
@@ -319,6 +356,20 @@ void PrinterPaperCopy(std::vector<uint8_t> &out)
 
 unsigned PrinterPaperTrimmed() { return g_trimmed; }
 
+int      PrinterGetFault() { return g_fault; }
+unsigned PrinterCuts()     { return g_cuts; }
+
+void PrinterSetFault(int fault)
+{
+	const int was = g_fault.exchange(g_connected ? fault : kFaultNone);
+	std::lock_guard<std::mutex> hold(g_lock);
+	// Fixed: the spoiled print is wound clear of the next one.
+	if (was == kFaultNone || fault != kFaultNone || g_sheets.empty() || g_sheets.back().cut.empty()) return;
+	if (g_paper.empty() || g_paper.back() == kPrinterFed) return;
+	g_paper.resize(g_paper.size() + static_cast<size_t>(kFeedRows) * kPrinterWidth, kPrinterFed);
+	++g_revision;
+}
+
 void PrinterTearOff()
 {
 	std::lock_guard<std::mutex> hold(g_lock);
@@ -336,6 +387,11 @@ void PrinterHurry()
 uint8_t PrinterExchange(uint8_t in)
 {
 	State &st = g_state;
+	if (g_fault == kFaultCable)
+	{
+		st.phase = kMagic1;   // a loose cable: the game reads an open port
+		return st.reply = 0xFF;
+	}
 	st.idle = 0;
 	const uint8_t answer =
 		st.phase == kAlive ? 0x81 : st.phase == kStatus ? st.status : 0x00;
@@ -407,11 +463,14 @@ void PrinterClock(int32_t cycles)
 	{
 		st.left -= cycles;
 		if (st.left <= 0) Finished(st);
+		else              CheckFault(st);
 		return;
 	}
-	if (st.idle >= kTimeout) return;
+	if (st.fault && g_fault == kFaultNone) StartOver(st);   // fixed, and switched off and on for it
+	const int32_t timeout = st.fault ? kFaultHold : kTimeout;
+	if (st.idle >= timeout) return;
 	st.idle += cycles;
-	if (st.idle >= kTimeout)
+	if (st.idle >= timeout)
 	{
 		st.idle = kTimeout;
 		StartOver(st);
@@ -426,7 +485,7 @@ void PrinterStateSave(uint8_t *out)
 	uint8_t *p = out;
 	*p++ = st.phase;
 	*p++ = st.command;
-	*p++ = st.compressed;
+	*p++ = st.compressed | st.fault;
 	*p++ = st.status;
 	*p++ = st.reply;
 	*p++ = st.complete;
@@ -450,6 +509,7 @@ void PrinterStateLoad(const uint8_t *in)
 	const uint8_t *p = in;
 	st.phase      = *p++;
 	st.command    = *p++;
+	st.fault      = *p & kFaults;
 	st.compressed = *p++ & 1;
 	st.status     = *p++;
 	st.reply      = *p++;
@@ -477,8 +537,15 @@ void PrinterStateLoad(const uint8_t *in)
 	// Prints made in the few frames being replayed come out again.
 	while (!g_sheets.empty() && g_sheets.back().print > st.prints && g_ran - g_sheets.back().born <= kReplay)
 	{
-		DropLastRows(g_sheets.back().rows);
+		DropLastRows(g_sheets.back().rows - static_cast<int>(g_sheets.back().cut.size() / kPrinterWidth));
 		g_sheets.pop_back();
+	}
+	// One cut short in them is still going.
+	if (st.left > 0 && !g_sheets.empty() && g_sheets.back().print == st.prints && !g_sheets.back().cut.empty())
+	{
+		g_paper.insert(g_paper.end(), g_sheets.back().cut.begin(), g_sheets.back().cut.end());
+		g_sheets.back().cut.clear();
+		++g_revision;
 	}
 }
 

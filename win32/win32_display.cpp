@@ -424,37 +424,77 @@ HWND Win3DSettingsWindow()
 	return s_3dSettings;
 }
 
+// A Settings slider: its number box (typed into too), range, page step and default, and the
+// amount it sets.
+struct Amount3D
+{
+	int slider, number;
+	int *value;
+	int low, high, page, fallback;
+	const TCHAR *unit;
+	bool sign;   // "+" before a nearer position
+};
+
+static std::vector<Amount3D> Amounts3D(layer3d::Options &o)
+{
+	using namespace layer3d;
+	static const Options d;
+	std::vector<Amount3D> list;
+	for (int l = 0; l < kLayers; l++)
+	{
+		list.push_back({ IDC_3D_DEPTH_FIRST + l, IDC_3D_DEPTH_VAL_FIRST + l, &o.layerDepth[l], kLayerDepthMin, kLayerDepthMax, 0, d.layerDepth[l], TEXT(""), false });
+		list.push_back({ IDC_3D_POSITION_FIRST + l, IDC_3D_POSITION_VAL_FIRST + l, &o.layerPosition[l], kLayerPositionMin, kLayerPositionMax, 10, d.layerPosition[l], TEXT(""), true });
+	}
+	list.push_back({ IDC_3D_SOLIDTILES, IDC_3D_SOLIDTILES_VAL, &o.solidTiles, kSolidTilesMin, kSolidTilesMax, 25, d.solidTiles, TEXT("%"), false });
+	list.push_back({ IDC_3D_ROUNDNESS, IDC_3D_ROUNDNESS_VAL, &o.roundness, kRoundnessMin, kRoundnessMax, 0, d.roundness, TEXT(""), false });
+	list.push_back({ IDC_3D_EDGERADIUS, IDC_3D_EDGERADIUS_VAL, &o.edgeRadius, kEdgeRadiusMin, kEdgeRadiusMax, 0, d.edgeRadius, TEXT(""), false });
+	list.push_back({ IDC_3D_LIGHTDIR, IDC_3D_LIGHTDIR_VAL, &o.lightDirection, kLightDirectionMin, kLightDirectionMax, 15, d.lightDirection, TEXT("\xb0"), false });
+	list.push_back({ IDC_3D_LIGHTHEIGHT, IDC_3D_LIGHTHEIGHT_VAL, &o.lightHeight, kLightHeightMin, kLightHeightMax, 5, d.lightHeight, TEXT("\xb0"), false });
+	list.push_back({ IDC_3D_SHADOWTILT, IDC_3D_SHADOWTILT_VAL, &o.shadowTilt, kShadowTiltMin, kShadowTiltMax, 10, d.shadowTilt, TEXT("\xb0"), false });
+	for (int l = 0; l < kLayers - 1; l++)   // the backdrop casts none
+		list.push_back({ IDC_3D_SHADOW_FIRST + l, IDC_3D_SHADOW_VAL_FIRST + l, &o.layerShadow[l], kShadowStrengthMin, kShadowStrengthMax, 10, d.layerShadow[l], TEXT("%"), false });
+	list.push_back({ IDC_3D_BLUR, IDC_3D_BLUR_VAL, &o.blur, kBlurMin, kBlurMax, 0, d.blur, TEXT(""), false });
+	list.push_back({ IDC_3D_HAZE, IDC_3D_HAZE_VAL, &o.hazeAmount, kHazeAmountMin, kHazeAmountMax, 10, d.hazeAmount, TEXT("%"), false });
+	list.push_back({ IDC_3D_EYE, IDC_3D_EYE_VAL, &o.eyeDistance, kEyeDistanceMin, kEyeDistanceMax, 0, d.eyeDistance, TEXT(""), false });
+	return list;
+}
+
+static void Format3DNumber(const Amount3D &m, int value, TCHAR text[24])
+{
+	_stprintf(text, m.sign && value > 0 ? TEXT("+%d%s") : TEXT("%d%s"), value, m.unit);
+}
+
+static void Show3DNumber(HWND dlg, const Amount3D &m)
+{
+	TCHAR text[24];
+	Format3DNumber(m, *m.value, text);
+	SetDlgItemText(dlg, m.number, text);
+}
+
+// The number typed into m's box, clamped to its range; false while it is no number yet ("", "-").
+static bool Typed3DNumber(HWND dlg, const Amount3D &m)
+{
+	TCHAR text[32], *end;
+	GetDlgItemText(dlg, m.number, text, 32);
+	const long typed = _tcstol(text, &end, 10);
+	if (end == text)
+		return false;
+	*m.value = (int)std::clamp(typed, (long)m.low, (long)m.high);
+	return true;
+}
+
 // The sliders, their numbers and the switches as the options stand.
 static void Show3DSettings(HWND dlg)
 {
 	const layer3d::Options &a = s_options;
-	auto show = [dlg](int slider, int label, int value, const TCHAR *unit) {
-		SendDlgItemMessage(dlg, slider, TBM_SETPOS, TRUE, value);
-		TCHAR text[16];
-		_stprintf(text, TEXT("%d%s"), value, unit);
-		SetDlgItemText(dlg, label, text);
-	};
 	auto check = [dlg](int id, bool on) { CheckDlgButton(dlg, id, on ? BST_CHECKED : BST_UNCHECKED); };
 	auto enable = [dlg](int id, bool on) { EnableWindow(GetDlgItem(dlg, id), s_view3D && on); };   // 3D off: all greyed, as in the menu
-	for (int l = 0; l < layer3d::kLayers; l++)
+	for (const Amount3D &m : Amounts3D(s_options))
 	{
-		show(IDC_3D_DEPTH_FIRST + l, IDC_3D_DEPTH_VAL_FIRST + l, a.layerDepth[l], TEXT(""));
-		SendDlgItemMessage(dlg, IDC_3D_POSITION_FIRST + l, TBM_SETPOS, TRUE, a.layerPosition[l]);   // nearer: +
-		TCHAR text[16];
-		_stprintf(text, a.layerPosition[l] > 0 ? TEXT("+%d") : TEXT("%d"), a.layerPosition[l]);
-		SetDlgItemText(dlg, IDC_3D_POSITION_VAL_FIRST + l, text);
+		SendDlgItemMessage(dlg, m.slider, TBM_SETPOS, TRUE, *m.value);
+		if (GetFocus() != GetDlgItem(dlg, m.number))   // being typed into: left as typed
+			Show3DNumber(dlg, m);
 	}
-	show(IDC_3D_SOLIDTILES, IDC_3D_SOLIDTILES_VAL, a.solidTiles, TEXT("%"));
-	show(IDC_3D_ROUNDNESS, IDC_3D_ROUNDNESS_VAL, a.roundness, TEXT(""));
-	show(IDC_3D_EDGERADIUS, IDC_3D_EDGERADIUS_VAL, a.edgeRadius, TEXT(""));
-	show(IDC_3D_LIGHTDIR, IDC_3D_LIGHTDIR_VAL, a.lightDirection, TEXT("\xb0"));
-	show(IDC_3D_LIGHTHEIGHT, IDC_3D_LIGHTHEIGHT_VAL, a.lightHeight, TEXT("\xb0"));
-	show(IDC_3D_SHADOWTILT, IDC_3D_SHADOWTILT_VAL, a.shadowTilt, TEXT("\xb0"));
-	for (int l = 0; l < layer3d::kLayers - 1; l++)   // the backdrop casts none
-		show(IDC_3D_SHADOW_FIRST + l, IDC_3D_SHADOW_VAL_FIRST + l, a.layerShadow[l], TEXT("%"));
-	show(IDC_3D_BLUR, IDC_3D_BLUR_VAL, a.blur, TEXT(""));
-	show(IDC_3D_HAZE, IDC_3D_HAZE_VAL, a.hazeAmount, TEXT("%"));
-	show(IDC_3D_EYE, IDC_3D_EYE_VAL, a.eyeDistance, TEXT(""));
 	SendDlgItemMessage(dlg, IDC_3D_SHAPE, CB_SETCURSEL, a.shape, 0);
 	SendDlgItemMessage(dlg, IDC_3D_STEREO, CB_SETCURSEL, s_options.stereo, 0);
 	check(IDC_3D_ENABLE, s_view3D);
@@ -575,37 +615,27 @@ static void Delete3DProfile(HWND dlg)
 
 static INT_PTR CALLBACK Dlg3DSettings(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
-	auto range = [dlg](int id, int lo, int hi, int page) {
-		SendDlgItemMessage(dlg, id, TBM_SETRANGE, FALSE, MAKELPARAM(lo, hi));
-		if (page)
-			SendDlgItemMessage(dlg, id, TBM_SETPAGESIZE, 0, page);
-	};
 	auto pos = [dlg](int id) { return (int)SendDlgItemMessage(dlg, id, TBM_GETPOS, 0, 0); };
 	auto checked = [dlg](int id) { return IsDlgButtonChecked(dlg, id) == BST_CHECKED; };
+	auto shown = [dlg] {   // an amount changed: the dialog and the picture follow
+		Show3DSettings(dlg);
+		if (s_view3D)
+			Show3DChange();
+	};
 	switch (msg)
 	{
 	case WM_INITDIALOG:
 		LocalizeDialog(dlg);
 		AttachControlTips(dlg, IDD_3D_SETTINGS, true);   // greyed too: with 3D off, all but Enable is
-		for (int l = 0; l < layer3d::kLayers; l++)
+		for (const Amount3D &m : Amounts3D(s_options))
 		{
-			range(IDC_3D_DEPTH_FIRST + l, layer3d::kLayerDepthMin, layer3d::kLayerDepthMax, 0);
-			// Below zero: TBM_SETRANGE's halves are unsigned.
-			SendDlgItemMessage(dlg, IDC_3D_POSITION_FIRST + l, TBM_SETRANGEMIN, FALSE, layer3d::kLayerPositionMin);
-			SendDlgItemMessage(dlg, IDC_3D_POSITION_FIRST + l, TBM_SETRANGEMAX, FALSE, layer3d::kLayerPositionMax);
-			SendDlgItemMessage(dlg, IDC_3D_POSITION_FIRST + l, TBM_SETPAGESIZE, 0, 10);
+			// Not TBM_SETRANGE: its halves are unsigned, and a position goes below zero.
+			SendDlgItemMessage(dlg, m.slider, TBM_SETRANGEMIN, FALSE, m.low);
+			SendDlgItemMessage(dlg, m.slider, TBM_SETRANGEMAX, FALSE, m.high);
+			if (m.page)
+				SendDlgItemMessage(dlg, m.slider, TBM_SETPAGESIZE, 0, m.page);
+			SendDlgItemMessage(dlg, m.number, EM_LIMITTEXT, 8, 0);
 		}
-		range(IDC_3D_SOLIDTILES, layer3d::kSolidTilesMin, layer3d::kSolidTilesMax, 25);
-		range(IDC_3D_ROUNDNESS, layer3d::kRoundnessMin, layer3d::kRoundnessMax, 0);
-		range(IDC_3D_EDGERADIUS, layer3d::kEdgeRadiusMin, layer3d::kEdgeRadiusMax, 0);
-		range(IDC_3D_LIGHTDIR, layer3d::kLightDirectionMin, layer3d::kLightDirectionMax, 15);
-		range(IDC_3D_LIGHTHEIGHT, layer3d::kLightHeightMin, layer3d::kLightHeightMax, 5);
-		range(IDC_3D_SHADOWTILT, layer3d::kShadowTiltMin, layer3d::kShadowTiltMax, 10);
-		for (int l = 0; l < layer3d::kLayers - 1; l++)
-			range(IDC_3D_SHADOW_FIRST + l, layer3d::kShadowStrengthMin, layer3d::kShadowStrengthMax, 10);
-		range(IDC_3D_BLUR, layer3d::kBlurMin, layer3d::kBlurMax, 0);
-		range(IDC_3D_HAZE, layer3d::kHazeAmountMin, layer3d::kHazeAmountMax, 10);
-		range(IDC_3D_EYE, layer3d::kEyeDistanceMin, layer3d::kEyeDistanceMax, 0);
 		for (const TCHAR *s : { SETTINGS_3D_SHAPE_SLABS, SETTINGS_3D_SHAPE_CLAY, SETTINGS_3D_SHAPE_VOXELS })
 			SendDlgItemMessage(dlg, IDC_3D_SHAPE, CB_ADDSTRING, 0, (LPARAM)s);
 		for (const TCHAR *s : { SETTINGS_3D_STEREO_OFF, SETTINGS_3D_STEREO_ANAGLYPH, SETTINGS_3D_STEREO_SBS, SETTINGS_3D_STEREO_CROSS })
@@ -615,30 +645,52 @@ static INT_PTR CALLBACK Dlg3DSettings(HWND dlg, UINT msg, WPARAM wParam, LPARAM 
 		Show3DSettings(dlg);
 		return TRUE;
 	case WM_HSCROLL:   // a slider moved: the picture follows at once
-	{
-		layer3d::Options &edited = s_options;
-		for (int l = 0; l < layer3d::kLayers; l++)
-		{
-			edited.layerDepth[l] = pos(IDC_3D_DEPTH_FIRST + l);
-			edited.layerPosition[l] = pos(IDC_3D_POSITION_FIRST + l);
-		}
-		edited.solidTiles = pos(IDC_3D_SOLIDTILES);
-		edited.roundness = pos(IDC_3D_ROUNDNESS);
-		edited.edgeRadius = pos(IDC_3D_EDGERADIUS);
-		edited.lightDirection = pos(IDC_3D_LIGHTDIR);
-		edited.lightHeight = pos(IDC_3D_LIGHTHEIGHT);
-		edited.shadowTilt = pos(IDC_3D_SHADOWTILT);
-		for (int l = 0; l < layer3d::kLayers - 1; l++)
-			edited.layerShadow[l] = pos(IDC_3D_SHADOW_FIRST + l);
-		edited.blur = pos(IDC_3D_BLUR);
-		edited.hazeAmount = pos(IDC_3D_HAZE);
-		edited.eyeDistance = pos(IDC_3D_EYE);
-		Show3DSettings(dlg);
-		if (s_view3D)
-			Show3DChange();
+		for (const Amount3D &m : Amounts3D(s_options))
+			*m.value = pos(m.slider);
+		shown();
 		return TRUE;
-	}
+	case WM_CONTEXTMENU:   // a slider right-clicked: a menu to put just that one back to its default
+		for (const Amount3D &m : Amounts3D(s_options))
+		{
+			const HWND slider = GetDlgItem(dlg, m.slider);
+			if ((HWND)wParam != slider)
+				continue;
+			TCHAR number[24], item[160];
+			Format3DNumber(m, m.fallback, number);
+			_sntprintf(item, 160, TEXT("%s (%s)"), _L(TEXT("Reset to Default")), number);
+			item[159] = 0;
+			HMENU menu = CreatePopupMenu();
+			AppendMenu(menu, MF_STRING | (*m.value == m.fallback ? MF_GRAYED : 0), 1, item);
+			POINT at = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+			if (at.x == -1 && at.y == -1)   // from the keyboard: below the slider
+			{
+				RECT r;
+				GetWindowRect(slider, &r);
+				at = { r.left, r.bottom };
+			}
+			const int chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, at.x, at.y, 0, dlg, NULL);
+			DestroyMenu(menu);
+			if (chosen == 1)
+			{
+				*m.value = m.fallback;
+				shown();
+			}
+			return TRUE;
+		}
+		return FALSE;
 	case WM_COMMAND:
+		// A number box: what is typed applies at once; left, it shows the amount as it stands.
+		if (HIWORD(wParam) == EN_CHANGE || HIWORD(wParam) == EN_KILLFOCUS)
+			for (const Amount3D &m : Amounts3D(s_options))
+			{
+				if (LOWORD(wParam) != m.number)
+					continue;
+				if (HIWORD(wParam) == EN_KILLFOCUS)
+					Show3DNumber(dlg, m);
+				else if (GetFocus() == (HWND)lParam && Typed3DNumber(dlg, m))   // typed, not set by Show3DSettings
+					shown();
+				return TRUE;
+			}
 		switch (LOWORD(wParam))
 		{
 		case IDC_3D_TILES:
@@ -722,7 +774,16 @@ static INT_PTR CALLBACK Dlg3DSettings(HWND dlg, UINT msg, WPARAM wParam, LPARAM 
 			edited.eyeDistance = defaults.eyeDistance;
 			break;
 		}
-		case IDOK:
+		case IDOK:   // Enter in a number box: the number taken and selected, the dialog kept open
+			for (const Amount3D &m : Amounts3D(s_options))
+				if (GetFocus() == GetDlgItem(dlg, m.number))
+				{
+					Show3DNumber(dlg, m);
+					SendDlgItemMessage(dlg, m.number, EM_SETSEL, 0, -1);
+					return TRUE;
+				}
+			DestroyWindow(dlg);
+			return TRUE;
 		case IDCANCEL:
 			DestroyWindow(dlg);
 			return TRUE;

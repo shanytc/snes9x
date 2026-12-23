@@ -844,6 +844,10 @@ void EmuApplication::handleBinding(const std::string &name, bool pressed)
     {
         window->barcodeShortcut(name);
     }
+    else if (pressed && name == "GBPrinter")
+    {
+        window->gbPrinterShortcut();
+    }
     else if (pressed && name.compare(0, 4, "Tool") == 0)
     {
         window->toolShortcut(name);

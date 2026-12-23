@@ -373,6 +373,14 @@ bool EmuMainWindow::takeGbLinkPort(const QString &holder)
                                 QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok;
 }
 
+/* As the menu item: nothing where that is hidden or greyed. */
+void EmuMainWindow::gbPrinterShortcut()
+{
+    refreshGbPrinterMenu();
+    if (gb_printer_action->isVisible() && gb_printer_action->isEnabled())
+        gb_printer_action->trigger();
+}
+
 void EmuMainWindow::toggleGbPrinter()
 {
     if (gb_printer_window)

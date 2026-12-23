@@ -635,11 +635,11 @@ BEGIN
     CONTROL         "Master Hotkey",IDC_MASTERHOTKEY_ENABLE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,160,12,62,10
     CONTROL         "",IDC_MASTERHOTKEY_BIND,"InputCustomHot",WS_TABSTOP,224,11,60,12
 
-    // Tab control, two rows of tabs (StackHotkeyTabs). Switchable IDC_HOTKEY1..18
+    // Tab control, two rows of tabs (StackHotkeyTabs). Switchable IDC_HOTKEY1..19
     // generic slots live INSIDE the tab content area.
     CONTROL         "",IDC_HOTKEY_TABS,"SysTabControl32",TCS_MULTILINE | WS_TABSTOP,5,32,400,171
 
-    // Tab content: 2 columns x 9 rows of generic switchable slots.
+    // Tab content: 2 columns x 9 rows of generic switchable slots, and slot 19 below column 1.
     // Column 1: label x=10..82, control x=86..146
     // Column 2: label x=155..277 (right-aligned; room for long names), control x=281..341
     // (the Game Boy tab moves both columns across: LayoutHotkeyColumns in wsnes9x.cpp)
@@ -652,6 +652,7 @@ BEGIN
     RTEXT           "",IDC_LABEL_HK7,10,136,72,10
     RTEXT           "",IDC_LABEL_HK8,10,150,72,10
     RTEXT           "",IDC_LABEL_HK9,10,164,72,10
+    RTEXT           "",IDC_LABEL_HK19,10,178,72,10
     RTEXT           "",IDC_LABEL_HK10,155,52,122,10
     RTEXT           "",IDC_LABEL_HK11,155,66,122,10
     RTEXT           "",IDC_LABEL_HK12,155,80,122,10
@@ -670,6 +671,7 @@ BEGIN
     CONTROL         "",IDC_HOTKEY7,"InputCustomHot",WS_TABSTOP,86,136,60,12
     CONTROL         "",IDC_HOTKEY8,"InputCustomHot",WS_TABSTOP,86,150,60,12
     CONTROL         "",IDC_HOTKEY9,"InputCustomHot",WS_TABSTOP,86,164,60,12
+    CONTROL         "",IDC_HOTKEY19,"InputCustomHot",WS_TABSTOP,86,178,60,12
     CONTROL         "",IDC_HOTKEY10,"InputCustomHot",WS_TABSTOP,281,52,60,12
     CONTROL         "",IDC_HOTKEY11,"InputCustomHot",WS_TABSTOP,281,66,60,12
     CONTROL         "",IDC_HOTKEY12,"InputCustomHot",WS_TABSTOP,281,80,60,12

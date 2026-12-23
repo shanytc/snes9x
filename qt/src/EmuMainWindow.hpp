@@ -57,6 +57,7 @@ class EmuMainWindow : public QMainWindow
     // Input -> Barcodes' Connect, Scan Barcode and Use Last Barcode Again
     // shortcuts, through the menu's actions so a greyed one stays greyed.
     void barcodeShortcut(const std::string &name);
+    void gbPrinterShortcut();
     // Emulation -> Super Disc; the shortcuts call these too.
     void superDiscInsert();
     void superDiscEject();

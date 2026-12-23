@@ -1493,6 +1493,7 @@ void WinRegisterConfigItems()
 	ADDN(IrPet[0],IrPetNone); ADDN(IrPet[1],IrPetAuto); ADDN(IrPet[2],IrPetPikachu2); ADDN(IrPet[3],IrPetPocketSakura);
 	ADDN(IrPetWatts[0],IrPetWattsUp); ADDN(IrPetWatts[1],IrPetWattsDown); ADDN(IrPetPoints[0],IrPetPointsUp); ADDN(IrPetPoints[1],IrPetPointsDown);
 	ADDN(IrPetSteps[0],IrPetStepsUp); ADDN(IrPetSteps[1],IrPetStepsDown);
+	ADD(GBPrinter);
 #undef ADD
 #undef ADDN
 
@@ -1553,6 +1554,7 @@ void WinRegisterConfigItems()
 	ADDXALLN(IrPet[0],IrPetNone); ADDXALLN(IrPet[1],IrPetAuto); ADDXALLN(IrPet[2],IrPetPikachu2); ADDXALLN(IrPet[3],IrPetPocketSakura);
 	ADDXALLN(IrPetWatts[0],IrPetWattsUp); ADDXALLN(IrPetWatts[1],IrPetWattsDown); ADDXALLN(IrPetPoints[0],IrPetPointsUp); ADDXALLN(IrPetPoints[1],IrPetPointsDown);
 	ADDXALLN(IrPetSteps[0],IrPetStepsUp); ADDXALLN(IrPetSteps[1],IrPetStepsDown);
+	ADDXALL(GBPrinter);
 #undef ADDX
 #undef ADDXN
 #undef ADDXALL

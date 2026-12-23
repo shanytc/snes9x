@@ -282,7 +282,7 @@ void S9xWinScanJoypads();
 // Shows the table's news once the power-cycle posted ahead of it has run.
 #define WM_GBSEAT_NEWS (WM_APP + 5)
 
-constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS = 18;
+constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS = 19;
 constexpr int MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES = 12;
 constexpr int HOTKEY_TAB_SFCBOX = 4;
 constexpr int HOTKEY_TAB_EMULATION  = 0;
@@ -2013,6 +2013,7 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 			if      (HKmatch(BarcodeConnect)) barcodeCommand = ID_INPUT_BARCODE_CONNECT;
 			else if (HKmatch(BarcodeScan))    barcodeCommand = ID_INPUT_BARCODE_SCAN;
 			else if (HKmatch(BarcodeRescan))  barcodeCommand = ID_INPUT_BARCODE_RESCAN;
+			else if (HKmatch(GBPrinter))      barcodeCommand = ID_EMULATION_GB_PRINTER;   // same rules
 			if (barcodeCommand)
 			{
 				hitHotKey = true;
@@ -24546,9 +24547,9 @@ struct hotkey_dialog_item {
     TCHAR *description;
 };
 
-// Per-tab table for the IDC_HOTKEY1..18 switchable slots. NULL entries map to
-// hidden slots — the dialog template lays out 18 of them in a 2x9 grid; tabs that
-// have fewer items leave the trailing ones hidden.
+// Per-tab table for the IDC_HOTKEY1..19 switchable slots. NULL entries map to
+// hidden slots — the dialog template lays out 18 of them in a 2x9 grid and the last
+// below column 1; tabs that have fewer items leave the trailing ones hidden.
 static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES][MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS] = {
     // Tab 0: Emulation (18 items)
     {
@@ -24647,7 +24648,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
     // console the menu entry picks (reloading the cart on it), in menu order,
     // then the MBC7 tilt keys. Column 2 = Emulation -> Game Boy Link, the
     // session controls, then the tilt flip and sensitivity keys; the sensitivity
-    // slider and the tilt mode list are in Emulator Settings.
+    // slider and the tilt mode list are in Emulator Settings. The printer is below column 1.
     {
         { &CustomKeys.GBModel[0], &CustomKeysExtra.GBModel[0], HOTKEYS_GBMODEL_GB },
         { &CustomKeys.GBModel[1], &CustomKeysExtra.GBModel[1], HOTKEYS_GBMODEL_GBC },
@@ -24667,6 +24668,7 @@ static hotkey_dialog_item hotkey_dialog_items[MAX_SWITCHABLE_HOTKEY_DIALOG_PAGES
         { &CustomKeys.GBTiltFlip,    &CustomKeysExtra.GBTiltFlip,    HOTKEYS_GB_TILT_FLIP },
         { &CustomKeys.GBTiltSens[0], &CustomKeysExtra.GBTiltSens[0], HOTKEYS_GB_TILT_SENS_UP },
         { &CustomKeys.GBTiltSens[1], &CustomKeysExtra.GBTiltSens[1], HOTKEYS_GB_TILT_SENS_DOWN },
+        { &CustomKeys.GBPrinter,     &CustomKeysExtra.GBPrinter,     HOTKEYS_GB_PRINTER },
     },
     // Tab 6: Emulation -> Nintendo Super System, the arcade front panel. The
     // slots fill a column at a time (0-8 left, 9-17 right), so the coin door
@@ -24816,7 +24818,7 @@ static void SendMultiBindHotkeyToControl(HWND hDlg, int idc, SCustomKey *primary
 // Helper: set maxKeys on all InputCustomHot controls in the hotkey dialog
 static void SetHotkeyMaxKeys(HWND hDlg, int maxKeys)
 {
-	// IDC_HOTKEY1..18 sit at 2000..2017 (sequential).
+	// IDC_HOTKEY1..19 sit at 2000..2018 (sequential).
 	for (int i = 0; i < MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS; i++)
 		SendDlgItemMessage(hDlg, IDC_HOTKEY1 + i, WM_USER+47, maxKeys, 0);
 
@@ -24838,17 +24840,19 @@ static void UpdateHotkeyBindingMode(HWND hDlg)
 }
 
 // Maps slot index -> dialog control IDs. IDC_HOTKEY1..15 are 2000..2014 (sequential),
-// IDC_HOTKEY16..18 are 2015..2017 (sequential, but in a different IDC_LABEL_HKn range).
+// IDC_HOTKEY16..19 are 2015..2018 (sequential, but in a different IDC_LABEL_HKn range).
 // Use lookup tables so IDs don't need to be contiguous across both control + label.
 static const int g_hotkeyControlIds[MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS] = {
 	IDC_HOTKEY1,  IDC_HOTKEY2,  IDC_HOTKEY3,  IDC_HOTKEY4,  IDC_HOTKEY5,  IDC_HOTKEY6,
 	IDC_HOTKEY7,  IDC_HOTKEY8,  IDC_HOTKEY9,  IDC_HOTKEY10, IDC_HOTKEY11, IDC_HOTKEY12,
 	IDC_HOTKEY13, IDC_HOTKEY14, IDC_HOTKEY15, IDC_HOTKEY16, IDC_HOTKEY17, IDC_HOTKEY18,
+	IDC_HOTKEY19,
 };
 static const int g_hotkeyLabelIds[MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS] = {
 	IDC_LABEL_HK1,  IDC_LABEL_HK2,  IDC_LABEL_HK3,  IDC_LABEL_HK4,  IDC_LABEL_HK5,  IDC_LABEL_HK6,
 	IDC_LABEL_HK7,  IDC_LABEL_HK8,  IDC_LABEL_HK9,  IDC_LABEL_HK10, IDC_LABEL_HK11, IDC_LABEL_HK12,
 	IDC_LABEL_HK13, IDC_LABEL_HK14, IDC_LABEL_HK15, IDC_LABEL_HK16, IDC_LABEL_HK17, IDC_LABEL_HK18,
+	IDC_LABEL_HK19,
 };
 
 // The slots' columns, in dialog units: snes9x.rc's, with a wider left column for the
@@ -24856,7 +24860,7 @@ static const int g_hotkeyLabelIds[MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS] = {
 // Only x and width move; the rows keep StackHotkeyTabs' shift.
 static void LayoutHotkeyColumns(HWND hDlg, int tab)
 {
-	const int rows = MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS / 2;
+	const int rows = 9;   // then slot 19 back in column 1
 	const bool wide = (tab == HOTKEY_TAB_GBMODEL || tab == HOTKEY_TAB_SFCBOX || tab == HOTKEY_TAB_BARCODES);
 	auto px = [hDlg](int units) {
 		RECT r = { units, 0, 0, 0 };
@@ -24874,7 +24878,7 @@ static void LayoutHotkeyColumns(HWND hDlg, int tab)
 			continue;
 		RECT text = {};
 		DrawText(dc, _L(item.description), -1, &text, DT_CALCRECT | DT_SINGLELINE);
-		int &w = labelW[i < rows ? 0 : 1];
+		int &w = labelW[i / rows % 2];
 		w = (std::max)(w, (int)text.right + 2);
 	}
 	SelectObject(dc, oldFont);
@@ -24896,7 +24900,7 @@ static void LayoutHotkeyColumns(HWND hDlg, int tab)
 
 	for (int i = 0; i < MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS; i++)
 	{
-		const int c = i < rows ? 0 : 1;
+		const int c = i / rows % 2;
 		const struct { int id; int x, w; } moves[2] = {
 			{ g_hotkeyLabelIds[i],   labelX[c],                   labelW[c] },
 			{ g_hotkeyControlIds[i], labelX[c] + labelW[c] + gap, keyW },

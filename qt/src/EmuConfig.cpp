@@ -112,6 +112,7 @@ static const char *shortcut_names[] =
     "GBTiltSensUp",
     "GBTiltSensDown",
     "GBTiltMode",
+    "GBPrinter", // Emulation -> Game Boy Printer
     "BiosManager",
     // Coin-op front panels, named as win32's [Keys] entries. InsertCoin
     // serves whichever cabinet is running.
@@ -253,6 +254,7 @@ static const char *default_controller_keys[] =
     "", //    Tilt Sensitivity +
     "", //    Tilt Sensitivity -
     "", //    Tilt Mode
+    "", //    Game Boy Printer
     "", //    BIOS Manager
     "", //    Insert Coin
     "", //    SFC-Box Keyswitch 1

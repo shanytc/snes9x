@@ -290,6 +290,7 @@ Nintendo is a trademark.")
 #define HOTKEYS_LINK_SPLIT TEXT("Toggle Split Screen:")
 #define HOTKEYS_LINK_OTHER TEXT("Link Other Game:")
 #define HOTKEYS_LINK_END TEXT("Unlink:")
+#define HOTKEYS_GB_PRINTER TEXT("Game Boy Printer:")
 
 // gaming buttons and axes
 #define GAMEDEVICE_JOYNUMPREFIX "(J%x)" // don't change this

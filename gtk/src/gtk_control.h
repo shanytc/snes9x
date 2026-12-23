@@ -176,7 +176,9 @@ enum {
     // Video -> 3D Display: Enable, Toggle Backgrounds OSD, Reset View
     PORT_3D_ENABLE          = 172,
     PORT_3D_OSD             = 173,
-    PORT_3D_RESET           = 174
+    PORT_3D_RESET           = 174,
+    // Emulation -> Game Boy Printer
+    PORT_GB_PRINTER         = 175
 };
 
 typedef struct BindingLink
@@ -191,7 +193,7 @@ extern const int b_breaks[];
 const int NUM_JOYPAD_LINKS = 24;
 // Emulator-wide entries in b_links, after the NUM_JOYPAD_LINKS joypad ones; a
 // static_assert in gtk_control.cpp pins it to that table's real length.
-const int NUM_EMU_LINKS = 135;
+const int NUM_EMU_LINKS = 136;
 
 typedef struct JoypadBinding
 {

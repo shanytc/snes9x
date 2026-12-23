@@ -400,6 +400,7 @@ int GetNumHotKeysAssignedTo (WORD Key, int modifiers)
 		for(int i = 0 ; i < 2 ; i++)
 			if(MATCHES_KEY(GBTiltSens[i]))  count++;
 		if(MATCHES_KEY(GBTiltMode))        count++;
+		if(MATCHES_KEY(GBPrinter))         count++;
 		if(MATCHES_KEY(View3D))            count++;
 		if(MATCHES_KEY(View3DOSD))         count++;
 		if(MATCHES_KEY(View3DReset))       count++;

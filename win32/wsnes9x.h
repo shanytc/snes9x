@@ -650,6 +650,7 @@ struct SCustomKeys {
 	SCustomKey IrPetWatts[2];                // its Watts, Points and Total Steps one choice up, down
 	SCustomKey IrPetPoints[2];
 	SCustomKey IrPetSteps[2];
+	SCustomKey GBPrinter;                    // Emulation -> Game Boy Printer
 };
 
 struct SCustomKeyExtra {
@@ -747,6 +748,7 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra IrPetWatts[2];
 	SCustomKeyExtra IrPetPoints[2];
 	SCustomKeyExtra IrPetSteps[2];
+	SCustomKeyExtra GBPrinter;
 };
 
 struct SJoypad {

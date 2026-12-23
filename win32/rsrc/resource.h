@@ -1076,9 +1076,11 @@
 #define IDC_HOTKEY16                    2015
 #define IDC_HOTKEY17                    2016
 #define IDC_HOTKEY18                    2017
+#define IDC_HOTKEY19                    2018
 #define IDC_LABEL_HK16                  3222
 #define IDC_LABEL_HK17                  3223
 #define IDC_LABEL_HK18                  3248
+#define IDC_LABEL_HK19                  3838
 #define IDC_SELSLOT_0                   3224
 #define IDC_SELSLOT_1                   3225
 #define IDC_SELSLOT_2                   3226
@@ -1304,7 +1306,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        208
 #define _APS_NEXT_COMMAND_VALUE         44843
-#define _APS_NEXT_CONTROL_VALUE         3838
+#define _APS_NEXT_CONTROL_VALUE         3839
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

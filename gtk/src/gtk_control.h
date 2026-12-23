@@ -180,7 +180,9 @@ enum {
     // Emulation speed
     PORT_SPEED_UP           = 175,
     PORT_SPEED_DOWN         = 176,
-    PORT_SPEED_RESET        = 177
+    PORT_SPEED_RESET        = 177,
+    // Emulation -> Game Boy Printer
+    PORT_GB_PRINTER         = 178
 };
 
 typedef struct BindingLink
@@ -195,7 +197,7 @@ extern const int b_breaks[];
 const int NUM_JOYPAD_LINKS = 24;
 // Emulator-wide entries in b_links, after the NUM_JOYPAD_LINKS joypad ones; a
 // static_assert in gtk_control.cpp pins it to that table's real length.
-const int NUM_EMU_LINKS = 136;
+const int NUM_EMU_LINKS = 137;
 
 typedef struct JoypadBinding
 {

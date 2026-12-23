@@ -11467,3 +11467,31 @@ msgstr "このウィンドウのみ"
 #: common/video/gb_printout.cpp
 msgid "Waiting for a Game Boy game."
 msgstr "ゲームボーイのゲームを待っています。"
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/rsrc/snes9x.rc
+msgid "Always finish instantly"
+msgstr "常にすぐに完了"
+
+#: win32/wsnes9x.cpp
+msgid "Game Boy Link Port"
+msgstr "ゲームボーイの通信ポート"
+
+#: win32/wsnes9x.cpp
+msgid "Game Boy Link session"
+msgstr "ゲームボーイ通信セッション"
+
+#: win32/wsnes9x.cpp
+msgid "Mobile Adapter GB"
+msgstr "モバイルアダプタGB"
+
+#: win32/wsnes9x.cpp
+msgid "The Game Boy has one link port, and this is connected to it: %s.\n\nDisconnect it and continue?"
+msgstr "ゲームボーイの通信ポートは1つだけで、現在次のものが接続されています: %s\n\n取り外して続行しますか？"
+
+# === Added by i18n/extract_strings.py ===
+
+#: common/video/gb_printout.cpp
+msgid "The printer is switched off."
+msgstr "プリンタの電源が切れています。"

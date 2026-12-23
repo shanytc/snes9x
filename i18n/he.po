@@ -11031,3 +11031,31 @@ msgstr "חלון זה בלבד"
 #: common/video/gb_printout.cpp
 msgid "Waiting for a Game Boy game."
 msgstr "ממתין למשחק גיים בוי."
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/rsrc/snes9x.rc
+msgid "Always finish instantly"
+msgstr "סיים תמיד מיד"
+
+#: win32/wsnes9x.cpp
+msgid "Game Boy Link Port"
+msgstr "יציאת הקישור של גיים בוי"
+
+#: win32/wsnes9x.cpp
+msgid "Game Boy Link session"
+msgstr "חיבור קישור גיים בוי"
+
+#: win32/wsnes9x.cpp
+msgid "Mobile Adapter GB"
+msgstr "Mobile Adapter GB"
+
+#: win32/wsnes9x.cpp
+msgid "The Game Boy has one link port, and this is connected to it: %s.\n\nDisconnect it and continue?"
+msgstr "לגיים בוי יש יציאת קישור אחת, וזה מחובר אליה: %s.\n\nלנתק ולהמשיך?"
+
+# === Added by i18n/extract_strings.py ===
+
+#: common/video/gb_printout.cpp
+msgid "The printer is switched off."
+msgstr "המדפסת כבויה."

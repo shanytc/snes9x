@@ -11471,8 +11471,8 @@ msgstr "ゲームボーイのゲームを待っています。"
 # === Added by i18n/extract_strings.py ===
 
 #: win32/rsrc/snes9x.rc
-msgid "Always finish instantly"
-msgstr "常にすぐに完了"
+msgid "Always Print Instantly"
+msgstr "常にすぐに印刷"
 
 #: win32/wsnes9x.cpp
 msgid "Game Boy Link Port"

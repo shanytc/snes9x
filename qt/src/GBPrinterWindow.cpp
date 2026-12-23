@@ -337,7 +337,7 @@ GBPrinterWindow::GBPrinterWindow(QWidget *parent, EmuApplication *app_)
     printer_grid->addWidget(progress, 1, 0, 1, 2);
     printer_grid->addWidget(hurry_button, 2, 0);
     printer_grid->addWidget(fault_button, 2, 1);
-    auto instant_check = new QCheckBox(tr("Always finish &instantly"));
+    auto instant_check = new QCheckBox(tr("Always Print &Instantly"));
     instant_check->setChecked(app->config->gb_printer_instant);
     connect(instant_check, &QCheckBox::toggled, this, [this](bool on) {
         app->config->gb_printer_instant = on;

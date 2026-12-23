@@ -10767,7 +10767,7 @@ msgstr ""
 # === Added by i18n/extract_strings.py ===
 
 #: win32/rsrc/snes9x.rc
-msgid "Always finish instantly"
+msgid "Always Print Instantly"
 msgstr ""
 
 #: win32/wsnes9x.cpp

@@ -10739,3 +10739,31 @@ msgstr ""
 #: common/video/gb_printout.cpp
 msgid "Waiting for a Game Boy game."
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/rsrc/snes9x.rc
+msgid "Always finish instantly"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Game Boy Link Port"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Game Boy Link session"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "Mobile Adapter GB"
+msgstr ""
+
+#: win32/wsnes9x.cpp
+msgid "The Game Boy has one link port, and this is connected to it: %s.\n\nDisconnect it and continue?"
+msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: common/video/gb_printout.cpp
+msgid "The printer is switched off."
+msgstr ""

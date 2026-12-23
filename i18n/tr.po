@@ -10541,3 +10541,173 @@ msgstr ""
 #: win32/wlanguage.h
 msgid "Watts -:"
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: win32/wgbprinter.cpp
+msgid "%d mm of paper"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "A Game Boy Link session holds the link port."
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Black and white"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Blue ink"
+msgstr ""
+
+#: win32/wgbprinter.cpp
+msgid "Color"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Error 01: Low batteries"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Error 01: the batteries are low."
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Error 02: Loose cable"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Error 02: the cable is loose."
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Error 03: Paper jam"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Error 03: the paper is jammed."
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Error 04: it is too hot or too cold."
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Error 04: Too hot or too cold"
+msgstr ""
+
+#: win32/wgbprinter.cpp
+msgid "Failed to print the printout."
+msgstr ""
+
+#: win32/wgbprinter.cpp
+msgid "Failed to save the printout."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Finish Now"
+msgstr ""
+
+#: win32/wgbprinter.cpp
+msgid "Fix the Error"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Game Boy Printer"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Green ink"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Paper"
+msgstr ""
+
+#: win32/wgbprinter.cpp
+msgid "PDF file"
+msgstr ""
+
+#: win32/wgbprinter.cpp
+msgid "PNG file"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Print"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Printer"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Printing"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Ready. Print from the game."
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Red ink"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Save PDF"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Save PNG"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Send each print to"
+msgstr ""
+
+#: win32/wgbprinter.cpp
+msgid "Sending to the printer"
+msgstr ""
+
+#: win32/wgbprinter.cpp
+msgid "Sent to the printer."
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Sepia ink"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Shades of gray"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Simulate Error"
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "Tear Off"
+msgstr ""
+
+#: win32/wgbprinter.cpp
+msgid "The printer did not take the print. Try Print"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "The Super Game Boy (SGB1) has no link port."
+msgstr ""
+
+#: win32/rsrc/snes9x.rc
+msgid "The whole paper"
+msgstr ""
+
+#: win32/wgbprinter.cpp
+msgid "This print"
+msgstr ""
+
+#: win32/wgbprinter.cpp
+msgid "This window only"
+msgstr ""
+
+#: common/video/gb_printout.cpp
+msgid "Waiting for a Game Boy game."
+msgstr ""

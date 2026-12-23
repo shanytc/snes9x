@@ -61,8 +61,9 @@ TABLES = [
     # Color Correction: the Toggle backdrop colors and the DMG palette presets.
     ("w", "win32/wsnes9x.cpp", r'\bnames\[S9X_BACKDROP_STEPS\]\s*=\s*\{.*?\};', TEXT_STR),
     ("w", "win32/wsnes9x.cpp", r'\bkGBPalettePresets\[\]\s*=\s*\{.*?\n\};', TEXT_STR),
-    # The Game Boy Printer window's Color list.
-    ("w", "win32/wgbprinter.cpp", r'\bkInks\[\]\s*=\s*\{.*?\n?\};', TEXT_STR),
+    # The Game Boy Printer window: its Color and Simulate Error lists, and the printer's status.
+    ("wqg", "common/video/gb_printout.cpp", r'\b(?:kInks|kFaultMenu)\[\w+\]\s*=\s*\{.*?\n\};', C_STR),
+    ("wqg", "common/video/gb_printout.cpp", r'\bState state\([^)]*\)\s*\{.*?\n\}', C_STR),
     # Kaillera client status lines with no arguments; the dialog passes them to _L().
     ("w", "win32/kaillera_client.cpp", None, r'sprintf\(KClient\.statusMsg,\s*' + C_STR + r'\s*\)'),
     ("w", "win32/debug_viewer_marquee.cpp", r'\bkTips\[[^\]]*\]\s*=\s*\{.*?\};', r'_T\(\s*' + C_STR + r'\s*\)'),
@@ -101,7 +102,7 @@ DYNAMIC_OK = {
                           "MOVIE_INFO_DIRECTORY", "MOVIE_INFO_MISMATCH", "MOVIE_INFO_MOVIEROM",
                           "MOVIE_INFO_ROMINFO", "MOVIE_INFO_ROMNOTSTORED"},
     "win32/CLayerStackList.cpp": {"text"},
-    "win32/wgbprinter.cpp": {"ink"},
+    "win32/wgbprinter.cpp": {"Utf8ToWide"},
     "win32/debug_viewer_marquee.cpp": {"kTips"},
     "win32/control_tips.cpp": {"t"},
     "win32/debug_viewer_common.cpp": {"kRateNames", "names"},
@@ -124,6 +125,7 @@ DYNAMIC_OK = {
     "qt/src/TilemapViewerWindow.cpp": {"pv"},
     "qt/src/ToolWindows.cpp": {"kTools", "d"},
     "qt/src/HexEditorWindow.cpp": {"domains"},
+    "qt/src/GBPrinterWindow.cpp": {"i", "gp", "now"},
     "qt/src/KailleraIntegrationQt.cpp": {"msg"},
     "gtk/src/gtk_binding.cpp": {"String"},
     "gtk/src/gtk_bios_manager.cpp": {"m", "note", "S9xGetBiosFamily", "S9xBiosGroupName", "n"},
@@ -136,6 +138,7 @@ DYNAMIC_OK = {
     "gtk/src/gtk_tilemap_viewer.cpp": {"pv"},
     "gtk/src/gtk_tool_windows.cpp": {"kTools", "d"},
     "gtk/src/gtk_hex_editor.cpp": {"domains"},
+    "gtk/src/gtk_gb_printer.cpp": {"i", "gp", "now"},
 }
 
 # Translation calls: name -> (msgctxt arg, msgid arg, msgid_plural arg).

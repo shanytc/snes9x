@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: SuperSnes9x\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-10-29 23:56+0100\n"
-"PO-Revision-Date: 2026-12-18 10:31+0200\n"
+"PO-Revision-Date: 2026-12-23 15:27+0200\n"
 "Last-Translator: Gemini AI\n"
 "Language-Team: Hebrew\n"
 "Language: he\n"
@@ -3207,7 +3207,7 @@ msgstr "השרת נעצר."
 
 #: win32/rsrc/snes9x.rc
 msgid "Server Lobby"
-msgstr "לובי השרת"
+msgstr "לובי"
 
 #: win32/rsrc/snes9x.rc
 msgid "Server Name:"
@@ -3219,7 +3219,7 @@ msgstr "הגדרות שרת"
 
 #: win32/rsrc/snes9x.rc
 msgid "Set Defaults"
-msgstr "קביעת ברירות מחדל"
+msgstr "קבע ברירות מחדל"
 
 #: win32/rsrc/snes9x.rc
 msgid "Set Value"
@@ -9943,7 +9943,6 @@ msgid "Grayscale (high contrast)"
 msgstr "גווני אפור (ניגודיות גבוהה)"
 
 # === Added by i18n/extract_strings.py ===
-
 #: qt/src/EmuMainWindow.cpp
 msgid "0: shadows fall on the layers behind. 90: they lie on the ground from each shape's foot."
 msgstr ""
@@ -10377,7 +10376,6 @@ msgid "Where the light comes from, in degrees clockwise from the top."
 msgstr ""
 
 # === Added by i18n/extract_strings.py ===
-
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "About Kaillera Netplay"
 msgstr ""

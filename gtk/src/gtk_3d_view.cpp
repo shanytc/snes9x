@@ -454,13 +454,13 @@ Amount::Amount(int low, int high, int fallback, const std::string &suffix, bool 
         return true;
     }, false);
 
-    reset.signal_activate().connect([this] { adjustment->set_value(fallback); });
+    reset.signal_activate().connect([this] { adjustment->set_value(this->fallback); });
     menu.append(reset);
     menu.show_all();
     scale.signal_button_press_event().connect([this](GdkEventButton *event) -> bool {
         if (event->type != GDK_BUTTON_PRESS || event->button != 3)
             return false;
-        reset.set_sensitive((int)adjustment->get_value() != fallback);
+        reset.set_sensitive((int)adjustment->get_value() != this->fallback);
         menu.popup_at_pointer((GdkEvent *)event);
         return true;
     }, false);

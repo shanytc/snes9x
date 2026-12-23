@@ -894,6 +894,15 @@ std::string EmuApplication::toolShortcut(const EmuBinding &b)
     return {};
 }
 
+bool EmuApplication::isShortcut(const EmuBinding &b, const std::string &name)
+{
+    auto range = bindings.equal_range(b.hash());
+    for (auto it = range.first; it != range.second; it++)
+        if (it->second.second == UI && it->second.first == name)
+            return true;
+    return false;
+}
+
 bool EmuApplication::isBound(const EmuBinding &b)
 {
     if (bindings.find(b.hash()) != bindings.end())

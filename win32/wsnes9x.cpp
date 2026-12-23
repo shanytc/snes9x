@@ -1547,14 +1547,20 @@ static bool WinViewerTakesHotkey(const MSG &msg)
 	return SendMessage(root, copy ? ViewerCopyMessage() : ViewerSaveMessage(), 0, 0) != 0;
 }
 
+static bool LinkHotkeyPressEdge (WPARAM key);
+static void LinkHotkeyNewPress (WPARAM key, LPARAM lParam);
+
 // A Tools hotkey pressed in a tool or Tool Window (the game window has HandleKeyMessage):
 // the same menu command, so a tool in another Tool Window comes forward on its tab.
+// The printer's window takes its own hotkey the same way, to close.
 static bool WinToolTakesHotkey(const MSG &msg)
 {
 	const bool polled = GUI.BackgroundInput && !GUI.InactivePause && GUI.BackgroundKeyHotkeys;
 	if ((msg.message != WM_KEYDOWN && msg.message != WM_SYSKEYDOWN) || polled || !GUI.HotkeysActive)
 		return false;
-	if (GetAncestor(msg.hwnd, GA_ROOT) == GUI.hWnd || !ToolWindows_Owns(msg.hwnd))
+	const HWND root    = GetAncestor(msg.hwnd, GA_ROOT);
+	const bool printer = root && root == WinGBPrinterDialog();
+	if (root == GUI.hWnd || (!printer && !ToolWindows_Owns(msg.hwnd)))
 		return false;
 
 	int modifiers = 0;
@@ -1564,6 +1570,15 @@ static bool WinToolTakesHotkey(const MSG &msg)
 		modifiers |= CUSTKEY_CTRL_MASK;
 	if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
 		modifiers |= CUSTKEY_SHIFT_MASK;
+	if (printer)
+	{
+		if (!MatchesHotkeyBinding((WORD)msg.wParam, modifiers, &CustomKeys.GBPrinter, &CustomKeysExtra.GBPrinter))
+			return false;
+		LinkHotkeyNewPress(msg.wParam, msg.lParam);
+		if (LinkHotkeyPressEdge(msg.wParam))
+			PostMenuCommand(ID_EMULATION_GB_PRINTER);
+		return true;
+	}
 	for (int slot = 0; slot < TOOL_HOTKEY_COUNT; slot++)
 	{
 		ToolHotkey tool;
@@ -1630,6 +1645,14 @@ static void LinkHotkeyRelease (WPARAM key)
 			linkHotkeyGate[i].key      = 0;
 			linkHotkeyGate[i].lastSeen = 0;
 		}
+}
+
+// A real key-down that is no repeat re-arms its key: the last key-up may have gone to
+// a window the hotkey opened. The background scanner sends its own key-ups.
+static void LinkHotkeyNewPress (WPARAM key, LPARAM lParam)
+{
+	if (!(lParam & (1 << 30)) && !(GUI.BackgroundInput && !GUI.InactivePause))
+		LinkHotkeyRelease (key);
 }
 
 // Video > Show Input and the Show pressed keys hotkey.
@@ -3261,6 +3284,8 @@ LRESULT CALLBACK WinProc(
 	case WM_CUSTKEYDOWN:
 	case WM_SYSKEYDOWN:
 		{
+			if (uMsg != WM_CUSTKEYDOWN)
+				LinkHotkeyNewPress (wParam, lParam);
 			if(!HandleKeyMessage(wParam,lParam))
 				return 0;
 	        break;
@@ -12473,7 +12498,7 @@ static void UpdatePrinterItem (bool show)
 	}
 	else if (!in_menu && show && FindMenuItemParentPos (GUI.hMenu, ID_EMULATION_BIOS, &parent, &pos))
 	{
-		InsertMenu (parent, (UINT)(pos + 1), MF_BYPOSITION | MF_STRING, ID_EMULATION_GB_PRINTER, TEXT("Game Boy Prin&ter"));
+		InsertMenu (parent, (UINT)(pos + 1), MF_BYPOSITION | MF_STRING, ID_EMULATION_GB_PRINTER, TEXT("Game Boy Prin&ter..."));
 		if (LocaleIsTranslated ())
 			LocalizeMenu (parent);
 		DrawMenuBar (GUI.hWnd);

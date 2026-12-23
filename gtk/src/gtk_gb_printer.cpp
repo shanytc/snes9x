@@ -8,9 +8,11 @@
 #include "gtk_barcodes.h"
 #include "gtk_compat.h"
 #include "gtk_config.h"
+#include "gtk_control.h"
 #include "gtk_i18n.h"
 #include "gtk_ppu_viewer.h"
 #include "gtk_s9x.h"
+#include "gtk_s9xwindow.h"
 
 #include <gtk/gtkunixprint.h>
 
@@ -24,6 +26,7 @@
 #include <vector>
 
 #include "common/video/gb_printout.hpp"
+#include "controls.h"
 #include "display.h"
 #include "sgb/sgb.h"
 #include "snes9x.h"
@@ -351,6 +354,21 @@ Snes9xGBPrinter::Snes9xGBPrinter()
             stick_to_end = at_end();
             area.queue_draw();
         });
+
+    // The printer's shortcut closes it from here too. The game window sees the key,
+    // and its release, so a held key fires once and the next press counts.
+    auto shortcut = [](GdkEventKey *event) -> bool {
+        if (event->type == GDK_KEY_RELEASE)
+        {
+            if (event->keyval == top_level->last_key_pressed_keyval)
+                top_level->event_key(event);
+            return false;
+        }
+        const s9xcommand_t cmd = S9xGetMapping(Binding(event).hex());
+        return cmd.type == S9xButtonPort && cmd.port[0] == PORT_GB_PRINTER && top_level->event_key(event);
+    };
+    signal_key_press_event().connect(shortcut, false);
+    signal_key_release_event().connect(shortcut, false);
 
     signal_delete_event().connect([](GdkEventAny *) -> bool {
         S9xCloseGBPrinterWindow();

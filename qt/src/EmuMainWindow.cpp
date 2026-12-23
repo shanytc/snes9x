@@ -1766,7 +1766,7 @@ void EmuMainWindow::createWidgets()
     connect(emulation_menu, &QMenu::aboutToShow, this, &EmuMainWindow::refreshBiosMenu);
 
     // Checked while the printer's window is open. Only offered while a Game Boy game is loaded.
-    gb_printer_action = emulation_menu->addAction(tr("Game Boy Prin&ter"));
+    gb_printer_action = emulation_menu->addAction(tr("Game Boy Prin&ter..."));
     gb_printer_action->setCheckable(true);
     gb_printer_action->setVisible(false);
     connect(gb_printer_action, &QAction::triggered, this, &EmuMainWindow::toggleGbPrinter);
@@ -3215,6 +3215,26 @@ bool EmuMainWindow::eventFilter(QObject *watched, QEvent *event)
             // Override: the key isn't a menu or widget shortcut here, it comes back as the press.
             if (event->type() == QEvent::KeyPress && !key_event->isAutoRepeat())
                 toolShortcut(name);
+            event->accept();
+            return true;
+        }
+    }
+
+    // The printer's shortcut closes its window from there too.
+    if ((event->type() == QEvent::KeyPress || event->type() == QEvent::ShortcutOverride) &&
+        gb_printer_window && !app.binding_callback && watched->isWidgetType() &&
+        static_cast<QWidget *>(watched)->window() == gb_printer_window)
+    {
+        auto key_event = (QKeyEvent *)event;
+        const auto mods = key_event->modifiers();
+        if (app.isShortcut(EmuBinding::keyboard(key_event->key(),
+                                                mods.testFlag(Qt::ShiftModifier),
+                                                mods.testFlag(Qt::AltModifier),
+                                                mods.testFlag(Qt::ControlModifier),
+                                                mods.testFlag(Qt::MetaModifier)), "GBPrinter"))
+        {
+            if (event->type() == QEvent::KeyPress && !key_event->isAutoRepeat())
+                gbPrinterShortcut();
             event->accept();
             return true;
         }

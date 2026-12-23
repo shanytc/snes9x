@@ -1975,21 +1975,21 @@ void Snes9xPreferences::build_emulation_extras()
             const int stop = (int)lround(ff_speed_scale[i]->get_value());
             ff_speed_label[i]->set_text(ff_speed_text(stop));
         });
-        ff_speed_scale[i]->set_tooltip_text("How fast fast-forward runs, at most. Unlimited runs as fast as the computer can.");
+        ff_speed_scale[i]->set_tooltip_text(_("How fast fast-forward runs, at most. Unlimited runs as fast as the computer can."));
         row->show_all();
     }
 
     auto page = get_object<Gtk::Box>("vbox11");
 
     // Game Boy tilt (Kirby Tilt 'n' Tumble, Command Master): what tilts it besides the keys, and how far.
-    auto tilt_box = setting_frame(page.get(), "Tilt");
+    auto tilt_box = setting_frame(page.get(), _("Game Boy Tilt"));
     page->reorder_child(*tilt_box->get_parent(), 1);   // under Speed Control, as on win32
 
     auto row = setting_row(tilt_box, _("Tilt mode (GBC):"));
     tilt_mode_combo = Gtk::manage(new Gtk::ComboBoxText());
     for (const char *mode : { _("Keys only"), _("Analog stick"), _("Motion controls") })
         tilt_mode_combo->append(mode);
-    tilt_mode_combo->set_tooltip_text("What tilts carts with a tilt sensor besides the tilt hotkeys: a gamepad's left stick or its motion sensor");
+    tilt_mode_combo->set_tooltip_text(_("What tilts carts with a tilt sensor besides the tilt hotkeys: a gamepad's left stick or its motion sensor"));
     row->pack_start(*tilt_mode_combo, Gtk::PACK_SHRINK);
     tilt_mode_combo->signal_changed().connect([this] {
         if (!showing_tilt_mode && tilt_mode_combo->get_active_row_number() >= 0)
@@ -2001,7 +2001,7 @@ void Snes9xPreferences::build_emulation_extras()
     tilt_sens_label = Gtk::manage(new Gtk::Label());
     row->pack_start(*tilt_sens_scale, Gtk::PACK_SHRINK);
     row->pack_start(*tilt_sens_label, Gtk::PACK_SHRINK);
-    tilt_sens_scale->set_tooltip_text("How far the listed mode tilts the console, in percent of 1 g");
+    tilt_sens_scale->set_tooltip_text(_("How far the listed mode tilts the console, in percent of 1 g"));
     tilt_sens_scale->signal_value_changed().connect([this] {
         // 10-200% of 1 g in 5% steps
         const int v = std::clamp((int)lround(tilt_sens_scale->get_value() / 5) * 5, 10, 200);
@@ -2202,8 +2202,8 @@ void Snes9xPreferences::build_rumble_test()
         rumble_buttons[i]->signal_clicked().connect([this, i] { run_rumble_test(i != 2, i != 1); });
         device_box->pack_start(*rumble_buttons[i], Gtk::PACK_SHRINK);
     }
-    rumble_buttons[1]->set_tooltip_text("The left motor alone");
-    rumble_buttons[2]->set_tooltip_text("The right motor alone");
+    rumble_buttons[1]->set_tooltip_text(_("The left motor alone"));
+    rumble_buttons[2]->set_tooltip_text(_("The right motor alone"));
 
     // The status line, selectable so a failure's details can be copied.
     rumble_status = Gtk::manage(new Gtk::Label());
@@ -2259,12 +2259,12 @@ void Snes9xPreferences::run_rumble_test(bool left, bool right)
         return;
     stop_rumble_test();
     const std::string error = S9xTestRumble(joynum, left, right);
-    const char *which = left && !right ? " (left motor)" : right && !left ? " (right motor)" : "";
+    const char *sent = left && !right ? _("rumble sent (left motor)") : right && !left ? _("rumble sent (right motor)") : _("rumble sent");
     std::string name;
     for (auto &device : listed_devices)
         if (device.joynum == joynum)
             name = device.name;
-    rumble_status->set_text(name + ": " + (error.empty() ? std::string("rumble sent") + which : error));
+    rumble_status->set_text(name + ": " + (error.empty() ? std::string(sent) : error));
     if (error.empty())
     {
         rumble_test_joynum = joynum;

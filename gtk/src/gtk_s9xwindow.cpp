@@ -545,6 +545,24 @@ void Snes9xWindow::connect_signals()
         language_item->show_all();
     }
 
+    // Quit, Fullscreen and Preferences are GTK stock items, whose text comes
+    // from the system's GTK translations, often not installed. The catalog's
+    // text when it has one; the stock icon stays.
+    static const std::pair<const char *, const char *> stock_items[] = {
+        { "exit_item", N_("_Quit") },
+        { "fullscreen_item", N_("_Fullscreen") },
+        { "preferences_item", N_("_Preferences") },
+    };
+    for (const auto &[name, english] : stock_items)
+    {
+        const char *text = _(english);
+        if (text == english)   // not in the catalog: GTK's own
+            continue;
+        auto item = get_object<Gtk::MenuItem>(name);
+        item->set_property("use-stock", false);
+        item->set_label(text);
+    }
+
     get_object<Gtk::MenuItem>("shader_parameters_item")->signal_activate().connect([&] {
         gtk_shader_parameters_dialog(get_window());
     });
@@ -1518,7 +1536,8 @@ void Snes9xWindow::open_voicekun_dialog()
 // SFC-Box rotary keyswitch in panel order 1/OFF/ON/2/3/4, mapped to the KROM's
 // position index as win32 does (4 = Power OFF, which only the menu offers).
 static const uint8 sfcbox_keyswitch_map[6] = { 4, 0, 1, 2, 3, SFCBOX_KEY_POWER_OFF };
-static const char *sfcbox_keyswitch_names[6] = { "Options", "OFF", "ON", "Check Play", "Self Test", "Power OFF" };
+static const char *sfcbox_keyswitch_names[6] = { N_("Options"), N_("OFF"), N_("ON"), N_("Check Play"), N_("Self Test"),
+                                                 N_("Power OFF") };
 
 // Cartridge titles go into mnemonic labels, where '_' marks the access key.
 static std::string mnemonic_escape(const char *s)
@@ -1749,7 +1768,7 @@ void Snes9xWindow::create_arcade_menus()
 
     for (int slot = 0; slot < 2; slot++)
     {
-        sfcbox_slot_items[slot] = add_item(sfcbox_menu, fmt::format("Slot {}: Mount...", slot + 1));
+        sfcbox_slot_items[slot] = add_item(sfcbox_menu, fmt::format(fmt::runtime(_("Slot {}: Mount...")), slot + 1));
         sfcbox_slot_items[slot]->signal_activate().connect([this, slot] { sfcbox_mount_eject(slot); });
     }
     sfcbox_menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
@@ -1777,7 +1796,7 @@ void Snes9xWindow::create_arcade_menus()
     Gtk::RadioMenuItem::Group keyswitch_group;
     for (int i = 0; i < 6; i++)
     {
-        auto item = Gtk::manage(new Gtk::RadioMenuItem(keyswitch_group, sfcbox_keyswitch_names[i]));
+        auto item = Gtk::manage(new Gtk::RadioMenuItem(keyswitch_group, _(sfcbox_keyswitch_names[i])));
         item->signal_toggled().connect([this, i, item] {
             if (syncing_menu || !item->get_active())
                 return;
@@ -1833,13 +1852,13 @@ void Snes9xWindow::create_arcade_menus()
 
     for (int slot = 0; slot < 3; slot++)
     {
-        nss_game_items[slot] = add_item(nss_menu, fmt::format("Game _{}", slot + 1));
+        nss_game_items[slot] = add_item(nss_menu, fmt::format(fmt::runtime(_("Game _{}")), slot + 1));
         nss_game_items[slot]->signal_activate().connect([this, slot] { nss_game(slot); });
     }
     nss_menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
     for (int slot = 0; slot < 3; slot++)
     {
-        nss_eject_items[slot] = add_item(nss_menu, fmt::format("Slot {}", slot + 1));
+        nss_eject_items[slot] = add_item(nss_menu, fmt::format(fmt::runtime(_("Slot {}")), slot + 1));
         nss_eject_items[slot]->signal_activate().connect([this, slot] { nss_mount_eject(slot); });
     }
     nss_menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
@@ -1866,7 +1885,7 @@ void Snes9xWindow::create_arcade_menus()
     auto dips_menu = Gtk::manage(new Gtk::Menu());
     for (int sw = 0; sw < 8; sw++)
     {
-        nss_dip_items[sw] = add_check(dips_menu, fmt::format("Switch _{}", sw + 1));
+        nss_dip_items[sw] = add_check(dips_menu, fmt::format(fmt::runtime(_("Switch _{}")), sw + 1));
         nss_dip_items[sw]->signal_toggled().connect([this, sw] {
             if (!syncing_menu)
                 nss_toggle_dip(sw);
@@ -1893,7 +1912,7 @@ void Snes9xWindow::create_arcade_menus()
     Gtk::RadioMenuItem::Group minutes_group;
     for (int m = 3; m <= 18; m++)
     {
-        auto item = Gtk::manage(new Gtk::RadioMenuItem(minutes_group, fmt::format("{} minutes", m)));
+        auto item = Gtk::manage(new Gtk::RadioMenuItem(minutes_group, fmt::format(fmt::runtime(_("{} minutes")), m)));
         item->signal_toggled().connect([this, m, item] {
             if (!syncing_menu && item->get_active())
                 set_event_timer(m, -1);
@@ -2010,8 +2029,8 @@ void Snes9xWindow::refresh_arcade_menus()
 
         for (int slot = 0; slot < 2; slot++)
             sfcbox_slot_items[slot]->set_label(SFCBox.SlotPresent[slot]
-                ? fmt::format("Slot {}: Eject ({})", slot + 1, mnemonic_escape(S9xSFCBoxSlotName(slot)))
-                : fmt::format("Slot {}: Mount...", slot + 1));
+                ? fmt::format(fmt::runtime(_("Slot {}: Eject ({})")), slot + 1, mnemonic_escape(S9xSFCBoxSlotName(slot)))
+                : fmt::format(fmt::runtime(_("Slot {}: Mount...")), slot + 1));
 
         // A KROM file with one version only boots that one, and the choice follows it.
         const uint8 krom = S9xSFCBoxResolveKROMVersion();
@@ -2045,13 +2064,13 @@ void Snes9xWindow::refresh_arcade_menus()
             const std::string name = mnemonic_escape(S9xNSSSlotName(slot));
             // The supervisor ignores the game buttons while a paid game runs.
             nss_game_items[slot]->set_label(present
-                ? fmt::format("Game _{} ({})", slot + 1, name)
-                : fmt::format("Game _{}", slot + 1));
+                ? fmt::format(fmt::runtime(_("Game _{} ({})")), slot + 1, name)
+                : fmt::format(fmt::runtime(_("Game _{}")), slot + 1));
             nss_game_items[slot]->set_sensitive(!running);
 
             nss_eject_items[slot]->set_label(present
-                ? fmt::format("Slot {}: Eject ({})", slot + 1, name)
-                : fmt::format("Slot {}: Mount...", slot + 1));
+                ? fmt::format(fmt::runtime(_("Slot {}: Eject ({})")), slot + 1, name)
+                : fmt::format(fmt::runtime(_("Slot {}: Mount...")), slot + 1));
             // The cabinet keeps its last cartridge.
             nss_eject_items[slot]->set_sensitive(!present || S9xNSSCanEject(slot));
         }
@@ -2124,7 +2143,7 @@ void Snes9xWindow::sfcbox_mount_eject(int slot)
 
     pause_from_focus_change();
 
-    auto title = fmt::format("Super Famicom Box - cartridge for slot {}", slot + 1);
+    auto title = fmt::format(fmt::runtime(_("Super Famicom Box - cartridge for slot {}")), slot + 1);
     Gtk::FileChooserDialog dialog(*window.get(), title, Gtk::FILE_CHOOSER_ACTION_OPEN);
     dialog.add_button(Gtk::StockID("gtk-cancel"), Gtk::RESPONSE_CANCEL);
     dialog.add_button(Gtk::StockID("gtk-open"), Gtk::RESPONSE_ACCEPT);
@@ -2203,7 +2222,7 @@ void Snes9xWindow::nss_mount_eject(int slot)
 
     pause_from_focus_change();
 
-    auto title = fmt::format("Nintendo Super System - cartridge for slot {}", slot + 1);
+    auto title = fmt::format(fmt::runtime(_("Nintendo Super System - cartridge for slot {}")), slot + 1);
     Gtk::FileChooserDialog dialog(*window.get(), title, Gtk::FILE_CHOOSER_ACTION_OPEN);
     dialog.add_button(Gtk::StockID("gtk-cancel"), Gtk::RESPONSE_CANCEL);
     dialog.add_button(Gtk::StockID("gtk-open"), Gtk::RESPONSE_ACCEPT);
@@ -2261,8 +2280,8 @@ void Snes9xWindow::refresh_nss_dips()
     {
         const char *label = S9xNSSDipSwitchLabel(sw);
         nss_dip_items[sw]->set_label((label && *label)
-            ? fmt::format("Switch _{} - {}", sw + 1, mnemonic_escape(label))
-            : fmt::format("Switch _{}", sw + 1));
+            ? fmt::format(fmt::runtime(_("Switch _{} - {}")), sw + 1, mnemonic_escape(label))
+            : fmt::format(fmt::runtime(_("Switch _{}")), sw + 1));
         nss_dip_items[sw]->set_active(Settings.NSSDipSwitches & (1 << sw));
     }
     syncing_menu = was_syncing;

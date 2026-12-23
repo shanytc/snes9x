@@ -10076,3 +10076,97 @@ msgstr ""
 #: qt/src/EmuMainWindow.cpp
 msgid "Where the light comes from, in degrees clockwise from the top."
 msgstr ""
+
+# === Added by i18n/extract_strings.py ===
+
+#: qt/src/KailleraIntegrationQt.cpp
+msgid "About Kaillera Netplay"
+msgstr ""
+
+#: qt/src/KailleraIntegrationQt.cpp
+msgid "By %1"
+msgstr ""
+
+#: qt/src/KailleraIntegrationQt.cpp
+msgid "e.g. US East"
+msgstr ""
+
+#: gtk/src/snes9x.ui
+msgid "For gamepads wired the other way round: swaps the left and right motors for in-game rumble and the rumble tests."
+msgstr ""
+
+#: qt/src/KailleraIntegrationQt.cpp
+msgid "Game"
+msgstr ""
+
+#: qt/src/EmulationPanel.cpp
+msgid "Game Boy Tilt"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "How far the listed mode tilts the console, in percent of 1 g"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "How fast fast-forward runs, at most. Unlimited runs as fast as the computer can."
+msgstr ""
+
+#: qt/src/KailleraIntegrationQt.cpp
+msgid "Kaillera Native Implementation"
+msgstr ""
+
+#: qt/src/KailleraIntegrationQt.cpp
+msgid "Kaillera protocol compatible with all Kaillera servers."
+msgstr ""
+
+#: qt/src/KailleraIntegrationQt.cpp
+msgid "No external DLL required."
+msgstr ""
+
+#: qt/src/KailleraIntegrationQt.cpp
+msgid "Owner"
+msgstr ""
+
+#: qt/src/KailleraIntegrationQt.cpp
+msgid "Players"
+msgstr ""
+
+#: qt/src/KailleraIntegrationQt.cpp
+msgid "Playing"
+msgstr ""
+
+#: gtk/src/gtk_s9xwindow.cpp
+msgid "Preferences"
+msgstr ""
+
+#: qt/src/ControllerPanel.cpp
+msgid "rumble sent"
+msgstr ""
+
+#: qt/src/ControllerPanel.cpp
+msgid "rumble sent (left motor)"
+msgstr ""
+
+#: qt/src/ControllerPanel.cpp
+msgid "rumble sent (right motor)"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "The left motor alone"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "The right motor alone"
+msgstr ""
+
+#: gtk/src/snes9x.ui
+msgid "Tilt keys for carts with a tilt sensor (Kirby Tilt 'n' Tumble, Command Master). They work only while such a cart runs."
+msgstr ""
+
+#: qt/src/KailleraIntegrationQt.cpp
+msgid "Waiting"
+msgstr ""
+
+#: gtk/src/gtk_preferences.cpp
+msgid "What tilts carts with a tilt sensor besides the tilt hotkeys: a gamepad's left stick or its motion sensor"
+msgstr ""

@@ -1431,12 +1431,12 @@ void LuaWindow::build_menus()
         const S9xLuaExample *example = &list[i];
         if (!i || strcmp(example->group, list[i - 1].group))
         {
-            auto group_item = Gtk::manage(new Gtk::MenuItem(example->group, true));
+            auto group_item = Gtk::manage(new Gtk::MenuItem(_(example->group), true));
             group = Gtk::manage(new Gtk::Menu);
             group_item->set_submenu(*group);
             examples->append(*group_item);
         }
-        add_item(*group, example->title, [this, example] { add_document(example->code, "", example->filename); });
+        add_item(*group, _(example->title), [this, example] { add_document(example->code, "", example->filename); });
     }
     examples_item->set_submenu(*examples);
     help->append(*examples_item);

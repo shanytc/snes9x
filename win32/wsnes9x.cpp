@@ -20227,6 +20227,14 @@ INT_PTR CALLBACK DlgHotkeyConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 	case WM_USER+46:
 		// refresh command, for clicking away from a selected field
 		set_hotkeyinfo(hDlg, false);
+		{
+			SCustomKey hk = CustomKeys.MasterHotkey;
+			SendDlgItemMessage(hDlg, IDC_MASTERHOTKEY_BIND, WM_USER+44, (WPARAM)&hk, -1);
+		}
+		return TRUE;
+	case WM_LBUTTONDOWN:
+		// A click off the fields ends editing, as in the controller dialog.
+		SetFocus(GetDlgItem(hDlg, IDC_HOTKEY_TABS));
 		return TRUE;
 	case WM_USER+43:
 	{

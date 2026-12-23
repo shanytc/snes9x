@@ -15997,12 +15997,12 @@ static void KCUpdateUI(HWND hDlg)
         SendMessage(hList, LB_RESETCONTENT, 0, 0);
         for (int i = 0; i < KClient.numGames; i++) {
             TCHAR item[300];
-            _stprintf(item, TEXT("%s (%s) [%d/%d] %s"),
+            _sntprintf_s(item, _countof(item), _TRUNCATE, TEXT("%s (%s) [%d/%d] %s"),
                 (wchar_t *)_tFromChar(KClient.games[i].gameName),
                 (wchar_t *)_tFromChar(KClient.games[i].ownerName),
                 KClient.games[i].numPlayers,
                 KClient.games[i].maxPlayers,
-                KClient.games[i].status == 1 ? TEXT("Playing") : TEXT("Waiting"));
+                KClient.games[i].status == 1 ? _L(TEXT("Playing")) : _L(TEXT("Waiting")));
             SendMessage(hList, LB_ADDSTRING, 0, (LPARAM)item);
         }
 
@@ -16562,13 +16562,16 @@ INT_PTR CALLBACK DlgKailleraClient(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
             tdc.hInstance = g_hInst;
             tdc.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_USE_COMMAND_LINKS_NO_ICON;
             tdc.dwCommonButtons = TDCBF_OK_BUTTON;
-            tdc.pszWindowTitle = TEXT("About Kaillera Netplay");
+            tdc.pszWindowTitle = _L(TEXT("About Kaillera Netplay"));
             tdc.pszMainIcon = TD_INFORMATION_ICON;
-            tdc.pszMainInstruction = TEXT("Kaillera Native Implementation");
-            tdc.pszContent =
-                TEXT("By <a href=\"https://github.com/shanytc/\">Shanytc</a>\n\n")
-                TEXT("Kaillera protocol compatible with all Kaillera servers.\n")
-                TEXT("No external DLL required.");
+            tdc.pszMainInstruction = _L(TEXT("Kaillera Native Implementation"));
+            TCHAR author[256];
+            _sntprintf_s(author, _countof(author), _TRUNCATE, _L(TEXT("By %s")),
+                TEXT("<a href=\"https://github.com/shanytc/\">Shanytc</a>"));
+            const std::wstring content = std::wstring(author) + L"\n\n" +
+                _L(TEXT("Kaillera protocol compatible with all Kaillera servers.")) + L"\n" +
+                _L(TEXT("No external DLL required."));
+            tdc.pszContent = content.c_str();
             tdc.pfCallback = [](HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LONG_PTR lpRefData) -> HRESULT {
                 if (msg == TDN_HYPERLINK_CLICKED)
                     ShellExecute(hwnd, TEXT("open"), (LPCTSTR)lParam, NULL, NULL, SW_SHOWNORMAL);
@@ -19603,9 +19606,13 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 				const int id = LOWORD(wParam);
 				StopRumbleTest(hDlg);
 				const std::string err = SDLInput_TestRumble(slot, id != IDC_TESTRUMBLE_R, id != IDC_TESTRUMBLE_L);
-				const char *which = id == IDC_TESTRUMBLE_L ? " (left motor)" : id == IDC_TESTRUMBLE_R ? " (right motor)" : "";
-				const std::string text = SDLInput_GetDeviceName(slot) + ": " + (err.empty() ? std::string("rumble sent") + which : err);
-				SetDlgItemTextW(hDlg, IDC_TESTRUMBLE_STATUS, (wchar_t *)Utf8ToWide(text.c_str()));
+				const TCHAR *sent = id == IDC_TESTRUMBLE_L ? _L(TEXT("rumble sent (left motor)"))
+				                  : id == IDC_TESTRUMBLE_R ? _L(TEXT("rumble sent (right motor)"))
+				                                           : _L(TEXT("rumble sent"));
+				std::wstring text = (wchar_t *)Utf8ToWide((SDLInput_GetDeviceName(slot) + ": " + err).c_str());
+				if (err.empty())
+					text += sent;
+				SetDlgItemTextW(hDlg, IDC_TESTRUMBLE_STATUS, text.c_str());
 				if (err.empty())
 				{
 					s_rumbleTestSlot = slot;

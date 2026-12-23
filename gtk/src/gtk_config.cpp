@@ -166,6 +166,9 @@ int Snes9xConfig::load_defaults()
         sens = 100;
     hex_editor_columns = 16;
     hex_editor_show_characters = true;
+    gb_printer_send_to.clear();
+    gb_printer_ink = 0;
+    gb_printer_zoom = 2;
     hex_editor_high_density = false;
     hex_editor_show_tooltips = true;
     window_width = -1;
@@ -634,6 +637,9 @@ int Snes9xConfig::save_config_file()
     // Unsigned to reach 2106, past where an int's range ends.
     outstring("RTCTime", std::to_string(Settings.GBRTCTime), "the date and time picked for the RTC-off clock, in Unix seconds (UTC); 0 = not picked yet");
     outint("RTCHuC3Format", Settings.GBRTCHuC3Format, "how a HuC3 cartridge's clock (Robopon, Pocket Family) is saved (Emulation -> Real Time Clock -> Settings): 0 (default) = 24 bytes (VBA-M compatible), 1 = 17 bytes (BGB, SameBoy compatible), 2 = 136 bytes (mGBA compatible). Any of them loads");
+    outstring("PrinterSendTo", gb_printer_send_to, "where the Game Boy Printer window sends each finished print: blank = nowhere, png or pdf = a file in the screenshots folder, printer:<name> = that printer");
+    outint("PrinterInk", gb_printer_ink, "color of the Game Boy Printer's prints: 0=shades of gray, 1=black and white, 2=green, 3=sepia, 4=blue, 5=red");
+    outint("PrinterMagnification", gb_printer_zoom, "how large the Game Boy Printer window shows the paper (Emulation -> Game Boy Printer): 1 to 8");
     outint("GBCgbRevision", Settings.GBCgbRevision, "Game Boy Color chip revision, from the next power-on: 0 (default) = CPU CGB E, 1 = CPU CGB C (the unit Gambatte's hardware tests were recorded on), 2 = CPU CGB D");
     outint("GBDmgRevision", Settings.GBDmgRevision, "Game Boy chip revision, from the next power-on: 0 (default) = automatic, 1 = DMG-CPU-08 (the unit Gambatte's hardware tests were recorded on)");
     outint("LinkPort", Settings.GBLinkPort, "TCP port for the link cable session; 8765 is BGB's default, so it also links against BGB / SameBoy / Emulicious");
@@ -1057,6 +1063,9 @@ int Snes9xConfig::load_config_file()
     Settings.GBBootPolicy = S9xNormalizeGBBootPolicy(Settings.GBBootPolicy);
     inbool("RTCSeparateFile", Settings.GBRTCSeparate);
     inbool("RTCOff", Settings.GBRTCOff);
+    instr("PrinterSendTo", gb_printer_send_to);
+    inint("PrinterInk", gb_printer_ink);
+    inint("PrinterMagnification", gb_printer_zoom);
     std::string rtc_time;
     instr("RTCTime", rtc_time);
     if (!rtc_time.empty())

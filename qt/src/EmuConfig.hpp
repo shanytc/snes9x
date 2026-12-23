@@ -348,6 +348,9 @@ struct EmuConfig
     bool gb_rtc_separate;
     bool gb_rtc_off;
     uint32_t gb_rtc_time;
+    std::string gb_printer_send_to; // where the Game Boy Printer window sends each print
+    int gb_printer_ink = 0;
+    int gb_printer_zoom = 2;
     int gb_rtc_huc3_format;
     int gb_cgb_revision;
     int gb_dmg_revision;

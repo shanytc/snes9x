@@ -38,6 +38,7 @@
 #include "lua/lua_engine.h"
 #include "ColorCorrectionDialog.hpp"
 #include "BarcodeDialog.hpp"
+#include "GBPrinterWindow.hpp"
 #include "barcodereaders.h"
 #include "MovieDialogs.hpp"
 #include "StatePreviewDialog.hpp"
@@ -352,6 +353,29 @@ void EmuMainWindow::refreshBiosMenu()
         cgb_revision_actions[r]->setChecked(Settings.GBCgbRevision == r);
     for (int r = 0; r < 2; r++)
         dmg_revision_actions[r]->setChecked(Settings.GBDmgRevision == r);
+}
+
+void EmuMainWindow::refreshGbPrinterMenu()
+{
+    const bool open = gb_printer_window != nullptr;
+    gb_printer_action->setVisible(open || Settings.GBRomPath[0] != '\0');
+    gb_printer_action->setEnabled(open || S9xSGBBarcodeBoyHasPort());
+    gb_printer_action->setChecked(open);
+}
+
+void EmuMainWindow::toggleGbPrinter()
+{
+    if (gb_printer_window)
+    {
+        gb_printer_window->close();
+        return;
+    }
+    // It takes the link port from a barcode reader.
+    app.emu_thread->runOnThread([] { S9xBarcodeReaderConnect(false); }, true);
+    if (barcode_dialog)
+        barcode_dialog->connectChanged();
+    gb_printer_window = new GBPrinterWindow(this, &app);
+    gb_printer_window->show();
 }
 
 void EmuMainWindow::refreshRtcMenu()
@@ -1717,6 +1741,13 @@ void EmuMainWindow::createWidgets()
     bios_menu_action->setVisible(false);
     connect(emulation_menu, &QMenu::aboutToShow, this, &EmuMainWindow::refreshBiosMenu);
 
+    // Checked while the printer's window is open. Only offered while a Game Boy game is loaded.
+    gb_printer_action = emulation_menu->addAction(tr("Game Boy Prin&ter"));
+    gb_printer_action->setCheckable(true);
+    gb_printer_action->setVisible(false);
+    connect(gb_printer_action, &QAction::triggered, this, &EmuMainWindow::toggleGbPrinter);
+    connect(emulation_menu, &QMenu::aboutToShow, this, &EmuMainWindow::refreshGbPrinterMenu);
+
     // Emulation > Real Time Clock: where an MBC3/HuC3/TAMA5 cart's clock is saved and what clock
     // it follows. Only offered while such a cart is loaded.
     rtc_menu = new QMenu(tr("Real Ti&me Clock"));
@@ -2951,6 +2982,8 @@ bool EmuMainWindow::event(QEvent *event)
             event->ignore();
             return true;
         }
+        if (gb_printer_window)
+            gb_printer_window->close();
         // Notes what is open for next time, then closes it (not Lua, below).
         tools->shutdown();
         if (lua_window)
@@ -2990,9 +3023,10 @@ bool EmuMainWindow::event(QEvent *event)
     case QEvent::WindowDeactivate:
         if (mouse_grabbed)
             toggleMouseGrab();
-        // Focus moving to the audio waveform viewer or the Lua editor stays
+        // Focus moving to the audio waveform viewer, the printer or the Lua editor stays
         // within the emulator. Qt has already made it the active window here.
         if (!(audio_waveform_window && QApplication::activeWindow() == audio_waveform_window.data()) &&
+            !(gb_printer_window && QApplication::activeWindow() == gb_printer_window.data()) &&
             !(lua_window && QApplication::activeWindow() == lua_window.data()))
             handleFocusChange(false);
         break;

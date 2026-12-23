@@ -52,7 +52,7 @@ install(DIRECTORY ../i18n/ DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/snes9x/i18n
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
-pkg_check_modules(GTK REQUIRED gtkmm-3.0 gthread-2.0 libpng)
+pkg_check_modules(GTK REQUIRED gtkmm-3.0 gthread-2.0 libpng gtk+-unix-print-3.0)
 pkg_check_modules(XRANDR REQUIRED xrandr)
 
 find_library(X11 X11 REQUIRED)
@@ -370,6 +370,10 @@ list(APPEND SOURCES
     src/gtk_display_driver_gtk.h
     src/gtk_display_driver.h
     src/gtk_display.h
+    src/gtk_gb_printer.cpp
+    src/gtk_gb_printer.h
+    ../common/video/gb_printout.cpp
+    ../common/video/gb_printout.hpp
     src/gtk_barcodes.cpp
     src/gtk_barcodes.h
     ../common/desktop/barcode_card_photos.cpp

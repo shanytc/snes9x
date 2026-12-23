@@ -22,6 +22,7 @@
 #include "gtk_sound.h"
 #include "gtk_audio_waveform.h"
 #include "gtk_barcodes.h"
+#include "gtk_gb_printer.h"
 #include "gtk_ppu_viewer.h"
 #include "gtk_cheat.h"
 #include "gtk_tool_windows.h"
@@ -69,6 +70,8 @@ Snes9xConfig *gui_config = nullptr;
 StateManager state_manager;
 static gint64 frame_clock = -1;
 static bool high_performance_idle_loop = true;
+// The running game is always ready: below GTK's own idle work (printing's is DEFAULT_IDLE + 10), or that never runs.
+static const int kEmulationPriority = Glib::PRIORITY_DEFAULT_IDLE + 20;
 
 Background::Particles particles(Background::Particles::Snow);
 
@@ -185,7 +188,7 @@ int main(int argc, char *argv[])
 
     Glib::signal_timeout().connect_once([]() { top_level->refresh(); }, 0);
     Glib::signal_timeout().connect(sigc::ptr_fun(screen_saver_check_func), 10000);
-    Glib::signal_idle().connect(sigc::ptr_fun(idle_func));
+    Glib::signal_idle().connect(sigc::ptr_fun(idle_func), kEmulationPriority);
     app->run(*top_level->window.get());
     return 0;
 }
@@ -323,7 +326,7 @@ static void switch_to_high_performance_idle_loop()
     }
 
     /* Resume high-performance callback */
-    Glib::signal_idle().connect(sigc::ptr_fun(idle_func));
+    Glib::signal_idle().connect(sigc::ptr_fun(idle_func), kEmulationPriority);
     high_performance_idle_loop = true;
 }
 
@@ -854,6 +857,7 @@ void S9xExit()
     S9xAVIStop();
     S9xGBCameraStop();
     S9xCloseAudioWaveformWindow();
+    S9xCloseGBPrinterWindow();
     S9xToolWindowsShutdown();   // notes what is open for next time first
     S9xClosePPUViewers();
     S9xLuaWindowShutdown();

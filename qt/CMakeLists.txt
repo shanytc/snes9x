@@ -184,6 +184,12 @@ if(${CMAKE_SYSTEM_NAME} STREQUAL "Windows")
 endif()
 find_package(Qt6 REQUIRED COMPONENTS Widgets Gui)
 list(APPEND LIBS Qt6::Widgets Qt6::Gui)
+# The Game Boy Printer window prints through it; without it, PNG and PDF only.
+find_package(Qt6 QUIET OPTIONAL_COMPONENTS PrintSupport)
+if(TARGET Qt6::PrintSupport)
+    list(APPEND LIBS Qt6::PrintSupport)
+    list(APPEND DEFINES HAVE_QT_PRINTSUPPORT)
+endif()
 # main.cpp reads the platform theme's palette back on Qt 6.2/6.3 (the
 # QTBUG-98762 workaround), and QPlatformTheme is QPA API: private headers,
 # which Ubuntu 22.04's qt6-base-private-dev provides.
@@ -374,6 +380,10 @@ list(APPEND QT_GUI_SOURCES
     src/StatePreviewDialog.hpp
     src/ColorCorrectionDialog.cpp
     src/ColorCorrectionDialog.hpp
+    src/GBPrinterWindow.cpp
+    src/GBPrinterWindow.hpp
+    ../common/video/gb_printout.cpp
+    ../common/video/gb_printout.hpp
     src/BarcodeDialog.cpp
     src/BarcodeDialog.hpp
     ../common/desktop/barcode_card_photos.cpp

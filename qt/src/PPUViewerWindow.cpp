@@ -1976,6 +1976,12 @@ QString ppuNumberedExportPath(const QString &default_name)
     return numbered_path(export_dir, default_name);
 }
 
+QString ppuNumberedScreenshotPath(const QString &default_name)
+{
+    const QString dir = QString::fromStdString(S9xGetDirectory(SCREENSHOT_DIR));
+    return dir.isEmpty() ? QString() : numbered_path(dir, default_name);
+}
+
 void ppuRememberExportDir(const QString &filename)
 {
     export_dir = QFileInfo(filename).absolutePath();

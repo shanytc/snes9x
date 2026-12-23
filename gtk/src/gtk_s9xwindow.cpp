@@ -73,6 +73,7 @@
 #include "voicekun.h"
 #include "barcodereaders.h"
 #include "gtk_barcodes.h"
+#include "gtk_gb_printer.h"
 #include "nss.h"
 #include "sfcbox.h"
 #include "superdisc.h"
@@ -419,6 +420,13 @@ void Snes9xWindow::connect_signals()
             set_gb_boot_policy(i);
         });
     }
+
+    // Checked while the printer's window is open; the toggle also comes from syncing the check.
+    auto gb_printer_item = get_object<Gtk::CheckMenuItem>("gb_printer_item");
+    gb_printer_item->signal_toggled().connect([gb_printer_item] {
+        if (gb_printer_item->get_active() != S9xGBPrinterWindowOpen())
+            S9xToggleGBPrinterWindow();
+    });
 
     // Emulation -> Real Time Clock: where an MBC3/HuC3/TAMA5 cart's clock is saved. The clock
     // moves to its new place with the next battery save.
@@ -918,6 +926,11 @@ void Snes9xWindow::connect_signals()
         get_object<Gtk::CheckMenuItem>("clip_windows_item")
             ->set_active(!Settings.DisableGraphicWindows);
         syncing_menu = false;
+
+        const bool printer_open = S9xGBPrinterWindowOpen();
+        show_widget("gb_printer_item", printer_open || Settings.GBRomPath[0] != '\0');
+        enable_widget("gb_printer_item", printer_open || S9xSGBBarcodeBoyHasPort());
+        get_object<Gtk::CheckMenuItem>("gb_printer_item")->set_active(printer_open);
 
         // Nothing here reaches a Game Boy picture: the S-PPU is not drawing it.
         const bool sppu = config->rom_loaded && !S9xContentIsGameBoy();
@@ -1466,10 +1479,10 @@ void Snes9xWindow::focus_notify(bool state)
 {
     focused = state;
 
-    // Focus moving to the audio waveform viewer is not leaving the emulator,
+    // Focus moving to the audio waveform viewer or the printer is not leaving the emulator,
     // so the focus-loss pause is suspended for as long as the viewer is open.
     if (!state && config->pause_emulation_on_switch && !paused_from_focus_loss &&
-        !S9xAudioWaveformWindowOpen() && !S9xLuaWindowOpen())
+        !S9xAudioWaveformWindowOpen() && !S9xGBPrinterWindowOpen() && !S9xLuaWindowOpen())
     {
         sys_pause++;
         propagate_pause_state();

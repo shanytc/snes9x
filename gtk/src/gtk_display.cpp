@@ -5,6 +5,7 @@
 \*****************************************************************************/
 
 #include "gtk_compat.h"
+#include "fmt/format.h"
 #include "threadpool.h"
 
 #include "gtk_s9x.h"
@@ -1060,9 +1061,10 @@ static void S9xInitDriver()
 
         driver = new S9xGTKDisplayDriver(top_level, gui_config);
         driver->init();
+        const std::string failed = gui_config->display_driver;
         gui_config->display_driver = "none";
 
-        Gtk::MessageDialog dialog("Couldn't load display driver. Using default.");
+        Gtk::MessageDialog dialog(fmt::format(fmt::runtime(_("Couldn't load selected driver: {}. Trying {}.")), failed, "software"));
         dialog.run();
     }
 

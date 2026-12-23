@@ -196,9 +196,9 @@ static QString ra_qt_type_string(uint8_t type)
 {
     switch (type)
     {
-    case RC_CLIENT_ACHIEVEMENT_TYPE_MISSABLE:    return "Missable";
-    case RC_CLIENT_ACHIEVEMENT_TYPE_PROGRESSION: return "Progression";
-    case RC_CLIENT_ACHIEVEMENT_TYPE_WIN:         return "Win Condition";
+    case RC_CLIENT_ACHIEVEMENT_TYPE_MISSABLE:    return QObject::tr("Missable");
+    case RC_CLIENT_ACHIEVEMENT_TYPE_PROGRESSION: return QObject::tr("Progression");
+    case RC_CLIENT_ACHIEVEMENT_TYPE_WIN:         return QObject::tr("Win Condition");
     default:                                     return "";
     }
 }
@@ -230,15 +230,15 @@ static void ra_qt_populate_achievements(QTreeWidget *tree, QLabel *summary)
             {
                 const rc_client_achievement_t *ach = bucket->achievements[a];
 
-                const char *status;
+                QString status;
                 if (ach->unlocked & RC_CLIENT_ACHIEVEMENT_UNLOCKED_HARDCORE)
-                    status = "Unlocked (HC)";
+                    status = QObject::tr("Unlocked (Hardcore)");
                 else if (ach->unlocked & RC_CLIENT_ACHIEVEMENT_UNLOCKED_SOFTCORE)
-                    status = "Unlocked";
+                    status = QObject::tr("Unlocked");
                 else if (ach->state == RC_CLIENT_ACHIEVEMENT_STATE_ACTIVE)
-                    status = "Locked";
+                    status = QObject::tr("Locked");
                 else
-                    status = "Inactive";
+                    status = QObject::tr("Inactive");
 
                 auto *item = new QTreeWidgetItem({
                     ach->title,
@@ -266,13 +266,13 @@ static void ra_qt_populate_achievements(QTreeWidget *tree, QLabel *summary)
     const rc_client_game_t *game = rc_client_get_game_info(client);
     if (!game)
     {
-        summary->setText("No game loaded");
+        summary->setText(QObject::tr("No game loaded"));
         return;
     }
 
     rc_client_user_game_summary_t gs = {};
     rc_client_get_user_game_summary(client, &gs);
-    QString text = QString("%1 - %2 of %3 achievements, %4 of %5 points")
+    QString text = QObject::tr("%1 — %2 of %3 achievements, %4 of %5 points")
                        .arg(game->title)
                        .arg(gs.num_unlocked_achievements)
                        .arg(gs.num_core_achievements)
@@ -281,11 +281,10 @@ static void ra_qt_populate_achievements(QTreeWidget *tree, QLabel *summary)
 
     char user_buf[256];
     if (RA_GetLoggedInUserString(user_buf, sizeof(user_buf)))
-        text += QString("    |    Logged in as %1%2")
-                    .arg(user_buf)
-                    .arg(RA_IsHardcoreModeActive() ? " - Hardcore" : "");
+        text += "    |    " + QObject::tr("Logged in as ") + user_buf +
+                (RA_IsHardcoreModeActive() ? QObject::tr(" - Hardcore") : QString());
     else
-        text += "    |    Not logged in";
+        text += "    |    " + QObject::tr("Not logged in");
 
     summary->setText(text);
 }
@@ -322,7 +321,8 @@ static void ra_qt_show_achievements()
     layout->addWidget(summary);
 
     auto *tree = new QTreeWidget();
-    tree->setHeaderLabels({"Title", "Points", "Status", "Progress", "Type", "Description"});
+    tree->setHeaderLabels({QObject::tr("Title"), QObject::tr("Points"), QObject::tr("Status"),
+                           QObject::tr("Progress"), QObject::tr("Type"), QObject::tr("Description")});
     tree->setRootIsDecorated(false);
     tree->setAlternatingRowColors(true);
     tree->setSortingEnabled(true);
@@ -357,14 +357,15 @@ static bool ra_qt_confirm_disable_hardcore(const char *activity)
 {
     // May be called from emu thread — marshal to main thread
     bool result = false;
+    const QString text = QString::fromUtf8(activity) +
+        QObject::tr(" is not allowed while Hardcore mode is active.") + "\n\n" +
+        QObject::tr("Disable Hardcore mode to proceed?\n"
+                    "(Achievement progress for this session will be lost.)");
+
     if (QThread::currentThread() == QApplication::instance()->thread())
     {
         QWidget *parent = g_app ? g_app->window.get() : nullptr;
-        auto ret = QMessageBox::warning(parent, "RetroAchievements - Hardcore Mode",
-            QString("%1 is not allowed in Hardcore mode.\n\n"
-                    "Disable Hardcore mode to proceed?\n"
-                    "(Achievement progress for the current session will be lost)")
-                .arg(activity),
+        auto ret = QMessageBox::warning(parent, QObject::tr("RetroAchievements — Hardcore Mode"), text,
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
         result = (ret == QMessageBox::Yes);
     }
@@ -372,11 +373,7 @@ static bool ra_qt_confirm_disable_hardcore(const char *activity)
     {
         QMetaObject::invokeMethod(QApplication::instance(), [&]() {
             QWidget *parent = g_app ? g_app->window.get() : nullptr;
-            auto ret = QMessageBox::warning(parent, "RetroAchievements - Hardcore Mode",
-                QString("%1 is not allowed in Hardcore mode.\n\n"
-                        "Disable Hardcore mode to proceed?\n"
-                        "(Achievement progress for the current session will be lost)")
-                    .arg(activity),
+            auto ret = QMessageBox::warning(parent, QObject::tr("RetroAchievements — Hardcore Mode"), text,
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
             result = (ret == QMessageBox::Yes);
         }, Qt::BlockingQueuedConnection);
@@ -425,7 +422,7 @@ static void ra_qt_credentials_changed(const char *username, const char *token)
                 if (RA_GetLoggedInUserString(buf, sizeof(buf)))
                     g_app->window->ra_login_action->setText(QObject::tr("&Logout %1").arg(buf));
                 else
-                    g_app->window->ra_login_action->setText("&Logout");
+                    g_app->window->ra_login_action->setText(QObject::tr("&Logout"));
             }
             else
             {
@@ -447,10 +444,10 @@ static void ra_qt_on_login_result(bool success, const char *message, bool user_i
     QMetaObject::invokeMethod(QApplication::instance(), [=]() {
         QWidget *parent = g_app ? g_app->window.get() : nullptr;
         if (!success)
-            QMessageBox::critical(parent, "RetroAchievements - Login Failed",
+            QMessageBox::critical(parent, QObject::tr("RetroAchievements — Login Failed"),
                                   QString::fromStdString(msg));
         else if (user_initiated)
-            QMessageBox::information(parent, "RetroAchievements",
+            QMessageBox::information(parent, QObject::tr("RetroAchievements"),
                                      QString::fromStdString(msg));
     }, Qt::QueuedConnection);
 }

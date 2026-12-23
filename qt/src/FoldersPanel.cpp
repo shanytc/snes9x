@@ -63,7 +63,7 @@ void FoldersPanel::refreshEntry(QComboBox *combo, QLineEdit *lineEdit, QPushButt
             rom_dir = QString::fromStdString(app->config->last_rom_folder);
         rom_dir = QDir::toNativeSeparators(rom_dir);
 
-        lineEdit->setText("ROM Folder: " + rom_dir);
+        lineEdit->setText(tr("ROM Folder:") + " " + rom_dir);
     }
 
     lineEdit->setEnabled(custom);

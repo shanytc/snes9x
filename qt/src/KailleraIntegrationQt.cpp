@@ -36,10 +36,48 @@
 #include <cstring>
 #include <memory>
 #include <thread>
+#ifdef _WIN32
+#include <winsock2.h>
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 
 static EmuApplication *g_app = nullptr;
 static bool g_connectDialogOpen = false;
 static std::string g_lastUsername;
+
+// The address other computers reach this one at, as win32 shows. Connecting a UDP
+// socket sends nothing; it only picks the outgoing interface.
+static QString kcLocalAddress()
+{
+    QString address = "127.0.0.1";
+    sockaddr_in to = {};
+    to.sin_family = AF_INET;
+    to.sin_port = htons(9);
+    to.sin_addr.s_addr = htonl(0xC0000201); // 192.0.2.1, reserved for documentation
+    auto s = socket(AF_INET, SOCK_DGRAM, 0);
+#ifdef _WIN32
+    if (s == INVALID_SOCKET)
+        return address;
+    int len = sizeof(sockaddr_in);
+#else
+    if (s < 0)
+        return address;
+    socklen_t len = sizeof(sockaddr_in);
+#endif
+    sockaddr_in from = {};
+    if (connect(s, (sockaddr *)&to, sizeof(to)) == 0 && getsockname(s, (sockaddr *)&from, &len) == 0)
+        address = inet_ntoa(from.sin_addr);
+#ifdef _WIN32
+    closesocket(s);
+#else
+    close(s);
+#endif
+    return address;
+}
 
 static void kaillera_qt_update_window_title()
 {
@@ -54,10 +92,9 @@ static void kaillera_qt_update_window_title()
     }
 
     const char *srvName = KailleraServerGetName();
-    g_app->window->setWindowTitle(QString("SuperSnes9x %1 | Hosting '%2' on port %3")
-        .arg(VERSION_DISPLAY)
-        .arg(srvName)
-        .arg(KailleraServerGetPort()));
+    g_app->window->setWindowTitle(QString("SuperSnes9x %1 | ").arg(VERSION_DISPLAY) +
+        QObject::tr("Hosting '%1' at %2:%3")
+            .arg(QString::fromUtf8(srvName), kcLocalAddress(), QString::number(KailleraServerGetPort())));
 }
 
 // The client's English status line, rebuilt in the UI language (win32's KCStatusText).
@@ -390,7 +427,7 @@ void Kaillera_Qt_ShowConnectDialog()
     // Game list + User list side by side
     auto *listsRow = new QHBoxLayout();
     auto *gameList = new QTableWidget(0, 4);
-    gameList->setHorizontalHeaderLabels({"Game", "Owner", "Players", "Status"});
+    gameList->setHorizontalHeaderLabels({QObject::tr("Game"), QObject::tr("Owner"), QObject::tr("Players"), QObject::tr("Status")});
     gameList->horizontalHeader()->setStretchLastSection(true);
     gameList->setSelectionBehavior(QAbstractItemView::SelectRows);
     gameList->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -453,7 +490,8 @@ void Kaillera_Qt_ShowConnectDialog()
     // Refresh server list function
     auto doRefresh = [&]() {
         refreshBtn->setEnabled(false);
-        refreshBtn->setText("Fetching...");
+        if (!KailleraClientIsConnected())
+            statusLabel->setText(QObject::tr("Refreshing server list..."));
 
         std::thread([&, dialogAlive]() {
             KServerListEntry servers[KAILLERA_MAX_SERVERS];
@@ -520,7 +558,7 @@ void Kaillera_Qt_ShowConnectDialog()
                     auto *nameItem0 = new QTableWidgetItem(name);
                     nameItem0->setData(Qt::UserRole + 1, QString("127.0.0.1:%1").arg(KAILLERA_SERVER_PORT));
                     serverTable->setItem(0, 0, nameItem0);
-                    serverTable->setItem(0, 1, new QTableWidgetItem("Localhost"));
+                    serverTable->setItem(0, 1, new QTableWidgetItem(QObject::tr("Localhost")));
                     serverTable->setItem(0, 2, makeNumItem(
                         QString::number(localhostEntry.ping) + "ms",
                         (int)localhostEntry.ping));
@@ -538,7 +576,7 @@ void Kaillera_Qt_ShowConnectDialog()
                     nameItem->setData(Qt::UserRole + 1, QString(addr));
                     serverTable->setItem(row, 0, nameItem);
                     serverTable->setItem(row, 1, new QTableWidgetItem(servers[i].location));
-                    serverTable->setItem(row, 2, makeNumItem("pinging...", 9999));
+                    serverTable->setItem(row, 2, makeNumItem("...", 9999));
                     serverTable->setItem(row, 3, new QTableWidgetItem(servers[i].version));
                     char users[32];
                     snprintf(users, sizeof(users), "%d/%d", servers[i].users, servers[i].maxUsers);
@@ -546,7 +584,8 @@ void Kaillera_Qt_ShowConnectDialog()
                 }
 
                 serverTable->setSortingEnabled(true);
-                refreshBtn->setText("Pinging...");
+                if (!KailleraClientIsConnected())
+                    statusLabel->setText(QObject::tr("Found %1 servers. Pinging...").arg(count));
             }, Qt::BlockingQueuedConnection);
 
             // Now ping each server and update its row individually
@@ -562,7 +601,7 @@ void Kaillera_Qt_ShowConnectDialog()
                     auto *item = new NumericSortItem(
                         ping && ping < 999
                             ? QString::number(ping) + "ms"
-                            : "timeout");
+                            : QObject::tr("Timeout"));
                     item->setData(Qt::UserRole, (int)(ping && ping < 999 ? ping : 9999));
                     serverTable->setItem(row, 2, item);
                 }, Qt::QueuedConnection);
@@ -571,7 +610,6 @@ void Kaillera_Qt_ShowConnectDialog()
             QMetaObject::invokeMethod(QApplication::instance(), [&, dialogAlive, count]() {
                 if (!*dialogAlive) return;
                 refreshBtn->setEnabled(true);
-                refreshBtn->setText(QObject::tr("Refresh List"));
                 statusLabel->setText(QObject::tr("Found %1 online servers.").arg(count));
             }, Qt::QueuedConnection);
         }).detach();
@@ -718,7 +756,7 @@ void Kaillera_Qt_ShowConnectDialog()
                          KClient.games[i].numPlayers, KClient.games[i].maxPlayers);
                 gameList->setItem(i, 2, new QTableWidgetItem(playersStr));
                 gameList->setItem(i, 3, new QTableWidgetItem(
-                    KClient.games[i].status == 1 ? "Playing" : "Waiting"));
+                    KClient.games[i].status == 1 ? QObject::tr("Playing") : QObject::tr("Waiting")));
             }
 
             // Update user list
@@ -767,11 +805,11 @@ void Kaillera_Qt_ShowConnectDialog()
 
     // About button
     QObject::connect(aboutBtn, &QPushButton::clicked, [&]() {
-        QMessageBox::about(&dlg, "About Kaillera Netplay",
-            "<b>Kaillera Native Implementation</b><br><br>"
-            "By <a href='https://github.com/shanytc/'>Shanytc</a><br><br>"
-            "Kaillera protocol compatible with all Kaillera servers.<br>"
-            "No external DLL required.");
+        QMessageBox::about(&dlg, QObject::tr("About Kaillera Netplay"),
+            "<b>" + QObject::tr("Kaillera Native Implementation") + "</b><br><br>" +
+            QObject::tr("By %1").arg("<a href='https://github.com/shanytc/'>Shanytc</a>") + "<br><br>" +
+            QObject::tr("Kaillera protocol compatible with all Kaillera servers.") + "<br>" +
+            QObject::tr("No external DLL required."));
     });
 
     QObject::connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
@@ -819,13 +857,13 @@ void Kaillera_Qt_ShowHostDialog()
     form->addRow(QObject::tr("Max Clients:"), maxClientsSpin);
 
     auto *motdEdit = new QLineEdit("Welcome!\nPowered by SuperSnes9x Kaillera");
-    form->addRow("MOTD:", motdEdit);
+    form->addRow(QObject::tr("Welcome Message (MOTD)"), motdEdit);
 
     auto *publishCheck = new QCheckBox(QObject::tr("Publish to master server list"));
     form->addRow(publishCheck);
 
     auto *locationEdit = new QLineEdit();
-    locationEdit->setPlaceholderText("e.g. US East");
+    locationEdit->setPlaceholderText(QObject::tr("e.g. US East"));
     form->addRow(QObject::tr("Location:"), locationEdit);
 
     layout->addLayout(form);
@@ -857,7 +895,8 @@ void Kaillera_Qt_ShowHostDialog()
 
         if (running)
         {
-            statusLabel->setText(QString("Server is RUNNING on port %1").arg(KailleraServerGetPort()));
+            statusLabel->setText(QObject::tr("Server is RUNNING at %1:%2")
+                                     .arg(kcLocalAddress(), QString::number(KailleraServerGetPort())));
         }
         else
         {

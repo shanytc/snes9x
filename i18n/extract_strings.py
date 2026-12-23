@@ -79,7 +79,7 @@ TABLES = [
     ("qg", "common/video/ppu_viewer.cpp",
      r'\bconst char \*(?:source_name|bit_depth_name|tile_layout_name|viewer_bg_name|tilemap_background_name)'
      r'\s*\([^)]*\)\s*\{.*?\n\}', C_STR),
-    ("q", "lua/lua_examples.cpp", None, r'^\s*\{\s*' + C_STR + r',\s*' + C_STR + r',\s*"[^"]*\.lua"'),
+    ("qg", "lua/lua_examples.cpp", None, r'^\s*\{\s*' + C_STR + r',\s*' + C_STR + r',\s*"[^"]*\.lua"'),
     ("wqg", "common/video/layer_stack.cpp",
      r'\bconst char \*(?:snes_row_name|gb_row_name)\s*\([^)]*\)\s*\{.*?\n\}', C_STR),
     # The Hex Editor's memory types: each domain row's second string.
@@ -124,7 +124,8 @@ DYNAMIC_OK = {
     "gtk/src/gtk_binding.cpp": {"String"},
     "gtk/src/gtk_bios_manager.cpp": {"m", "note", "S9xGetBiosFamily", "S9xBiosGroupName", "n"},
     "gtk/src/gtk_gb_viewer.cpp": {"gv", "pv"},
-    "gtk/src/gtk_s9xwindow.cpp": {"game_only", "display_names"},
+    "gtk/src/gtk_s9xwindow.cpp": {"game_only", "display_names", "sfcbox_keyswitch_names", "english"},
+    "gtk/src/gtk_lua_window.cpp": {"example"},
     "gtk/src/gtk_sprite_viewer.cpp": {"name"},
     "gtk/src/gtk_ppu_viewer.cpp": {"kRates"},
     "gtk/src/gtk_tile_viewer.cpp": {"pv", "base_tips", "base_labels"},

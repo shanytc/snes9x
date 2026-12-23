@@ -207,7 +207,7 @@ class Snes9xGBPrinter : public Gtk::Window
     Gtk::ProgressBar progress;
     Gtk::Button hurry_button{ _("_Finish Now"), true };
     Gtk::Button fault_button{ _("Simulate _Error"), true };
-    Gtk::CheckButton instant_check{ _("Always finish _instantly"), true };
+    Gtk::CheckButton instant_check{ _("Always Print _Instantly"), true };
     Gtk::Button tear_button{ _("_Tear Off"), true };
     Gtk::Button copy_button{ _("_Copy"), true };
     Gtk::Button print_button{ _("P_rint..."), true };

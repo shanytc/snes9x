@@ -11035,8 +11035,8 @@ msgstr "ממתין למשחק גיים בוי."
 # === Added by i18n/extract_strings.py ===
 
 #: win32/rsrc/snes9x.rc
-msgid "Always finish instantly"
-msgstr "סיים תמיד מיד"
+msgid "Always Print Instantly"
+msgstr "הדפס תמיד מיד"
 
 #: win32/wsnes9x.cpp
 msgid "Game Boy Link Port"

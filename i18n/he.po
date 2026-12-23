@@ -9945,435 +9945,435 @@ msgstr "גווני אפור (ניגודיות גבוהה)"
 # === Added by i18n/extract_strings.py ===
 #: qt/src/EmuMainWindow.cpp
 msgid "0: shadows fall on the layers behind. 90: they lie on the ground from each shape's foot."
-msgstr ""
+msgstr "0: הצללים נופלים על השכבות שמאחור. 90: הם מונחים על הקרקע מבסיס כל צורה."
 
 #: win32/wlanguage.h
 msgid "3D Backgrounds OSD:"
-msgstr ""
+msgstr "OSD של רקעי תלת-ממד:"
 
 #: win32/rsrc/snes9x.rc
 msgid "3D Display"
-msgstr ""
+msgstr "תצוגת תלת-ממד"
 
 #: win32/rsrc/snes9x.rc
 msgid "3D Display Settings"
-msgstr ""
+msgstr "הגדרות תצוגת תלת-ממד"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "3D Display: painted tiles cleared."
-msgstr ""
+msgstr "תצוגת תלת-ממד: האריחים הצבועים נוקו."
 
 #: qt/src/ShortcutsPanel.ui
 msgid "3D Display: Reset View"
-msgstr ""
+msgstr "תצוגת תלת-ממד: איפוס התצוגה"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "3D Display: Toggle Backgrounds OSD"
-msgstr ""
+msgstr "תצוגת תלת-ממד: הצגת/הסתרת OSD הרקעים"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "3D model exported."
-msgstr ""
+msgstr "מודל התלת-ממד יוצא."
 
 #: win32/wlanguage.h
 msgid "3D Reset View:"
-msgstr ""
+msgstr "איפוס תצוגת תלת-ממד:"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "3D View off."
-msgstr ""
+msgstr "תצוגת תלת-ממד כבויה."
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "3D View: drag turns, right-drag moves, wheel zooms, Ctrl+wheel spreads, double-click resets."
-msgstr ""
+msgstr "תצוגת תלת-ממד: גרירה מסובבת, גרירה ימנית מזיזה, הגלגלת משנה זום, Ctrl+גלגלת מרווחת את השכבות, לחיצה כפולה מאפסת."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "A picture for each eye: red/cyan glasses, side by side (VR viewers, 3D TVs), or cross-eyed viewing."
-msgstr ""
+msgstr "תמונה לכל עין: משקפי אדום/ציאן, זה לצד זה (משקפי VR, טלוויזיות תלת-ממד) או צפייה בהצלבת עיניים."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "A solid tile's thickness (one with no see-through pixels), in percent of its layer's."
-msgstr ""
+msgstr "העובי של אריח מלא (ללא פיקסלים שקופים), באחוזים מעובי השכבה שלו."
 
 #: win32/CHexEditorDlg.cpp
 msgid "All 16 watches are in use. Clear Watches in Cheat Search frees them."
-msgstr ""
+msgstr "כל 16 המעקבים בשימוש. \"ניקוי רשימת המעקב\" בחיפוש הצ'יטים מפנה אותם."
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Ambient Occlusion"
-msgstr ""
+msgstr "החל הצללה סביבתית"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply AntiAliasing"
-msgstr ""
+msgstr "החל החלקת קצוות"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Depth"
-msgstr ""
+msgstr "החל עומק"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Game Lights"
-msgstr ""
+msgstr "החל תאורת משחק"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Haze"
-msgstr ""
+msgstr "החל אובך"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Round Sharp Edges"
-msgstr ""
+msgstr "החל עיגול קצוות חדים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Shadows"
-msgstr ""
+msgstr "החל צללים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Smoothing"
-msgstr ""
+msgstr "החל החלקה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Tilt-Shift"
-msgstr ""
+msgstr "החל Tilt-Shift"
 
 #: win32/rsrc/snes9x.rc
 msgid "BG1 shadow:"
-msgstr ""
+msgstr "צל BG1:"
 
 #: win32/rsrc/snes9x.rc
 msgid "BG2 shadow:"
-msgstr ""
+msgstr "צל BG2:"
 
 #: win32/rsrc/snes9x.rc
 msgid "BG3 shadow:"
-msgstr ""
+msgstr "צל BG3:"
 
 #: win32/rsrc/snes9x.rc
 msgid "BG4 shadow:"
-msgstr ""
+msgstr "צל BG4:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Blur what is nearer or farther than the play layer, like a miniature photo."
-msgstr ""
+msgstr "טשטוש מה שקרוב או רחוק יותר משכבת המשחק, כמו בצילום של דגם מוקטן."
 
 #: win32/rsrc/snes9x.rc
 msgid "Blur:"
-msgstr ""
+msgstr "טשטוש:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Clay"
-msgstr ""
+msgstr "חימר"
 
 #: win32/rsrc/snes9x.rc
 msgid "Clear Painted Tiles"
-msgstr ""
+msgstr "נקה אריחים צבועים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Cross-Eye"
-msgstr ""
+msgstr "הצלבת עיניים"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Delete the named profile."
-msgstr ""
+msgstr "מחיקת הפרופיל ששמו הוקלד."
 
 #: win32/rsrc/snes9x.rc
 msgid "Depth by tile and sprite"
-msgstr ""
+msgstr "עומק לפי אריח וספרייט"
 
 #: win32/rsrc/snes9x.rc
 msgid "Diorama"
-msgstr ""
+msgstr "דיורמה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Diorama Mode"
-msgstr ""
+msgstr "מצב דיורמה"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Each layer casts a shadow on what lies behind it."
-msgstr ""
+msgstr "כל שכבה מטילה צל על מה שמאחוריה."
 
 #: win32/rsrc/snes9x.rc
 msgid "Edge radius:"
-msgstr ""
+msgstr "רדיוס הקצה:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Enable 3D Display"
-msgstr ""
+msgstr "הפעל תצוגת תלת-ממד"
 
 #: win32/rsrc/snes9x.rc
 msgid "Export 3D Model"
-msgstr ""
+msgstr "ייצא מודל תלת-ממד"
 
 #: win32/rsrc/snes9x.rc
 msgid "Eye distance:"
-msgstr ""
+msgstr "מרחק בין העיניים:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Fade farther layers toward the backdrop's color."
-msgstr ""
+msgstr "דהייה של שכבות רחוקות אל צבע הרקע האחורי."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "GIF Images (*.gif)"
-msgstr ""
+msgstr "תמונות GIF ‏(*.gif)"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Give the layers thickness, so their pixels stand out from each plane."
-msgstr ""
+msgstr "הוספת עובי לשכבות, כך שהפיקסלים שלהן בולטים מכל מישור."
 
 #: win32/rsrc/snes9x.rc
 msgid "Haze:"
-msgstr ""
+msgstr "אובך:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How dark this layer's shadow is. 0: none."
-msgstr ""
+msgstr "כמה כהה הצל של שכבה זו. 0: ללא."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How far apart the two eyes' views are. More: stronger depth."
-msgstr ""
+msgstr "המרחק בין נקודות המבט של שתי העיניים. ערך גבוה יותר: עומק חזק יותר."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How far in from each edge the rounding reaches, in pixels."
-msgstr ""
+msgstr "עד כמה העיגול נכנס פנימה מכל קצה, בפיקסלים."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How far this layer's pixels stand out, in pixels. 0: flat."
-msgstr ""
+msgstr "עד כמה הפיקסלים של שכבה זו בולטים, בפיקסלים. 0: שטוח."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How high the light is above the layers. Lower: longer shadows."
-msgstr ""
+msgstr "גובה האור מעל השכבות. נמוך יותר: צללים ארוכים יותר."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How much Smoothing rounds the corners."
-msgstr ""
+msgstr "עד כמה ההחלקה מעגלת את הפינות."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How strong the haze is."
-msgstr ""
+msgstr "עוצמת האובך."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How strong the Tilt-Shift blur is."
-msgstr ""
+msgstr "עוצמת הטשטוש של Tilt-Shift."
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Input display disabled."
-msgstr ""
+msgstr "תצוגת הקלט כבויה."
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Input display enabled."
-msgstr ""
+msgstr "תצוגת הקלט פועלת."
 
 #: qt/src/CheatSearchWindow.cpp
 msgid "Keep Curr. Value up to date as the game runs. Off: it shows the values of the last search."
-msgstr ""
+msgstr "עדכון הערך הנוכחי בזמן שהמשחק רץ. כבוי: מוצגים הערכים מהחיפוש האחרון."
 
 #: win32/rsrc/snes9x.rc
 msgid "Layers"
-msgstr ""
+msgstr "שכבות"
 
 #: win32/rsrc/snes9x.rc
 msgid "Lean with Controller Tilt"
-msgstr ""
+msgstr "הטיה לפי הטיית הבקר"
 
 #: win32/rsrc/snes9x.rc
 msgid "Lean with Mouse"
-msgstr ""
+msgstr "הטיה לפי העכבר"
 
 #: win32/rsrc/snes9x.rc
 msgid "Lean with Scrolling"
-msgstr ""
+msgstr "הטיה לפי הגלילה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Light direction:"
-msgstr ""
+msgstr "כיוון האור:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Light height:"
-msgstr ""
+msgstr "גובה האור:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Lighting"
-msgstr ""
+msgstr "תאורה"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Load the named profile."
-msgstr ""
+msgstr "טעינת הפרופיל ששמו הוקלד."
 
 #: win32/rsrc/snes9x.rc
 msgid "Mode 7 Floor"
-msgstr ""
+msgstr "רצפת Mode 7"
 
 #: win32/rsrc/snes9x.rc
 msgid "Motion"
-msgstr ""
+msgstr "תנועה"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Move this layer nearer (+) or farther (-) in the stack. Planes are usually 40 apart."
-msgstr ""
+msgstr "הזזת השכבה קרוב יותר (+) או רחוק יותר (-) בערימה. המרחק בין המישורים הוא בדרך כלל 40."
 
 #: win32/rsrc/snes9x.rc
 msgid "Position (+ nearer)"
-msgstr ""
+msgstr "מיקום (+ קרוב יותר)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Profile"
-msgstr ""
+msgstr "פרופיל"
 
 #: win32/rsrc/snes9x.rc
 msgid "Red/Cyan Glasses"
-msgstr ""
+msgstr "משקפי אדום/ציאן"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Reset the sliders, Shape and Depth by tile and sprite. The Apply switches and Stereo mode stay as they are."
-msgstr ""
+msgstr "איפוס המחוונים, הצורה והעומק לפי אריח וספרייט. מתגי ההחלה ומצב הסטריאו נשארים כפי שהם."
 
 #: win32/rsrc/snes9x.rc
 msgid "Reset View"
-msgstr ""
+msgstr "איפוס התצוגה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Right-click a slider to reset just that one."
-msgstr ""
+msgstr "לחיצה ימנית על מחוון מאפסת רק אותו."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Round off the sharp edge where each raised face meets its sides. Needs Apply Depth."
-msgstr ""
+msgstr "עיגול הקצה החד שבו כל פאה מוגבהת פוגשת את צדדיה. דורש \"החל עומק\"."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Round the layers' outlines and straighten their pixel steps."
-msgstr ""
+msgstr "עיגול קווי המתאר של השכבות ויישור מדרגות הפיקסלים שלהן."
 
 #: win32/rsrc/snes9x.rc
 msgid "Roundness:"
-msgstr ""
+msgstr "עגלגלות:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Save the current settings under the typed name."
-msgstr ""
+msgstr "שמירת ההגדרות הנוכחיות בשם שהוקלד."
 
 #: win32/rsrc/snes9x.rc
 msgid "Save Turntable GIF"
-msgstr ""
+msgstr "שמור GIF מסתובב"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Saved 3D settings, for any game. Type a name and Save, or pick one to load it."
-msgstr ""
+msgstr "הגדרות תלת-ממד שמורות, לכל משחק. הקלד שם ושמור, או בחר אחת כדי לטעון אותה."
 
 #: win32/rsrc/snes9x.rc
 msgid "Shadow tilt:"
-msgstr ""
+msgstr "הטיית הצל:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Shape"
-msgstr ""
+msgstr "צורה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Input"
-msgstr ""
+msgstr "הצג קלט"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Show the game's layers as planes in 3D, as the menu's Enable does."
-msgstr ""
+msgstr "הצגת שכבות המשחק כמישורים בתלת-ממד, כמו \"הפעל\" שבתפריט."
 
 #: win32/rsrc/snes9x.rc
 msgid "Side by Side"
-msgstr ""
+msgstr "זה לצד זה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Slabs"
-msgstr ""
+msgstr "לוחות"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Slabs: flat steps. Clay: puffed up from the outline. Voxels: each pixel a small cube."
-msgstr ""
+msgstr "לוחות: מדרגות שטוחות. חימר: תפוח מקו המתאר. ווקסלים: כל פיקסל הוא קובייה קטנה."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Smooth the jagged edges between surfaces (FXAA)."
-msgstr ""
+msgstr "החלקת הקצוות המשוננים בין משטחים (FXAA)."
 
 #: win32/rsrc/snes9x.rc
 msgid "Smoothing"
-msgstr ""
+msgstr "החלקה"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Solid tiles and bigger sprites stand out further than the rest of their layer."
-msgstr ""
+msgstr "אריחים מלאים וספרייטים גדולים בולטים יותר משאר השכבה שלהם."
 
 #: win32/rsrc/snes9x.rc
 msgid "Solid tiles:"
-msgstr ""
+msgstr "אריחים מלאים:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Sprite shadow:"
-msgstr ""
+msgstr "צל ספרייטים:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Stereo 3D"
-msgstr ""
+msgstr "תלת-ממד סטריאו"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "STL (*.stl)"
-msgstr ""
+msgstr "STL ‏(*.stl)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Sway"
-msgstr ""
+msgstr "נדנוד"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "The 3D model could not be written."
-msgstr ""
+msgstr "לא ניתן היה לכתוב את מודל התלת-ממד."
 
 #: win32/wlanguage.h
 msgid "The file couldn't be written."
-msgstr ""
+msgstr "לא ניתן היה לכתוב את הקובץ."
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "The turntable GIF could not be written."
-msgstr ""
+msgstr "לא ניתן היה לכתוב את ה-GIF המסתובב."
 
 #: win32/rsrc/snes9x.rc
 msgid "Thickness"
-msgstr ""
+msgstr "עובי"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tile Painter"
-msgstr ""
+msgstr "צובע אריחים"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Toggle 3D Display"
-msgstr ""
+msgstr "הפעלת/כיבוי תצוגת תלת-ממד"
 
 #: win32/rsrc/snes9x.rc
 msgid "Toggle Backgrounds OSD"
-msgstr ""
+msgstr "הצגת/הסתרת OSD הרקעים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Turntable"
-msgstr ""
+msgstr "סיבוב אוטומטי"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "Turntable GIF saved."
-msgstr ""
+msgstr "ה-GIF המסתובב נשמר."
 
 #: win32/rsrc/snes9x.rc
 msgid "Update current values"
-msgstr ""
+msgstr "עדכן ערכים נוכחיים"
 
 #: win32/rsrc/snes9x.rc
 msgid "Voxels"
-msgstr ""
+msgstr "ווקסלים"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Wavefront OBJ (*.obj)"
-msgstr ""
+msgstr "Wavefront OBJ ‏(*.obj)"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "What shows where a tile has no pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."
-msgstr ""
+msgstr "מה מוצג במקום שבו אין לאריח פיקסל: צבע הרקע האחורי של המשחק או צבע מפתח. \"שקוף\" מיוצא כפיקסלים שקופים ב-PNG."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Where the light comes from, in degrees clockwise from the top."
-msgstr ""
+msgstr "הכיוון שממנו מגיע האור, במעלות עם כיוון השעון מלמעלה."
 
 # === Added by i18n/extract_strings.py ===
 #: qt/src/KailleraIntegrationQt.cpp
@@ -10472,562 +10472,562 @@ msgstr ""
 
 #: qt/src/BarcodeDialog.cpp
 msgid "%1 (Connected)"
-msgstr ""
+msgstr "%1 (מחובר)"
 
 #: qt/src/BarcodeDialog.cpp
 msgid "%n digit(s); a Barcode Boy card has 13."
-msgstr ""
+msgstr "%n ספרות; לכרטיס Barcode Boy יש 13."
 
 #: qt/src/BarcodeDialog.cpp
 msgid "%n digit(s); a barcode has 13, or 8 for EAN-8."
-msgstr ""
+msgstr "%n ספרות; לברקוד יש 13, או 8 עבור EAN-8."
 
 #: win32/rsrc/snes9x.rc
 msgid "0.1 s Ahead"
-msgstr ""
+msgstr "0.1 שנ' לפני"
 
 #: win32/rsrc/snes9x.rc
 msgid "0.2 s Ahead"
-msgstr ""
+msgstr "0.2 שנ' לפני"
 
 #: win32/rsrc/snes9x.rc
 msgid "0.5 s Ahead"
-msgstr ""
+msgstr "0.5 שנ' לפני"
 
 #: win32/rsrc/snes9x.rc
 msgid "1 s Ahead"
-msgstr ""
+msgstr "1 שנ' לפני"
 
 #: win32/rsrc/snes9x.rc
 msgid "2 Players"
-msgstr ""
+msgstr "2 שחקנים"
 
 #: win32/rsrc/snes9x.rc
 msgid "3 Players"
-msgstr ""
+msgstr "3 שחקנים"
 
 #: win32/rsrc/snes9x.rc
 msgid "4 Players"
-msgstr ""
+msgstr "4 שחקנים"
 
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>The cartridge's own speaker (Pocket Family, Robopon, Tamagotchi carts), apart from the Game Boy's sound. Shown while such a cart is loaded.</p></body></html>"
-msgstr ""
+msgstr "<html><head/><body><p>הרמקול של המחסנית עצמה (מחסניות Pocket Family, Robopon, Tamagotchi), בנפרד מהצליל של הגיים בוי. מוצג כשמחסנית כזו טעונה.</p></body></html>"
 
 #: win32/wlanguage.h
 msgid "CH +:"
-msgstr ""
+msgstr "ערוץ +:"
 
 #: win32/wlanguage.h
 msgid "CH -:"
-msgstr ""
+msgstr "ערוץ -:"
 
 #: qt/src/BarcodeDialog.cpp
 msgid "Enter a card's 13-digit (JAN/EAN-13) barcode, pick a known card, or read it with a camera or from a picture."
-msgstr ""
+msgstr "הזן ברקוד של כרטיס בן 13 ספרות (JAN/EAN-13), בחר כרטיס מוכר, או קרא אותו במצלמה או מתמונה."
 
 #: qt/src/BarcodeDialog.cpp
 msgid "Enter a card's 13-digit (JAN/EAN-13) or 8-digit (EAN-8) barcode, pick a known card, or read it with a camera or from a picture. Shop barcodes work too."
-msgstr ""
+msgstr "הזן ברקוד של כרטיס בן 13 ספרות (JAN/EAN-13) או 8 ספרות (EAN-8), בחר כרטיס מוכר, או קרא אותו במצלמה או מתמונה. גם ברקודים של מוצרים מהחנות עובדים."
 
 #: win32/rsrc/snes9x.rc
 msgid "Game Boy Link"
-msgstr ""
+msgstr "קישור גיים בוי"
 
 #: win32/rsrc/snes9x.rc
 msgid "Hitachi"
-msgstr ""
+msgstr "Hitachi"
 
 #: win32/rsrc/snes9x.rc
 msgid "JVC"
-msgstr ""
+msgstr "JVC"
 
 #: win32/rsrc/snes9x.rc
 msgid "LG"
-msgstr ""
+msgstr "LG"
 
 #: win32/wlanguage.h
 msgid "Link 2P / Player 2:"
-msgstr ""
+msgstr "קישור 2P / שחקן 2:"
 
 #: win32/wlanguage.h
 msgid "Link 3P / Player 3:"
-msgstr ""
+msgstr "קישור 3P / שחקן 3:"
 
 #: win32/wlanguage.h
 msgid "Link 4P / Player 4:"
-msgstr ""
+msgstr "קישור 4P / שחקן 4:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Link Current Game"
-msgstr ""
+msgstr "קשר את המשחק הנוכחי"
 
 #: win32/rsrc/snes9x.rc
 msgid "Link Other Game"
-msgstr ""
+msgstr "קשר משחק אחר"
 
 #: win32/rsrc/snes9x.rc
 msgid "Load S-RAM"
-msgstr ""
+msgstr "טען S-RAM"
 
 #: win32/rsrc/snes9x.rc
 msgid "Maker"
-msgstr ""
+msgstr "יצרן"
 
 #: win32/rsrc/snes9x.rc
 msgid "Master Ahead"
-msgstr ""
+msgstr "המאסטר לפני"
 
 #: win32/rsrc/snes9x.rc
 msgid "Mitsubishi"
-msgstr ""
+msgstr "Mitsubishi"
 
 #: qt/src/BarcodeDialog.cpp
 msgid "Name, game or barcode"
-msgstr ""
+msgstr "שם, משחק או ברקוד"
 
 #: win32/rsrc/snes9x.rc
 msgid "Open Audio Waveform"
-msgstr ""
+msgstr "פתח צורת גל שמע"
 
 #: win32/rsrc/snes9x.rc
 msgid "Panasonic"
-msgstr ""
+msgstr "Panasonic"
 
 #: win32/rsrc/snes9x.rc
 msgid "Philips"
-msgstr ""
+msgstr "Philips"
 
 #: win32/rsrc/snes9x.rc
 msgid "Pioneer"
-msgstr ""
+msgstr "Pioneer"
 
 #: win32/rsrc/snes9x.rc
 msgid "Power On"
-msgstr ""
+msgstr "הדלקה"
 
 #: win32/wlanguage.h
 msgid "Power:"
-msgstr ""
+msgstr "הפעלה/כיבוי:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Reset on Link"
-msgstr ""
+msgstr "איפוס בעת קישור"
 
 #: win32/rsrc/snes9x.rc
 msgid "Reset on Unlink"
-msgstr ""
+msgstr "איפוס בעת ניתוק הקישור"
 
 #: win32/rsrc/snes9x.rc
 msgid "S-RAM"
-msgstr ""
+msgstr "S-RAM"
 
 #: win32/rsrc/snes9x.rc
 msgid "Same Time"
-msgstr ""
+msgstr "באותו הזמן"
 
 #: win32/rsrc/snes9x.rc
 msgid "Samsung"
-msgstr ""
+msgstr "Samsung"
 
 #: win32/rsrc/snes9x.rc
 msgid "Sanyo"
-msgstr ""
+msgstr "Sanyo"
 
 #: win32/rsrc/snes9x.rc
 msgid "Save S-RAM"
-msgstr ""
+msgstr "שמור S-RAM"
 
 #: win32/rsrc/snes9x.rc
 msgid "Seat(s) Ahead"
-msgstr ""
+msgstr "השחקנים האחרים לפני"
 
 #: win32/rsrc/snes9x.rc
 msgid "Sharp"
-msgstr ""
+msgstr "Sharp"
 
 #: win32/rsrc/snes9x.rc
 msgid "Sony"
-msgstr ""
+msgstr "Sony"
 
 #: win32/rsrc/snes9x.rc
 msgid "Speaker"
-msgstr ""
+msgstr "רמקול"
 
 #: gtk/src/snes9x.ui
 msgid "Speaker volume:"
-msgstr ""
+msgstr "עוצמת הרמקול:"
 
 #: win32/wsnes9x.cpp
 msgid "SPKR"
-msgstr ""
+msgstr "SPKR"
 
 #: win32/rsrc/snes9x.rc
 msgid "Split Screen"
-msgstr ""
+msgstr "מסך מפוצל"
 
 #: win32/wlanguage.h
 msgid "Switch to Game Boy Color Model:"
-msgstr ""
+msgstr "מעבר לדגם גיים בוי צבעוני:"
 
 #: win32/wlanguage.h
 msgid "Switch to Game Boy Model:"
-msgstr ""
+msgstr "מעבר לדגם גיים בוי:"
 
 #: win32/wlanguage.h
 msgid "Switch to Super Game Boy 2 Model:"
-msgstr ""
+msgstr "מעבר לדגם סופר גיים בוי 2:"
 
 #: win32/wlanguage.h
 msgid "Switch to Super Game Boy Color Model:"
-msgstr ""
+msgstr "מעבר לדגם סופר גיים בוי צבעוני:"
 
 #: win32/wlanguage.h
 msgid "Switch to Super Game Boy Model:"
-msgstr ""
+msgstr "מעבר לדגם סופר גיים בוי:"
 
 #: gtk/src/snes9x.ui
 msgid "The cartridge's own speaker (Pocket Family, Robopon, Tamagotchi carts), apart from the Game Boy's sound. Shown while such a cart is loaded."
-msgstr ""
+msgstr "הרמקול של המחסנית עצמה (מחסניות Pocket Family, Robopon, Tamagotchi), בנפרד מהצליל של הגיים בוי. מוצג כשמחסנית כזו טעונה."
 
 #: qt/src/BarcodeDialog.cpp
 msgid "The game reads the card the next time it asks for one."
-msgstr ""
+msgstr "המשחק יקרא את הכרטיס בפעם הבאה שיבקש כרטיס."
 
 #: qt/src/EmuMainWindow.cpp
 msgid "The running game doesn't read the %1."
-msgstr ""
+msgstr "המשחק הפועל אינו קורא את %1."
 
 #: win32/wlanguage.h
 msgid "Toggle Split Screen:"
-msgstr ""
+msgstr "הפעלת/כיבוי מסך מפוצל:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Toshiba"
-msgstr ""
+msgstr "Toshiba"
 
 #: win32/rsrc/snes9x.rc
 msgid "TV Remote"
-msgstr ""
+msgstr "שלט טלוויזיה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Unlink"
-msgstr ""
+msgstr "נתק קישור"
 
 #: qt/src/BarcodeDialog.cpp
 msgid "Valid EAN-8 barcode. It reads, but it is too weak to hatch an egg."
-msgstr ""
+msgstr "ברקוד EAN-8 תקין. הוא נקרא, אך חלש מכדי להבקיע ביצה."
 
 #: win32/wlanguage.h
 msgid "VOL +:"
-msgstr ""
+msgstr "עוצמה +:"
 
 #: win32/wlanguage.h
 msgid "VOL -:"
-msgstr ""
+msgstr "עוצמה -:"
 
 #: gtk/src/gtk_barcodes.cpp
 msgid "{} digits; a Barcode Boy card has 13."
-msgstr ""
+msgstr "{} ספרות; לכרטיס Barcode Boy יש 13."
 
 #: gtk/src/gtk_barcodes.cpp
 msgid "{} digits; a barcode has 13, or 8 for EAN-8."
-msgstr ""
+msgstr "{} ספרות; לברקוד יש 13, או 8 עבור EAN-8."
 
 # === Added by i18n/extract_strings.py ===
 
 #: win32/wbarcodes.cpp
 msgid "Barcode Boy"
-msgstr ""
+msgstr "Barcode Boy"
 
 #: win32/wbarcodes.cpp
 msgid "Barcode Boy (Connected)"
-msgstr ""
+msgstr "Barcode Boy (מחובר)"
 
 #: win32/wbarcodes.cpp
 msgid "Barcode Taisen Bardigun"
-msgstr ""
+msgstr "Barcode Taisen Bardigun"
 
 #: win32/wbarcodes.cpp
 msgid "Barcode Taisen Bardigun (Connected)"
-msgstr ""
+msgstr "Barcode Taisen Bardigun (מחובר)"
 
 #: win32/wbarcodes.cpp
 msgid "The running game doesn't read the Barcode Boy."
-msgstr ""
+msgstr "המשחק הפועל אינו קורא את ה-Barcode Boy."
 
 #: win32/wbarcodes.cpp
 msgid "The running game doesn't read the Barcode Taisen Bardigun."
-msgstr ""
+msgstr "המשחק הפועל אינו קורא את ה-Barcode Taisen Bardigun."
 
 # === Added by i18n/extract_strings.py ===
 
 #: win32/rsrc/snes9x.rc
 msgid "1-99 W: Eon Mail"
-msgstr ""
+msgstr "1-99 W: Eon Mail"
 
 #: win32/rsrc/snes9x.rc
 msgid "100-199 W: Berry"
-msgstr ""
+msgstr "100-199 W: Berry"
 
 #: win32/rsrc/snes9x.rc
 msgid "200-299 W: Bitter Berry"
-msgstr ""
+msgstr "200-299 W: Bitter Berry"
 
 #: win32/rsrc/snes9x.rc
 msgid "300-399 W: Great Ball"
-msgstr ""
+msgstr "300-399 W: Great Ball"
 
 #: win32/rsrc/snes9x.rc
 msgid "400-499 W: Max Repel"
-msgstr ""
+msgstr "400-499 W: Max Repel"
 
 #: win32/rsrc/snes9x.rc
 msgid "500-599 W: Ether"
-msgstr ""
+msgstr "500-599 W: Ether"
 
 #: win32/rsrc/snes9x.rc
 msgid "600-699 W: Miracle Berry"
-msgstr ""
+msgstr "600-699 W: Miracle Berry"
 
 #: win32/rsrc/snes9x.rc
 msgid "700-799 W: Gold Berry"
-msgstr ""
+msgstr "700-799 W: Gold Berry"
 
 #: win32/rsrc/snes9x.rc
 msgid "800-899 W: Elixir"
-msgstr ""
+msgstr "800-899 W: Elixir"
 
 #: win32/rsrc/snes9x.rc
 msgid "900-998 W: Revive"
-msgstr ""
+msgstr "900-998 W: Revive"
 
 #: win32/rsrc/snes9x.rc
 msgid "999 W: Rare Candy"
-msgstr ""
+msgstr "999 W: Rare Candy"
 
 #: win32/wlanguage.h
 msgid "Pikachu 2:"
-msgstr ""
+msgstr "Pikachu 2:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Pocket Sakura"
-msgstr ""
+msgstr "Pocket Sakura"
 
 #: win32/rsrc/snes9x.rc
 msgid "Points (Pocket Sakura)"
-msgstr ""
+msgstr "נקודות (Pocket Sakura)"
 
 #: win32/wlanguage.h
 msgid "Points +:"
-msgstr ""
+msgstr "נקודות +:"
 
 #: win32/wlanguage.h
 msgid "Points -:"
-msgstr ""
+msgstr "נקודות -:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Pokemon Pikachu 2"
-msgstr ""
+msgstr "Pokemon Pikachu 2"
 
 #: win32/wlanguage.h
 msgid "Steps +:"
-msgstr ""
+msgstr "צעדים +:"
 
 #: win32/wlanguage.h
 msgid "Steps -:"
-msgstr ""
+msgstr "צעדים -:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Total Steps (Pocket Sakura)"
-msgstr ""
+msgstr "סך הצעדים (Pocket Sakura)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Under 200,000"
-msgstr ""
+msgstr "מתחת ל-200,000"
 
 #: win32/rsrc/snes9x.rc
 msgid "Virtual Pet"
-msgstr ""
+msgstr "חיית מחמד וירטואלית"
 
 #: win32/rsrc/snes9x.rc
 msgid "Watts (Pikachu 2)"
-msgstr ""
+msgstr "ואט (Pikachu 2)"
 
 #: win32/wlanguage.h
 msgid "Watts +:"
-msgstr ""
+msgstr "ואט +:"
 
 #: win32/wlanguage.h
 msgid "Watts -:"
-msgstr ""
+msgstr "ואט -:"
 
 # === Added by i18n/extract_strings.py ===
 
 #: win32/wgbprinter.cpp
 msgid "%d mm of paper"
-msgstr ""
+msgstr "%d מ\"מ של נייר"
 
 #: common/video/gb_printout.cpp
 msgid "A Game Boy Link session holds the link port."
-msgstr ""
+msgstr "קישור גיים בוי פעיל תופס את יציאת הקישור."
 
 #: common/video/gb_printout.cpp
 msgid "Black and white"
-msgstr ""
+msgstr "שחור-לבן"
 
 #: common/video/gb_printout.cpp
 msgid "Blue ink"
-msgstr ""
+msgstr "דיו כחול"
 
 #: win32/wgbprinter.cpp
 msgid "Color"
-msgstr ""
+msgstr "צבע"
 
 #: common/video/gb_printout.cpp
 msgid "Error 01: Low batteries"
-msgstr ""
+msgstr "שגיאה 01: סוללות חלשות"
 
 #: common/video/gb_printout.cpp
 msgid "Error 01: the batteries are low."
-msgstr ""
+msgstr "שגיאה 01: הסוללות חלשות."
 
 #: common/video/gb_printout.cpp
 msgid "Error 02: Loose cable"
-msgstr ""
+msgstr "שגיאה 02: כבל רופף"
 
 #: common/video/gb_printout.cpp
 msgid "Error 02: the cable is loose."
-msgstr ""
+msgstr "שגיאה 02: הכבל רופף."
 
 #: common/video/gb_printout.cpp
 msgid "Error 03: Paper jam"
-msgstr ""
+msgstr "שגיאה 03: נייר תקוע"
 
 #: common/video/gb_printout.cpp
 msgid "Error 03: the paper is jammed."
-msgstr ""
+msgstr "שגיאה 03: הנייר נתקע."
 
 #: common/video/gb_printout.cpp
 msgid "Error 04: it is too hot or too cold."
-msgstr ""
+msgstr "שגיאה 04: חם מדי או קר מדי."
 
 #: common/video/gb_printout.cpp
 msgid "Error 04: Too hot or too cold"
-msgstr ""
+msgstr "שגיאה 04: טמפרטורה גבוהה או נמוכה מדי"
 
 #: win32/wgbprinter.cpp
 msgid "Failed to print the printout."
-msgstr ""
+msgstr "הדפסת התדפיס נכשלה."
 
 #: win32/wgbprinter.cpp
 msgid "Failed to save the printout."
-msgstr ""
+msgstr "שמירת התדפיס נכשלה."
 
 #: win32/rsrc/snes9x.rc
 msgid "Finish Now"
-msgstr ""
+msgstr "סיים עכשיו"
 
 #: win32/wgbprinter.cpp
 msgid "Fix the Error"
-msgstr ""
+msgstr "תקן את השגיאה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Game Boy Printer"
-msgstr ""
+msgstr "מדפסת גיים בוי"
 
 #: common/video/gb_printout.cpp
 msgid "Green ink"
-msgstr ""
+msgstr "דיו ירוק"
 
 #: win32/rsrc/snes9x.rc
 msgid "Paper"
-msgstr ""
+msgstr "נייר"
 
 #: win32/wgbprinter.cpp
 msgid "PDF file"
-msgstr ""
+msgstr "קובץ PDF"
 
 #: win32/wgbprinter.cpp
 msgid "PNG file"
-msgstr ""
+msgstr "קובץ PNG"
 
 #: win32/rsrc/snes9x.rc
 msgid "Print"
-msgstr ""
+msgstr "הדפס"
 
 #: win32/rsrc/snes9x.rc
 msgid "Printer"
-msgstr ""
+msgstr "מדפסת"
 
 #: common/video/gb_printout.cpp
 msgid "Printing"
-msgstr ""
+msgstr "מדפיס"
 
 #: common/video/gb_printout.cpp
 msgid "Ready. Print from the game."
-msgstr ""
+msgstr "מוכן. הדפס מתוך המשחק."
 
 #: common/video/gb_printout.cpp
 msgid "Red ink"
-msgstr ""
+msgstr "דיו אדום"
 
 #: win32/rsrc/snes9x.rc
 msgid "Save PDF"
-msgstr ""
+msgstr "שמור PDF"
 
 #: win32/rsrc/snes9x.rc
 msgid "Save PNG"
-msgstr ""
+msgstr "שמור PNG"
 
 #: win32/rsrc/snes9x.rc
 msgid "Send each print to"
-msgstr ""
+msgstr "שלח כל הדפסה אל"
 
 #: win32/wgbprinter.cpp
 msgid "Sending to the printer"
-msgstr ""
+msgstr "שולח למדפסת"
 
 #: win32/wgbprinter.cpp
 msgid "Sent to the printer."
-msgstr ""
+msgstr "נשלח למדפסת."
 
 #: common/video/gb_printout.cpp
 msgid "Sepia ink"
-msgstr ""
+msgstr "דיו ספיה"
 
 #: common/video/gb_printout.cpp
 msgid "Shades of gray"
-msgstr ""
+msgstr "גווני אפור"
 
 #: win32/rsrc/snes9x.rc
 msgid "Simulate Error"
-msgstr ""
+msgstr "הדמה שגיאה"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tear Off"
-msgstr ""
+msgstr "תלוש"
 
 #: win32/wgbprinter.cpp
 msgid "The printer did not take the print. Try Print"
-msgstr ""
+msgstr "המדפסת לא קיבלה את ההדפסה. נסה \"הדפס\""
 
 #: common/video/gb_printout.cpp
 msgid "The Super Game Boy (SGB1) has no link port."
-msgstr ""
+msgstr "לסופר גיים בוי (SGB1) אין יציאת קישור."
 
 #: win32/rsrc/snes9x.rc
 msgid "The whole paper"
-msgstr ""
+msgstr "כל הנייר"
 
 #: win32/wgbprinter.cpp
 msgid "This print"
-msgstr ""
+msgstr "הדפסה זו"
 
 #: win32/wgbprinter.cpp
 msgid "This window only"
-msgstr ""
+msgstr "חלון זה בלבד"
 
 #: common/video/gb_printout.cpp
 msgid "Waiting for a Game Boy game."
-msgstr ""
+msgstr "ממתין למשחק גיים בוי."

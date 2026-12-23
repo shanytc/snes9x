@@ -6,6 +6,8 @@
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
 #include <QApplication>
+#include <QBasicTimer>
+#include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
 #include <QContextMenuEvent>
@@ -21,11 +23,13 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollBar>
+#include <QTimerEvent>
 #include <QVBoxLayout>
 #ifdef HAVE_QT_PRINTSUPPORT
 #include <QPrintDialog>
@@ -73,12 +77,12 @@ class GBPrinterWindow::PaperView : public QAbstractScrollArea
         viewport()->update();
     }
 
-    // Where the paper's first dot is. It comes out at the bottom.
+    // Where the paper's first dot is: blank paper leads it, as long as what is still in the case.
     QPoint origin() const
     {
         const int w = gp::kWidth * zoom(), h = rows() * zoom(), edge = tornEdge();
         return { w < viewport()->width() ? (viewport()->width() - w) / 2 : -horizontalScrollBar()->value(),
-                 h + edge < page() ? page() - h : edge - verticalScrollBar()->value() };
+                 (h + edge < page() ? page() - h : edge - verticalScrollBar()->value()) + gp::kInside * zoom() };
     }
 
     // The paper's row under a point, or -1.
@@ -117,6 +121,41 @@ class GBPrinterWindow::PaperView : public QAbstractScrollArea
         QAbstractScrollArea::wheelEvent(event);
     }
 
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton)
+            return;
+        if (bodyPart(gp::kPowerX, gp::kSwitchX + gp::kSwitchW - gp::kPowerX).contains(event->pos()))
+            flipPower();
+        else if (feedButton().contains(event->pos()))
+        {
+            feed_down = S9xSGBPrinterPower() || !feed_down;
+            if (S9xSGBPrinterPower())
+            {
+                feed_held.start(gp::kFeedAgainMs, this);
+                feed();
+            }
+        }
+        viewport()->update();
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton || !feed_held.isActive())
+            return;
+        feed_held.stop();
+        feed_down = false;
+        viewport()->update();
+    }
+
+    void timerEvent(QTimerEvent *event) override
+    {
+        if (event->timerId() == feed_held.timerId())
+            feed();
+        else
+            QAbstractScrollArea::timerEvent(event);
+    }
+
     void contextMenuEvent(QContextMenuEvent *event) override
     {
         if (viewport()->rect().contains(event->pos()))
@@ -124,10 +163,36 @@ class GBPrinterWindow::PaperView : public QAbstractScrollArea
     }
 
   private:
-    static constexpr int kSlot = 20;
+    static constexpr int kSlot = gp::kBodyHeight;
+    QRect bodyPart(int x, int w) const { return { x, page() + gp::kFeedY, w, gp::kFeedH }; }
+    QRect feedButton() const { return bodyPart(gp::kFeedX, gp::kFeedW); }
+
+    void feed()
+    {
+        bool fed = false;
+        owner->onEmuThread([&fed] { fed = S9xSGBPrinterFeed(); });
+        if (fed)
+            sync(true);
+    }
+
+    void flipPower()
+    {
+        const bool on = !S9xSGBPrinterPower(), test = on && feed_down;
+        owner->onEmuThread([on, test] {
+            S9xSGBPrinterSetPower(on);
+            if (test)
+                S9xSGBPrinterSelfTest();
+        });
+        feed_held.stop();
+        feed_down = false;
+        if (test)
+            sync(true);
+    }
 
     GBPrinterWindow *owner;
     bool at_end = true;
+    QBasicTimer feed_held;
+    bool feed_down = false;
 };
 
 void GBPrinterWindow::PaperView::paintEvent(QPaintEvent *)
@@ -136,19 +201,21 @@ void GBPrinterWindow::PaperView::paintEvent(QPaintEvent *)
     const int right = viewport()->width(), bottom = viewport()->height();
     const int w = gp::kWidth * zoom(), h = rows() * zoom(), edge = tornEdge(), end = page();
     const QPoint at = origin();
+    const int top = at.y() - gp::kInside * zoom();
     p.fillRect(viewport()->rect(), QColor(44, 52, 66));
 
     if (h)
     {
-        p.fillRect(at.x() + 4, at.y(), w, end - at.y(), QColor(30, 36, 47));
+        p.fillRect(at.x() + 4, top, w, end - top, QColor(30, 36, 47));
+        p.fillRect(at.x(), top, w, end - top, Qt::white);
         // Torn off the last strip: a row of teeth above the first line.
         p.setPen(Qt::NoPen);
         p.setBrush(Qt::white);
         for (int t = 0; t < w; t += edge)
         {
-            const QPoint tooth[3] = { { at.x() + t, at.y() + 1 },
-                                      { at.x() + std::min(w, t + edge / 2), at.y() - edge + 1 },
-                                      { at.x() + std::min(w, t + edge) + 1, at.y() + 1 } };
+            const QPoint tooth[3] = { { at.x() + t, top + 1 },
+                                      { at.x() + std::min(w, t + edge / 2), top - edge + 1 },
+                                      { at.x() + std::min(w, t + edge) + 1, top + 1 } };
             p.drawPolygon(tooth, 3);
         }
         p.setBrush(Qt::NoBrush);
@@ -184,8 +251,24 @@ void GBPrinterWindow::PaperView::paintEvent(QPaintEvent *)
     static QElapsedTimer blink;
     if (!blink.isValid())
         blink.start();
-    p.fillRect(right - 18, end + 9, 8, 5,
-               S9xSGBPrinterGetFault() ? ((blink.elapsed() / 400) & 1 ? QColor(255, 70, 50) : QColor(90, 40, 40))
+    p.fillRect(feedButton(), feed_down ? QColor(104, 20, 74) : QColor(158, 34, 112));
+    QFont font = p.font();
+    font.setPixelSize(10);
+    font.setBold(true);
+    p.setFont(font);
+    p.setPen(Qt::white);
+    p.drawText(feedButton(), Qt::AlignCenter, QStringLiteral("FEED")); // the words as on the real one
+    const bool power = S9xSGBPrinterPower();
+    p.setPen(QColor(70, 72, 80));
+    p.drawText(bodyPart(gp::kPowerX, gp::kSwitchX - gp::kPowerX), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("POWER"));
+    const QRect sw = bodyPart(gp::kSwitchX, gp::kSwitchW);
+    p.fillRect(sw, QColor(120, 122, 130));
+    p.fillRect(power ? sw.right() - 13 : sw.x() + 1, sw.y() + 1, 13, sw.height() - 2, QColor(236, 237, 240));
+    p.setPen(Qt::white);
+    p.drawText(sw.adjusted(power ? 0 : 14, 0, power ? -14 : 0, 0), Qt::AlignCenter, power ? QStringLiteral("ON") : QStringLiteral("OFF"));
+    p.fillRect(right - gp::kLampX, end + gp::kLampY, gp::kLampW, gp::kLampH,
+               !power ? QColor(96, 92, 98)
+               : S9xSGBPrinterGetFault() ? ((blink.elapsed() / 400) & 1 ? QColor(255, 70, 50) : QColor(90, 40, 40))
                : S9xSGBPrinterPrinting() ? QColor(70, 200, 90) : QColor(150, 60, 70));
 }
 
@@ -254,6 +337,13 @@ GBPrinterWindow::GBPrinterWindow(QWidget *parent, EmuApplication *app_)
     printer_grid->addWidget(progress, 1, 0, 1, 2);
     printer_grid->addWidget(hurry_button, 2, 0);
     printer_grid->addWidget(fault_button, 2, 1);
+    auto instant_check = new QCheckBox(tr("Always finish &instantly"));
+    instant_check->setChecked(app->config->gb_printer_instant);
+    connect(instant_check, &QCheckBox::toggled, this, [this](bool on) {
+        app->config->gb_printer_instant = on;
+        S9xSGBPrinterSetInstant(on);
+    });
+    printer_grid->addWidget(instant_check, 3, 0, 1, 2);
 
     auto [paper_box, paper_grid] = group(tr("Paper"));
     zoom_combo = new QComboBox;
@@ -311,6 +401,7 @@ GBPrinterWindow::GBPrinterWindow(QWidget *parent, EmuApplication *app_)
     }
     side->addStretch(1);
     view = new PaperView(this);
+    view->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn); // the paper would jump sideways as it came
     auto layout = new QHBoxLayout(this);
     layout->addLayout(side);
     layout->addWidget(view, 1);
@@ -319,11 +410,20 @@ GBPrinterWindow::GBPrinterWindow(QWidget *parent, EmuApplication *app_)
     for (QComboBox *combo : { zoom_combo, ink_combo, send_combo })
         combo->installEventFilter(this);
 
+    S9xSGBPrinterSetInstant(app->config->gb_printer_instant);
     onEmuThread([] { S9xSGBPrinterConnect(true); });
     fillSendTo();
     paper.open();
     resize(sizeHint().expandedTo(QSize(640, 480)));
     setZoom(zoom());
+    const auto &at = *app->config;
+    if (at.gb_printer_width > 0 && at.gb_printer_height > 0)
+    {
+        const QRect place(at.gb_printer_x, at.gb_printer_y, at.gb_printer_width, at.gb_printer_height);
+        resize(place.size());
+        if (QGuiApplication::screenAt(place.topLeft() + QPoint(place.width() / 2, 10)))
+            move(place.topLeft());
+    }
     refresh(true);
     connect(&timer, &QTimer::timeout, this, [this] { tick(); });
     timer.start(gp::kTickMs);
@@ -334,6 +434,29 @@ GBPrinterWindow::~GBPrinterWindow()
     for (auto &job : jobs)
         if (job)
             job->wait(10000);
+}
+
+/* Where the window is when neither maximized nor minimized, for the next time. */
+void GBPrinterWindow::keepPlace()
+{
+    if (!isVisible() || isMaximized() || isFullScreen() || isMinimized())
+        return;
+    app->config->gb_printer_x = pos().x();
+    app->config->gb_printer_y = pos().y();
+    app->config->gb_printer_width = width();
+    app->config->gb_printer_height = height();
+}
+
+void GBPrinterWindow::moveEvent(QMoveEvent *event)
+{
+    QWidget::moveEvent(event);
+    keepPlace();
+}
+
+void GBPrinterWindow::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    keepPlace();
 }
 
 void GBPrinterWindow::closeEvent(QCloseEvent *event)

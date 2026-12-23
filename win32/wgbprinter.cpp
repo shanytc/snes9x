@@ -27,6 +27,8 @@ extern HINSTANCE g_hInst;
 
 unsigned int GBPrinterMagnification = 2;
 unsigned int GBPrinterInk           = 0;
+bool         GBPrinterInstant       = false;
+int          GBPrinterWindow[4]     = {};
 char         GBPrinterSendTo[768]   = "";
 
 namespace {
@@ -49,6 +51,7 @@ int                  g_minW     = 0;
 int                  g_minH     = 0;
 int                  g_markFrom = 0;   // the rows a right-click menu is about, outlined
 int                  g_markTo   = 0;
+bool                 g_feedDown = false;
 tstring              g_notice;         // how the last sent print went, until the next one
 
 SIZE                 g_paperGap;       // the window's client size beyond the paper view
@@ -74,13 +77,21 @@ int Px(int at96)
 	return MulDiv(at96, dpi, 96);
 }
 int TornEdge() { return Rows() ? Px(6) : 0; }
-int SlotHeight() { return Px(20); }
+int SlotHeight() { return Px(gp::kBodyHeight); }
 int ViewHeight(HWND view)
 {
 	RECT rc;
 	GetClientRect(view, &rc);
 	return std::max(1, (int)rc.bottom - SlotHeight());
 }
+
+RECT BodyPart(HWND view, int x, int w)
+{
+	const int y = ViewHeight(view) + Px(gp::kFeedY);
+	return { Px(x), y, Px(x + w), y + Px(gp::kFeedH) };
+}
+RECT FeedButton(HWND view) { return BodyPart(view, gp::kFeedX, gp::kFeedW); }
+RECT PowerSwitch(HWND view) { return BodyPart(view, gp::kPowerX, gp::kSwitchX + gp::kSwitchW - gp::kPowerX); }   // its label too
 
 HWND PaperView() { return g_dlg ? GetDlgItem(g_dlg, IDC_GBPRINTER_PAPER) : NULL; }
 
@@ -100,6 +111,7 @@ void SyncScroll(HWND view, bool to_end)
 		si.nPage = rc.right;
 		si.nPos  = g_scrollX;
 		SetScrollInfo(view, SB_HORZ, &si, TRUE);
+		si.fMask |= SIF_DISABLENOSCROLL;   // always there: the paper would jump sideways as it came
 		si.nMax  = std::max(0, h - 1);
 		si.nPage = page;
 		si.nPos  = g_scrollY;
@@ -113,14 +125,14 @@ bool AtEnd(HWND view)
 	return g_scrollY >= Rows() * Zoom() + TornEdge() - ViewHeight(view);
 }
 
-// Where the paper's first dot is in the view.
+// Where the paper's first dot is in the view: blank paper leads it, as long as what is still in the case.
 POINT PaperOrigin(HWND view)
 {
 	RECT rc;
 	GetClientRect(view, &rc);
 	const int w = kWidth * Zoom(), h = Rows() * Zoom(), edge = TornEdge(), page = ViewHeight(view);
 	return { w < rc.right ? (rc.right - w) / 2 : -g_scrollX,
-	         h + edge < page ? page - h : edge - g_scrollY };   // it comes out at the bottom
+	         (h + edge < page ? page - h : edge - g_scrollY) + gp::kInside * Zoom() };   // it comes out at the bottom
 }
 
 void PaintPaper(HWND view)
@@ -142,15 +154,16 @@ void PaintPaper(HWND view)
 
 	const int zoom = Zoom(), w = kWidth * zoom, h = Rows() * zoom, edge = TornEdge(), page = ViewHeight(view);
 	const POINT at = PaperOrigin(view);
-	const int   x = at.x, y = at.y;
+	const int   x = at.x, y = at.y, top = y - gp::kInside * zoom;
 	if (h)
 	{
-		box(x + Px(4), y, x + w + Px(4), page, shadow);
+		box(x + Px(4), top, x + w + Px(4), page, shadow);
+		box(x, top, x + w, page, RGB(255, 255, 255));
 		// Torn off the last strip: a row of teeth above the first line.
 		HGDIOBJ pen = SelectObject(mem, GetStockObject(NULL_PEN)), brush = SelectObject(mem, GetStockObject(WHITE_BRUSH));
 		for (int t = 0; t < w; t += edge)
 		{
-			const POINT tooth[3] = { { x + t, y + 1 }, { x + std::min(w, t + edge / 2), y - edge + 1 }, { x + std::min(w, t + edge) + 1, y + 1 } };
+			const POINT tooth[3] = { { x + t, top + 1 }, { x + std::min(w, t + edge / 2), top - edge + 1 }, { x + std::min(w, t + edge) + 1, top + 1 } };
 			Polygon(mem, tooth, 3);
 		}
 		SelectObject(mem, pen);
@@ -189,9 +202,31 @@ void PaintPaper(HWND view)
 	box(0, page, rc.right, rc.bottom, body);
 	box(0, page, rc.right, page + 1, RGB(232, 233, 236));
 	box(mid - half, page, mid + half, page + lip, RGB(58, 60, 68));
-	const COLORREF lamp = S9xSGBPrinterGetFault() ? ((GetTickCount() / 400) & 1 ? RGB(255, 70, 50) : RGB(90, 40, 40))
+	const bool     power = S9xSGBPrinterPower();
+	const COLORREF lamp = !power ? RGB(96, 92, 98) : S9xSGBPrinterGetFault() ? ((GetTickCount() / 400) & 1 ? RGB(255, 70, 50) : RGB(90, 40, 40))
 	                    : S9xSGBPrinterPrinting() ? RGB(70, 200, 90) : RGB(150, 60, 70);
-	box(rc.right - Px(18), page + Px(9), rc.right - Px(10), page + Px(14), lamp);
+	const int lx = rc.right - Px(gp::kLampX), ly = page + Px(gp::kLampY);
+	box(lx, ly, lx + Px(gp::kLampW), ly + Px(gp::kLampH), lamp);
+	RECT feed = FeedButton(view);
+	box(feed.left, feed.top, feed.right, feed.bottom, g_feedDown ? RGB(104, 20, 74) : RGB(158, 34, 112));
+	HFONT   font = CreateFont(-Px(10), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, TEXT("Tahoma"));
+	HGDIOBJ was  = SelectObject(mem, font);
+	SetBkMode(mem, TRANSPARENT);
+	SetTextColor(mem, RGB(255, 255, 255));
+	const UINT middle = DT_CENTER | DT_VCENTER | DT_SINGLELINE;
+	DrawText(mem, TEXT("FEED"), -1, &feed, middle);   // the words as on the real one
+	RECT word = BodyPart(view, gp::kPowerX, gp::kSwitchX - gp::kPowerX), sw = BodyPart(view, gp::kSwitchX, gp::kSwitchW), knob = sw;
+	SetTextColor(mem, RGB(70, 72, 80));
+	DrawText(mem, TEXT("POWER"), -1, &word, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+	box(sw.left, sw.top, sw.right, sw.bottom, RGB(120, 122, 130));
+	InflateRect(&knob, -Px(1), -Px(1));
+	(power ? knob.left : knob.right) = power ? knob.right - Px(13) : knob.left + Px(13);
+	box(knob.left, knob.top, knob.right, knob.bottom, RGB(236, 237, 240));
+	(power ? sw.right : sw.left) = power ? knob.left : knob.right;
+	SetBkMode(mem, TRANSPARENT);
+	SetTextColor(mem, RGB(255, 255, 255));
+	DrawText(mem, power ? TEXT("ON") : TEXT("OFF"), -1, &sw, middle);
+	DeleteObject(SelectObject(mem, was));
 	BitBlt(dc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
 	SelectObject(mem, old);
 	DeleteObject(bmp);
@@ -224,12 +259,59 @@ void Scroll(HWND view, int bar, int code)
 void SetZoom(int zoom);
 void ShowMenu(HWND view, POINT pt);
 
+const UINT_PTR kFeedTimer = 1;
+
+void Feed(HWND view)
+{
+	if (S9xSGBPrinterFeed())
+		SyncScroll(view, true);
+}
+
+void FlipPower(HWND view)
+{
+	const bool on = !S9xSGBPrinterPower();
+	S9xSGBPrinterSetPower(on);
+	if (on && g_feedDown && S9xSGBPrinterSelfTest())
+		SyncScroll(view, true);
+	g_feedDown = false;
+}
+
 LRESULT CALLBACK PaperProc(HWND view, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	switch (msg)
 	{
 		case WM_PAINT:      PaintPaper(view); return 0;
 		case WM_ERASEBKGND: return 1;
+		case WM_LBUTTONDOWN:
+		{
+			const POINT at = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+			const RECT  feed = FeedButton(view), power = PowerSwitch(view);
+			if (PtInRect(&power, at))
+				FlipPower(view);
+			else if (PtInRect(&feed, at) && !S9xSGBPrinterPower())
+				g_feedDown = !g_feedDown;
+			else if (PtInRect(&feed, at))
+			{
+				g_feedDown = true;
+				SetCapture(view);
+				SetTimer(view, kFeedTimer, gp::kFeedAgainMs, NULL);
+				Feed(view);
+			}
+			InvalidateRect(view, NULL, FALSE);
+			return 0;
+		}
+		case WM_LBUTTONUP:
+			if (GetCapture() == view)
+				ReleaseCapture();
+			return 0;
+		case WM_CAPTURECHANGED:
+			KillTimer(view, kFeedTimer);
+			g_feedDown = false;
+			InvalidateRect(view, NULL, FALSE);
+			return 0;
+		case WM_TIMER:
+			Feed(view);
+			return 0;
 		case WM_CONTEXTMENU:
 		{
 			POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) }, in = pt;
@@ -675,6 +757,34 @@ void SetZoom(int zoom)
 	SyncScroll(PaperView(), true);
 }
 
+// Where the window is when neither maximized nor minimized, for the next time.
+void KeepPlace(HWND hDlg)
+{
+	WINDOWPLACEMENT at = { sizeof(at) };
+	if (!g_minH || !GetWindowPlacement(hDlg, &at))
+		return;
+	const RECT &r = at.rcNormalPosition;
+	GBPrinterWindow[0] = r.left;
+	GBPrinterWindow[1] = r.top;
+	GBPrinterWindow[2] = r.right - r.left;
+	GBPrinterWindow[3] = r.bottom - r.top;
+}
+
+void RestorePlace(HWND hDlg)
+{
+	const int *at = GBPrinterWindow;
+	if (at[2] <= 0 || at[3] <= 0)
+		return;
+	const int w = std::max(at[2], g_minW), h = std::max(at[3], g_minH);
+	const RECT title = { at[0], at[1], at[0] + w, at[1] + Px(30) };
+	if (!MonitorFromRect(&title, MONITOR_DEFAULTTONULL))
+		return;   // that screen is gone
+	WINDOWPLACEMENT place = { sizeof(place) };
+	place.showCmd          = SW_HIDE;
+	place.rcNormalPosition = { at[0], at[1], at[0] + w, at[1] + h };
+	SetWindowPlacement(hDlg, &place);
+}
+
 void Close()
 {
 	DestroyWindow(g_dlg);
@@ -708,7 +818,9 @@ INT_PTR CALLBACK DlgPrinter(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			for (const gp::Ink &ink : gp::kInks)
 				SendDlgItemMessage(hDlg, IDC_GBPRINTER_INK, CB_ADDSTRING, 0, (LPARAM)Translated(ink.name).c_str());
 			SendDlgItemMessage(hDlg, IDC_GBPRINTER_INK, CB_SETCURSEL, InkNow(), 0);
+			CheckDlgButton(hDlg, IDC_GBPRINTER_INSTANT, GBPrinterInstant ? BST_CHECKED : BST_UNCHECKED);
 			FitWidth(hDlg);
+			RestorePlace(hDlg);
 			g_notice.clear();
 			FillSendTo(GetDlgItem(hDlg, IDC_GBPRINTER_SENDTO));
 			SetWindowSubclass(GetDlgItem(hDlg, IDC_GBPRINTER_SENDTO), ListProc, 0, 0);
@@ -742,6 +854,10 @@ INT_PTR CALLBACK DlgPrinter(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			Layout(hDlg);
 			return TRUE;
 
+		case WM_EXITSIZEMOVE:
+			KeepPlace(hDlg);
+			return TRUE;
+
 		case WM_GETMINMAXINFO:
 			if (g_minH)
 			{
@@ -762,6 +878,11 @@ INT_PTR CALLBACK DlgPrinter(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				case IDC_GBPRINTER_HURRY:
 					S9xSGBPrinterHurry();
 					Refresh(false);
+					return TRUE;
+
+				case IDC_GBPRINTER_INSTANT:
+					GBPrinterInstant = IsDlgButtonChecked(hDlg, IDC_GBPRINTER_INSTANT) == BST_CHECKED;
+					S9xSGBPrinterSetInstant(GBPrinterInstant);
 					return TRUE;
 
 				case IDC_GBPRINTER_FAULT:
@@ -818,15 +939,11 @@ INT_PTR CALLBACK DlgPrinter(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
 		case WM_DESTROY:
 			KillTimer(hDlg, kTimer);
+			KeepPlace(hDlg);
 			g_dlg  = NULL;
 			g_minH = 0;
 			if (S9xSGBPrinterConnected())
-			{
 				S9xSGBPrinterConnect(false);
-				// The Mobile Adapter it pushed out goes back in.
-				if (GBMobileAdapter)
-					S9xSGBMobileConnect(true);
-			}
 			return TRUE;
 	}
 	return FALSE;
@@ -856,7 +973,9 @@ void WinShowGBPrinter(HWND parent)
 	INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_PROGRESS_CLASS };
 	InitCommonControlsEx(&icc);
 
+	S9xSGBPrinterSetInstant(GBPrinterInstant);
 	S9xSGBPrinterConnect(true);
+	g_feedDown = false;
 	RestoreGUIDisplay();
 	if (CreateDialog(g_hInst, MAKEINTRESOURCE(IDD_GBPRINTER), parent, DlgPrinter))
 		ShowWindow(g_dlg, SW_SHOW);

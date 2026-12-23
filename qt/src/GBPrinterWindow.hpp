@@ -27,6 +27,8 @@ class GBPrinterWindow : public QWidget
 
   protected:
     void closeEvent(QCloseEvent *event) override;
+    void moveEvent(QMoveEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     bool eventFilter(QObject *object, QEvent *event) override;
 
@@ -41,6 +43,7 @@ class GBPrinterWindow : public QWidget
     void setInk(int ink);
     void tick();
     void refresh(bool force);
+    void keepPlace();
     void onEmuThread(const std::function<void()> &func);
     void notice(const QString &text);
     void faultButton();

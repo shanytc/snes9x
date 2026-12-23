@@ -22,6 +22,8 @@ constexpr uint8_t kPrinterFed = 0xFE;   // blank paper a line feed moved, not th
 
 void PrinterConnect(bool on);   // unplugging keeps the paper
 bool PrinterConnected();
+bool PrinterJustLeft();                  // unplugged a moment ago: the port stays empty, so the game notices
+void PrinterLeftClock(int32_t cycles);   // real T-cycles passing meanwhile
 
 // The strip as it stands out of the printer: 8-bit grey, kPrinterWidth wide.
 // Revision changes whenever its contents do; Rows grows as a print comes out.
@@ -33,6 +35,11 @@ void     PrinterTearOff();      // takes what is out; a print in progress goes o
 bool     PrinterPrinting();
 int      PrinterProgress();   // percent of the print in progress
 void     PrinterHurry();        // finishes the print in progress at once
+bool     PrinterFeed();         // the FEED button: one line feed; false while busy
+bool     PrinterSelfTest();     // FEED held as it is switched on: the ROM's "Hello!" print; false while busy
+void     PrinterSetPower(bool on);   // the POWER switch; plugging the printer in switches it on
+bool     PrinterPower();
+void     PrinterSetInstant(bool on);   // every print finishes once the game has read busy
 
 // A fault to simulate, numbered as the printer's manual and the games' error
 // screens do. It lasts until set back to none; unplugging clears it too.

@@ -154,6 +154,7 @@ class EmuMainWindow : public QMainWindow
     QAction *gb_printer_action = nullptr;
     void refreshGbPrinterMenu();
     void toggleGbPrinter();
+    bool takeGbLinkPort(const QString &holder);
     // The Tools menu's windows; a child of this window.
     ToolWindows *tools = nullptr;
     QPointer<LuaScriptWindow> lua_window;

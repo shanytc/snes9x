@@ -868,9 +868,14 @@ void StepResolvedActive(Serial &s, Memory &mem, int32_t tcycles)
 }
 
 // The Mobile Adapter GB only talks to a Game Boy Color game.
-bool MobileHere(const Serial &s) { return MobileConnected() && s.cgb; }
+bool MobileHere(const Serial &s) { return MobileConnected() && s.cgb && !PrinterJustLeft(); }
 
-bool ScannerConnected(const Serial &s) { return BarcodeBoyConnected() || BardigunConnected() || PrinterConnected() || MobileHere(s); }
+// What follows the printer into the port waits a moment: Link's Awakening DX takes the
+// Mobile Adapter's answers for a printer still busy, and never stops waiting.
+bool ScannerConnected(const Serial &s)
+{
+	return PrinterConnected() || (!PrinterJustLeft() && (BarcodeBoyConnected() || BardigunConnected() || MobileHere(s)));
+}
 
 // A card scanner holds the port while no Game Boy Link session does.
 bool ScannerOnPort(const Serial &s)
@@ -2431,6 +2436,7 @@ void SerialStep(Serial &s, Memory &mem, int32_t tcycles)
 
 	if (!SerialLinkIsEnabled() && !SerialSplitActive())
 	{
+		if (PrinterJustLeft()) PrinterLeftClock(real);
 		if (ScannerConnected(s))
 		{
 			ScannerStep(s, mem, tcycles, real);

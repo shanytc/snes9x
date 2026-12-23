@@ -23,6 +23,15 @@ constexpr int    kWidth   = SGB::kPrinterWidth;
 constexpr int    kMaxZoom = 8;
 constexpr double kDotMm   = 2.64 / 18;   // a dot on real paper
 constexpr int    kDotPixels = 8;         // files and printers get the dots this large: they smooth small pictures
+constexpr int    kInside  = 3 * 18;      // rows still in the case below the slot: the 3 line feeds the ROM's test print ends with
+constexpr int    kFeedAgainMs = 300;     // FEED held down: how often it asks for one more line
+
+// The printer drawn below the paper, in 96 dpi pixels: FEED and POWER from its top left, the lamp from its top
+// right. Switched off, FEED stays down when clicked; switching on with it down prints the self-test.
+constexpr int kBodyHeight = 28;
+constexpr int kFeedX = 10, kFeedY = 9, kFeedW = 44, kFeedH = 14;
+constexpr int kPowerX = 66, kSwitchX = 108, kSwitchW = 40;   // the word, then the switch beside it, level with FEED
+constexpr int kLampX = 18, kLampY = 13, kLampW = 8, kLampH = 5;
 constexpr int    kTickMs  = 50;          // how often the window calls Paper::update and finished
 
 // A print has shades but no color of its own. Ink is what its black comes out as.

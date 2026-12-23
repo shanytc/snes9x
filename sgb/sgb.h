@@ -717,6 +717,11 @@ void     S9xSGBPrinterTearOff(void);
 bool     S9xSGBPrinterPrinting(void);
 int      S9xSGBPrinterProgress(void);
 void     S9xSGBPrinterHurry(void);
+bool     S9xSGBPrinterFeed(void);         // its FEED button
+bool     S9xSGBPrinterSelfTest(void);     // the printer's own test print
+void     S9xSGBPrinterSetPower(bool on);  // its POWER switch
+bool     S9xSGBPrinterPower(void);
+void     S9xSGBPrinterSetInstant(bool on);   // no print time: each print finishes at once
 void     S9xSGBPrinterSetFault(int fault);   // SGB::PrinterFault: 0 none, 1-4 the manual's errors
 int      S9xSGBPrinterGetFault(void);
 unsigned S9xSGBPrinterCuts(void);

@@ -1305,7 +1305,12 @@ void WinRegisterConfigItems()
 	AddBoolC("LinkInfrared", GBLinkInfrared, true, "true to have players 1 and 2 face each other's Game Boy Color infrared port in a link session (Emulation -> Game Boy Link -> Infra-Red).");
 	AddBoolC("MobileAdapterGB", GBMobileAdapter, false, "true to plug a Mobile Adapter GB into player 1's link port for Game Boy Color games, with a built-in server (Emulation -> Game Boy Link -> Mobile Adapter GB).");
 	AddAStringC("PrinterSendTo", GBPrinterSendTo, sizeof(GBPrinterSendTo), "", "where the Game Boy Printer window sends each finished print: blank = nowhere, png or pdf = a file in the screenshots folder, printer:<name> = that Windows printer");
+	AddBoolC("PrinterInstant", GBPrinterInstant, false, "finish every Game Boy Printer print at once instead of at the speed of the real printer");
 	AddUIntC("PrinterInk", GBPrinterInk, 0, "color of the Game Boy Printer's prints: 0=shades of gray, 1=black and white, 2=green, 3=sepia, 4=blue, 5=red");
+	AddInt("PrinterWindowX", GBPrinterWindow[0], 0);
+	AddInt("PrinterWindowY", GBPrinterWindow[1], 0);
+	AddInt("PrinterWindowWidth", GBPrinterWindow[2], 0);
+	AddInt("PrinterWindowHeight", GBPrinterWindow[3], 0);
 	AddUIntC("PrinterMagnification", GBPrinterMagnification, 2, "how large the Game Boy Printer window shows the paper (Emulation -> Game Boy Printer): 1 to 8.");
 	AddBoolC("LinkGbKiss", GBLinkGbKiss, true, "true to have players 1 and 2 face each other's HuC1/HuC3 cartridge infrared in a link session (Emulation -> Game Boy Link -> GB KISS).");
 #undef CATEGORY

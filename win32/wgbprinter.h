@@ -11,6 +11,8 @@ HWND WinGBPrinterDialog();   // the open window, or NULL
 void WinCloseGBPrinter();
 
 extern unsigned int GBPrinterMagnification;   // 1-8, saved in the config
+extern int          GBPrinterWindow[4];       // where the window was: x, y, width, height; no width = never opened
+extern bool         GBPrinterInstant;         // every print finishes at once
 extern unsigned int GBPrinterInk;             // 0 gray, 1 black and white, 2 up the colored inks
 extern char         GBPrinterSendTo[768];     // where finished prints go: "", "png", "pdf" or "printer:<name>", UTF-8
 

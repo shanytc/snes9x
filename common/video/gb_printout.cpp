@@ -267,6 +267,8 @@ State state(bool gb_running)
         return { "The Super Game Boy (SGB1) has no link port.", false, false };
     if (S9xSGBLinkIsEnabled() || S9xSGBSplitActive())
         return { "A Game Boy Link session holds the link port.", false, false };
+    if (!S9xSGBPrinterPower())
+        return { "The printer is switched off.", false, false };
     switch (S9xSGBPrinterGetFault())
     {
     case SGB::kFaultBattery:     return { "Error 01: the batteries are low.", false, false };

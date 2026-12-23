@@ -170,6 +170,9 @@ static void GBLinkPumpSpawns();
 static void GBLinkAutoCloseAbandonedHub();
 static void WinGBLinkMasterUnplug();
 static void WinGBLinkUnlink();
+enum GBPortUser { GBPORT_PRINTER, GBPORT_LINK, GBPORT_MOBILE, GBPORT_READER };
+static bool WinGBPortTake(GBPortUser taker);
+static std::wstring WinGBPortHolder(GBPortUser taker);
 static void GBLinkResetWhenLeftAlone();
 static void GBLinkPlacePeerWindow();
 static void WinStartGBSplit(int players, unsigned places = 0);
@@ -3717,11 +3720,28 @@ LRESULT CALLBACK WinProc(
 		case ID_INPUT_BARCODE_CONNECT:
 		{
 			const S9xBarcodeReader reader = S9xBarcodeReaderFor(!Settings.StopEmulation);
-			if (reader == S9X_BARCODE_NONE || (!S9xBarcodeReaderConnected() && !WinBarcodePortFree(reader)))
+			if (reader == S9X_BARCODE_NONE)
 				break;
+			if (!S9xBarcodeReaderConnected() && reader != S9X_BARCODE_BATTLER)
+			{
+				if (!S9xSGBBarcodeBoyHasPort())
+				{
+					WinBarcodePortFree(reader);   // says why not
+					break;
+				}
+				// Clicked with the menu kept open: that has to go before a prompt can come up.
+				GUITHREADINFO ui = { sizeof(ui) };
+				if (!WinGBPortHolder(GBPORT_READER).empty() &&
+				    GetGUIThreadInfo(GetCurrentThreadId(), &ui) && (ui.flags & GUI_INMENUMODE))
+				{
+					EndMenu();
+					PostMessage(GUI.hWnd, WM_COMMAND, ID_INPUT_BARCODE_CONNECT, 0);
+					break;
+				}
+				if (!WinGBPortTake(GBPORT_READER))
+					break;
+			}
 			S9xBarcodeReaderConnect(!S9xBarcodeReaderConnected());
-			if (S9xBarcodeReaderConnected() && reader != S9X_BARCODE_BATTLER)
-				GBMobileConnect(false);
 			char msg[96];
 			if (S9xBarcodeReaderConnected())
 				snprintf(msg, sizeof(msg), "%s connected to %s", S9xBarcodeReaderName(reader), S9xBarcodeReaderPort(reader));
@@ -4614,19 +4634,16 @@ LRESULT CALLBACK WinProc(
 			S9xSetInfoString ("GB KISS LINK: cancelled");
 			break;
 		case ID_EMULATION_GB_MOBILE_CONNECT:
+			if (!S9xSGBMobileConnected () && !WinGBPortTake (GBPORT_MOBILE)) break;
 			GBMobileConnect (!S9xSGBMobileConnected ());
 			S9xSetInfoString (GBMobileAdapter ? "Mobile Adapter GB connected to player 1's link port" : "Mobile Adapter GB disconnected");
 			break;
 		case ID_EMULATION_GB_PRINTER:
-			// Checked while its window is open; it takes the port from a reader.
+			// Checked while its window is open.
 			if (WinGBPrinterDialog ())
 				WinCloseGBPrinter ();
-			else
-			{
-				S9xBarcodeReaderConnect (false);
-				WinBarcodeConnectChanged ();
+			else if (WinGBPortTake (GBPORT_PRINTER))
 				WinShowGBPrinter (GUI.hWnd);
-			}
 			break;
 		case ID_EMULATION_GB_MOBILE_FOLDER:
 			GBMobileOpenFolder ();
@@ -8806,8 +8823,8 @@ static void CheckMenuStates ()
 			const int kst = S9xSGBKissLinkStatus (NULL, NULL, NULL, NULL);
 			mii.fState = (kst == S9X_KISSLINK_WAITING || kst == S9X_KISSLINK_BUSY) ? MFS_ENABLED : MFS_DISABLED;
 			SetMenuItemInfo (GUI.hMenu, ID_EMULATION_GB_KISSLINK_CANCEL, FALSE, &mii);
-			// A link session holds the port the adapter plugs into.
-			mii.fState = ir_off | (S9xSGBMobileConnected () ? MFS_CHECKED : MFS_UNCHECKED);
+			// Taking the port from a link session asks first.
+			mii.fState = MFS_ENABLED | (S9xSGBMobileConnected () ? MFS_CHECKED : MFS_UNCHECKED);
 			SetMenuItemInfo (GUI.hMenu, ID_EMULATION_GB_MOBILE_CONNECT, FALSE, &mii);
 
 			// Split screen needs the BIOS-less core, so in BIOS mode the
@@ -17593,6 +17610,86 @@ static int GBTableTop (unsigned places)
 	return top;
 }
 
+// A Game Boy has one link port and one device goes in it. Infrared, the TV remote
+// and the virtual pets are not on it, nor is the Barcode Battler (SNES port 2).
+static bool WinGBReaderOnPort ()
+{
+	const S9xBarcodeReader reader = S9xBarcodeReaderFor (!Settings.StopEmulation);
+	return S9xBarcodeReaderConnected () && (reader == S9X_BARCODE_BARCODEBOY || reader == S9X_BARCODE_BARDIGUN);
+}
+
+// Who else is in the port, for the prompt; empty = it is free.
+static std::wstring WinGBPortHolder (GBPortUser taker)
+{
+	const bool table = S9xSGBSplitActive () && S9xSGBSplitPresentPlayers () > 1;   // ghosts alone need no warning
+	if (taker != GBPORT_LINK && (table || S9xSGBLinkIsEnabled ()))
+		return _L(TEXT("Game Boy Link session"));
+	if (taker != GBPORT_PRINTER && WinGBPrinterDialog ())
+		return _L(TEXT("Game Boy Printer"));
+	if (taker != GBPORT_MOBILE && S9xSGBMobileConnected ())
+		return _L(TEXT("Mobile Adapter GB"));
+	if (taker != GBPORT_READER && WinGBReaderOnPort ())
+		return (const wchar_t *) Utf8ToWide (S9xBarcodeReaderName (S9xBarcodeReaderFor (!Settings.StopEmulation)));
+	return std::wstring ();
+}
+
+static void WinGBEndLinkSession ()
+{
+	const bool other = GBLinkOtherRom[0] != 0;
+	if (S9xSGBSplitActive ())
+		WinStopGBSplit ();   // ghosts too: they hold the port
+	else if (S9xSGBLinkIsEnabled ())
+	{
+		if (!Settings.GBLinkPeerInstance) GBLinkCloseInstances ();
+		S9xSGBLinkDisconnect ();
+		GBLinkMode = GBLINK_OFF;
+		GBLinkSyncResponsiveSettings ();
+		S9xSetInfoString ("Link cable: disconnected");
+	}
+	else
+		return;
+	if (!other && GBLinkResetOnUnlink && !Settings.GBLinkPeerInstance)
+		PostMessage (GUI.hWnd, WM_COMMAND, MAKEWPARAM (ID_EMULATION_HARD_RESET, 0), 0);
+}
+
+// Clears the port for taker, asking first when something is in it. False when the
+// player keeps what is there.
+static bool WinGBPortTake (GBPortUser taker)
+{
+	if (S9xSGBViewerClientActive ())
+	{
+		S9xSetInfoString ("This window is a player's screen - close it to leave the session");
+		return false;
+	}
+	// A spawned instance dials in when the first one says so: nobody to ask.
+	const std::wstring holder = WinGBPortHolder (taker);
+	if (!holder.empty () && !(taker == GBPORT_LINK && Settings.GBLinkPeerInstance))
+	{
+		TCHAR text[512] = {};
+		_sntprintf (text, _countof (text) - 1,
+		            _L(TEXT("The Game Boy has one link port, and this is connected to it: %s.\n\nDisconnect it and continue?")),
+		            holder.c_str ());
+		RestoreGUIDisplay ();
+		const int pick = MessageBox (GUI.hWnd, text, _L(TEXT("Game Boy Link Port")), MB_OKCANCEL | MB_ICONWARNING);
+		RestoreSNESDisplay ();
+		if (pick != IDOK) return false;
+	}
+
+	if (taker != GBPORT_LINK) WinGBEndLinkSession ();
+	if (taker != GBPORT_PRINTER) WinCloseGBPrinter ();
+	if (taker != GBPORT_MOBILE && S9xSGBMobileConnected ())
+	{
+		if (Settings.GBLinkPeerInstance) S9xSGBMobileConnect (false);   // the setting is the first instance's
+		else                             GBMobileConnect (false);
+	}
+	if (taker != GBPORT_READER && WinGBReaderOnPort ())
+	{
+		S9xBarcodeReaderConnect (false);
+		WinBarcodeConnectChanged ();
+	}
+	return true;
+}
+
 // All the link items land here; clicking any while linked unplugs, and
 // the next click starts the newly picked session size. places: who sits at
 // a new Current Game table (bit p = player p), 0 = players 2..players.
@@ -17690,6 +17787,8 @@ void WinToggleGBLink (int mode, int players, unsigned places)
 		S9xSetInfoString ("Link cable: not available under Super Game Boy Color yet - pick another Game Boy Model");
 		return;
 	}
+
+	if (!WinGBPortTake (GBPORT_LINK)) return;
 
 	// Every Current Game session runs on the split engine — the one
 	// architecture that cannot desync. Split checked = one shared window

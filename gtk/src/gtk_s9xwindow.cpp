@@ -426,6 +426,9 @@ void Snes9xWindow::connect_signals()
     gb_printer_item->signal_toggled().connect([gb_printer_item] {
         if (gb_printer_item->get_active() != S9xGBPrinterWindowOpen())
             S9xToggleGBPrinterWindow();
+        // Kept closed: the reader stays in the port.
+        if (gb_printer_item->get_active() != S9xGBPrinterWindowOpen())
+            gb_printer_item->set_active(S9xGBPrinterWindowOpen());
     });
 
     // Emulation -> Real Time Clock: where an MBC3/HuC3/TAMA5 cart's clock is saved. The clock
@@ -991,6 +994,25 @@ void Snes9xWindow::connect_signals()
             syncing_menu = true;
             barcodes_connect->set_active(S9xBarcodeReaderConnected());
             syncing_menu = false;
+            return;
+        }
+        if (connect && reader != S9X_BARCODE_BATTLER && S9xGBPrinterWindowOpen())
+        {
+            // The menu stays open and holds the mouse: it goes before the prompt.
+            syncing_menu = true;
+            barcodes_connect->set_active(false);
+            syncing_menu = false;
+            get_object<Gtk::MenuBar>("menubar")->deactivate();
+            Glib::signal_timeout().connect_once([this, reader] {
+                if (S9xGBPrinterWindowOpen() && !S9xTakeGBLinkPort(_("Game Boy Printer")))
+                    return;
+                S9xCloseGBPrinterWindow();
+                if (S9xBarcodeReaderFor(config->rom_loaded) != reader)
+                    return;
+                S9xBarcodeReaderConnect(true);
+                S9xSetInfoString(fmt::format("{} connected to {}", S9xBarcodeReaderName(reader), S9xBarcodeReaderPort(reader)).c_str());
+                S9xBarcodeConnectChanged();
+            }, 0);
             return;
         }
         S9xBarcodeReaderConnect(connect);

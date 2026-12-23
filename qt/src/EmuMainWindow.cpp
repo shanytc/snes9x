@@ -363,6 +363,16 @@ void EmuMainWindow::refreshGbPrinterMenu()
     gb_printer_action->setChecked(open);
 }
 
+/* A Game Boy has one link port and one device goes in it: asks before what is there comes out. */
+bool EmuMainWindow::takeGbLinkPort(const QString &holder)
+{
+    while (QWidget *popup = QApplication::activePopupWidget())
+        popup->close(); // a menu kept open would hold the mouse
+    const QString text = tr("The Game Boy has one link port, and this is connected to it: %s.\n\nDisconnect it and continue?");
+    return QMessageBox::warning(this, tr("Game Boy Link Port"), QString(text).replace(QStringLiteral("%s"), holder),
+                                QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok;
+}
+
 void EmuMainWindow::toggleGbPrinter()
 {
     if (gb_printer_window)
@@ -371,6 +381,12 @@ void EmuMainWindow::toggleGbPrinter()
         return;
     }
     // It takes the link port from a barcode reader.
+    if (S9xBarcodeReaderConnected() &&
+        !takeGbLinkPort(QString::fromUtf8(S9xBarcodeReaderName(S9xBarcodeReaderFor(app.isCoreActive())))))
+    {
+        gb_printer_action->setChecked(false);
+        return;
+    }
     app.emu_thread->runOnThread([] { S9xBarcodeReaderConnect(false); }, true);
     if (barcode_dialog)
         barcode_dialog->connectChanged();
@@ -2025,6 +2041,16 @@ void EmuMainWindow::createWidgets()
         {
             barcode_connect_action->setChecked(S9xBarcodeReaderConnected());
             return;
+        }
+        if (checked && reader != S9X_BARCODE_BATTLER && gb_printer_window)
+        {
+            if (!takeGbLinkPort(tr("Game Boy Printer")))
+            {
+                barcode_connect_action->setChecked(S9xBarcodeReaderConnected());
+                return;
+            }
+            if (gb_printer_window)
+                gb_printer_window->close();
         }
         S9xBarcodeReaderConnect(checked);
         S9xSetInfoString((std::string(S9xBarcodeReaderName(reader)) +

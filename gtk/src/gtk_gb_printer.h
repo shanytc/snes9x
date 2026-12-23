@@ -12,5 +12,7 @@
  * whole paper or (its right-click menu) one print, and each finished print can
  * go straight to a file or a printer. The menu item toggles the window. */
 void S9xToggleGBPrinterWindow();
+/* A Game Boy has one link port: asks before what is in it comes out. */
+bool S9xTakeGBLinkPort(const char *holder);
 bool S9xGBPrinterWindowOpen();
 void S9xCloseGBPrinterWindow();

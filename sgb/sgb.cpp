@@ -6140,6 +6140,11 @@ void     S9xSGBPrinterTearOff(void)       { SGB::PrinterTearOff(); }
 bool     S9xSGBPrinterPrinting(void)      { return SGB::PrinterPrinting(); }
 int      S9xSGBPrinterProgress(void)      { return SGB::PrinterProgress(); }
 void     S9xSGBPrinterHurry(void)         { SGB::PrinterHurry(); }
+bool     S9xSGBPrinterFeed(void)          { return SGB::PrinterFeed(); }
+bool     S9xSGBPrinterSelfTest(void)      { return SGB::PrinterSelfTest(); }
+void     S9xSGBPrinterSetPower(bool on)   { SGB::PrinterSetPower(on); }
+bool     S9xSGBPrinterPower(void)         { return SGB::PrinterPower(); }
+void     S9xSGBPrinterSetInstant(bool on) { SGB::PrinterSetInstant(on); }
 void     S9xSGBPrinterSetFault(int fault) { SGB::PrinterSetFault(fault); }
 int      S9xSGBPrinterGetFault(void)      { return SGB::PrinterGetFault(); }
 unsigned S9xSGBPrinterCuts(void)          { return SGB::PrinterCuts(); }

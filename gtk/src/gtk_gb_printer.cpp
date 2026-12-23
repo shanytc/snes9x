@@ -33,7 +33,7 @@ namespace gp = gbprintout;
 namespace
 {
 
-constexpr int kSlot = 20;   // the printer below the paper
+constexpr int kSlot = gp::kBodyHeight;   // the printer below the paper
 const char *const kWindowOnly = "window";   // the list's id for GBPrinterSendTo's blank
 
 Cairo::RefPtr<Cairo::ImageSurface> make_surface(const std::vector<uint32_t> &pixels, int w, int h)
@@ -154,6 +154,12 @@ class Snes9xGBPrinter : public Gtk::Window
     bool draw(const Cairo::RefPtr<Cairo::Context> &cr);
     bool scroll(GdkEventScroll *event);
     bool button_press(GdkEventButton *event);
+    bool button_release(GdkEventButton *event);
+    bool on_body(const GdkEventButton *event, int left, int wide) const;
+    void feed();
+    void flip_power();
+    void restore_place();
+    void keep_place();
 
     void set_zoom(int zoom);
     void set_ink(int ink);
@@ -185,6 +191,8 @@ class Snes9xGBPrinter : public Gtk::Window
     std::set<std::string> send_ids;
     std::shared_ptr<int> alive = std::make_shared<int>(0);   // for what answers later
     sigc::connection tick_connection;
+    sigc::connection feed_held;
+    bool feed_down = false;
     std::unique_ptr<Gtk::Menu> menu;
 
     Glib::RefPtr<Gtk::Adjustment> h_adjust = Gtk::Adjustment::create(0, 0, 1, 32, 100, 1);
@@ -199,6 +207,7 @@ class Snes9xGBPrinter : public Gtk::Window
     Gtk::ProgressBar progress;
     Gtk::Button hurry_button{ _("_Finish Now"), true };
     Gtk::Button fault_button{ _("Simulate _Error"), true };
+    Gtk::CheckButton instant_check{ _("Always finish _instantly"), true };
     Gtk::Button tear_button{ _("_Tear Off"), true };
     Gtk::Button copy_button{ _("_Copy"), true };
     Gtk::Button print_button{ _("P_rint..."), true };
@@ -238,6 +247,8 @@ Snes9xGBPrinter::Snes9xGBPrinter()
     printer_grid->attach(progress, 0, 1, 2, 1);
     printer_grid->attach(hurry_button, 0, 2, 1, 1);
     printer_grid->attach(fault_button, 1, 2, 1, 1);
+    instant_check.set_active(gui_config->gb_printer_instant);
+    printer_grid->attach(instant_check, 0, 3, 2, 1);
 
     auto paper_grid = group(_("Paper"));
     auto zoom_label = Gtk::manage(new Gtk::Label(_("Zoom:")));
@@ -290,6 +301,10 @@ Snes9xGBPrinter::Snes9xGBPrinter()
         S9xSGBPrinterHurry();
         refresh(false);
     });
+    instant_check.signal_toggled().connect([this] {
+        gui_config->gb_printer_instant = instant_check.get_active();
+        S9xSGBPrinterSetInstant(gui_config->gb_printer_instant);
+    });
     fault_button.signal_clicked().connect([this] { fault_button_clicked(); });
     tear_button.signal_clicked().connect([this] { tear_off(); });
     copy_button.signal_clicked().connect([this] { copy(paper.strip); });
@@ -325,10 +340,11 @@ Snes9xGBPrinter::Snes9xGBPrinter()
     for (Gtk::ComboBoxText *combo : { &zoom_combo, &ink_combo, &send_combo })
         combo->signal_scroll_event().connect(sigc::mem_fun(*this, &Snes9xGBPrinter::scroll), false);
 
-    area.add_events(Gdk::BUTTON_PRESS_MASK | Gdk::SCROLL_MASK | Gdk::SMOOTH_SCROLL_MASK);
+    area.add_events(Gdk::BUTTON_PRESS_MASK | Gdk::BUTTON_RELEASE_MASK | Gdk::SCROLL_MASK | Gdk::SMOOTH_SCROLL_MASK);
     area.signal_draw().connect(sigc::mem_fun(*this, &Snes9xGBPrinter::draw));
     area.signal_scroll_event().connect(sigc::mem_fun(*this, &Snes9xGBPrinter::scroll));
     area.signal_button_press_event().connect(sigc::mem_fun(*this, &Snes9xGBPrinter::button_press));
+    area.signal_button_release_event().connect(sigc::mem_fun(*this, &Snes9xGBPrinter::button_release));
     area.signal_size_allocate().connect([this](Gtk::Allocation &) { sync(stick_to_end); });
     for (auto &adjust : { h_adjust, v_adjust })
         adjust->signal_value_changed().connect([this] {
@@ -344,13 +360,19 @@ Snes9xGBPrinter::Snes9xGBPrinter()
     // It takes the link port from a barcode reader.
     S9xBarcodeReaderConnect(false);
     S9xBarcodeConnectChanged();
+    S9xSGBPrinterSetInstant(gui_config->gb_printer_instant);
     S9xSGBPrinterConnect(true);
     fill_send_to();
     paper.open();
     set_zoom(zoom());
+    restore_place();
     refresh(true);
     tick_connection = Glib::signal_timeout().connect(sigc::mem_fun(*this, &Snes9xGBPrinter::tick), gp::kTickMs);
     show_all();
+    signal_configure_event().connect([this](GdkEventConfigure *) -> bool {
+        keep_place();
+        return false;
+    }, false);
 }
 
 Snes9xGBPrinter::~Snes9xGBPrinter()
@@ -364,6 +386,7 @@ void Snes9xGBPrinter::shutdown()
     if (!alive)
         return;   // done before: the port may be a newer window's by now
     tick_connection.disconnect();
+    feed_held.disconnect();
     alive.reset();
     if (S9xSGBPrinterConnected())
         S9xSGBPrinterConnect(false);
@@ -402,14 +425,15 @@ int Snes9xGBPrinter::origin_x() const
 int Snes9xGBPrinter::origin_y() const
 {
     const int h = paper.rows() * zoom(), edge = torn_edge();
-    return h + edge < page() ? page() - h : edge - (int)v_adjust->get_value();
+    // Blank paper leads the first dot, as long as what is still in the case.
+    return (h + edge < page() ? page() - h : edge - (int)v_adjust->get_value()) + gp::kInside * zoom();
 }
 
 bool Snes9xGBPrinter::draw(const Cairo::RefPtr<Cairo::Context> &cr)
 {
     const int right = area.get_allocated_width(), bottom = area.get_allocated_height();
     const int scale = zoom(), rows = paper.rows(), end = page(), edge = torn_edge();
-    const int w = gp::kWidth * scale, x = origin_x(), y = origin_y();
+    const int w = gp::kWidth * scale, x = origin_x(), y = origin_y(), top = y - gp::kInside * scale;
     auto box = [&](int left, int top, int wide, int high, int r, int g, int b) {
         cr->set_source_rgb(r / 255.0, g / 255.0, b / 255.0);
         cr->rectangle(left, top, wide, high);
@@ -418,14 +442,15 @@ bool Snes9xGBPrinter::draw(const Cairo::RefPtr<Cairo::Context> &cr)
     box(0, 0, right, bottom, 44, 52, 66);
     if (rows)
     {
-        box(x + 4, y, w, end - y, 30, 36, 47);
+        box(x + 4, top, w, end - top, 30, 36, 47);
+        box(x, top, w, end - top, 255, 255, 255);
         // Torn off the last strip: a row of teeth above the first line.
         cr->set_source_rgb(1, 1, 1);
         for (int t = 0; t < w; t += edge)
         {
-            cr->move_to(x + t, y);
-            cr->line_to(x + std::min(w, t + edge / 2), y - edge);
-            cr->line_to(x + std::min(w, t + edge), y);
+            cr->move_to(x + t, top);
+            cr->line_to(x + std::min(w, t + edge / 2), top - edge);
+            cr->line_to(x + std::min(w, t + edge), top);
             cr->close_path();
         }
         cr->fill();
@@ -455,15 +480,36 @@ bool Snes9xGBPrinter::draw(const Cairo::RefPtr<Cairo::Context> &cr)
     box(0, end, right, bottom - end, 196, 198, 204);
     box(0, end, right, 1, 232, 233, 236);
     box(mid - half, end, half * 2, 5, 58, 60, 68);
-    if (S9xSGBPrinterGetFault())
+    box(gp::kFeedX, end + gp::kFeedY, gp::kFeedW, gp::kFeedH, feed_down ? 104 : 158, feed_down ? 20 : 34, feed_down ? 74 : 112);
+    auto word = [&](const char *text, int left, int wide, double grey) {
+        auto label = area.create_pango_layout(text);
+        Pango::FontDescription font("Sans Bold");
+        font.set_absolute_size(10 * PANGO_SCALE);
+        label->set_font_description(font);
+        int text_w, text_h;
+        label->get_pixel_size(text_w, text_h);
+        cr->set_source_rgb(grey, grey, grey);
+        cr->move_to(left + (wide - text_w) / 2, end + gp::kFeedY + (gp::kFeedH - text_h) / 2);
+        label->show_in_cairo_context(cr);
+    };
+    word("FEED", gp::kFeedX, gp::kFeedW, 1);   // the words as on the real one
+    const bool power = S9xSGBPrinterPower();
+    word("POWER", gp::kPowerX, gp::kSwitchX - gp::kPowerX, 0.29);
+    box(gp::kSwitchX, end + gp::kFeedY, gp::kSwitchW, gp::kFeedH, 120, 122, 130);
+    box(power ? gp::kSwitchX + gp::kSwitchW - 14 : gp::kSwitchX + 1, end + gp::kFeedY + 1, 13, gp::kFeedH - 2, 236, 237, 240);
+    word(power ? "ON" : "OFF", gp::kSwitchX + (power ? 0 : 14), gp::kSwitchW - 14, 1);
+    const int lamp_x = right - gp::kLampX, lamp_y = end + gp::kLampY;
+    if (!power)
+        box(lamp_x, lamp_y, gp::kLampW, gp::kLampH, 96, 92, 98);
+    else if (S9xSGBPrinterGetFault())
     {
         const bool lit = (g_get_monotonic_time() / 400000) & 1;
-        box(right - 18, end + 9, 8, 5, lit ? 255 : 90, lit ? 70 : 40, lit ? 50 : 40);
+        box(lamp_x, lamp_y, gp::kLampW, gp::kLampH, lit ? 255 : 90, lit ? 70 : 40, lit ? 50 : 40);
     }
     else if (S9xSGBPrinterPrinting())
-        box(right - 18, end + 9, 8, 5, 70, 200, 90);
+        box(lamp_x, lamp_y, gp::kLampW, gp::kLampH, 70, 200, 90);
     else
-        box(right - 18, end + 9, 8, 5, 150, 60, 70);
+        box(lamp_x, lamp_y, gp::kLampW, gp::kLampH, 150, 60, 70);
     return true;
 }
 
@@ -494,12 +540,89 @@ bool Snes9xGBPrinter::scroll(GdkEventScroll *event)
 
 bool Snes9xGBPrinter::button_press(GdkEventButton *event)
 {
+    if (event->type == GDK_BUTTON_PRESS && event->button == 1)
+    {
+        if (on_body(event, gp::kPowerX, gp::kSwitchX + gp::kSwitchW - gp::kPowerX))
+            flip_power();
+        else if (on_body(event, gp::kFeedX, gp::kFeedW))
+        {
+            feed_down = S9xSGBPrinterPower() || !feed_down;
+            if (S9xSGBPrinterPower())
+            {
+                feed_held.disconnect();
+                feed_held = Glib::signal_timeout().connect([this]() -> bool {
+                    feed();
+                    return true;
+                }, gp::kFeedAgainMs);
+                feed();
+            }
+        }
+        area.queue_draw();
+        return true;
+    }
     if (event->type != GDK_BUTTON_PRESS || event->button != 3)
         return false;
     const int x = (int)event->x - origin_x(), y = (int)event->y - origin_y();
     const bool on_paper = x >= 0 && x < gp::kWidth * zoom() && y >= 0 && event->y < page();
     context_menu(on_paper ? y / zoom() : -1, event);
     return true;
+}
+
+bool Snes9xGBPrinter::button_release(GdkEventButton *event)
+{
+    if (event->button != 1 || !feed_held.connected())
+        return false;
+    feed_held.disconnect();
+    feed_down = false;
+    area.queue_draw();
+    return true;
+}
+
+bool Snes9xGBPrinter::on_body(const GdkEventButton *event, int left, int wide) const
+{
+    const double x = event->x - left, y = event->y - page() - gp::kFeedY;
+    return x >= 0 && x < wide && y >= 0 && y < gp::kFeedH;
+}
+
+void Snes9xGBPrinter::feed()
+{
+    if (S9xSGBPrinterFeed())
+        sync(true);
+}
+
+void Snes9xGBPrinter::flip_power()
+{
+    const bool on = !S9xSGBPrinterPower();
+    S9xSGBPrinterSetPower(on);
+    if (on && feed_down && S9xSGBPrinterSelfTest())
+        sync(true);
+    feed_held.disconnect();
+    feed_down = false;
+}
+
+/* Where the window was the last time, if that screen is still there. */
+void Snes9xGBPrinter::restore_place()
+{
+    const int w = gui_config->gb_printer_width, h = gui_config->gb_printer_height;
+    if (w <= 0 || h <= 0)
+        return;
+    set_default_size(w, h);
+    const int x = gui_config->gb_printer_x, y = gui_config->gb_printer_y, mid = x + w / 2, top = y + 10;
+    GdkMonitor *monitor = gdk_display_get_monitor_at_point(gdk_display_get_default(), mid, top);
+    GdkRectangle r;
+    if (!monitor)
+        return;
+    gdk_monitor_get_geometry(monitor, &r);
+    if (mid >= r.x && mid < r.x + r.width && top >= r.y && top < r.y + r.height)
+        move(x, y);
+}
+
+void Snes9xGBPrinter::keep_place()
+{
+    if (!get_visible() || is_maximized())
+        return;
+    get_position(gui_config->gb_printer_x, gui_config->gb_printer_y);
+    get_size(gui_config->gb_printer_width, gui_config->gb_printer_height);
 }
 
 void Snes9xGBPrinter::set_zoom(int value)
@@ -841,11 +964,23 @@ void Snes9xGBPrinter::context_menu(int row, GdkEventButton *event)
 
 static std::unique_ptr<Snes9xGBPrinter> printer_window;
 
+bool S9xTakeGBLinkPort(const char *holder)
+{
+    std::string text = _("The Game Boy has one link port, and this is connected to it: %s.\n\nDisconnect it and continue?");
+    const size_t at = text.find("%s");
+    if (at != std::string::npos)
+        text.replace(at, 2, holder);
+    Gtk::MessageDialog msg(*top_level->window.get(), text, false, Gtk::MESSAGE_WARNING, Gtk::BUTTONS_OK_CANCEL, true);
+    msg.set_title(_("Game Boy Link Port"));
+    return msg.run() == Gtk::RESPONSE_OK;
+}
+
 void S9xToggleGBPrinterWindow()
 {
     if (printer_window)
         S9xCloseGBPrinterWindow();
-    else
+    else if (!S9xBarcodeReaderConnected() ||
+             S9xTakeGBLinkPort(S9xBarcodeReaderName(S9xBarcodeReaderFor(gui_config->rom_loaded))))
         printer_window = std::make_unique<Snes9xGBPrinter>();
 }
 

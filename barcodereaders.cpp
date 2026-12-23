@@ -72,8 +72,15 @@ void S9xBarcodeReadersFrame (void)
 	// S9xMainLoop only runs with a game loaded. A Game Boy reader needs the
 	// link port, which the SGB1 doesn't have.
 	const S9xBarcodeReader	reader = S9xBarcodeReaderFor(true);
-	const bool				on = br_connect.load();
 	const bool				port = S9xSGBBarcodeBoyHasPort();
+	bool					on = br_connect.load();
+	// Connect may have been left on by a SNES game: it never pushes out what
+	// is in the link port already.
+	if (on && reader != S9X_BARCODE_BATTLER && (S9xSGBPrinterConnected() || S9xSGBMobileConnected()))
+	{
+		on = false;
+		br_connect.store(false);
+	}
 	const bool				battler = on && reader == S9X_BARCODE_BATTLER;
 	const bool				boy = on && port && reader == S9X_BARCODE_BARCODEBOY;
 	const bool				bardigun = on && port && reader == S9X_BARCODE_BARDIGUN;

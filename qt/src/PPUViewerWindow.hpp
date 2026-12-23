@@ -201,4 +201,5 @@ void ppuConnectWheelZoom(PPUImageView *canvas, QComboBox *combo);
  * "tiles_NNN.png" in the folder the last export went to (the screenshots folder
  * at first). Call ppuRememberExportDir with each file that was saved. */
 QString ppuNumberedExportPath(const QString &default_name);
+QString ppuNumberedScreenshotPath(const QString &default_name); // the same in the screenshots folder; empty: none
 void ppuRememberExportDir(const QString &filename);

@@ -134,6 +134,9 @@ class Snes9xConfig
     int gb_tilt_sensitivity[3] = { 100, 100, 100 };
 
     /* Tools > Hex Editor */
+    std::string gb_printer_send_to; // where the Game Boy Printer window sends each print
+    int gb_printer_ink = 0;
+    int gb_printer_zoom = 2;
     int hex_editor_columns = 16; // 8, 16 or 32
     bool hex_editor_show_characters = true;
     bool hex_editor_high_density = false;

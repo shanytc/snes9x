@@ -549,6 +549,9 @@
     <ClInclude Include="..\common\video\layer_3d.hpp">
       <Filter>GUI</Filter>
     </ClInclude>
+    <ClInclude Include="..\common\video\gb_printout.hpp">
+      <Filter>GUI</Filter>
+    </ClInclude>
     <ClInclude Include="..\common\video\viewer_source.hpp">
       <Filter>GUI</Filter>
     </ClInclude>
@@ -1224,6 +1227,9 @@
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="..\common\video\layer_3d.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="..\common\video\gb_printout.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="CSpriteViewerDlg.cpp">

@@ -13,6 +13,7 @@
 
 class EmuApplication;
 class BarcodeDialog;
+class GBPrinterWindow;
 class AudioWaveformWindow;
 class LuaScriptWindow;
 class ToolWindows;
@@ -148,6 +149,11 @@ class EmuMainWindow : public QMainWindow
     std::unique_ptr<BarcodeDialog> barcode_dialog;
     // Sound->Show Audio Waveform; deletes itself on close, so this goes null.
     QPointer<AudioWaveformWindow> audio_waveform_window;
+    // Emulation->Game Boy Printer, the same way.
+    QPointer<GBPrinterWindow> gb_printer_window;
+    QAction *gb_printer_action = nullptr;
+    void refreshGbPrinterMenu();
+    void toggleGbPrinter();
     // The Tools menu's windows; a child of this window.
     ToolWindows *tools = nullptr;
     QPointer<LuaScriptWindow> lua_window;

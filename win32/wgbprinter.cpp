@@ -9,14 +9,13 @@
 #include "../snes9x.h"
 #include "../display.h"
 #include "../sgb/sgb.h"
-#include "../sgb/gb_printer.h"
+#include "../common/video/gb_printout.hpp"
 
 #include <commctrl.h>
 #include <commdlg.h>
 #include <winspool.h>
 #include <tchar.h>
 #include <windowsx.h>
-#include <zlib.h>
 #include <algorithm>
 #include <string>
 #include <thread>
@@ -32,60 +31,39 @@ char         GBPrinterSendTo[768]   = "";
 
 namespace {
 
+namespace gp = gbprintout;
 typedef std::basic_string<TCHAR> tstring;
 
 const UINT_PTR kTimer   = 1;
 const UINT     kSent    = WM_APP + 1;   // a print job ended: wParam = it worked
-const int      kPatience = 30 * 20;     // timer ticks a print without a feed waits for its next part
-const int      kMaxZoom = 8;
-const int      kWidth   = SGB::kPrinterWidth;
+using gp::kMaxZoom;
+using gp::kWidth;
 const TCHAR    kPaperClass[] = TEXT("SuperSnes9xPrinterPaper");
 
 HWND                 g_dlg      = NULL;
-unsigned             g_revision = 0;
-std::vector<uint8_t> g_paper;          // what is out of the printer, 8-bit grey
+gp::Paper            g_out;            // what is out of the printer
+std::vector<uint8_t> &g_paper = g_out.strip;
 int                  g_scrollX  = 0;
 int                  g_scrollY  = 0;
 int                  g_minW     = 0;
 int                  g_minH     = 0;
-int                  g_sent     = 0;   // rows of the paper already sent on, or there before
-unsigned             g_trimmed  = 0;
-int                  g_waited   = 0;
-unsigned             g_cuts     = 0;
 int                  g_markFrom = 0;   // the rows a right-click menu is about, outlined
 int                  g_markTo   = 0;
 tstring              g_notice;         // how the last sent print went, until the next one
 
 SIZE                 g_paperGap;       // the window's client size beyond the paper view
 
-// A print has shades but no color of its own. Ink is what its black comes out as.
-struct Ink { const TCHAR *name; BYTE r, g, b; };
-const Ink kInks[] = {
-	{ TEXT("Shades of gray"), 0, 0, 0 }, { TEXT("Black and white"), 0, 0, 0 }, { TEXT("Green ink"), 15, 72, 30 },
-	{ TEXT("Sepia ink"), 84, 48, 20 }, { TEXT("Blue ink"), 16, 40, 128 }, { TEXT("Red ink"), 150, 16, 28 } };
-const int kBlackWhite = 1;
-
-int InkNow() { return GBPrinterInk < _countof(kInks) ? (int)GBPrinterInk : 0; }
-
-// A dot of the strip as a level, 0 = ink to 255 = paper; black and white dithers it.
-uint8_t Level(uint8_t v, int row, int col, int ink)
-{
-	static const uint8_t bayer[2][2] = { { 32, 160 }, { 224, 96 } };
-	if (v == SGB::kPrinterFed)
-		return 0xFF;
-	return ink != kBlackWhite ? v : v > bayer[row & 1][col & 1] ? 0xFF : 0;
-}
+int InkNow() { return GBPrinterInk < (unsigned)gp::kInkCount ? (int)GBPrinterInk : 0; }
 
 RGBQUAD Shade(int level, int ink)
 {
-	const Ink &i = kInks[ink];
-	auto       mix = [&](int c) { return (BYTE)(c + (255 - c) * level / 255); };
-	RGBQUAD    q = { mix(i.b), mix(i.g), mix(i.r), 0 };
+	const gp::Color c = gp::shade(level, ink);
+	RGBQUAD         q = { c.b, c.g, c.r, 0 };
 	return q;
 }
 
 int Zoom() { return std::max(1, std::min<int>(GBPrinterMagnification, kMaxZoom)); }
-int Rows() { return (int)(g_paper.size() / kWidth); }
+int Rows() { return g_out.rows(); }
 
 // The view, top to bottom: the desk, the paper with its torn edge, the printer's slot.
 int Px(int at96)
@@ -185,7 +163,7 @@ void PaintPaper(HWND view)
 		const int            ink = InkNow();
 		std::vector<uint8_t> dots((size_t)count * kWidth);
 		for (int i = 0; i < count * kWidth; i++)
-			dots[i] = Level(g_paper[(size_t)first * kWidth + i], first + i / kWidth, i % kWidth, ink);
+			dots[i] = gp::level(g_paper[(size_t)first * kWidth + i], first + i / kWidth, i % kWidth, ink);
 		struct { BITMAPINFOHEADER h; RGBQUAD shade[256]; } bi = {};
 		bi.h.biSize     = sizeof(bi.h);
 		bi.h.biWidth    = kWidth;
@@ -278,28 +256,16 @@ LRESULT CALLBACK PaperProc(HWND view, UINT msg, WPARAM wParam, LPARAM lParam)
 	return DefWindowProc(view, msg, wParam, lParam);
 }
 
-const TCHAR *StatusText()
+tstring Translated(const char *english) { return _L(Utf8ToWide(english)); }
+
+bool GameBoyRunning() { return !Settings.StopEmulation && (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive); }
+
+tstring StatusText()
 {
-	const bool gb = !Settings.StopEmulation && (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive);
-	if (!gb)
-		return _L(TEXT("Waiting for a Game Boy game."));
-	if (!S9xSGBBarcodeBoyHasPort())
-		return _L(TEXT("The Super Game Boy (SGB1) has no link port."));
-	if (S9xSGBLinkIsEnabled() || S9xSGBSplitActive())
-		return _L(TEXT("A Game Boy Link session holds the link port."));
-	switch (S9xSGBPrinterGetFault())
-	{
-		case SGB::kFaultBattery:     return _L(TEXT("Error 01: the batteries are low."));
-		case SGB::kFaultCable:       return _L(TEXT("Error 02: the cable is loose."));
-		case SGB::kFaultJam:         return _L(TEXT("Error 03: the paper is jammed."));
-		case SGB::kFaultTemperature: return _L(TEXT("Error 04: it is too hot or too cold."));
-	}
-	if (S9xSGBPrinterPrinting())
-	{
+	const gp::State now = gp::state(GameBoyRunning());
+	if (now.printing)
 		g_notice.clear();
-		return _L(TEXT("Printing..."));
-	}
-	return !g_notice.empty() ? g_notice.c_str() : _L(TEXT("Ready. Print from the game."));
+	return now.ready && !g_notice.empty() ? g_notice : Translated(now.text);
 }
 
 void EnableItem(int id, bool on)
@@ -314,30 +280,22 @@ void EnableItem(int id, bool on)
 
 void Refresh(bool force)
 {
-	const unsigned revision = S9xSGBPrinterPaperRevision();
-	const int      rows     = S9xSGBPrinterPaperRows();
-	const bool     printing = S9xSGBPrinterPrinting();
-	static bool    was_printing = false;
+	const bool  printing = S9xSGBPrinterPrinting();
+	static bool was_printing = false;
 	if (printing != was_printing || S9xSGBPrinterGetFault())
 		InvalidateRect(PaperView(), NULL, FALSE);   // the lamp
 	was_printing = printing;
 	SendDlgItemMessage(g_dlg, IDC_GBPRINTER_PROGRESS, PBM_SETPOS, S9xSGBPrinterProgress(), 0);
-	if (force || revision != g_revision || rows != Rows())
+	HWND       view = PaperView();
+	const bool end  = force || AtEnd(view);
+	if (g_out.update(force))
 	{
-		HWND       view = PaperView();
-		const bool end  = force || AtEnd(view);
-		g_revision = revision;
-		S9xSGBPrinterPaperCopy(g_paper);
-		// Torn off, taken back by a loaded state, or cut for length: the mark moves along.
-		const unsigned trimmed = S9xSGBPrinterPaperTrimmed();
-		g_sent    = std::min(std::max(0, g_sent - (int)(trimmed - g_trimmed)), Rows());
-		g_trimmed = trimmed;
-		g_waited  = 0;
 		SyncScroll(view, end);
 		TCHAR info[64] = {};
-		_sntprintf(info, _countof(info) - 1, _L(TEXT("%d mm of paper")), (int)(rows * 2.64 / 18 + 0.5));
+		_sntprintf(info, _countof(info) - 1, _L(TEXT("%d mm of paper")), g_out.millimeters());
 		SetDlgItemText(g_dlg, IDC_GBPRINTER_INFO, info);
 	}
+	const int rows = Rows();
 	EnableItem(IDC_GBPRINTER_HURRY, printing);
 	EnableItem(IDC_GBPRINTER_TEAR,  rows > 0 && !printing);
 	EnableItem(IDC_GBPRINTER_COPY,  rows > 0 && !printing);
@@ -345,111 +303,20 @@ void Refresh(bool force)
 	EnableItem(IDC_GBPRINTER_PDF,   rows > 0 && !printing);
 	EnableItem(IDC_GBPRINTER_PRINT, rows > 0 && !printing);
 
-	TCHAR        now[128] = {};
-	const TCHAR *text = StatusText();
+	TCHAR         now[128] = {};
+	const tstring text = StatusText();
 	GetDlgItemText(g_dlg, IDC_GBPRINTER_STATUS, now, _countof(now));
-	if (_tcscmp(now, text))
-		SetDlgItemText(g_dlg, IDC_GBPRINTER_STATUS, text);
+	if (text != now)
+		SetDlgItemText(g_dlg, IDC_GBPRINTER_STATUS, text.c_str());
 }
 
-// The strip as a picture, without the blank paper fed before and after it.
-int Picture(const std::vector<uint8_t> &strip, std::vector<uint32> &out)
-{
-	const size_t w = kWidth;
-	size_t first = 0, last = strip.size() / w;
-	while (last > first && strip[(last - 1) * w] == SGB::kPrinterFed) last--;
-	while (first < last && strip[first * w] == SGB::kPrinterFed) first++;
-	out.clear();
-	out.reserve((last - first) * w);
-	for (size_t i = first * w; i < last * w; i++)
-	{
-		const RGBQUAD q = Shade(Level(strip[i], (int)(i / w), (int)(i % w), InkNow()), InkNow());
-		out.push_back(0xFF000000u | (q.rgbRed << 16) | (q.rgbGreen << 8) | q.rgbBlue);
-	}
-	return (int)(last - first);
-}
+int Picture(const std::vector<uint8_t> &strip, std::vector<uint32_t> &out) { return gp::picture(strip, InkNow(), out); }
 
-// Rows [first, first + rows) for a PDF image, compressed. Each dot is kPdfDot pixels
-// square: viewers blur a small picture they enlarge.
-const int kPdfDot = 8;
-bool PdfImage(const std::vector<uint32> &pic, int first, int rows, bool color, std::string &out)
+bool WritePdfFile(const TCHAR *path, const std::vector<uint32_t> &pic, int h)
 {
-	z_stream z = {};
-	if (deflateInit(&z, Z_DEFAULT_COMPRESSION) != Z_OK)
+	const std::string pdf = gp::pdf(pic, h, InkNow());
+	if (pdf.empty())
 		return false;
-	const int          parts = color ? 3 : 1;
-	std::vector<Bytef> line(kWidth * kPdfDot * parts), buf(65536);
-	int status = Z_OK;
-	for (int y = 0; y < rows * kPdfDot && status == Z_OK; y++)
-	{
-		for (int x = 0; x < kWidth * kPdfDot; x++)
-		{
-			const uint32 dot = pic[(size_t)(first + y / kPdfDot) * kWidth + x / kPdfDot];
-			for (int part = 0; part < parts; part++)
-				line[x * parts + part] = (Bytef)(dot >> (8 * (parts - 1 - part)));
-		}
-		z.next_in  = line.data();
-		z.avail_in = (uInt)line.size();
-		const int flush = y == rows * kPdfDot - 1 ? Z_FINISH : Z_NO_FLUSH;
-		do
-		{
-			z.next_out  = buf.data();
-			z.avail_out = (uInt)buf.size();
-			status = deflate(&z, flush);
-			out.append((const char *)buf.data(), buf.size() - z.avail_out);
-		} while (z.avail_out == 0 && status == Z_OK);
-	}
-	deflateEnd(&z);
-	return status == Z_STREAM_END;
-}
-
-// The strip at the real paper's size: 38 mm wide, dots 2.64 mm / 18 apart, a feed's
-// margin at both ends. One page, unless it outgrows the longest page PDF allows.
-bool WritePdfFile(const TCHAR *path, const std::vector<uint32> &pic, int h)
-{
-	const double mm = 72 / 25.4, dot = 2.64 / 18 * mm, page_w = 38 * mm, margin = 2.64 * mm;
-	const int    most  = (int)((14400 - 2 * margin) / dot);
-	const int    pages = (h + most - 1) / most;
-	const bool   color = InkNow() > kBlackWhite;
-
-	std::string         pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n", kids;
-	std::vector<size_t> at;
-	char                s[512];
-	auto object = [&](const std::string &body) {
-		at.push_back(pdf.size());
-		pdf += std::to_string(at.size()) + " 0 obj\n" + body + "\nendobj\n";
-	};
-	object("<< /Type /Catalog /Pages 2 0 R >>");
-	for (int p = 0; p < pages; p++)
-		kids += std::to_string(3 + p * 3) + " 0 R ";
-	object("<< /Type /Pages /Kids [ " + kids + "] /Count " + std::to_string(pages) + " >>");
-	for (int p = 0; p < pages; p++)
-	{
-		const int    first = p * most, rows = std::min(most, h - first), id = 3 + p * 3;
-		const double w = kWidth * dot, ph = rows * dot;
-		snprintf(s, sizeof(s), "<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 %.3f %.3f ] /Contents %d 0 R "
-		         "/Resources << /XObject << /Im %d 0 R >> >> >>", page_w, ph + 2 * margin, id + 1, id + 2);
-		object(s);
-		snprintf(s, sizeof(s), "q %.3f 0 0 %.3f %.3f %.3f cm /Im Do Q", w, ph, (page_w - w) / 2, margin);
-		const std::string draw = s;
-		object("<< /Length " + std::to_string(draw.size()) + " >>\nstream\n" + draw + "\nendstream");
-		std::string image;
-		if (!PdfImage(pic, first, rows, color, image))
-			return false;
-		snprintf(s, sizeof(s), "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /%s "
-		         "/BitsPerComponent 8 /Filter /FlateDecode /Length %u >>\nstream\n",
-		         kWidth * kPdfDot, rows * kPdfDot, color ? "DeviceRGB" : "DeviceGray", (unsigned)image.size());
-		object(s + image + "\nendstream");
-	}
-	const size_t xref = pdf.size();
-	pdf += "xref\n0 " + std::to_string(at.size() + 1) + "\n0000000000 65535 f \n";
-	for (size_t offset : at)
-	{
-		snprintf(s, sizeof(s), "%010u 00000 n \n", (unsigned)offset);
-		pdf += s;
-	}
-	pdf += "trailer\n<< /Size " + std::to_string(at.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + std::to_string(xref) + "\n%%EOF\n";
-
 	HANDLE file = CreateFile(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (file == INVALID_HANDLE_VALUE)
 		return false;
@@ -462,7 +329,7 @@ bool WritePdfFile(const TCHAR *path, const std::vector<uint32> &pic, int h)
 // out enlarged: drivers smooth a small picture they stretch.
 bool PrintRows(HDC dc, const std::vector<uint8_t> &strip, int ink, int first, int last, int x, int y, int w, int h)
 {
-	const int pw = kWidth * kPdfDot, ph = (last - first) * kPdfDot;
+	const int pw = kWidth * gp::kDotPixels, ph = (last - first) * gp::kDotPixels;
 	struct { BITMAPINFOHEADER h; RGBQUAD shade[256]; } bi = {};
 	bi.h.biSize     = sizeof(bi.h);
 	bi.h.biWidth    = pw;
@@ -475,8 +342,8 @@ bool PrintRows(HDC dc, const std::vector<uint8_t> &strip, int ink, int first, in
 	for (int py = 0; py < ph; py++)
 		for (int px = 0; px < pw; px++)
 		{
-			const int row = last - 1 - py / kPdfDot, col = px / kPdfDot;
-			dots[(size_t)py * pw + px] = Level(strip[(size_t)row * kWidth + col], row, col, ink);
+			const int row = last - 1 - py / gp::kDotPixels, col = px / gp::kDotPixels;
+			dots[(size_t)py * pw + px] = gp::level(strip[(size_t)row * kWidth + col], row, col, ink);
 		}
 	SetStretchBltMode(dc, COLORONCOLOR);
 	return StretchDIBits(dc, x, y, w, h, 0, 0, pw, ph, dots.data(), (BITMAPINFO *)&bi, DIB_RGB_COLORS, SRCCOPY) > 0;
@@ -486,43 +353,24 @@ bool PrintRows(HDC dc, const std::vector<uint8_t> &strip, int ink, int first, in
 // as the page is wide. A page ends at the blank paper between two prints when it can.
 bool PrintStrip(HDC dc, const std::vector<uint8_t> &strip, int zoom, int ink, const TCHAR *title)
 {
-	const int    rows  = (int)(strip.size() / kWidth);
 	const int    pageW = GetDeviceCaps(dc, HORZRES), pageH = GetDeviceCaps(dc, VERTRES);
-	const double dot   = 2.64 / 18 / 25.4 * zoom;   // inches
+	const double dot   = gp::kDotMm / 25.4 * zoom;   // inches
 	const double scale = std::min(1.0, pageW / (kWidth * dot * GetDeviceCaps(dc, LOGPIXELSX)));
 	const double dx    = dot * scale * GetDeviceCaps(dc, LOGPIXELSX), dy = dot * scale * GetDeviceCaps(dc, LOGPIXELSY);
 	const int    most  = std::max(1, (int)(pageH / dy));
-	auto fed = [&](int row) { return strip[(size_t)row * kWidth] == SGB::kPrinterFed; };
 
 	DOCINFO doc = { sizeof(doc) };
 	doc.lpszDocName = title;
 	if (StartDoc(dc, &doc) <= 0)
 		return false;
-	for (int first = 0; first < rows; )
+	for (const gp::Page &page : gp::pages(strip, most))
 	{
-		if (fed(first))
-		{
-			first++;
-			continue;
-		}
-		int last = std::min(rows, first + most);
-		if (last < rows)
-			for (int row = last; row > first; row--)
-				if (fed(row))
-				{
-					last = row;
-					break;
-				}
-		const int next = last;
-		while (fed(last - 1))
-			last--;
-		const int w = (int)(kWidth * dx + 0.5), h = (int)((last - first) * dy + 0.5);
-		if (StartPage(dc) <= 0 || !PrintRows(dc, strip, ink, first, last, (pageW - w) / 2, 0, w, h) || EndPage(dc) <= 0)
+		const int w = (int)(kWidth * dx + 0.5), h = (int)((page.last - page.first) * dy + 0.5);
+		if (StartPage(dc) <= 0 || !PrintRows(dc, strip, ink, page.first, page.last, (pageW - w) / 2, 0, w, h) || EndPage(dc) <= 0)
 		{
 			AbortDoc(dc);
 			return false;
 		}
-		first = next;
 	}
 	return EndDoc(dc) > 0;
 }
@@ -530,7 +378,7 @@ bool PrintStrip(HDC dc, const std::vector<uint8_t> &strip, int zoom, int ink, co
 // By value, as in Save: the game may print on behind the dialog.
 void Print(HWND hDlg, const std::vector<uint8_t> strip)
 {
-	std::vector<uint32> pic;
+	std::vector<uint32_t> pic;
 	if (Picture(strip, pic) <= 0)
 		return;
 	PRINTDLG pd = { sizeof(pd) };
@@ -559,7 +407,7 @@ void Print(HWND hDlg, const std::vector<uint8_t> strip)
 
 void Save(HWND hDlg, bool as_pdf, const std::vector<uint8_t> strip)
 {
-	std::vector<uint32> pic;
+	std::vector<uint32_t> pic;
 	const int h = Picture(strip, pic);
 	TCHAR     path[MAX_PATH] = {};
 	if (h <= 0 || !(as_pdf
@@ -572,7 +420,7 @@ void Save(HWND hDlg, bool as_pdf, const std::vector<uint8_t> strip)
 
 void Copy(HWND hDlg, const std::vector<uint8_t> &strip)
 {
-	std::vector<uint32> pic;
+	std::vector<uint32_t> pic;
 	const int h = Picture(strip, pic);
 	if (h > 0)
 		CopyViewerImage(hDlg, kWidth, h, kWidth, pic.data(), "Printout");
@@ -599,21 +447,15 @@ void ShowMenu(HWND view, POINT pt)
 	ScreenToClient(view, &in);
 	const POINT at  = PaperOrigin(view);
 	const int   row = in.y >= at.y && in.y < ViewHeight(view) ? (in.y - at.y) / Zoom() : -1;
-	auto        fed = [](int i) { return g_paper[(size_t)i * kWidth] == SGB::kPrinterFed; };
 	int         from = 0, to = Rows();
-	const bool  one  = row >= 0 && row < Rows() && in.x >= at.x && in.x < at.x + kWidth * Zoom() && !fed(row);
-	if (one)
-	{
-		for (from = row; from > 0 && !fed(from - 1); from--) {}
-		for (to = row + 1; to < Rows() && !fed(to); to++) {}
-	}
+	const bool  one  = in.x >= at.x && in.x < at.x + kWidth * Zoom() && gp::print_at(g_paper, row, from, to);
 	const std::vector<uint8_t> strip(g_paper.begin() + (size_t)from * kWidth, g_paper.begin() + (size_t)to * kWidth);
 
 	enum { COPY = 1, PRINT, PNG, PDF, TEAR, INK };
 	const UINT usable = Rows() > 0 && !S9xSGBPrinterPrinting() ? MF_ENABLED : MF_GRAYED;
 	HMENU      menu   = CreatePopupMenu(), inks = CreatePopupMenu();
-	for (int i = 0; i < (int)_countof(kInks); i++)
-		AppendMenu(inks, MF_STRING | (i == InkNow() ? MF_CHECKED : 0), INK + i, _L(kInks[i].name));
+	for (int i = 0; i < gp::kInkCount; i++)
+		AppendMenu(inks, MF_STRING | (i == InkNow() ? MF_CHECKED : 0), INK + i, Translated(gp::kInks[i].name).c_str());
 	AppendMenu(menu, MF_STRING | MF_GRAYED, 0, one ? _L(TEXT("This print")) : _L(TEXT("The whole paper")));
 	AppendMenu(menu, MF_SEPARATOR, 0, NULL);
 	AppendMenu(menu, MF_STRING | usable, COPY, _L(TEXT("&Copy")));
@@ -655,7 +497,7 @@ void Notice(const TCHAR *text)
 // one that is off or on the network can take seconds to answer.
 void Send(const std::vector<uint8_t> &strip)
 {
-	std::vector<uint32> pic;
+	std::vector<uint32_t> pic;
 	const int h = Picture(strip, pic);
 	if (h <= 0)
 		return;   // only blank paper
@@ -706,10 +548,8 @@ void FaultButton(HWND button)
 		return;
 	}
 	HMENU menu = CreatePopupMenu();
-	AppendMenu(menu, MF_STRING, SGB::kFaultBattery,     _L(TEXT("Error 01: Low batteries")));
-	AppendMenu(menu, MF_STRING, SGB::kFaultCable,       _L(TEXT("Error 02: Loose cable")));
-	AppendMenu(menu, MF_STRING, SGB::kFaultJam,         _L(TEXT("Error 03: Paper jam")));
-	AppendMenu(menu, MF_STRING, SGB::kFaultTemperature, _L(TEXT("Error 04: Too hot or too cold")));
+	for (int i = 0; i < gp::kFaultCount; i++)
+		AppendMenu(menu, MF_STRING, i + 1, Translated(gp::kFaultMenu[i]).c_str());
 	RECT rc;
 	GetWindowRect(button, &rc);
 	const int pick = (int)TrackPopupMenu(menu, TPM_RETURNCMD, rc.left, rc.bottom, 0, g_dlg, NULL);
@@ -718,23 +558,10 @@ void FaultButton(HWND button)
 		SetFault(pick);
 }
 
-// A print is over once the paper is fed out behind it. Games print tall pictures in parts
-// with no feed between them; one that never feeds goes after a while.
 void SendFinished()
 {
-	// A print stopped half way is spoiled: it stays on the paper only.
-	if (g_cuts != S9xSGBPrinterCuts())
-	{
-		g_cuts = S9xSGBPrinterCuts();
-		g_sent = Rows();
-	}
-	if (g_sent >= Rows() || S9xSGBPrinterPrinting())
-		return;
-	if (g_paper[g_paper.size() - 1] != SGB::kPrinterFed && (Settings.Paused || ++g_waited < kPatience))
-		return;
-	const std::vector<uint8_t> strip(g_paper.begin() + (size_t)g_sent * kWidth, g_paper.end());
-	g_sent = Rows();
-	if (GBPrinterSendTo[0])
+	std::vector<uint8_t> strip;
+	if (g_out.finished(strip, Settings.Paused) && GBPrinterSendTo[0])
 		Send(strip);
 }
 
@@ -798,7 +625,7 @@ void PickSendTo(HWND list)
 	if (to.size() >= sizeof(GBPrinterSendTo) || to == GBPrinterSendTo)
 		return;
 	strcpy(GBPrinterSendTo, to.c_str());
-	g_sent = Rows();   // what is out already stays here
+	g_out.skip();   // what is out already stays here
 	g_notice.clear();
 }
 
@@ -878,8 +705,8 @@ INT_PTR CALLBACK DlgPrinter(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				SendDlgItemMessage(hDlg, IDC_GBPRINTER_ZOOM, CB_ADDSTRING, 0, (LPARAM)text);
 			}
 			SendDlgItemMessage(hDlg, IDC_GBPRINTER_ZOOM, CB_SETCURSEL, Zoom() - 1, 0);
-			for (const Ink &ink : kInks)
-				SendDlgItemMessage(hDlg, IDC_GBPRINTER_INK, CB_ADDSTRING, 0, (LPARAM)_L(ink.name));
+			for (const gp::Ink &ink : gp::kInks)
+				SendDlgItemMessage(hDlg, IDC_GBPRINTER_INK, CB_ADDSTRING, 0, (LPARAM)Translated(ink.name).c_str());
 			SendDlgItemMessage(hDlg, IDC_GBPRINTER_INK, CB_SETCURSEL, InkNow(), 0);
 			FitWidth(hDlg);
 			g_notice.clear();
@@ -887,10 +714,9 @@ INT_PTR CALLBACK DlgPrinter(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			SetWindowSubclass(GetDlgItem(hDlg, IDC_GBPRINTER_SENDTO), ListProc, 0, 0);
 			SetWindowSubclass(GetDlgItem(hDlg, IDC_GBPRINTER_ZOOM), ListProc, 0, 0);
 			SetWindowSubclass(GetDlgItem(hDlg, IDC_GBPRINTER_INK), ListProc, 0, 0);
+			g_out.open();
 			Refresh(true);
-			g_sent = Rows();
-			g_cuts = S9xSGBPrinterCuts();
-			SetTimer(hDlg, kTimer, 50, NULL);
+			SetTimer(hDlg, kTimer, gp::kTickMs, NULL);
 			return TRUE;
 		}
 
@@ -901,7 +727,7 @@ INT_PTR CALLBACK DlgPrinter(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			else
 			{
 				// No Game Boy runs its clock any more: the print just finishes.
-				if (Settings.StopEmulation || !(Settings.SuperGameBoy || Settings.SGB_BIOSModeActive))
+				if (!GameBoyRunning())
 					S9xSGBPrinterHurry();
 				Refresh(false);
 				SendFinished();

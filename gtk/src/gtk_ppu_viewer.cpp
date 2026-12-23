@@ -2044,28 +2044,15 @@ void PPUViewerWindow::save_image(const ppuviewer::Image &image, const char *name
 {
     if (image.empty())
         return;
-    const std::string dir = S9xGetDirectory(SCREENSHOT_DIR);
-    const std::string base = name;
-    const size_t dot = base.rfind('.');
-    const std::string stem = base.substr(0, dot);
-    const std::string ext = dot == std::string::npos ? "" : base.substr(dot);
-    std::string file;
-    for (int n = 1; n < 100000; n++)
-    {
-        char suffix[16];
-        snprintf(suffix, sizeof(suffix), "_%03d", n);
-        file = stem + suffix + ext;
-        if (!Glib::file_test(Glib::build_filename(dir, file), Glib::FILE_TEST_EXISTS))
-            break;
-    }
-    if (dir.empty() || !ppuviewer::write_png(Glib::build_filename(dir, file), image))
+    const std::string path = S9xNumberedScreenshotPath(name);
+    if (path.empty() || !ppuviewer::write_png(path, image))
     {
         Gtk::MessageDialog(*S9xToolWindowsDialogParent(this), _("Failed to save PNG."), false,
                            Gtk::MESSAGE_ERROR, Gtk::BUTTONS_CLOSE, true)
             .run();
         return;
     }
-    const std::string message = "Saved " + file;
+    const std::string message = "Saved " + Glib::path_get_basename(path);
     S9xSetInfoString(message.c_str());   // on screen, as win32's S9xMessage puts it
 }
 
@@ -2147,11 +2134,9 @@ bool PPURepeatButton::on_button_release_event(GdkEventButton *event)
 /* Where the last export went; the next one starts there. */
 static std::string export_dir;
 
-void S9xNumberExportDialog(Gtk::FileChooserDialog &dialog, const char *default_name)
+/* "tiles.png" as the first "tiles_NNN.png" not in `dir` yet. */
+static std::string numbered_name(const std::string &dir, const std::string &name)
 {
-    if (export_dir.empty())
-        export_dir = S9xGetDirectory(SCREENSHOT_DIR);
-    const std::string name = default_name;
     const size_t dot = name.rfind('.');
     const std::string stem = name.substr(0, dot);
     const std::string ext = dot == std::string::npos ? "" : name.substr(dot);
@@ -2161,9 +2146,23 @@ void S9xNumberExportDialog(Gtk::FileChooserDialog &dialog, const char *default_n
         char suffix[16];
         snprintf(suffix, sizeof(suffix), "_%03d", n);
         numbered = stem + suffix + ext;
-        if (!Glib::file_test(Glib::build_filename(export_dir, numbered), Glib::FILE_TEST_EXISTS))
+        if (!Glib::file_test(Glib::build_filename(dir, numbered), Glib::FILE_TEST_EXISTS))
             break;
     }
+    return numbered;
+}
+
+std::string S9xNumberedScreenshotPath(const char *default_name)
+{
+    const std::string dir = S9xGetDirectory(SCREENSHOT_DIR);
+    return dir.empty() ? "" : Glib::build_filename(dir, numbered_name(dir, default_name));
+}
+
+void S9xNumberExportDialog(Gtk::FileChooserDialog &dialog, const char *default_name)
+{
+    if (export_dir.empty())
+        export_dir = S9xGetDirectory(SCREENSHOT_DIR);
+    const std::string numbered = numbered_name(export_dir, default_name);
     if (!export_dir.empty())
         dialog.set_current_folder(export_dir);
     dialog.set_current_name(numbered);

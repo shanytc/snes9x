@@ -9,7 +9,7 @@
 
 #ifndef VERSION
 #define VERSION	"1.63"
-#define PATCH_VERSION "33"
+#define PATCH_VERSION "34"
 #define VERSION_DISPLAY VERSION "." PATCH_VERSION
 #endif
 

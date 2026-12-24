@@ -7380,15 +7380,15 @@ msgstr "新規スクリプト"
 
 #: win32/rsrc/snes9x.rc
 msgid "Nintendo Super System"
-msgstr "Nintendo Super System"
+msgstr "ニンテンドースーパーシステム"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Nintendo Super System - cartridge for slot %1"
-msgstr "Nintendo Super System - スロット%1用カートリッジ"
+msgstr "ニンテンドースーパーシステム - スロット%1用カートリッジ"
 
 #: biosmanager.cpp
 msgid "Nintendo Super System OSD Font"
-msgstr "Nintendo Super System OSDフォント"
+msgstr "ニンテンドースーパーシステム OSDフォント"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "No EAN-13, UPC-A or EAN-8 barcode was found in this picture. Crop it closer to the barcode and keep the bars upright."
@@ -8048,7 +8048,7 @@ msgstr "そのファイルは読み込み可能なCDイメージではありま�
 
 #: qt/src/EmuMainWindow.cpp
 msgid "That is not a Nintendo Super System cartridge, or the same game is already in another slot."
-msgstr "これはNintendo Super Systemのカートリッジではないか、同じゲームがすでに別のスロットに装着されています。"
+msgstr "これはニンテンドースーパーシステムのカートリッジではないか、同じゲームがすでに別のスロットに装着されています。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "That is not a Super Famicom Box slot 1 cartridge (PSS-61)."
@@ -9604,7 +9604,7 @@ msgstr "サーバーを停止"
 
 #: win32/wsnes9x.cpp
 msgid "Super System"
-msgstr "Super System"
+msgstr "スーパーシステム"
 
 #: win32/wbarcodebattler.cpp
 msgid "Turn on Enable Video Camera and pick a camera in Video > Display Configuration."

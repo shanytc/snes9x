@@ -507,7 +507,7 @@ msgstr "5+"
 
 #: src/snes9x.ui:1067
 msgid "Toggle the menu bar"
-msgstr "メニューバーの表示/非表示を切り替え"
+msgstr "メニューバーの表示/非表示を切替"
 
 #: src/snes9x.ui:1070
 msgid "Exit fullscreen mode"
@@ -631,7 +631,7 @@ msgstr "リセット"
 
 #: src/snes9x.ui:1715
 msgid "Toggle Menubar"
-msgstr "メニューバーの表示/非表示を切り替え"
+msgstr "メニューバーの表示/非表示を切替"
 
 #: src/snes9x.ui:1732
 msgid "Change Size"
@@ -1527,7 +1527,7 @@ msgstr "初期背景:"
 
 #: src/snes9x.ui:9209
 msgid "<b>Window Behavior</b>"
-msgstr "<b>ウィンドウ切り替え</b>"
+msgstr "<b>ウィンドウ切替</b>"
 
 #: src/snes9x.ui:9239
 msgid "Prevent the screensaver from activating"
@@ -1907,7 +1907,7 @@ msgstr "オートホールド"
 
 #: win32/rsrc/snes9x.rc
 msgid "Automatic Input Rate"
-msgstr "入力周波数を自動"
+msgstr "入力レートを自動"
 
 #: win32/rsrc/snes9x.rc
 msgid "Automatic, skip at most:"
@@ -2381,7 +2381,7 @@ msgstr "早送り"
 
 #: win32/wlanguage.h
 msgid "Fast-forward toggle:"
-msgstr "早送り切り替え:"
+msgstr "早送り切替:"
 
 #: win32/rsrc/snes9x.rc
 msgid "File"
@@ -2493,7 +2493,7 @@ msgstr "ROMを開いたらフルスクリーン"
 
 #: win32/rsrc/snes9x.rc
 msgid "Game Boy Image"
-msgstr "ゲームボーイイメージ"
+msgstr "ゲームボーイ画面"
 
 #: win32/rsrc/snes9x.rc
 msgid "Cheat Editor"
@@ -2625,7 +2625,7 @@ msgstr "入力設定"
 
 #: win32/rsrc/snes9x.rc
 msgid "Input Rate:"
-msgstr "入力周波数:"
+msgstr "入力レート:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Integer Scaling"
@@ -3017,7 +3017,7 @@ msgstr "ムービーを再生"
 
 #: win32/rsrc/snes9x.rc
 msgid "Playback Rate"
-msgstr "再生周波数"
+msgstr "再生レート"
 
 #: win32/rsrc/snes9x.rc
 msgid "Player Name:"
@@ -3069,7 +3069,7 @@ msgstr "範囲エラー"
 
 #: win32/rsrc/snes9x.rc
 msgid "Rate:"
-msgstr "周波数:"
+msgstr "レート:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Re-record Count:"
@@ -3545,7 +3545,7 @@ msgstr "スロット -:"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES Image"
-msgstr "画面"
+msgstr "スーパーファミコン画面"
 
 #: win32/rsrc/snes9x.rc
 msgid "SuperSnes9x - Unable to Initialize XAudio2"
@@ -3705,11 +3705,11 @@ msgstr "AとBを入れ替える"
 
 #: win32/wlanguage.h
 msgid "Switch aspect Ratio:"
-msgstr "アスペクト比を切り替え:"
+msgstr "アスペクト比を切替:"
 
 #: win32/wlanguage.h
 msgid "Switch controllers:"
-msgstr "コントローラーを切り替え:"
+msgstr "コントローラーを切替:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Sync By Reset"
@@ -3769,19 +3769,19 @@ msgstr "ﾀｲﾑｱｳﾄ:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Toggle Achievements Images"
-msgstr "実績画像を切り替え"
+msgstr "実績画像を切替"
 
 #: win32/wlanguage.h
 msgid "Toggle backdrop:"
-msgstr "背景を切り替え:"
+msgstr "背景を切替:"
 
 #: win32/wlanguage.h
 msgid "Toggle cheats:"
-msgstr "チートを切り替え:"
+msgstr "チートを切替:"
 
 #: win32/wlanguage.h
 msgid "Toggle mute:"
-msgstr "ミュートを切り替え:"
+msgstr "ミュートを切替:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Transparency Effects"
@@ -4030,7 +4030,7 @@ msgstr "選択したオブジェクトのみ表示"
 
 #: win32/CSpriteViewerDlg.cpp
 msgid "Toggle Visibility"
-msgstr "表示を切り替え"
+msgstr "表示を切替"
 
 #: win32/wsnes9x.cpp
 msgid "Translations"
@@ -4212,7 +4212,7 @@ msgstr "<html><head/><body><p>このオプションは出力のティアリン�
 
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>This option stretches the emulated audio output to coincide exactly with your display's refresh rate. It automatically handles the <span style=\" font-style:italic;\">Input Rate</span> option.</p></body></html>"
-msgstr "<html><head/><body><p>このオプションは、エミュレートされた音声出力を引き伸ばして、お使いのディスプレイのリフレッシュレートに正確に一致させます。<span style=\" font-style:italic;\">入力周波数</span>オプションを自動的に処理します。</p></body></html>"
+msgstr "<html><head/><body><p>このオプションは、エミュレートされた音声出力を引き伸ばして、お使いのディスプレイのリフレッシュレートに正確に一致させます。<span style=\" font-style:italic;\">入力レート</span>オプションを自動的に処理します。</p></body></html>"
 
 #: qt/src/ControllerPanel.ui
 msgid "<html><head/><body><p>This option will use the SDL library to auto-configure gamepads. It will take the XBox mappings for the left D-pad and analog stick, as well as the the face buttons and L/R shoulder buttons, and assign them to relative locations on the first SNES controller.</p><p><br/></p><p>All gamepads will be assigned to player 1. If you need more players, disable this option and set up the mappings manually.</p></body></html>"
@@ -5226,7 +5226,7 @@ msgstr "エミュレーションを停止"
 
 #: win32/rsrc/snes9x.rc
 msgid "SNES:"
-msgstr "SFC:"
+msgstr "スーパーファミコン:"
 
 #: qt/src/SoundPanel.ui
 msgid "SPC gain:"
@@ -5662,7 +5662,7 @@ msgstr "スーパーゲームボーイカラー（実験用）"
 
 #: win32/wlanguage.h
 msgid "Super GB Color:"
-msgstr "スーパーGBカラー:"
+msgstr "スーパーゲームボーイC:"
 
 #: qt/src/ControllerPanel.ui
 msgid "Super Multitap (5-player)"
@@ -6096,7 +6096,7 @@ msgstr "<small>エントリを選びキーかボタンを押してください\n
 
 #: src/snes9x.ui:7247
 msgid "Toggle forced backdrop color"
-msgstr "背景色の強制設定を切り替え"
+msgstr "背景色の強制設定を切替"
 
 #: src/snes9x.ui:9120
 msgid "Force‑enable button and menu icons"
@@ -6223,7 +6223,7 @@ msgstr "画面上のオーバーレイではなく、ピクセルフォントを
 
 #: gtk/src/snes9x.ui
 msgid "<b>SNES Image</b>"
-msgstr "<b>画面</b>"
+msgstr "<b>スーパーファミコン画面</b>"
 
 #: gtk/src/snes9x.ui
 msgid "Pick the blend per game from a built-in list of known flicker-transparency games (off for the rest). Uncheck to set the mode and layer manually for every Game Boy game."
@@ -6243,7 +6243,7 @@ msgstr "接続されたUSBウェブカメラの映像を、ゲームボーイカ
 
 #: gtk/src/snes9x.ui
 msgid "<b>Game Boy Image</b>"
-msgstr "<b>ゲームボーイイメージ</b>"
+msgstr "<b>ゲームボーイ画面</b>"
 
 #: gtk/src/snes9x.ui
 msgid "Hi-res scaling filter:"
@@ -6335,7 +6335,7 @@ msgstr "<b>AVI録画</b>"
 
 #: gtk/src/snes9x.ui
 msgid "Toggle Fast Forward"
-msgstr "早送りの切り替え"
+msgstr "早送りの切替"
 
 #: gtk/src/snes9x.ui
 msgid "Increment bank"
@@ -7188,7 +7188,7 @@ msgstr "ヒット数"
 
 #: win32/wlanguage.h
 msgid "Hold Stronger or Weaker to turn the dial; it stays where you leave it.\n\nBalls launch at the dial's strength unless Stop is held. Use Joypad #1 for the menus.\n\nConnect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
-msgstr "ダイヤルを回すにはStrongerまたはWeaker保持します；指を離した場所に止まります。\n\nボールはダイヤルの強さで発射されますが、Stopが押されている間は発射されません。メニューにはジョイパッド #1 を使用してください。\n\n入力 > 必殺パチンココントローラーを使用。ゲームは開始時にそれを探すので、接続後にリセットしてください。"
+msgstr "ダイヤルを回すにはStrongerまたはWeakerを保持します；指を離した場所に止まります。\n\nボールはダイヤルの強さで発射されますが、Stopが押されている間は発射されません。メニューにはジョイパッド #1 を使用してください。\n\n入力 > 必殺パチンココントローラーを使用。ゲームは開始時にそれを探すので、接続後にリセットしてください。"
 
 #: qt/src/BarcodeBattlerDialog.cpp
 msgid "Hold the barcode up to the camera, straight and in focus."
@@ -8290,7 +8290,7 @@ msgstr "ディスク挿入"
 
 #: gtk/src/gtk_preferences.cpp
 msgid "Hold Stronger or Weaker to turn the dial; it stays where you leave it.\n\nBalls launch at the dial's strength unless Stop is held. Use Joypad 1 for the menus.\n\nConnect it with Input > Use Sunsoft Pachinko. Games look for it when they start, so reset after connecting."
-msgstr "ダイヤルを回すにはStrongerまたはWeaker保持します；指を離した場所に止まります。\n\nボールはダイヤルの強さで発射されますが、Stopが押されている間は発射されません。メニューにはジョイパッド #1 を使用してください。\n\n入力 > 必殺パチンココントローラーを使用。ゲームは開始時にそれを探すので、接続後にリセットしてください。"
+msgstr "ダイヤルを回すにはStrongerまたはWeakerを保持します；指を離した場所に止まります。\n\nボールはダイヤルの強さで発射されますが、Stopが押されている間は発射されません。メニューにはジョイパッド #1 を使用してください。\n\n入力 > 必殺パチンココントローラーを使用。ゲームは開始時にそれを探すので、接続後にリセットしてください。"
 
 #: gtk/src/gtk_barcode_battler.cpp
 msgid "Images"
@@ -9062,7 +9062,7 @@ msgstr "自動更新で再描画する頻度を指定します。毎フレーム
 
 #: qt/src/TileViewerWindow.cpp
 msgid "How the bytes are read as pixels: 2, 4 or 8 bits per pixel (4, 16 or 256 colors), or Mode 7's layout. Pick the depth the layer or sprite uses."
-msgstr "バイトデータをピクセルとして読み取る方法を指定します。1ピクセルあたり2、4、8ビット（それぞれ4色、16色、256色）、またはMode 7形式から選択します。レイヤーやスプライトで使用されている色深度を選んでください。"
+msgstr "バイトデータをピクセルとして読み取る方法を指定します。1ピクセルあたり2、4、8ビット（それぞれ4色、16色、256色）、またはMode 7形式から選択します。レイヤーやスプライトで使用されているビット深度を選んでください。"
 
 #: win32/control_tips.cpp
 msgid "Keep only the addresses whose value passes the comparison below."
@@ -9126,7 +9126,7 @@ msgstr "独立したウィンドウ"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Palette: color 0 as the game shows it. A key color replaces color 0; Transparent exports as see-through PNG pixels."
-msgstr "パレット：ゲーム内で表示される色0を使用します。キー色を選択すると色0がその色に置き換わります。「透明」を選択すると、透過PNGピクセルとして出力されます。"
+msgstr "パレット：ゲーム内で表示される色0を使用します。キー色を選択すると色0がその色に置き換わります。透明を選択するとPNGでは透過ピクセルとして出力されます。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Read the map from settings of your own instead of the layer's registers: depth, map size and address, tile size and address."
@@ -9190,19 +9190,19 @@ msgstr "背景レイヤー4を表示します。レイヤースタックでは�
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Show BG1's tiles: jumps to its tile data and depth."
-msgstr "BG1のタイルを表示します。対応するタイルデータと色深度に切り替わります。"
+msgstr "BG1のタイルを表示します。対応するタイルデータとビット深度に切り替わります。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Show BG2's tiles: jumps to its tile data and depth."
-msgstr "BG2のタイルを表示します。対応するタイルデータと色深度に切り替わります。"
+msgstr "BG2のタイルを表示します。対応するタイルデータとビット深度に切り替わります。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Show BG3's tiles: jumps to its tile data and depth."
-msgstr "BG3のタイルを表示します。対応するタイルデータと色深度に切り替わります。"
+msgstr "BG3のタイルを表示します。対応するタイルデータとビット深度に切り替わります。"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "Show BG4's tiles: jumps to its tile data and depth."
-msgstr "BG4のタイルを表示します。対応するタイルデータと色深度に切り替わります。"
+msgstr "BG4のタイルを表示します。対応するタイルデータとビット深度に切り替わります。"
 
 #: qt/src/HexEditorWindow.cpp
 msgid "Show each row's bytes as characters too."
@@ -9382,7 +9382,7 @@ msgstr "VRAMバンク。ゲームボーイカラーには、タイル用の第2�
 
 #: qt/src/GBViewerWindows.cpp
 msgid "What shows behind the sprites. Transparent exports as see-through PNG pixels."
-msgstr "スプライトの背後に表示するものを指定します。「透明」を選択すると、透過PNGピクセルとして出力されます。"
+msgstr "スプライトの背後に表示するものを指定します。透明を選択するとPNGでは透過ピクセルとして出力されます。"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "What shows behind the sprites: see-through, a palette's first color, or a key color."
@@ -9390,7 +9390,7 @@ msgstr "スプライトの背後に表示するものを指定します。透明
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "What shows where no tile has a pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."
-msgstr "タイルにピクセルが存在しない部分に表示する色を指定します。ゲームの背景色またはキー色を選択できます。「透明」を選択すると、透過PNGピクセルとして出力されます。"
+msgstr "タイルにピクセルが存在しない部分に表示する色を指定します。ゲームの背景色またはキー色を選択できます。透明を選択するとPNGでは透過ピクセルとして出力されます。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Where the map starts in VRAM, in hex."
@@ -9902,7 +9902,7 @@ msgstr "接続されたUSBウェブカメラの映像を、ゲームボーイカ
 
 #: win32/wsnes9x.cpp
 msgid "For each 'Input rate' samples generated by the SNES, 'Playback rate' samples will produced. If you experience crackling you can try to lower this setting."
-msgstr "スーパーファミコンが生成する「入力周波数」分のサンプルごとに、「再生周波数」分のサンプルが出力されます。ノイズが発生する場合は、この値を下げてみてください。"
+msgstr "スーパーファミコンが生成する「入力周波数」分のサンプルごとに、「再生レート」分のサンプルが出力されます。ノイズが発生する場合は、この値を下げてみてください。"
 
 #: win32/AcidTestsDlg.cpp
 msgid "Gambatte Tests - CPU CGB C / DMG-CPU-08"
@@ -10115,11 +10115,11 @@ msgstr "タイトル画面"
 
 #: win32/wsnes9x.cpp
 msgid "Toggle Selected Cheat"
-msgstr "選択したチートの有効/無効を切り替え"
+msgstr "選択したチートの有効/無効を切替"
 
 #: win32/wsnes9x.cpp
 msgid "Toggle Selected Cheats"
-msgstr "選択したチートの有効/無効を切り替え"
+msgstr "選択したチートの有効/無効を切替"
 
 #: win32/wsnes9x.cpp
 msgid "Trace"
@@ -10370,7 +10370,7 @@ msgstr "ユーザーエージェント: %s"
 
 #: win32/wsnes9x.cpp
 msgid "Brown"
-msgstr "茶色"
+msgstr "茶"
 
 #: win32/wsnes9x.cpp
 msgid "Grayscale"
@@ -10384,522 +10384,522 @@ msgstr "グレースケール（高コントラスト）"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "0: shadows fall on the layers behind. 90: they lie on the ground from each shape's foot."
-msgstr ""
+msgstr "0：影は背後のレイヤーに落ちます。90：各オブジェクトの足元から地面に影が落ちます。"
 
 #: win32/wlanguage.h
 msgid "3D Backgrounds OSD:"
-msgstr ""
+msgstr "3D背景のOSD:"
 
 #: win32/rsrc/snes9x.rc
 msgid "3D Display"
-msgstr ""
+msgstr "3Dディスプレイ"
 
 #: win32/rsrc/snes9x.rc
 msgid "3D Display Settings"
-msgstr ""
+msgstr "3Dディスプレイ設定"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "3D Display: painted tiles cleared."
-msgstr ""
+msgstr "3Dディスプレイ：描画済みタイルを消去しました。"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "3D Display: Reset View"
-msgstr ""
+msgstr "3Dディスプレイ：視点をリセット"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "3D Display: Toggle Backgrounds OSD"
-msgstr ""
+msgstr "3Dディスプレイ：背景のOSDを切替"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "3D model exported."
-msgstr ""
+msgstr "3Dモデルをエクスポートしました。"
 
 #: win32/wlanguage.h
 msgid "3D Reset View:"
-msgstr ""
+msgstr "3D視点のリセット:"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "3D View off."
-msgstr ""
+msgstr "3D表示をオフにしました。"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "3D View: drag turns, right-drag moves, wheel zooms, Ctrl+wheel spreads, double-click resets."
-msgstr ""
+msgstr "3D表示：ドラッグで回転、右ドラッグで移動、ホイールで拡大・縮小、Ctrl+ホイールで奥行きを広げ、ダブルクリックでリセットします。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "A picture for each eye: red/cyan glasses, side by side (VR viewers, 3D TVs), or cross-eyed viewing."
-msgstr ""
+msgstr "左右の目にそれぞれ画像を表示します。赤青メガネ、左右分割（VRビューアー、3Dテレビ）、寄り目方式で立体視できます。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "A solid tile's thickness (one with no see-through pixels), in percent of its layer's."
-msgstr ""
+msgstr "透過ピクセルを含まないタイルの厚さを、所属するレイヤーの厚さに対する割合で指定します。"
 
 #: win32/CHexEditorDlg.cpp
 msgid "All 16 watches are in use. Clear Watches in Cheat Search frees them."
-msgstr ""
+msgstr "16個すべてのウォッチが使用中です。チート検索でウォッチをクリアすると空きができます。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Ambient Occlusion"
-msgstr ""
+msgstr "アンビエントオクルージョンを適用"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply AntiAliasing"
-msgstr ""
+msgstr "アンチエイリアシングを適用"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Depth"
-msgstr ""
+msgstr "奥行きを適用"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Game Lights"
-msgstr ""
+msgstr "ゲーム内の光源を適用"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Haze"
-msgstr ""
+msgstr "霞みを適用"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Round Sharp Edges"
-msgstr ""
+msgstr "鋭いエッジを丸める"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Shadows"
-msgstr ""
+msgstr "影を適用"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Smoothing"
-msgstr ""
+msgstr "スムージングを適用"
 
 #: win32/rsrc/snes9x.rc
 msgid "Apply Tilt-Shift"
-msgstr ""
+msgstr "ティルトシフトを適用"
 
 #: win32/rsrc/snes9x.rc
 msgid "BG1 shadow:"
-msgstr ""
+msgstr "BG1の影:"
 
 #: win32/rsrc/snes9x.rc
 msgid "BG2 shadow:"
-msgstr ""
+msgstr "BG2の影:"
 
 #: win32/rsrc/snes9x.rc
 msgid "BG3 shadow:"
-msgstr ""
+msgstr "BG3の影:"
 
 #: win32/rsrc/snes9x.rc
 msgid "BG4 shadow:"
-msgstr ""
+msgstr "BG4の影:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Blur what is nearer or farther than the play layer, like a miniature photo."
-msgstr ""
+msgstr "ミニチュア写真のようにゲーム画面のレイヤーより手前または奥にあるものをぼかします。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Blur:"
-msgstr ""
+msgstr "ぼかし:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Clay"
-msgstr ""
+msgstr "粘土"
 
 #: win32/rsrc/snes9x.rc
 msgid "Clear Painted Tiles"
-msgstr ""
+msgstr "描画済みタイルをクリア"
 
 #: win32/rsrc/snes9x.rc
 msgid "Cross-Eye"
-msgstr ""
+msgstr "寄り目方式"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Delete the named profile."
-msgstr ""
+msgstr "指定したプロファイルを削除します。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Depth by tile and sprite"
-msgstr ""
+msgstr "タイルとスプライトごとの奥行き"
 
 #: win32/rsrc/snes9x.rc
 msgid "Diorama"
-msgstr ""
+msgstr "ジオラマ"
 
 #: win32/rsrc/snes9x.rc
 msgid "Diorama Mode"
-msgstr ""
+msgstr "ジオラマモード"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Each layer casts a shadow on what lies behind it."
-msgstr ""
+msgstr "各レイヤーが背後にあるものに影を落とします。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Edge radius:"
-msgstr ""
+msgstr "エッジの半径:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Enable 3D Display"
-msgstr ""
+msgstr "3Dディスプレイを有効にする"
 
 #: win32/rsrc/snes9x.rc
 msgid "Export 3D Model"
-msgstr ""
+msgstr "3Dモデルをエクスポート"
 
 #: win32/rsrc/snes9x.rc
 msgid "Eye distance:"
-msgstr ""
+msgstr "目の間隔:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Fade farther layers toward the backdrop's color."
-msgstr ""
+msgstr "奥にあるレイヤーほど背景色に近づけます。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "GIF Images (*.gif)"
-msgstr ""
+msgstr "GIF画像 (*.gif)"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Give the layers thickness, so their pixels stand out from each plane."
-msgstr ""
+msgstr "レイヤーに厚みを持たせ各平面からピクセルが浮き出るようにします。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Haze:"
-msgstr ""
+msgstr "霞み:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How dark this layer's shadow is. 0: none."
-msgstr ""
+msgstr "このレイヤーの影の濃さです。0：影なし。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How far apart the two eyes' views are. More: stronger depth."
-msgstr ""
+msgstr "左右の目に表示する画像の間隔です。値を大きくすると立体感が強くなります。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How far in from each edge the rounding reaches, in pixels."
-msgstr ""
+msgstr "各エッジから何ピクセル内側まで丸めるかを指定します。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How far this layer's pixels stand out, in pixels. 0: flat."
-msgstr ""
+msgstr "このレイヤーのピクセルを何ピクセル手前に浮き出させるかを指定します。0：平面。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How high the light is above the layers. Lower: longer shadows."
-msgstr ""
+msgstr "レイヤーから見た光源の高さです。低いほど影が長くなります。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How much Smoothing rounds the corners."
-msgstr ""
+msgstr "スムージングによって角をどの程度丸めるかを指定します。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How strong the haze is."
-msgstr ""
+msgstr "霞みの強さを指定します。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "How strong the Tilt-Shift blur is."
-msgstr ""
+msgstr "ティルトシフトによるぼかしの強さを指定します。"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Input display disabled."
-msgstr ""
+msgstr "入力表示を無効にしました。"
 
 #: gtk/src/gtk_s9xwindow.cpp
 msgid "Input display enabled."
-msgstr ""
+msgstr "入力表示を有効にしました。"
 
 #: qt/src/CheatSearchWindow.cpp
 msgid "Keep Curr. Value up to date as the game runs. Off: it shows the values of the last search."
-msgstr ""
+msgstr "ゲームの実行中に現在の値を常に更新します。オフの場合は最後に検索したときの値を表示します。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Layers"
-msgstr ""
+msgstr "レイヤー"
 
 #: win32/rsrc/snes9x.rc
 msgid "Lean with Controller Tilt"
-msgstr ""
+msgstr "コントローラーの傾きで傾ける"
 
 #: win32/rsrc/snes9x.rc
 msgid "Lean with Mouse"
-msgstr ""
+msgstr "マウスで傾ける"
 
 #: win32/rsrc/snes9x.rc
 msgid "Lean with Scrolling"
-msgstr ""
+msgstr "スクロールで傾ける"
 
 #: win32/rsrc/snes9x.rc
 msgid "Light direction:"
-msgstr ""
+msgstr "光の方向:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Light height:"
-msgstr ""
+msgstr "光源の高さ:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Lighting"
-msgstr ""
+msgstr "ライティング"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Load the named profile."
-msgstr ""
+msgstr "指定したプロファイルを読み込みます。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Mode 7 Floor"
-msgstr ""
+msgstr "Mode 7の床"
 
 #: win32/rsrc/snes9x.rc
 msgid "Motion"
-msgstr ""
+msgstr "動き"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Move this layer nearer (+) or farther (-) in the stack. Planes are usually 40 apart."
-msgstr ""
+msgstr "レイヤーを重ね合わせた順序の中で手前（+）または奥（-）に移動します。通常、各平面の間隔は40です。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Position (+ nearer)"
-msgstr ""
+msgstr "位置（+で手前）"
 
 #: win32/rsrc/snes9x.rc
 msgid "Profile"
-msgstr ""
+msgstr "プロファイル"
 
 #: win32/rsrc/snes9x.rc
 msgid "Red/Cyan Glasses"
-msgstr ""
+msgstr "赤青メガネ"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Reset the sliders, Shape and Depth by tile and sprite. The Apply switches and Stereo mode stay as they are."
-msgstr ""
+msgstr "「スライダー」、「形状」、「タイルとスプライトごとの奥行き」を初期化します。「適用」の各スイッチとステレオモードは変更されません。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Reset View"
-msgstr ""
+msgstr "視点をリセット"
 
 #: win32/rsrc/snes9x.rc
 msgid "Right-click a slider to reset just that one."
-msgstr ""
+msgstr "スライダーを右クリックするとその項目だけをリセットできます。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Round off the sharp edge where each raised face meets its sides. Needs Apply Depth."
-msgstr ""
+msgstr "浮き出た面と側面が接する鋭いエッジを丸めます。「奥行きを適用」を有効にする必要があります。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Round the layers' outlines and straighten their pixel steps."
-msgstr ""
+msgstr "レイヤーの輪郭を丸めピクセルの段差を滑らかにします。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Roundness:"
-msgstr ""
+msgstr "丸み：:"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Save the current settings under the typed name."
-msgstr ""
+msgstr "現在の設定を入力した名前で保存します。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Save Turntable GIF"
-msgstr ""
+msgstr "ターンテーブルGIFを保存"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Saved 3D settings, for any game. Type a name and Save, or pick one to load it."
-msgstr ""
+msgstr "すべてのゲームで使用できる3D設定を保存します。名前を入力して保存するか一覧から選択して読み込みます。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Shadow tilt:"
-msgstr ""
+msgstr "影の傾き:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Shape"
-msgstr ""
+msgstr "形状"
 
 #: win32/rsrc/snes9x.rc
 msgid "Show Input"
-msgstr ""
+msgstr "入力を表示"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Show the game's layers as planes in 3D, as the menu's Enable does."
-msgstr ""
+msgstr "メニューの「有効」と同様にゲームの各レイヤーを3D空間の平面として表示します。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Side by Side"
-msgstr ""
+msgstr "左右分割方式"
 
 #: win32/rsrc/snes9x.rc
 msgid "Slabs"
-msgstr ""
+msgstr "板状"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Slabs: flat steps. Clay: puffed up from the outline. Voxels: each pixel a small cube."
-msgstr ""
+msgstr "板状：平らな段差で表現します。粘土：輪郭から膨らませて表現します。ボクセル：各ピクセルを小さな立方体で表現します。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Smooth the jagged edges between surfaces (FXAA)."
-msgstr ""
+msgstr "面と面の間にあるギザギザしたエッジを滑らかにします（FXAA）。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Smoothing"
-msgstr ""
+msgstr "スムージング"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Solid tiles and bigger sprites stand out further than the rest of their layer."
-msgstr ""
+msgstr "不透明なタイルや大きなスプライトを同じレイヤーのほかの部分よりも手前に浮き出させます。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Solid tiles:"
-msgstr ""
+msgstr "不透明なタイル:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Sprite shadow:"
-msgstr ""
+msgstr "スプライトの影:"
 
 #: win32/rsrc/snes9x.rc
 msgid "Stereo 3D"
-msgstr ""
+msgstr "ステレオ3D"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "STL (*.stl)"
-msgstr ""
+msgstr "STL (*.stl)"
 
 #: win32/rsrc/snes9x.rc
 msgid "Sway"
-msgstr ""
+msgstr "揺れ"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "The 3D model could not be written."
-msgstr ""
+msgstr "3Dモデルを書き込めませんでした。"
 
 #: win32/wlanguage.h
 msgid "The file couldn't be written."
-msgstr ""
+msgstr "ファイルを書き込めませんでした。"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "The turntable GIF could not be written."
-msgstr ""
+msgstr "ターンテーブルGIFを書き込めませんでした。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Thickness"
-msgstr ""
+msgstr "厚さ"
 
 #: win32/rsrc/snes9x.rc
 msgid "Tile Painter"
-msgstr ""
+msgstr "タイルペインター"
 
 #: qt/src/ShortcutsPanel.ui
 msgid "Toggle 3D Display"
-msgstr ""
+msgstr "3Dディスプレイの切替"
 
 #: win32/rsrc/snes9x.rc
 msgid "Toggle Backgrounds OSD"
-msgstr ""
+msgstr "背景のOSDを切替"
 
 #: win32/rsrc/snes9x.rc
 msgid "Turntable"
-msgstr ""
+msgstr "ターンテーブル"
 
 #: gtk/src/gtk_3d_view.cpp
 msgid "Turntable GIF saved."
-msgstr ""
+msgstr "ターンテーブルGIFを保存しました。"
 
 #: win32/rsrc/snes9x.rc
 msgid "Update current values"
-msgstr ""
+msgstr "現在の値を更新"
 
 #: win32/rsrc/snes9x.rc
 msgid "Voxels"
-msgstr ""
+msgstr "ボクセル"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Wavefront OBJ (*.obj)"
-msgstr ""
+msgstr "Wavefront OBJ (*.obj)"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "What shows where a tile has no pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."
-msgstr ""
+msgstr "タイルにピクセルがない部分に表示する色を指定します。ゲームの背景色またはキー色を使用します。透明を選択するとPNGでは透過ピクセルとして出力されます。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Where the light comes from, in degrees clockwise from the top."
-msgstr ""
+msgstr "真上を0度として時計回りに何度の方向から光を当てるかを指定します。"
 
 # === Added by i18n/extract_strings.py ===
 
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "About Kaillera Netplay"
-msgstr ""
+msgstr "Kailleraネットプレイについて"
 
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "By %1"
-msgstr ""
+msgstr "%1による"
 
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "e.g. US East"
-msgstr ""
+msgstr "例：米国東部"
 
 #: gtk/src/snes9x.ui
 msgid "For gamepads wired the other way round: swaps the left and right motors for in-game rumble and the rumble tests."
-msgstr ""
+msgstr "左右のモーターの配線が逆になっているゲームパッド用です。ゲーム内の振動と振動テストで左右のモーターを入れ替えます。"
 
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "Game"
-msgstr ""
+msgstr "ゲーム"
 
 #: qt/src/EmulationPanel.cpp
 msgid "Game Boy Tilt"
-msgstr ""
+msgstr "ゲームボーイの傾き"
 
 #: gtk/src/gtk_preferences.cpp
 msgid "How far the listed mode tilts the console, in percent of 1 g"
-msgstr ""
+msgstr "各モードで本体を傾ける強さを1gに対する割合で指定します。"
 
 #: gtk/src/gtk_preferences.cpp
 msgid "How fast fast-forward runs, at most. Unlimited runs as fast as the computer can."
-msgstr ""
+msgstr "早送り時の最大速度を指定します。無制限の場合はコンピューターの性能が許す限り高速で実行します。"
 
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "Kaillera Native Implementation"
-msgstr ""
+msgstr "Kailleraネイティブ実装"
 
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "Kaillera protocol compatible with all Kaillera servers."
-msgstr ""
+msgstr "すべてのKailleraサーバーと互換性のあるKailleraプロトコルです。"
 
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "No external DLL required."
-msgstr ""
+msgstr "外部DLLは必要ありません。"
 
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "Owner"
-msgstr ""
+msgstr "オーナー"
 
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "Players"
-msgstr ""
+msgstr "プレイヤー"
 
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "Playing"
-msgstr ""
+msgstr "プレイ中"
 
 #: qt/src/ControllerPanel.cpp
 msgid "rumble sent"
-msgstr ""
+msgstr "振動信号を送信しました"
 
 #: qt/src/ControllerPanel.cpp
 msgid "rumble sent (left motor)"
-msgstr ""
+msgstr "振動信号を送信しました（左モーター）"
 
 #: qt/src/ControllerPanel.cpp
 msgid "rumble sent (right motor)"
-msgstr ""
+msgstr "振動信号を送信しました（右モーター）"
 
 #: gtk/src/gtk_preferences.cpp
 msgid "The left motor alone"
-msgstr ""
+msgstr "左モーターのみ"
 
 #: gtk/src/gtk_preferences.cpp
 msgid "The right motor alone"
-msgstr ""
+msgstr "右モーターのみ"
 
 #: gtk/src/snes9x.ui
 msgid "Tilt keys for carts with a tilt sensor (Kirby Tilt 'n' Tumble, Command Master). They work only while such a cart runs."
-msgstr ""
+msgstr "傾きセンサーを搭載したカートリッジ（カービィのきらきらきっず、コマンドマスターなど）用の傾き操作キーです。対応するカートリッジの実行中のみ機能します。"
 
 #: qt/src/KailleraIntegrationQt.cpp
 msgid "Waiting"
-msgstr ""
+msgstr "待機中"
 
 #: gtk/src/gtk_preferences.cpp
 msgid "What tilts carts with a tilt sensor besides the tilt hotkeys: a gamepad's left stick or its motion sensor"
-msgstr ""
+msgstr "傾きセンサー搭載カートリッジで傾き操作キー以外に本体を傾けるために使用するものを指定します。ゲームパッドの左スティックまたはモーションセンサーを選択できます。"

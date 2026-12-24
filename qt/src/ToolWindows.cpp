@@ -784,7 +784,6 @@ void ToolWindows::ensureHost(Host *h, QWidget *first)
     auto w = new ToolHost(owner(), main_window);
     w->setAttribute(Qt::WA_DeleteOnClose);
     w->setWindowTitle(hostName(h));
-    w->setWindowIcon(main_window->windowIcon());
     w->installEventFilter(this); // its shows: a taskbar button while owned
     QPointer<QWidget> self = w;
     // The Host is looked up by its window each time: the manager may have removed it.

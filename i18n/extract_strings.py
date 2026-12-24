@@ -67,6 +67,7 @@ TABLES = [
     # The tools' hover help (not kTipProp, a SetProp key), and the viewers' Rate combo.
     ("w", "win32/control_tips.cpp", None, r'(?<!kTipProp\[\] = )_T\(\s*' + C_STR + r'\s*\)'),
     ("w", "win32/debug_viewer_common.cpp", r'\bkRateNames\[\]\s*=\s*\{.*?\};', r'_T\(\s*' + C_STR + r'\s*\)'),
+    ("w", "win32/debug_viewer_common.cpp", r'\bnames\[VBG_COUNT\]\s*=\s*\{.*?\};', r'_T\(\s*' + C_STR + r'\s*\)'),
     ("wqg", "biosmanager.cpp", r'\bkFamilies\[[^\]]*\]\s*=\s*\{.*?\n\};', r'\{\s*' + C_STR),
     ("w", "biosmanager.cpp", r'\bkSlots\[[^\]]*\]\s*=\s*\{.*?\n\};', r'\{\s*"[^"]*",\s*' + C_STR),
     ("qg", "biosmanager.cpp", r'\bkSlots\[[^\]]*\]\s*=\s*\{.*?\n\};',
@@ -100,7 +101,7 @@ DYNAMIC_OK = {
     "win32/CLayerStackList.cpp": {"text"},
     "win32/debug_viewer_marquee.cpp": {"kTips"},
     "win32/control_tips.cpp": {"t"},
-    "win32/debug_viewer_common.cpp": {"kRateNames"},
+    "win32/debug_viewer_common.cpp": {"kRateNames", "names"},
     "win32/CHexEditorDlg.cpp": {"title"},
     "win32/tool_windows.cpp": {"kTools", "TOOLS_MOVE_TO_TOOL_WINDOW", "TOOLS_MOVE_OUT_OF_TOOL_WINDOW",
                                "TOOLS_CLOSE", "TOOLS_WINDOW_NAME_N", "TOOLS_MOVE_TO", "TOOLS_MANAGER_OWN_WINDOW",

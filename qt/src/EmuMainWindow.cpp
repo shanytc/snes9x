@@ -1246,10 +1246,9 @@ void EmuMainWindow::applyWindowIcon()
     int index = clampLogoIndex(app.config->window_icon);
     // Icon 1 is the stock look, so an icon theme that ships its own snes9x
     // icon still wins there, as it always has.
-    if (index == 1)
-        setWindowIcon(QIcon::fromTheme("snes9x", QIcon(":/icons/snes9x.svg")));
-    else
-        setWindowIcon(logoIcon(index));
+    QIcon icon = index == 1 ? QIcon::fromTheme("snes9x", QIcon(":/icons/snes9x.svg")) : logoIcon(index);
+    setWindowIcon(icon);
+    qApp->setWindowIcon(icon); // the tools' windows, open or not
 }
 
 void EmuMainWindow::chooseWindowIcon(int index)

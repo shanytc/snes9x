@@ -907,6 +907,7 @@ INT_PTR CALLBACK DlgHexEditor(HWND hDlg, UINT msg, WPARAM wParam, LPARAM)
 	{
 	case WM_INITDIALOG:
 	{
+		LocalizeDialog(hDlg);
 		g_hex = new HexState();   // this window's own
 		SetProp(hDlg, kHexProp, g_hex);
 		G().dlg = hDlg;

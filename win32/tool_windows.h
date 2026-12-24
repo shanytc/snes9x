@@ -56,6 +56,7 @@ void ToolWindows_UpdateMenu();        // greys and checks the Tools menu
 void ToolWindows_OnContentChanged();  // after a load: opens the tools that waited for it
 void ToolWindows_Shutdown();          // at exit: notes what is open, then closes it all
 void ToolWindows_UpdateOwners();      // Always on Top changed
+void ToolWindows_UpdateIcons();       // File > Choose Icon changed
 bool ToolWindows_TakesKey(const MSG *msg);   // Ctrl+(Shift+)Tab in a Tool Window: next/previous tab
 bool ToolWindows_Owns(HWND w);               // w is in a Tool Window or a tool's own window
 

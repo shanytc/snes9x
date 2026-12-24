@@ -675,8 +675,7 @@ Instance *Adopt(int t, HWND w)
 	s->tool = t;
 	s->hwnd = w;
 	SetWindowSubclass(w, ToolProc, kSubclassId, (DWORD_PTR)s);
-	if (!d.window)
-		CopyIcons(w);
+	CopyIcons(w);
 	RECT cr;
 	GetClientRect(w, &cr);
 	s->initClient = { cr.right, cr.bottom };
@@ -2214,6 +2213,16 @@ void ToolWindows_UpdateOwners()
 			reown(s->hwnd);
 	for (auto &h : s_hosts)
 		reown(h->wnd);
+}
+
+void ToolWindows_UpdateIcons()
+{
+	for (auto &s : s_instances)
+		if (s->hwnd)
+			CopyIcons(s->hwnd);
+	for (auto &h : s_hosts)
+		if (h->wnd)
+			CopyIcons(h->wnd);
 }
 
 bool ToolWindows_TakesKey(const MSG *msg)

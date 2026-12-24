@@ -601,7 +601,7 @@ void AddViewerBgColors(HWND hCombo) {
         _T("Transparent"), _T("Magenta"), _T("Cyan"), _T("White"), _T("Black")
     };
     for (int i = 0; i < VBG_COUNT; ++i)
-        SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)names[i]);
+        SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)_L(names[i]));
 }
 
 uint32 ViewerBgBGRA(int vbg, bool forExport) {

@@ -5105,6 +5105,7 @@ static void ApplyLogoIcon(HWND hWnd, HINSTANCE hInst, int n)
 		SetClassLongPtr(hWnd, GCLP_HICONSM, (LONG_PTR)hSmall);
 		SendMessage(hWnd, WM_SETICON, ICON_SMALL, (LPARAM)hSmall);
 	}
+	ToolWindows_UpdateIcons();
 }
 
 static TCHAR g_szExeIconPath[PATH_MAX] = { 0 };
@@ -5555,6 +5556,9 @@ BOOL WinInit( HINSTANCE hInstance)
         hInstance,
         NULL)) == NULL)
         return FALSE;
+
+    // Set on the window too: the tools copy their icon from it (WM_GETICON skips the class's).
+    ApplyLogoIcon (GUI.hWnd, hInstance, GUI.IconIndex);
 
     GUI.hDC = GetDC (GUI.hWnd);
     GUI.GunSight = LoadCursor (hInstance, MAKEINTRESOURCE (IDC_CURSOR_SCOPE));
@@ -19988,28 +19992,55 @@ static const int g_hotkeyLabelIds[MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS] = {
 	IDC_LABEL_HK13, IDC_LABEL_HK14, IDC_LABEL_HK15, IDC_LABEL_HK16, IDC_LABEL_HK17, IDC_LABEL_HK18,
 };
 
-// The slots' columns, in dialog units: snes9x.rc's, except on the SFC Box and
-// Barcodes tabs, whose labels need a wider left column. Only x and width move;
-// the rows keep StackHotkeyTabs' shift.
+// The slots' columns, in dialog units: snes9x.rc's, with a wider left column for the
+// SFC Box and Barcodes tabs. A label column grows when a (translated) label needs it.
+// Only x and width move; the rows keep StackHotkeyTabs' shift.
 static void LayoutHotkeyColumns(HWND hDlg, int tab)
 {
-	struct Column { int labelX, labelW, keyX; };
-	static const Column rc[2] = { { 10, 72, 86 }, { 205, 72, 281 } };
-	static const Column wide[2] = { { 10, 132, 146 }, { 210, 80, 294 } };
-	const Column *cols = (tab == HOTKEY_TAB_SFCBOX || tab == HOTKEY_TAB_BARCODES) ? wide : rc;
 	const int rows = MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS / 2;
+	const bool wide = (tab == HOTKEY_TAB_SFCBOX || tab == HOTKEY_TAB_BARCODES);
+	auto px = [hDlg](int units) {
+		RECT r = { units, 0, 0, 0 };
+		MapDialogRect(hDlg, &r);
+		return (int)r.left;
+	};
+	int labelW[2] = { px(wide ? 132 : 72), px(wide ? 80 : 72) };
+
+	HDC dc = GetDC(hDlg);
+	HGDIOBJ oldFont = SelectObject(dc, (HGDIOBJ)SendMessage(hDlg, WM_GETFONT, 0, 0));
+	for (int i = 0; i < MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS; i++)
+	{
+		const hotkey_dialog_item &item = hotkey_dialog_items[tab][i];
+		if (tab == HOTKEY_TAB_SAVESTATES || !item.key_entry)
+			continue;
+		RECT text = {};
+		DrawText(dc, _L(item.description), -1, &text, DT_CALCRECT | DT_SINGLELINE);
+		int &w = labelW[i < rows ? 0 : 1];
+		w = (std::max)(w, (int)text.right + 2);
+	}
+	SelectObject(dc, oldFont);
+	ReleaseDC(hDlg, dc);
+
+	// Both columns share the tab page; past that, the wider one gives way.
+	const int left = px(10), right = px(400), keyW = px(60), gap = px(4), between = px(8);
+	const int room = right - left - 2 * (keyW + gap) - between;
+	if (labelW[0] + labelW[1] > room)
+	{
+		const int wider = labelW[0] >= labelW[1] ? 0 : 1;
+		labelW[!wider] = (std::min)(labelW[!wider], room / 2);
+		labelW[wider] = room - labelW[!wider];
+	}
+
+	int labelX[2] = { left, px(wide ? 210 : 205) };
+	labelX[1] = (std::max)(labelX[1], left + labelW[0] + gap + keyW + between);
+	labelX[1] = (std::min)(labelX[1], right - keyW - gap - labelW[1]);
 
 	for (int i = 0; i < MAX_SWITCHABLE_HOTKEY_DIALOG_ITEMS; i++)
 	{
-		const Column &c = cols[i < rows ? 0 : 1];
-		RECT units = { c.labelX, 0, c.labelX + c.labelW, 0 };
-		MapDialogRect(hDlg, &units);
-		RECT key = { c.keyX, 0, c.keyX + 60, 0 };
-		MapDialogRect(hDlg, &key);
-
+		const int c = i < rows ? 0 : 1;
 		const struct { int id; int x, w; } moves[2] = {
-			{ g_hotkeyLabelIds[i],   units.left, units.right - units.left },
-			{ g_hotkeyControlIds[i], key.left,   key.right - key.left },
+			{ g_hotkeyLabelIds[i],   labelX[c],                   labelW[c] },
+			{ g_hotkeyControlIds[i], labelX[c] + labelW[c] + gap, keyW },
 		};
 		for (const auto &m : moves)
 		{

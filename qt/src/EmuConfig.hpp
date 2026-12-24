@@ -256,6 +256,8 @@ struct EmuConfig
     int master_volume_fast_forward;
     int sgb_mix_volume_spc;
     int sgb_mix_volume_gb;
+    // A Game Boy cart's own speaker (HuC3/TAMA5), 0..100, apart from the GB volume.
+    int cart_speaker_volume;
     // Pre-amp gain (0..S9X_GAIN_MAX_DB, whole dB, 0 = unity) applied on top of
     // the volume percentages. Regular rides the post-mix master; SPC/GB fold
     // into the SGB-mix channel gains.
@@ -346,6 +348,11 @@ struct EmuConfig
     bool gb_rtc_separate;
     bool gb_rtc_off;
     uint32_t gb_rtc_time;
+    std::string gb_printer_send_to; // where the Game Boy Printer window sends each print
+    int gb_printer_ink = 0;
+    int gb_printer_x = 0, gb_printer_y = 0, gb_printer_width = 0, gb_printer_height = 0; // its window; no width = never opened
+    bool gb_printer_instant = false;
+    int gb_printer_zoom = 2;
     int gb_rtc_huc3_format;
     int gb_cgb_revision;
     int gb_dmg_revision;
@@ -434,10 +441,10 @@ struct EmuConfig
     // The Sunsoft Pachinko's keys: Stronger, Weaker, Stop.
     static const int num_pachinko_bindings = 3;
     // Then the five Game Boy Model consoles in S9xGBModelHotkeys order, the
-    // Game Boy tilt keys, the BIOS Manager, the coin-op front panels, the
+    // Game Boy tilt keys and Printer, the BIOS Manager, the coin-op front panels, the
     // Super Disc's Insert/Eject, the barcode readers and the Tools menu's
     // windows last.
-    static const int num_shortcuts = 128;
+    static const int num_shortcuts = 129;
 
     /* Save states are organized in banks of slots, as on win32. The state
      * file extension is the flat index, bank * save_slots_per_bank + slot. */

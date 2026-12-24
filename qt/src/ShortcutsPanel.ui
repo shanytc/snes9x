@@ -478,6 +478,11 @@
      </row>
      <row>
       <property name="text">
+       <string>Game Boy Printer</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
        <string>BIOS Manager</string>
       </property>
      </row>

@@ -230,6 +230,12 @@ static int NumberedPath(const TCHAR *dir, const TCHAR *name, TCHAR *out, int out
     return at < outLen ? at : 0;
 }
 
+int NumberedScreenshotPath(const TCHAR *name, TCHAR *out, int outLen) {
+    TCHAR dir[MAX_PATH];
+    ScreenshotDir(dir, MAX_PATH);
+    return NumberedPath(dir, name, out, outLen);
+}
+
 bool SaveViewerImage(HWND owner, int w, int h, int stridePixels, const uint32 *bgra,
                      const TCHAR *name) {
     TCHAR dir[MAX_PATH], path[MAX_PATH];

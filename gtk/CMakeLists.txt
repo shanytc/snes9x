@@ -52,7 +52,7 @@ install(DIRECTORY ../i18n/ DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/snes9x/i18n
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
-pkg_check_modules(GTK REQUIRED gtkmm-3.0 gthread-2.0 libpng)
+pkg_check_modules(GTK REQUIRED gtkmm-3.0 gthread-2.0 libpng gtk+-unix-print-3.0)
 pkg_check_modules(XRANDR REQUIRED xrandr)
 
 find_library(X11 X11 REQUIRED)
@@ -258,7 +258,7 @@ pkg_check_modules(ZLIB REQUIRED "zlib")
 list(APPEND ARGS ${ZLIB_CFLAGS})
 list(APPEND LIBS ${ZLIB_LIBRARIES})
 
-# Optional: decodes the JPEG XL photos of Barcode Battler cards.
+# Optional: decodes the JPEG XL photos of the barcode readers' cards.
 pkg_check_modules(JXL "libjxl")
 if(JXL_FOUND)
     list(APPEND DEFINES "HAVE_LIBJXL")
@@ -370,8 +370,12 @@ list(APPEND SOURCES
     src/gtk_display_driver_gtk.h
     src/gtk_display_driver.h
     src/gtk_display.h
-    src/gtk_barcode_battler.cpp
-    src/gtk_barcode_battler.h
+    src/gtk_gb_printer.cpp
+    src/gtk_gb_printer.h
+    ../common/video/gb_printout.cpp
+    ../common/video/gb_printout.hpp
+    src/gtk_barcodes.cpp
+    src/gtk_barcodes.h
     ../common/desktop/barcode_card_photos.cpp
     ../common/desktop/barcode_card_photos.hpp
     src/gtk_state_preview_dialog.cpp
@@ -419,9 +423,21 @@ list(APPEND SOURCES
     ../sgb/gb_ops_cb.cpp
     ../sgb/gb_memory.cpp
     ../sgb/gb_mbc.cpp
+    ../sgb/gb_patches.cpp
     ../sgb/gb_ppu.cpp
     ../sgb/gb_apu.cpp
     ../sgb/gb_timer.cpp
+    ../sgb/gb_serial.cpp
+    ../sgb/gb_infrared.cpp
+    ../sgb/gb_barcodeboy.cpp
+    ../sgb/gb_bardigun.cpp
+    ../sgb/gb_mobile.cpp
+    ../sgb/gb_printer.cpp
+    ../sgb/gb_kisslink.cpp
+    ../sgb/gb_tvremote.cpp
+    ../sgb/gb_irpet.cpp
+    ../sgb/gb_link.cpp
+    ../sgb/gb_viewer.cpp
     ../sgb/gb_joypad.cpp
     ../sgb/gb_cart.cpp
     # Tools > Tests: the Acid / Gambatte runner. acid.cpp reads PNGs through ../external/stb.
@@ -492,6 +508,7 @@ list(APPEND SOURCES
     ../cpuexec.cpp
     ../voicekun.cpp
     ../barcodebattler.cpp
+    ../barcodereaders.cpp
     ../cartprot.cpp
     ../rp2040.cpp
     ../rp2040cart.cpp
@@ -574,6 +591,10 @@ target_include_directories(snes9x-gtk PRIVATE ${INCLUDES})
 target_compile_options(snes9x-gtk PRIVATE ${ARGS})
 target_link_libraries(snes9x-gtk PRIVATE ${LIBS})
 target_compile_definitions(snes9x-gtk PRIVATE ${DEFINES})
+if(WIN32)
+    # sgb/gb_link.cpp (Game Boy link cable) needs winsock.
+    target_link_libraries(snes9x-gtk PRIVATE ws2_32)
+endif()
 
 if(USE_SLANG)
     add_executable(slang_test EXCLUDE_FROM_ALL

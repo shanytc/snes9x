@@ -112,6 +112,7 @@ static const char *shortcut_names[] =
     "GBTiltSensUp",
     "GBTiltSensDown",
     "GBTiltMode",
+    "GBPrinter", // Emulation -> Game Boy Printer
     "BiosManager",
     // Coin-op front panels, named as win32's [Keys] entries. InsertCoin
     // serves whichever cabinet is running.
@@ -253,6 +254,7 @@ static const char *default_controller_keys[] =
     "", //    Tilt Sensitivity +
     "", //    Tilt Sensitivity -
     "", //    Tilt Mode
+    "", //    Game Boy Printer
     "", //    BIOS Manager
     "", //    Insert Coin
     "", //    SFC-Box Keyswitch 1
@@ -484,6 +486,7 @@ bool EmuConfig::setDefaults(int section)
         master_volume_fast_forward = 100;
         sgb_mix_volume_spc = 50;
         sgb_mix_volume_gb = 50;
+        cart_speaker_volume = 50;
         gain_regular = 0;
         sgb_mix_gain_spc = 0;
         sgb_mix_gain_gb = 0;
@@ -1042,6 +1045,7 @@ void EmuConfig::config(const std::string &filename, bool write)
     Int("MasterVolumeFastForward", master_volume_fast_forward, "Master output volume during turbo/rewind (0..100, percent)");
     Int("VolumeSGBMixSPC", sgb_mix_volume_spc, "SGB BIOS mix: SPC channel volume (0..100, percent; only active in SGB BIOS mode)");
     Int("VolumeSGBMixGB", sgb_mix_volume_gb, "SGB BIOS mix: GB channel volume (0..100, percent; only active in SGB BIOS mode)");
+    Int("VolumeCartSpeaker", cart_speaker_volume, "a Game Boy cart's own speaker (HuC3/TAMA5: Pocket Family, Robopon, Tamagotchi), 0..100 percent, apart from the GB volume");
     Int("GainRegular", gain_regular, "Master pre-amp applied after the volume percentages (whole dB, 0 = unity)");
     Int("GainSGBMixSPC", sgb_mix_gain_spc, "SGB BIOS mix: SPC channel pre-amp (whole dB, 0 = unity)");
     Int("GainSGBMixGB", sgb_mix_gain_gb, "SGB BIOS mix: GB channel pre-amp (whole dB, 0 = unity)");
@@ -1140,6 +1144,14 @@ void EmuConfig::config(const std::string &filename, bool write)
         if (!write)
             gb_rtc_time = (uint32_t)strtoul(t.c_str(), nullptr, 10);
     }
+    String("PrinterSendTo", gb_printer_send_to, "where the Game Boy Printer window sends each finished print: blank = nowhere, png or pdf = a file in the screenshots folder, printer:<name> = that printer");
+    Bool("PrinterInstant", gb_printer_instant, "finish every Game Boy Printer print at once instead of at the speed of the real printer");
+    Int("PrinterInk", gb_printer_ink, "color of the Game Boy Printer's prints: 0=shades of gray, 1=black and white, 2=green, 3=sepia, 4=blue, 5=red");
+    Int("PrinterWindowX", gb_printer_x);
+    Int("PrinterWindowY", gb_printer_y);
+    Int("PrinterWindowWidth", gb_printer_width);
+    Int("PrinterWindowHeight", gb_printer_height);
+    Int("PrinterMagnification", gb_printer_zoom, "how large the Game Boy Printer window shows the paper (Emulation -> Game Boy Printer): 1 to 8");
     Int("RTCHuC3Format", gb_rtc_huc3_format, "how a HuC3 cartridge's clock (Robopon, Pocket Family) is saved (Emulation -> Real Time Clock -> Settings): 0 (default) = 24 bytes (VBA-M compatible), 1 = 17 bytes (BGB, SameBoy compatible), 2 = 136 bytes (mGBA compatible). Any of them loads.");
     if (gb_rtc_huc3_format < 0 || gb_rtc_huc3_format > 2)
         gb_rtc_huc3_format = 0;

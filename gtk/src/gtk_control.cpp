@@ -14,6 +14,7 @@
 #include "gtk_config.h"
 #include "gtk_control.h"
 #include "gtk_file.h"
+#include "gtk_gb_printer.h"
 #include "gtk_tool_windows.h"
 #include "gtk_3d_view.h"
 
@@ -160,6 +161,7 @@ const BindingLink b_links[] =
         { "b_gb_tilt_sens_up",     "GBTiltSensUp"      },
         { "b_gb_tilt_sens_down",   "GBTiltSensDown"    },
         { "b_gb_tilt_mode",        "GBTiltMode"        },
+        { "b_gb_printer",          "GBPrinter"         },
         { "b_insert_coin",         "GTK_insert_coin"   },
         { "b_sfcbox_keyswitch_0",  "GTK_sfcbox_keyswitch_0" },
         { "b_sfcbox_keyswitch_1",  "GTK_sfcbox_keyswitch_1" },
@@ -218,7 +220,7 @@ const int b_breaks[] =
         89, /* End of save/load states */
         98, /* End of sound buttons */
         114, /* End of miscellaneous buttons */
-        122, /* End of Game Boy tilt */
+        123, /* End of Game Boy tilt and printer */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT - 3, /* End of arcade front panels */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT, /* End of barcodes */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS, /* End of tools */
@@ -1008,6 +1010,12 @@ void S9xHandlePortCommand(s9xcommand_t cmd, int16 data1, int16 data2)
         {
             top_level->barcode_shortcut(cmd.port[0] - PORT_BARCODE0);
         }
+        else if (cmd.port[0] == PORT_GB_PRINTER)
+        {
+            // As the menu item: nothing where that is hidden or greyed.
+            if (S9xGBPrinterWindowOpen() || (Settings.GBRomPath[0] && S9xSGBBarcodeBoyHasPort()))
+                S9xToggleGBPrinterWindow();
+        }
         else if (cmd.port[0] >= PORT_TOOL0 && cmd.port[0] < PORT_TOOL0 + TOOL_HOTKEY_COUNT)
         {
             S9xToolHotkey(cmd.port[0] - PORT_TOOL0);
@@ -1236,6 +1244,10 @@ s9xcommand_t S9xGetPortCommandT(const char *name)
     else if (!strcasecmp(name, "GTK_sfcbox_power_off"))
     {
         cmd.port[0] = PORT_SFCBOX_POWER_OFF;
+    }
+    else if (!strcasecmp(name, "GBPrinter"))
+    {
+        cmd.port[0] = PORT_GB_PRINTER;
     }
     else if (!strncasecmp(name, "GTK_barcode_", 12))
     {

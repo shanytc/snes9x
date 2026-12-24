@@ -12,7 +12,8 @@
 #include "memmap.h"   // S9X_NUM_GBBOOT_POLICIES sizes the BIOS menu array
 
 class EmuApplication;
-class BarcodeBattlerDialog;
+class BarcodeDialog;
+class GBPrinterWindow;
 class AudioWaveformWindow;
 class LuaScriptWindow;
 class ToolWindows;
@@ -56,6 +57,7 @@ class EmuMainWindow : public QMainWindow
     // Input -> Barcodes' Connect, Scan Barcode and Use Last Barcode Again
     // shortcuts, through the menu's actions so a greyed one stays greyed.
     void barcodeShortcut(const std::string &name);
+    void gbPrinterShortcut();
     // Emulation -> Super Disc; the shortcuts call these too.
     void superDiscInsert();
     void superDiscEject();
@@ -145,9 +147,15 @@ class EmuMainWindow : public QMainWindow
 
     static const size_t recent_menu_size = 10;
 
-    std::unique_ptr<BarcodeBattlerDialog> barcode_dialog;
+    std::unique_ptr<BarcodeDialog> barcode_dialog;
     // Sound->Show Audio Waveform; deletes itself on close, so this goes null.
     QPointer<AudioWaveformWindow> audio_waveform_window;
+    // Emulation->Game Boy Printer, the same way.
+    QPointer<GBPrinterWindow> gb_printer_window;
+    QAction *gb_printer_action = nullptr;
+    void refreshGbPrinterMenu();
+    void toggleGbPrinter();
+    bool takeGbLinkPort(const QString &holder);
     // The Tools menu's windows; a child of this window.
     ToolWindows *tools = nullptr;
     QPointer<LuaScriptWindow> lua_window;

@@ -134,6 +134,11 @@ class Snes9xConfig
     int gb_tilt_sensitivity[3] = { 100, 100, 100 };
 
     /* Tools > Hex Editor */
+    std::string gb_printer_send_to; // where the Game Boy Printer window sends each print
+    int gb_printer_ink = 0;
+    int gb_printer_x = 0, gb_printer_y = 0, gb_printer_width = 0, gb_printer_height = 0; // its window; no width = never opened
+    bool gb_printer_instant = false;
+    int gb_printer_zoom = 2;
     int hex_editor_columns = 16; // 8, 16 or 32
     bool hex_editor_show_characters = true;
     bool hex_editor_high_density = false;
@@ -179,6 +184,8 @@ class Snes9xConfig
     int master_volume_fast_forward;
     int sgb_mix_volume_spc;
     int sgb_mix_volume_gb;
+    // A Game Boy cart's own speaker (HuC3/TAMA5), 0..100, apart from the GB volume.
+    int cart_speaker_volume;
     // Pre-amp gain (0..S9X_GAIN_MAX_DB, whole dB, 0 = unity) applied on top of
     // the volume percentages. Regular rides the post-mix master; SPC/GB fold
     // into the SGB-mix channel gains.

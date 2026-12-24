@@ -144,6 +144,7 @@ int Snes9xConfig::load_defaults()
     master_volume_fast_forward = 100;
     sgb_mix_volume_spc = 50;
     sgb_mix_volume_gb = 50;
+    cart_speaker_volume = 50;
     gain_regular = 0;
     sgb_mix_gain_spc = 0;
     sgb_mix_gain_gb = 0;
@@ -165,6 +166,11 @@ int Snes9xConfig::load_defaults()
         sens = 100;
     hex_editor_columns = 16;
     hex_editor_show_characters = true;
+    gb_printer_send_to.clear();
+    gb_printer_ink = 0;
+    gb_printer_x = gb_printer_y = gb_printer_width = gb_printer_height = 0;
+    gb_printer_instant = false;
+    gb_printer_zoom = 2;
     hex_editor_high_density = false;
     hex_editor_show_tooltips = true;
     window_width = -1;
@@ -305,6 +311,8 @@ int Snes9xConfig::load_defaults()
     Settings.PF94TimerDisplay = 0;
     Settings.CC92TimerMinutes = 6;
     Settings.CC92TimerDisplay = 0;
+    
+    Settings.GBLinkPort = 8765;
 
 #ifdef ALLOW_CPU_OVERCLOCK
     Settings.MaxSpriteTilesPerLine = 34;
@@ -463,6 +471,7 @@ int Snes9xConfig::save_config_file()
     outint("MasterVolumeFastForward", master_volume_fast_forward, "Master output volume during turbo/rewind (0..100, percent)");
     outint("VolumeSGBMixSPC", sgb_mix_volume_spc, "SGB BIOS mix: SPC channel volume (0..100, percent; only active in SGB BIOS mode)");
     outint("VolumeSGBMixGB", sgb_mix_volume_gb, "SGB BIOS mix: GB channel volume (0..100, percent; only active in SGB BIOS mode)");
+    outint("VolumeCartSpeaker", cart_speaker_volume, "a Game Boy cart's own speaker (HuC3/TAMA5: Pocket Family, Robopon, Tamagotchi), 0..100 percent, apart from the GB volume");
     outint("GainRegular", gain_regular, "Master pre-amp applied after the volume percentages (whole dB between 0 and 12, 0 = unity)");
     outint("GainSGBMixSPC", sgb_mix_gain_spc, "SGB BIOS mix: SPC channel pre-amp (whole dB between 0 and 12, 0 = unity)");
     outint("GainSGBMixGB", sgb_mix_gain_gb, "SGB BIOS mix: GB channel pre-amp (whole dB between 0 and 12, 0 = unity)");
@@ -630,8 +639,17 @@ int Snes9xConfig::save_config_file()
     // Unsigned to reach 2106, past where an int's range ends.
     outstring("RTCTime", std::to_string(Settings.GBRTCTime), "the date and time picked for the RTC-off clock, in Unix seconds (UTC); 0 = not picked yet");
     outint("RTCHuC3Format", Settings.GBRTCHuC3Format, "how a HuC3 cartridge's clock (Robopon, Pocket Family) is saved (Emulation -> Real Time Clock -> Settings): 0 (default) = 24 bytes (VBA-M compatible), 1 = 17 bytes (BGB, SameBoy compatible), 2 = 136 bytes (mGBA compatible). Any of them loads");
+    outstring("PrinterSendTo", gb_printer_send_to, "where the Game Boy Printer window sends each finished print: blank = nowhere, png or pdf = a file in the screenshots folder, printer:<name> = that printer");
+    outbool("PrinterInstant", gb_printer_instant, "finish every Game Boy Printer print at once instead of at the speed of the real printer");
+    outint("PrinterInk", gb_printer_ink, "color of the Game Boy Printer's prints: 0=shades of gray, 1=black and white, 2=green, 3=sepia, 4=blue, 5=red");
+    outint("PrinterWindowX", gb_printer_x);
+    outint("PrinterWindowY", gb_printer_y);
+    outint("PrinterWindowWidth", gb_printer_width);
+    outint("PrinterWindowHeight", gb_printer_height);
+    outint("PrinterMagnification", gb_printer_zoom, "how large the Game Boy Printer window shows the paper (Emulation -> Game Boy Printer): 1 to 8");
     outint("GBCgbRevision", Settings.GBCgbRevision, "Game Boy Color chip revision, from the next power-on: 0 (default) = CPU CGB E, 1 = CPU CGB C (the unit Gambatte's hardware tests were recorded on), 2 = CPU CGB D");
     outint("GBDmgRevision", Settings.GBDmgRevision, "Game Boy chip revision, from the next power-on: 0 (default) = automatic, 1 = DMG-CPU-08 (the unit Gambatte's hardware tests were recorded on)");
+    outint("LinkPort", Settings.GBLinkPort, "TCP port for the link cable session; 8765 is BGB's default, so it also links against BGB / SameBoy / Emulicious");
 
     section = "Input";
     outstring("ControllerOption", controller_option_names[controller_option],
@@ -857,6 +875,7 @@ int Snes9xConfig::load_config_file()
     inint("MasterVolumeFastForward", master_volume_fast_forward);
     inint("VolumeSGBMixSPC", sgb_mix_volume_spc);
     inint("VolumeSGBMixGB", sgb_mix_volume_gb);
+    inint("VolumeCartSpeaker", cart_speaker_volume);
     inint("GainRegular", gain_regular);
     inint("GainSGBMixSPC", sgb_mix_gain_spc);
     inint("GainSGBMixGB", sgb_mix_gain_gb);
@@ -1051,6 +1070,14 @@ int Snes9xConfig::load_config_file()
     Settings.GBBootPolicy = S9xNormalizeGBBootPolicy(Settings.GBBootPolicy);
     inbool("RTCSeparateFile", Settings.GBRTCSeparate);
     inbool("RTCOff", Settings.GBRTCOff);
+    instr("PrinterSendTo", gb_printer_send_to);
+    inbool("PrinterInstant", gb_printer_instant);
+    inint("PrinterInk", gb_printer_ink);
+    inint("PrinterWindowX", gb_printer_x);
+    inint("PrinterWindowY", gb_printer_y);
+    inint("PrinterWindowWidth", gb_printer_width);
+    inint("PrinterWindowHeight", gb_printer_height);
+    inint("PrinterMagnification", gb_printer_zoom);
     std::string rtc_time;
     instr("RTCTime", rtc_time);
     if (!rtc_time.empty())
@@ -1064,6 +1091,10 @@ int Snes9xConfig::load_config_file()
         Settings.GBCgbRevision = 0;
     if (Settings.GBDmgRevision > 1)
         Settings.GBDmgRevision = 0;
+
+    inint("LinkPort", Settings.GBLinkPort);
+    if (Settings.GBLinkPort == 0)
+        Settings.GBLinkPort = 8765;
 
     section = "Input";
 

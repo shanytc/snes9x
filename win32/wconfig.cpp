@@ -19,6 +19,7 @@
 #include "../apu/apu.h"
 #include "wsnes9x.h"
 #include "wlua.h"
+#include "wgbprinter.h"
 #include "tool_windows.h"
 #include "debug_viewer_common.h"
 #include "debug_viewer_marquee.h"
@@ -31,6 +32,8 @@
 #include "../spc7110.h"
 #include "../gfx.h"
 #include "../snapshot.h"
+#include "../sgb/gb_viewer.h"
+#include "../sgb/sgb.h"
 #ifdef NETPLAY_SUPPORT
 	#include "../netplay.h"
 	extern SNPServer NPServer;
@@ -314,6 +317,94 @@ const TCHAR*	WinParseCommandLineAndLoadConfigFile (TCHAR *line)
 	{
 		if(!strcasecmp(parameters[i], "/?") || !strcasecmp(parameters[i], "-h"))
 			S9xUsage();
+	}
+
+	// A viewer seat: map the master's session before anything else runs, so
+	// the whole GUI comes up already knowing it never emulates.
+	const size_t gbview_len = strlen(GBVIEW_SWITCH_A);
+	for (int i = 0; i < count; i++)
+	{
+		if (strncasecmp(parameters[i], GBVIEW_SWITCH_A, gbview_len) != 0 ||
+		    parameters[i][gbview_len] != '=')
+			continue;
+
+		char *end = NULL;
+		const unsigned long pid = strtoul(parameters[i] + gbview_len + 1, &end, 10);
+		long seat = 0, players = 0;
+		if (end && *end == ',') seat    = strtol(end + 1, &end, 10);
+		if (end && *end == ',') players = strtol(end + 1, &end, 10);
+		if (seat < 2) seat = 2;
+		if (seat > SGB_MAX_LINK_PLAYERS) seat = SGB_MAX_LINK_PLAYERS;
+		if (players < 2) players = 2;
+		if (players > SGB_MAX_LINK_PLAYERS) players = SGB_MAX_LINK_PLAYERS;
+
+		// Peer housekeeping applies (muting, placement, no hosting).
+		// A viewer never emulates, so it runs as a plain Game Boy whatever
+		// the master boots; the config file keeps the user's own model.
+		Settings.GBLinkPeerInstance = TRUE;
+		Settings.GBLinkPlayerIndex  = (uint8)seat;
+		GBLinkUserModel             = Settings.GBBootPolicy;
+		Settings.GBBootPolicy       = S9X_GBBOOT_GB;
+		GBLinkPartnerPid     = (DWORD)pid;
+		GBLinkLauncherIndex  = 1;
+		GBLinkSessionPlayers = (int)players;
+		S9xSGBViewerClientStart(pid, (int)seat, (int)players);
+
+		for (int j = i; j + 1 < count; j++)
+			parameters[j] = parameters[j + 1];
+		count--;
+		break;
+	}
+
+	// Strip before the portable parser sees it: S9xParseArgs would take the
+	// unknown option for a ROM name.
+	const size_t gblink_len = strlen(GBLINK_PEER_SWITCH_A);
+	for (int i = 0; i < count; i++)
+	{
+		if (strncasecmp(parameters[i], GBLINK_PEER_SWITCH_A, gblink_len) != 0)
+			continue;
+
+		Settings.GBLinkPeerInstance = TRUE;
+		if (parameters[i][gblink_len] == '=')
+		{
+			char *end = NULL;
+			GBLinkPartnerPid = (DWORD)strtoul(parameters[i] + gblink_len + 1, &end, 10);
+
+			// "<pid>,<launcher>,<index>,<players>,<model>": our own index is
+			// spelled out so a hub seat keeps its player number. The old
+			// two-value form only names the launcher; we are the other half
+			// of that pair, so {1,2} still falls out.
+			long launcher = 0, index = 0, players = 0, model = -1;
+			if (end && *end == ',') launcher = strtol(end + 1, &end, 10);
+			if (end && *end == ',') index    = strtol(end + 1, &end, 10);
+			if (end && *end == ',') players  = strtol(end + 1, &end, 10);
+			if (end && *end == ',') model    = strtol(end + 1, &end, 10);
+
+			if (index < 1) index = (launcher == 1) ? 2 : 1;
+			if (index > 4) index = 4;
+			Settings.GBLinkPlayerIndex = (uint8)index;
+
+			if (launcher < 1) launcher = 1;
+			if (launcher > 4) launcher = 4;
+			GBLinkLauncherIndex = (int)launcher;
+
+			// The master's Game Boy Model overrides the shared config, which
+			// may have been saved under a different pick.
+			if (model >= 0 && model < S9X_NUM_GBBOOT_POLICIES)
+			{
+				GBLinkUserModel       = Settings.GBBootPolicy;
+				Settings.GBBootPolicy = S9xNormalizeGBBootPolicy((int)model);
+			}
+
+			if (players < 2) players = 2;
+			if (players > 4) players = 4;
+			GBLinkSessionPlayers = (int)players;
+		}
+
+		for (int j = i; j + 1 < count; j++)
+			parameters[j] = parameters[j + 1];
+		count--;
+		break;
 	}
 
 	const char* rf = S9xParseArgs (parameters, count);
@@ -1205,6 +1296,23 @@ void WinRegisterConfigItems()
 	AddUIntC("RTCHuC3Format", Settings.GBRTCHuC3Format, 0, "how a HuC3 cartridge's clock (Robopon, Pocket Family) is saved (Emulation -> Real Time Clock -> Settings): 0 (default) = 24 bytes (VBA-M compatible), 1 = 17 bytes (BGB, SameBoy compatible), 2 = 136 bytes (mGBA compatible). Any of them loads.");
 	AddUIntC("GBCgbRevision", Settings.GBCgbRevision, 0, "Game Boy Color chip revision, from the next power-on: 0 (default) = CPU CGB E, 1 = CPU CGB C (the unit Gambatte's hardware tests were recorded on), 2 = CPU CGB D (Emulation -> Game Boy Revision)");
 	AddUIntC("GBDmgRevision", Settings.GBDmgRevision, 0, "Game Boy chip revision, from the next power-on: 0 (default) = automatic, 1 = DMG-CPU-08 (the unit Gambatte's hardware tests were recorded on) (Emulation -> Game Boy Revision)");
+	AddUIntC("LinkPort", Settings.GBLinkPort, 8765, "loopback port used by Emulation > Game Boy Link. Only worth changing if something else on this PC already owns 8765.");
+	AddBoolC("LinkSplitScreen", GBLinkSplitScreen, false, "Link Current Game runs its 2-4 players split screen in this window instead of spawning instances. BIOS-less GB mode only.");
+	AddBoolC("LinkResetOnLink", GBLinkResetOnLink, true, "true to power-cycle the game when a link session starts (Emulation -> Game Boy Link -> Reset on Link). The other players always boot fresh.");
+	AddBoolC("LinkResetOnUnlink", GBLinkResetOnUnlink, true, "true to power-cycle the game when a link session ends (Emulation -> Game Boy Link -> Reset on Unlink).");
+	AddUIntC("LinkPowerOn", GBLinkPowerOnOrder, 0, "who switches on first in a 2-player link session (Emulation -> Game Boy Link -> Power On): 0 = the seat(s) (default), 1 = player 1 (the master), 2 = both at the same time. Taken at the next power-on.");
+	AddUIntC("LinkPowerOnLead", GBLinkPowerOnLeadMs, 1000, "how far ahead the first console switches on, in milliseconds: 100, 200, 500 or 1000 (default). Unused with LinkPowerOn=2.");
+	AddBoolC("LinkInfrared", GBLinkInfrared, true, "true to have players 1 and 2 face each other's Game Boy Color infrared port in a link session (Emulation -> Game Boy Link -> Infra-Red).");
+	AddBoolC("MobileAdapterGB", GBMobileAdapter, false, "true to plug a Mobile Adapter GB into player 1's link port for Game Boy Color games, with a built-in server (Emulation -> Game Boy Link -> Mobile Adapter GB).");
+	AddAStringC("PrinterSendTo", GBPrinterSendTo, sizeof(GBPrinterSendTo), "", "where the Game Boy Printer window sends each finished print: blank = nowhere, png or pdf = a file in the screenshots folder, printer:<name> = that Windows printer");
+	AddBoolC("PrinterInstant", GBPrinterInstant, false, "finish every Game Boy Printer print at once instead of at the speed of the real printer");
+	AddUIntC("PrinterInk", GBPrinterInk, 0, "color of the Game Boy Printer's prints: 0=shades of gray, 1=black and white, 2=green, 3=sepia, 4=blue, 5=red");
+	AddInt("PrinterWindowX", GBPrinterWindow[0], 0);
+	AddInt("PrinterWindowY", GBPrinterWindow[1], 0);
+	AddInt("PrinterWindowWidth", GBPrinterWindow[2], 0);
+	AddInt("PrinterWindowHeight", GBPrinterWindow[3], 0);
+	AddUIntC("PrinterMagnification", GBPrinterMagnification, 2, "how large the Game Boy Printer window shows the paper (Emulation -> Game Boy Printer): 1 to 8.");
+	AddBoolC("LinkGbKiss", GBLinkGbKiss, true, "true to have players 1 and 2 face each other's HuC1/HuC3 cartridge infrared in a link session (Emulation -> Game Boy Link -> GB KISS).");
 #undef CATEGORY
 #define	CATEGORY "Sound\\Win"
 	AddUIntC("SoundDriver", GUI.SoundDriver, 4, "4=XAudio2 (recommended), 8=WaveOut");
@@ -1214,6 +1322,7 @@ void WinRegisterConfigItems()
 	AddUIntC("VolumeTurbo", GUI.VolumeTurbo, 100, "volume during turbo mode (percentage between 0 and 100)");
 	AddUIntC("VolumeSGBMixSPC", S9xSGBMixVolumeSPC, 50, "SGB BIOS mix: SPC channel volume (percentage between 0 and 100, only active when a .gb/.gbc ROM is loaded in SGB BIOS mode)");
 	AddUIntC("VolumeSGBMixGB", S9xSGBMixVolumeGB, 50, "SGB BIOS mix: GB channel volume (percentage between 0 and 100, only active when a .gb/.gbc ROM is loaded in SGB BIOS mode)");
+	AddUIntC("VolumeCartSpeaker", S9xCartSpeakerVolume, 50, "a Game Boy cart's own speaker (HuC3/TAMA5: Pocket Family, Robopon, Tamagotchi), percentage between 0 and 100, apart from the GB volume (Sound Settings, SGB Mix > Speaker)");
 	AddUIntC("GainRegular", GUI.GainRegular, 0, "master pre-amp applied after the volume percentages (whole dB between 0 and 12, 0 = unity)");
 	AddUIntC("GainSGBMixSPC", S9xSGBMixGainSPC, 0, "SGB BIOS mix: SPC channel pre-amp (whole dB between 0 and 12, 0 = unity)");
 	AddUIntC("GainSGBMixGB", S9xSGBMixGainGB, 0, "SGB BIOS mix: GB channel pre-amp (whole dB between 0 and 12, 0 = unity)");
@@ -1253,18 +1362,21 @@ void WinRegisterConfigItems()
 #undef CATEGORY
 #endif
 #define	CATEGORY "Controls\\Win"
-#define ADD(n,x) AddVKey("Joypad" #n ":" #x, Joypad[n-1].x, Joypad[n-1].x)
-#define ADDN(n,x,n2) AddVKey("Joypad" #n ":" #n2, Joypad[n-1].x, Joypad[n-1].x)
-#define ADDB(n,x) AddBool("Joypad" #n ":" #x, Joypad[n-1].x, Joypad[n-1].x)
+#define ADD(n,x) AddVKey("Joypad" #n ":" #x, Joypad[JoypadBindIndex(n)].x, Joypad[JoypadBindIndex(n)].x)
+#define ADDN(n,x,n2) AddVKey("Joypad" #n ":" #n2, Joypad[JoypadBindIndex(n)].x, Joypad[JoypadBindIndex(n)].x)
+#define ADDB(n,x) AddBool("Joypad" #n ":" #x, Joypad[JoypadBindIndex(n)].x, Joypad[JoypadBindIndex(n)].x)
 #define ADD2(n) ADDB(n,Enabled); ADD(n,Up); ADD(n,Down); ADD(n,Left); ADD(n,Right); ADD(n,A); ADD(n,B); ADD(n,Y); ADD(n,X); ADD(n,L); ADD(n,R); ADD(n,Start); ADD(n,Select); ADDN(n,Left_Up,Left+Up); ADDN(n,Right_Up,Right+Up); ADDN(n,Right_Down,Right+Down); ADDN(n,Left_Down,Left+Down)
 #define ADDT(n,x) AddVKey("Joypad" #n "Turbo:" #x, Joypad[n-1+8].x, Joypad[n-1+8].x)
 #define ADDTN(n,x,n2) AddVKey("Joypad" #n "Turbo:" #n2, Joypad[n-1+8].x, Joypad[n-1+8].x)
 #define ADDT2(n) ADDTN(n,Down,AutoFire); ADDTN(n,Left,AutoHold); ADDTN(n,Up,TempTurbo); ADDTN(n,Right,ClearAll)
 #define ADDT3(n) ADDT(n,A); ADDT(n,B); ADDT(n,Y); ADDT(n,X); ADDT(n,L); ADDT(n,R); ADDT(n,Start); ADDT(n,Select)
 #define ADD2T2(n) ADD2(n); ADDT2(n)
-	// NOTE: for now, the windows port doesn't actually allow 8 different controllers to be set configured, only 5
+	// The input dialog lists pads 1-5, and 6-18 only for a Game Boy cart that seats that many.
 	ADD2T2(1); ADD2T2(2); ADD2T2(3); ADD2T2(4); ADD2T2(5); ADD2T2(6); ADD2T2(7); ADD2T2(8);
 	ADDT3(1); ADDT3(2); ADDT3(3); ADDT3(4); ADDT3(5); ADDT3(6); ADDT3(7); ADDT3(8);
+	// Pads 9-18: Game Boy link players only, so no turbo rows.
+	ADD2(9); ADD2(10); ADD2(11); ADD2(12); ADD2(13); ADD2(14); ADD2(15); ADD2(16); ADD2(17); ADD2(18);
+	static_assert(NUM_JOYPAD_PADS == 18, "one config row per pad");
 #undef ADD
 #undef ADD2
 #undef ADDN
@@ -1275,12 +1387,13 @@ void WinRegisterConfigItems()
 #undef ADDTN
 #undef ADD2T2
 	// Extra bindings (multi-bind support: up to 3 additional bindings per button)
-#define ADDX(n,x,s) AddVKey("Joypad" #n ":" #x ":Extra" #s, JoypadExtra[n-1].x[s-1], JoypadExtra[n-1].x[s-1])
-#define ADDXN(n,x,n2,s) AddVKey("Joypad" #n ":" #n2 ":Extra" #s, JoypadExtra[n-1].x[s-1], JoypadExtra[n-1].x[s-1])
+#define ADDX(n,x,s) AddVKey("Joypad" #n ":" #x ":Extra" #s, JoypadExtra[JoypadBindIndex(n)].x[s-1], JoypadExtra[JoypadBindIndex(n)].x[s-1])
+#define ADDXN(n,x,n2,s) AddVKey("Joypad" #n ":" #n2 ":Extra" #s, JoypadExtra[JoypadBindIndex(n)].x[s-1], JoypadExtra[JoypadBindIndex(n)].x[s-1])
 #define ADDX3(n,x) ADDX(n,x,1); ADDX(n,x,2); ADDX(n,x,3)
 #define ADDXN3(n,x,n2) ADDXN(n,x,n2,1); ADDXN(n,x,n2,2); ADDXN(n,x,n2,3)
 #define ADDXALL(n) ADDX3(n,Up); ADDX3(n,Down); ADDX3(n,Left); ADDX3(n,Right); ADDX3(n,A); ADDX3(n,B); ADDX3(n,Y); ADDX3(n,X); ADDX3(n,L); ADDX3(n,R); ADDX3(n,Start); ADDX3(n,Select); ADDXN3(n,Left_Up,Left+Up); ADDXN3(n,Right_Up,Right+Up); ADDXN3(n,Right_Down,Right+Down); ADDXN3(n,Left_Down,Left+Down)
 	ADDXALL(1); ADDXALL(2); ADDXALL(3); ADDXALL(4); ADDXALL(5); ADDXALL(6); ADDXALL(7); ADDXALL(8);
+	ADDXALL(9); ADDXALL(10); ADDXALL(11); ADDXALL(12); ADDXALL(13); ADDXALL(14); ADDXALL(15); ADDXALL(16); ADDXALL(17); ADDXALL(18);
 	// Extra bindings for turbo panel trigger keys
 #define ADDXT(n,x,n2,s) AddVKey("Joypad" #n "Turbo:" #n2 ":Extra" #s, JoypadExtra[n-1+8].x[s-1], JoypadExtra[n-1+8].x[s-1])
 #define ADDXT3(n,x,n2) ADDXT(n,x,n2,1); ADDXT(n,x,n2,2); ADDXT(n,x,n2,3)
@@ -1313,6 +1426,11 @@ void WinRegisterConfigItems()
 	AddVKey("Pachinko:" #n ":Extra3", JoypadExtra[PACHINKO_PAD].x[2], JoypadExtra[PACHINKO_PAD].x[2])
 	ADDP(Up,Stronger); ADDP(Left,Weaker); ADDP(Down,Stop);
 #undef ADDP
+	AddIntC("TvRemote:Maker", GBTvRemoteVendor, -1, "the TV remote aimed at a Game Boy Color (Input -> TV Remote): -2 auto (the best maker for the loaded game), -1 none, 0 Sony, 1 Panasonic, 2 Toshiba, 3 Hitachi, 4 Sharp, 5 JVC, 6 Mitsubishi, 7 Sanyo, 8 Pioneer, 9 LG, 10 Samsung, 11 Philips.");
+	AddIntC("IrPet:Device", GBIrPet, -2, "the infrared virtual pet aimed at a Game Boy Color (Input -> Virtual Pet): -2 auto (the pet the loaded game takes), -1 none, 0 Pokemon Pikachu 2, 1 Pocket Sakura.");
+	AddIntC("IrPet:Watts", GBIrPetWatts, 999, "watts the Pokemon Pikachu 2 sends to Pokemon Gold/Silver/Crystal's Mystery Gift, 1-999; the amount picks the item.");
+	AddIntC("IrPet:Points", GBIrPetPoints, 25, "points the Pocket Sakura sends to Sakura Taisen GB, 0-999.");
+	AddIntC("IrPet:Steps", GBIrPetSteps, 0, "the Pocket Sakura's total steps, 0-999999; Sakura Taisen GB unlocks more at 200000, 400000, 600000 and 800000.");
 	AddBool2C("Input:Background", GUI.BackgroundInput, false, "on to detect game keypresses and hotkeys while window is inactive, if PauseWhenInactive = FALSE.");
 	AddBool2C("Input:EnableRumble", GUI.EnableRumble, true, "on to pass rumble-cart motor effects (LRG SNES releases, Game Boy rumble carts) to the port-1 gamepad.");
 	AddBool2C("Input:SwapRumbleMotors", GUI.SwapRumbleMotors, false, "on to swap the left and right rumble motors, for gamepads wired the other way round.");
@@ -1359,6 +1477,8 @@ void WinRegisterConfigItems()
 	ADDN(GBModel[0],GBModelGB);      ADDN(GBModel[1],GBModelGBC);
 	ADDN(GBModel[2],GBModelSGB);     ADDN(GBModel[3],GBModelSGB2);
 	ADDN(GBModel[4],GBModelSGBC);
+	ADD(Link2P); ADD(Link3P); ADD(Link4P);
+	ADD(LinkOtherGame); ADD(LinkSplitToggle); ADD(LinkEnd);
 	ADD(BarcodeConnect); ADD(BarcodeScan); ADD(BarcodeRescan);
 	ADDN(GBTilt[0],GBTiltLeft);      ADDN(GBTilt[1],GBTiltRight);
 	ADDN(GBTilt[2],GBTiltUp);        ADDN(GBTilt[3],GBTiltDown);
@@ -1366,6 +1486,14 @@ void WinRegisterConfigItems()
 	ADDN(GBTiltSens[0],GBTiltSensUp); ADDN(GBTiltSens[1],GBTiltSensDown);
 	ADD(GBTiltMode);
 	ADD(View3D); ADD(View3DOSD); ADD(View3DReset);
+	ADDN(TvRemote[0],TvRemotePower); ADDN(TvRemote[1],TvRemoteMute); ADDN(TvRemote[2],TvRemoteKey1); ADDN(TvRemote[3],TvRemoteKey2); ADDN(TvRemote[4],TvRemoteKey3); ADDN(TvRemote[5],TvRemoteKey4);
+	ADDN(TvRemote[6],TvRemoteKey5); ADDN(TvRemote[7],TvRemoteKey6); ADDN(TvRemote[8],TvRemoteKey7); ADDN(TvRemote[9],TvRemoteKey8); ADDN(TvRemote[10],TvRemoteKey9); ADDN(TvRemote[11],TvRemoteKey10);
+	ADDN(TvRemote[12],TvRemoteKey11); ADDN(TvRemote[13],TvRemoteKey12); ADDN(TvRemote[14],TvRemoteChannelUp); ADDN(TvRemote[15],TvRemoteChannelDown); ADDN(TvRemote[16],TvRemoteVolumeUp); ADDN(TvRemote[17],TvRemoteVolumeDown);
+	ADD(IrPetSend);
+	ADDN(IrPet[0],IrPetNone); ADDN(IrPet[1],IrPetAuto); ADDN(IrPet[2],IrPetPikachu2); ADDN(IrPet[3],IrPetPocketSakura);
+	ADDN(IrPetWatts[0],IrPetWattsUp); ADDN(IrPetWatts[1],IrPetWattsDown); ADDN(IrPetPoints[0],IrPetPointsUp); ADDN(IrPetPoints[1],IrPetPointsDown);
+	ADDN(IrPetSteps[0],IrPetStepsUp); ADDN(IrPetSteps[1],IrPetStepsDown);
+	ADD(GBPrinter);
 #undef ADD
 #undef ADDN
 
@@ -1410,6 +1538,8 @@ void WinRegisterConfigItems()
 	ADDXALLN(GBModel[0],GBModelGB);      ADDXALLN(GBModel[1],GBModelGBC);
 	ADDXALLN(GBModel[2],GBModelSGB);     ADDXALLN(GBModel[3],GBModelSGB2);
 	ADDXALLN(GBModel[4],GBModelSGBC);
+	ADDXALL(Link2P); ADDXALL(Link3P); ADDXALL(Link4P);
+	ADDXALL(LinkOtherGame); ADDXALL(LinkSplitToggle); ADDXALL(LinkEnd);
 	ADDXALL(BarcodeConnect); ADDXALL(BarcodeScan); ADDXALL(BarcodeRescan);
 	ADDXALLN(GBTilt[0],GBTiltLeft);      ADDXALLN(GBTilt[1],GBTiltRight);
 	ADDXALLN(GBTilt[2],GBTiltUp);        ADDXALLN(GBTilt[3],GBTiltDown);
@@ -1417,6 +1547,14 @@ void WinRegisterConfigItems()
 	ADDXALLN(GBTiltSens[0],GBTiltSensUp); ADDXALLN(GBTiltSens[1],GBTiltSensDown);
 	ADDXALL(GBTiltMode);
 	ADDXALL(View3D); ADDXALL(View3DOSD); ADDXALL(View3DReset);
+	ADDXALLN(TvRemote[0],TvRemotePower); ADDXALLN(TvRemote[1],TvRemoteMute); ADDXALLN(TvRemote[2],TvRemoteKey1); ADDXALLN(TvRemote[3],TvRemoteKey2); ADDXALLN(TvRemote[4],TvRemoteKey3); ADDXALLN(TvRemote[5],TvRemoteKey4);
+	ADDXALLN(TvRemote[6],TvRemoteKey5); ADDXALLN(TvRemote[7],TvRemoteKey6); ADDXALLN(TvRemote[8],TvRemoteKey7); ADDXALLN(TvRemote[9],TvRemoteKey8); ADDXALLN(TvRemote[10],TvRemoteKey9); ADDXALLN(TvRemote[11],TvRemoteKey10);
+	ADDXALLN(TvRemote[12],TvRemoteKey11); ADDXALLN(TvRemote[13],TvRemoteKey12); ADDXALLN(TvRemote[14],TvRemoteChannelUp); ADDXALLN(TvRemote[15],TvRemoteChannelDown); ADDXALLN(TvRemote[16],TvRemoteVolumeUp); ADDXALLN(TvRemote[17],TvRemoteVolumeDown);
+	ADDXALL(IrPetSend);
+	ADDXALLN(IrPet[0],IrPetNone); ADDXALLN(IrPet[1],IrPetAuto); ADDXALLN(IrPet[2],IrPetPikachu2); ADDXALLN(IrPet[3],IrPetPocketSakura);
+	ADDXALLN(IrPetWatts[0],IrPetWattsUp); ADDXALLN(IrPetWatts[1],IrPetWattsDown); ADDXALLN(IrPetPoints[0],IrPetPointsUp); ADDXALLN(IrPetPoints[1],IrPetPointsDown);
+	ADDXALLN(IrPetSteps[0],IrPetStepsUp); ADDXALLN(IrPetSteps[1],IrPetStepsDown);
+	ADDXALL(GBPrinter);
 #undef ADDX
 #undef ADDXN
 #undef ADDXALL
@@ -1535,13 +1673,48 @@ void WinSaveConfigFile()
 {
 	if(readOnlyConfig) return; // if user has lock on file, don't let Snes9x overwrite it
 
+	// A spawned link seat shares the master's config file but loaded it at
+	// spawn time: letting it save on exit would overwrite anything the user
+	// changed in the master mid-session (fifteen Faceball windows = fourteen
+	// stale writers racing the real one). Seats never own settings changes.
+	if(Settings.GBLinkPeerInstance) return;
+
 	ConfigFile&	conf = loaded_config_file;
 	conf.ClearUnused();
 
 	WinPreSave(conf);
 
+	// The link session forces these two; the file keeps the user's own values.
+	bool userPause = false, userBackground = false;
+	const bool linkForced = GBLinkGetUserResponsiveSettings(&userPause, &userBackground);
+	const bool livePause = GUI.InactivePause, liveBackground = GUI.BackgroundInput;
+	if(linkForced)
+	{
+		GUI.InactivePause   = userPause;
+		GUI.BackgroundInput = userBackground;
+	}
+
+	// Same for the spawned seat's forced Mute: the file keeps the user's.
+	bool userMute = false;
+	const bool muteForced = GBLinkGetUserMute(&userMute);
+	const bool liveMute = GUI.Mute;
+	if(muteForced) GUI.Mute = userMute;
+
+	// And its forced Game Boy Model (a launch switch overrode the file's).
+	const uint8 liveModel = Settings.GBBootPolicy;
+	if(GBLinkUserModel >= 0)
+		Settings.GBBootPolicy = (uint8)GBLinkUserModel;
+
 	for(unsigned int i = 0 ; i < configItems.size()	; i++)
 		configItems[i].Set(conf);
+
+	if(linkForced)
+	{
+		GUI.InactivePause   = livePause;
+		GUI.BackgroundInput = liveBackground;
+	}
+	if(muteForced) GUI.Mute = liveMute;
+	if(GBLinkUserModel >= 0) Settings.GBBootPolicy = liveModel;
 
 	bool wasLocked = locked_file!=NULL;
 	if(wasLocked) WinUnlockConfigFile();

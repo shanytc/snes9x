@@ -50,6 +50,86 @@ constexpr int ASPECT_WIDTH_8_7 = 299;
 // ID_WINDOW_SIZE_1X.
 constexpr unsigned int WINDOW_SIZE_FACTORS = 10;
 
+// Main window class. Distinct from upstream Snes9x so this fork's windows
+// can be told apart, including by our own second-instance lookup.
+#define SNES9XW_WNDCLASS TEXT("SuperSnes9x: WndClass")
+
+// Marks the instance auto-launched by the Game Boy Link menu.
+// "-gblinkpeer=<pid>,<launcher>,<index>,<players>,<model>" carries the
+// launcher's process id and player index, this instance's own index, how
+// many players the session is for, and the launcher's Game Boy Model (an
+// S9xGBBootPolicy value) — the seat boots on the console the master
+// picked, whatever the shared config says.
+#define GBLINK_PEER_SWITCH TEXT("-gblinkpeer")
+#define GBLINK_PEER_SWITCH_A "-gblinkpeer"
+#define GBVIEW_SWITCH TEXT("-gbview")
+#define GBVIEW_SWITCH_A "-gbview"
+// A Super Game Boy seat's own SNES (see GBSeatMachine): -sgbseat <master pid>.<player>
+#define GBSEAT_SWITCH_A "-sgbseat"
+
+// The other end this instance talks to directly: the direct-cable
+// partner, or the hub host that spawned it.
+extern DWORD GBLinkPartnerPid;
+
+// Players on the current session (2..4); on a spawned instance the value
+// carried by the launch switch.
+extern int GBLinkSessionPlayers;
+
+// Player number of the launching instance, from the launch switch; the
+// spawned window tiles itself next to it split-screen style.
+extern int GBLinkLauncherIndex;
+
+// Link Current Game runs its players as in-process split screen instead of
+// spawned instances. Persisted; consulted at session start.
+extern bool GBLinkSplitScreen;
+
+// Game Boy Link > Reset on Link / Reset on Unlink. Persisted.
+extern bool GBLinkResetOnLink;
+extern bool GBLinkResetOnUnlink;
+
+// Game Boy Link > Power On: 0 seat ahead, 1 master ahead, 2 same time; lead in ms.
+// Persisted; GBLinkApplyPowerOn hands them to the core. Leads: 0.1 / 0.2 / 0.5 / 1 s.
+extern uint32 GBLinkPowerOnOrder;
+extern uint32 GBLinkPowerOnLeadMs;
+void GBLinkApplyPowerOn ();
+int  GBLinkPowerOnLeadIndex ();
+void GBLinkSetPowerOnLead (int index);
+
+// Game Boy Link > Infra-Red / GB KISS: players 1 and 2 face each other's Game Boy
+// Color port / HuC1-HuC3 cart LED in any in-process session. Persisted.
+extern bool GBLinkInfrared;
+extern bool GBMobileAdapter;
+extern bool GBLinkGbKiss;
+// Input > TV Remote: the maker of the remote (and TV) at player 1's Game Boy Color, -1 none. Persisted.
+extern int GBTvRemoteVendor;
+// Input > Virtual Pet: the pet at player 1's Game Boy Color (S9X_IRPET_*, S9X_IRPET_AUTO or -1)
+// and what it sends: Pikachu 2 watts, Pocket Sakura points and total steps. Persisted.
+extern int GBIrPet, GBIrPetWatts, GBIrPetPoints, GBIrPetSteps;
+
+// True in a Super Game Boy seat's own process (see GBSeatMachine): the frame
+// hooks the core calls from S9xMainLoop - blit, pacing, SRAM autosave -
+// belong to the master and do nothing here.
+extern bool S9xMachineIsSeat;
+
+// The user's own Game Boy Model, captured before a launch switch
+// overrides it; the config file keeps this, not the session's value.
+extern int GBLinkUserModel;      // -1 = not a spawned instance
+
+// Mirror this instance's pause to the paired one, so a Game Boy that
+// stops answering never reads as an unplugged cable. Called from the
+// pause setters.
+void GBLinkMirrorPause();
+
+// While linked, pause-when-inactive is forced off and background input
+// forced on; unlinking gives the user's own values back.
+void GBLinkSyncResponsiveSettings();
+bool GBLinkGetUserResponsiveSettings(bool *inactivePause, bool *backgroundInput);
+
+// A spawned seat starts muted (only the master sounds); the stash keeps
+// the user's own Mute out of the shared config file.
+bool GBLinkGetUserMute(bool *mute);
+
+
 #include "_tfwopen.h"
 #ifdef UNICODE
 #define _tToChar WideToUtf8
@@ -469,6 +549,7 @@ struct SCustomKey {
 // Consoles offered as Emulation -> Game Boy Model hotkeys: the four real ones
 // plus Super Game Boy Color, in menu order. Automatic is not bound.
 #define GB_MODEL_HOTKEYS 5
+#define TVREMOTE_HOTKEYS 18   // S9X_TVREMOTE_KEYS
 
 // Hotkeys for the Tools menu (tool_windows.h), with room to add tools.
 #define TOOL_HOTKEY_SLOTS 16
@@ -546,6 +627,12 @@ struct SCustomKeys {
 	SCustomKey SFCBoxMountEject[2];
 	SCustomKey SFCBoxPowerOff;       // keyswitch position 4 (added last: layout)
 	SCustomKey CopyScreenShot;       // screenshot to the clipboard
+	SCustomKey Link2P;               // GB link cable session shapes
+	SCustomKey Link3P;
+	SCustomKey Link4P;
+	SCustomKey LinkOtherGame;
+	SCustomKey LinkSplitToggle;
+	SCustomKey LinkEnd;
 	SCustomKey BarcodeConnect;       // Input -> Barcodes
 	SCustomKey BarcodeScan;
 	SCustomKey BarcodeRescan;
@@ -557,6 +644,13 @@ struct SCustomKeys {
 	SCustomKey View3D;               // Video > 3D Display: Enable, Toggle Backgrounds OSD, Reset View
 	SCustomKey View3DOSD;
 	SCustomKey View3DReset;
+	SCustomKey TvRemote[TVREMOTE_HOTKEYS];   // Input -> TV Remote: its keys, in the core's order
+	SCustomKey IrPetSend;                    // Input -> Virtual Pet -> Send
+	SCustomKey IrPet[4];                     // Input -> Virtual Pet: None, Auto, Pikachu 2, Pocket Sakura
+	SCustomKey IrPetWatts[2];                // its Watts, Points and Total Steps one choice up, down
+	SCustomKey IrPetPoints[2];
+	SCustomKey IrPetSteps[2];
+	SCustomKey GBPrinter;                    // Emulation -> Game Boy Printer
 };
 
 struct SCustomKeyExtra {
@@ -631,6 +725,12 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra SFCBoxMountEject[2];
 	SCustomKeyExtra SFCBoxPowerOff;
 	SCustomKeyExtra CopyScreenShot;
+	SCustomKeyExtra Link2P;
+	SCustomKeyExtra Link3P;
+	SCustomKeyExtra Link4P;
+	SCustomKeyExtra LinkOtherGame;
+	SCustomKeyExtra LinkSplitToggle;
+	SCustomKeyExtra LinkEnd;
 	SCustomKeyExtra BarcodeConnect;
 	SCustomKeyExtra BarcodeScan;
 	SCustomKeyExtra BarcodeRescan;
@@ -642,6 +742,13 @@ struct SCustomKeysExtra {
 	SCustomKeyExtra View3D;
 	SCustomKeyExtra View3DOSD;
 	SCustomKeyExtra View3DReset;
+	SCustomKeyExtra TvRemote[TVREMOTE_HOTKEYS];
+	SCustomKeyExtra IrPetSend;
+	SCustomKeyExtra IrPet[4];
+	SCustomKeyExtra IrPetWatts[2];
+	SCustomKeyExtra IrPetPoints[2];
+	SCustomKeyExtra IrPetSteps[2];
+	SCustomKeyExtra GBPrinter;
 };
 
 struct SJoypad {
@@ -740,9 +847,16 @@ enum
 };
 
 // Joypad[]: pads 1-8, their turbo rows (8-15), then the Sunsoft Pachinko's bindings,
-// with Up = Stronger, Left = Weaker and Down = Stop.
+// with Up = Stronger, Left = Weaker and Down = Stop, then pads 9-18 (Game Boy link
+// players past the SNES's eight; no turbo rows).
 #define PACHINKO_PAD		16
-#define NUM_JOYPAD_BINDS	17
+#define GB_EXTRA_PAD0		17
+#define NUM_JOYPAD_PADS		18
+#define NUM_JOYPAD_BINDS	(GB_EXTRA_PAD0 + NUM_JOYPAD_PADS - 8)
+
+// Joypad[] index of pad n (1..NUM_JOYPAD_PADS), and whether an index is a turbo row.
+inline int JoypadBindIndex(int n) { return n <= 8 ? n - 1 : GB_EXTRA_PAD0 + (n - 9); }
+inline bool JoypadIsTurboRow(int index) { return index >= 8 && index < 16; }
 
 /*****************************************************************************/
 
@@ -800,7 +914,9 @@ void GetSlotFilename(int slot, char filename[_MAX_PATH + 1]);
 void FreezeUnfreezeSlot(int slot, bool8 freeze);
 void FreezeUnfreezeDialog(bool8 freeze);
 void FreezeUnfreezeDialogPreview(bool8 freeze);
-void FreezeUnfreeze(const char *filename, bool8 freeze);
+// Returns false when the action did not happen (stopped, or declined
+// at the confirmation prompt).
+bool FreezeUnfreeze(const char *filename, bool8 freeze);
 bool UnfreezeScreenshotSlot(int slot, uint16 **image_buffer, int &width, int &height);
 void S9xWinRemoveRegistryKeys();
 bool RegisterProgid();

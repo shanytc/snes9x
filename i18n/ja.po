@@ -63,7 +63,7 @@ msgstr "データベース内に一致するゲームが見つかりませんで
 
 #: src/gtk_config.cpp:442
 msgid "Couldn't create config directory: {}"
-msgstr "コンフィグディレクトリを作成できませんでした：{}"
+msgstr "コンフィグディレクトリを作成できませんでした: {}"
 
 #: src/gtk_netplay.cpp:62
 msgid "Connection Error"
@@ -1279,7 +1279,7 @@ msgid ""
 "<i>Escape</i>: Move to next<i>  Shift-Escape</i>: Clear selected</small>"
 msgstr ""
 "<small>エントリを選びキーかボタンを押してください\n"
-"<i>ESC</i>：次へ移動 <i>Shift+ESC</i>：クリア</small>"
+"<i>ESC</i>: 次へ移動 <i>Shift+ESC</i>: クリア</small>"
 
 #: src/snes9x.ui:6700
 msgid "Joypads"
@@ -4132,7 +4132,7 @@ msgstr "<html><head/><body><p>エミュレートするシステムのフレー�
 
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>Selects the driver to output sound with.</p><p><span style=\" font-style:italic;\">Cubeb: </span>The recommended option.</p><p><span style=\" font-style:italic;\">SDL</span>: If Cubeb doesn't work.</p><p><span style=\" font-style:italic;\">PulseAudio:</span> Unix only. May have less latency.</p></body></html>"
-msgstr "<html><head/><body><p>サウンドを出力するドライバを選択します。</p><p><span style=\" font-style:italic;\">Cubeb: </span>推奨オプションです。</p><p><span style=\" font-style:italic;\">SDL</span>：Cubebが動作しない場合に使用します。</p><p><span style=\" font-style:italic;\">PulseAudio:</span> Unixのみ。レイテンシが少ない場合があります。</p></body></html>"
+msgstr "<html><head/><body><p>サウンドを出力するドライバを選択します。</p><p><span style=\" font-style:italic;\">Cubeb: </span>推奨オプションです。</p><p><span style=\" font-style:italic;\">SDL</span>: Cubebが動作しない場合に使用します。</p><p><span style=\" font-style:italic;\">PulseAudio:</span> Unixのみ。レイテンシが少ない場合があります。</p></body></html>"
 
 #: qt/src/SoundPanel.ui
 msgid "<html><head/><body><p>SGB BIOS mix: GB channel volume. Active in SGB1/SGB2 BIOS mode; in BIOS-less mode this mirrors the Regular master, which is what actually scales GB output.</p></body></html>"
@@ -9126,7 +9126,7 @@ msgstr "独立したウィンドウ"
 
 #: qt/src/GBViewerWindows.cpp
 msgid "Palette: color 0 as the game shows it. A key color replaces color 0; Transparent exports as see-through PNG pixels."
-msgstr "パレット：ゲーム内で表示される色0を使用します。キー色を選択すると色0がその色に置き換わります。透明を選択するとPNGでは透明なピクセルとして出力されます。"
+msgstr "パレット：ゲーム内で表示される色0を使用します。キー色を選択すると色0がその色に置き換わります。透明を選択するとPNGでは透過ピクセルとして出力されます。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Read the map from settings of your own instead of the layer's registers: depth, map size and address, tile size and address."
@@ -9382,7 +9382,7 @@ msgstr "VRAMバンク。ゲームボーイカラーには、タイル用の第2�
 
 #: qt/src/GBViewerWindows.cpp
 msgid "What shows behind the sprites. Transparent exports as see-through PNG pixels."
-msgstr "スプライトの背後に表示するものを指定します。透明を選択するとPNGでは透明なピクセルとして出力されます。"
+msgstr "スプライトの背後に表示するものを指定します。透明を選択するとPNGでは透過ピクセルとして出力されます。"
 
 #: qt/src/SpriteViewerWindow.cpp
 msgid "What shows behind the sprites: see-through, a palette's first color, or a key color."
@@ -9390,7 +9390,7 @@ msgstr "スプライトの背後に表示するものを指定します。透明
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "What shows where no tile has a pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."
-msgstr "タイルにピクセルが存在しない部分に表示する色を指定します。ゲームの背景色またはキー色を選択できます。透明を選択するとPNGでは透明なピクセルとして出力されます。"
+msgstr "タイルにピクセルが存在しない部分に表示する色を指定します。ゲームの背景色またはキー色を選択できます。透明を選択するとPNGでは透過ピクセルとして出力されます。"
 
 #: qt/src/TilemapViewerWindow.cpp
 msgid "Where the map starts in VRAM, in hex."
@@ -10432,7 +10432,7 @@ msgstr "左右の目にそれぞれ画像を表示します。赤青メガネ、
 
 #: qt/src/EmuMainWindow.cpp
 msgid "A solid tile's thickness (one with no see-through pixels), in percent of its layer's."
-msgstr "透明なピクセルを含まないタイルの厚さを、所属するレイヤーの厚さに対する割合で指定します。"
+msgstr "透過ピクセルを含まないタイルの厚さを、所属するレイヤーの厚さに対する割合で指定します。"
 
 #: win32/CHexEditorDlg.cpp
 msgid "All 16 watches are in use. Clear Watches in Cheat Search frees them."
@@ -10808,7 +10808,7 @@ msgstr "Wavefront OBJ (*.obj)"
 
 #: qt/src/TileViewerWindow.cpp
 msgid "What shows where a tile has no pixel: the game's backdrop color, or a key color. Transparent exports as see-through PNG pixels."
-msgstr "タイルにピクセルがない部分に表示する色を指定します。ゲームの背景色またはキー色を使用します。透明を選択するとPNGでは透明なピクセルとして出力されます。"
+msgstr "タイルにピクセルがない部分に表示する色を指定します。ゲームの背景色またはキー色を使用します。透明を選択するとPNGでは透過ピクセルとして出力されます。"
 
 #: qt/src/EmuMainWindow.cpp
 msgid "Where the light comes from, in degrees clockwise from the top."

@@ -165,6 +165,10 @@ struct Memory
 	uint8_t rev_cgb_c  = 0;
 	uint8_t rev_dmg_08 = 0;
 	uint8_t rev_cgb_d  = 0;           // CPU CGB D
+	// CPU T-cycles ahead in which the divider has no edge to deliver and no
+	// serial, DMA, late write or STOP needs MemTick's full path. Zeroed by
+	// whatever changes one of those. Transient.
+	int32_t free_run = 0;
 };
 
 // Advance the world by `tcycles` CPU T-cycles: timer runs in the CPU clock
@@ -172,6 +176,9 @@ struct Memory
 // CPU core calls this once per machine cycle BEFORE each bus access, so
 // reads/writes observe hardware state at their exact M-cycle.
 void MemTick(Memory &m, int32_t tcycles, bool tick_dma = true);
+// The CPU sleeps: up to max_dots of display time in which nothing happens go
+// at once. Returns the CPU T-cycles passed.
+int64_t MemSleep(Memory &m, int64_t max_dots);
 void MemOamBugIncDec(Memory &m, uint16_t value);
 
 uint8_t MemRead(Memory &m, uint16_t addr);

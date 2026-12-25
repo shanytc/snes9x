@@ -321,6 +321,7 @@ void SetSerialCallback(Memory &m, SerialByteCallback cb, void *user)
 
 void MemReset(Memory &m, bool cgb)
 {
+	m.free_run = 0;
 	std::memset(m.wram, 0, sizeof m.wram);
 	std::memset(m.hram, 0, sizeof m.hram);
 	// ACID_WRPAT_D: DMG work RAM powers up in 256-byte 00/FF stripes
@@ -512,6 +513,7 @@ static void DmaTickM(Memory &m)
 		// an already-running transfer keeps copying during that window.
 		if (--m.dma_setup == 0)
 		{
+			if (m.ppu) PpuBreakLine(*m.ppu, m);
 			m.dma_active = true;
 			m.dma_index  = 0;
 			if (m.ppu) { m.dma_start_dot = m.ppu->dot_time; m.dma_end_dot = 0; }
@@ -522,6 +524,7 @@ static void DmaTickM(Memory &m)
 	}
 	if (m.dma_active)
 	{
+		if (m.ppu) PpuBreakLine(*m.ppu, m);
 		if (m.dma_index >= 0xA0)
 		{
 			m.dma_active = false;
@@ -556,8 +559,51 @@ static inline bool DmaIdle(const Memory &m)
 	return !m.dma_active && m.dma_setup <= 0 && !m.dma_skip && m.dma_hij_left <= 0 && !m.dma_grace;
 }
 
+static int32_t MemFreeRun(const Memory &m)
+{
+	if (!m.ppu || !m.apu || !m.timer || m.late_dots >= 0 || m.apu_credit || m.serial_bits ||
+	    m.serial_guard || m.apu_div_fresh || !DmaIdle(m) || (m.cpu && m.cpu->stopped))
+		return 0;
+	return TimerQuiet(*m.timer, m);
+}
+
+static inline void MemPassClocks(Memory &m, int32_t tcycles, int32_t rt)
+{
+	m.free_run -= tcycles;
+	m.timer->div_counter = static_cast<uint16_t>(m.timer->div_counter + tcycles);
+	if (m.ppu->quiet >= rt) PpuPassQuiet(*m.ppu, rt);
+	else                    PpuStep(*m.ppu, m, rt);
+	ApuStep(*m.apu, rt);
+	if (m.cart && MbcHasClock(m.cart->mbc)) MbcTickRtc(m.cart->mbc, rt);
+}
+
+int64_t MemSleep(Memory &m, int64_t max_dots)
+{
+	if (m.hdma_req_at || m.hdma_req || m.dma_stall > 0 || m.halt_rewind || !m.ppu || !m.apu) return 0;
+	const int32_t rt = m.double_speed ? 2 : 4;
+	int64_t n = (max_dots + rt - 1) / rt;
+	if (m.free_run / 4 < n)     n = m.free_run / 4;
+	if (m.ppu->quiet / rt < n)  n = m.ppu->quiet / rt;
+	if (n <= 0) return 0;
+	const int32_t cycles = static_cast<int32_t>(n) * 4, dots = static_cast<int32_t>(n) * rt;
+	m.free_run -= cycles;
+	m.timer->div_counter = static_cast<uint16_t>(m.timer->div_counter + cycles);
+	PpuPassQuiet(*m.ppu, dots);
+	if (m.apu->lag_q != rt) ApuStepSlow(*m.apu, rt), m.apu->lag += dots - rt;
+	else                    m.apu->lag += dots;
+	if (m.cart && MbcHasClock(m.cart->mbc)) MbcTickRtc(m.cart->mbc, dots);
+	return cycles;
+}
+
 void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 {
+	if (tcycles == 4 && m.free_run >= 4)
+	{
+		MemPassClocks(m, 4, m.double_speed ? 2 : 4);
+		return;
+	}
+	m.free_run = 0;
+
 	// A write deferred into this cycle lands after its dots; the rest of
 	// the cycle then runs with the new value in place.
 	if (m.late_dots >= 0 && tcycles > 0)
@@ -572,6 +618,7 @@ void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 			{
 				// LCDC.4 reaches the tile fetch ahead of the rest of the write.
 				if (first > td) MemTick(m, first - td, tick_dma);
+				PpuTouch(*m.ppu, m);
 				m.ppu->td_val = m.late_value;
 				m.ppu->td_on  = true;
 				MemTick(m, td, first > td ? false : tick_dma);
@@ -619,6 +666,7 @@ void MemTick(Memory &m, int32_t tcycles, bool tick_dma)
 		if (art > 0 && m.apu && !(stopped && !m.cgb_hw)) ApuStep(*m.apu, art);
 		if (m.cart && MbcHasClock(m.cart->mbc)) MbcTickRtc(m.cart->mbc, rt);
 	}
+	m.free_run = MemFreeRun(m);
 }
 
 
@@ -746,6 +794,7 @@ void MemWrite(Memory &m, uint16_t addr, uint8_t value)
 		if (m.ppu)
 		{
 			if (VramBlocked(m, true)) return;
+			PpuBreakLine(*m.ppu, m);
 			m.ppu->vram[(addr - 0x8000) + VramBankBase(m)] = value;
 			m.ppu->vram_writes++;
 		}
@@ -796,6 +845,7 @@ void MemWrite(Memory &m, uint16_t addr, uint8_t value)
 			if (m.cgb_hw) m.oam_ext[((addr - 0xFE00) & 0xE7) - 0xA0] = value;
 			return;
 		}
+		PpuBreakLine(*m.ppu, m);
 		m.ppu->oam[addr - 0xFE00] = value;
 		return;
 	}
@@ -879,9 +929,9 @@ static uint8_t ReadIO(Memory &m, uint16_t addr)
 		case 0xFF75:
 			return (m.ppu && m.ppu->cgb) ? static_cast<uint8_t>(m.ff75 | 0x8F) : 0xFF;
 		case 0xFF76:
-			return (m.ppu && m.ppu->cgb && m.apu) ? ApuReadPcm12(*m.apu) : 0xFF;
+			return (m.ppu && m.ppu->cgb && m.apu) ? (ApuSettle(*m.apu), ApuReadPcm12(*m.apu)) : 0xFF;
 		case 0xFF77:
-			return (m.ppu && m.ppu->cgb && m.apu) ? ApuReadPcm34(*m.apu) : 0xFF;
+			return (m.ppu && m.ppu->cgb && m.apu) ? (ApuSettle(*m.apu), ApuReadPcm34(*m.apu)) : 0xFF;
 	}
 	if (addr >= 0xFF10 && addr <= 0xFF3F)
 	{
@@ -896,6 +946,7 @@ static uint8_t ReadIO(Memory &m, uint16_t addr)
 
 static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 {
+	m.free_run = 0;
 	switch (addr)
 	{
 		case 0xFF00:
@@ -962,6 +1013,7 @@ static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 			// renderer to DMG-through-palette-0 compat the way hardware does.
 			if (m.ppu && m.ppu->cgb && m.boot_rom_enabled)
 			{
+				PpuTouch(*m.ppu, m);
 				m.key0 = value;
 				m.ppu->dmg_compat = (value & 0x04) != 0;
 			}
@@ -978,9 +1030,9 @@ static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 		case 0xFF54: if (m.ppu && m.ppu->cgb) { m.hdma4 = value; HdmaSyncAddr(m); } return;
 		case 0xFF55: if (m.ppu && m.ppu->cgb) HdmaTrigger(m, value); return;
 		case 0xFF68: if (m.ppu && m.ppu->cgb) m.ppu->bcps = value; return;
-		case 0xFF69: if (m.ppu && m.ppu->cgb) { CgbWritePalette(m.ppu->bg_pal, m.ppu->bcps, value, !CramBlocked(m)); m.ppu->cgb_pal_written = true; } return;
+		case 0xFF69: if (m.ppu && m.ppu->cgb) { PpuBreakLine(*m.ppu, m); CgbWritePalette(m.ppu->bg_pal, m.ppu->bcps, value, !CramBlocked(m)); m.ppu->cgb_pal_written = true; } return;
 		case 0xFF6A: if (m.ppu && m.ppu->cgb) m.ppu->ocps = value; return;
-		case 0xFF6B: if (m.ppu && m.ppu->cgb) { CgbWritePalette(m.ppu->obj_pal, m.ppu->ocps, value, !CramBlocked(m)); m.ppu->cgb_pal_written = true; } return;
+		case 0xFF6B: if (m.ppu && m.ppu->cgb) { PpuBreakLine(*m.ppu, m); CgbWritePalette(m.ppu->obj_pal, m.ppu->ocps, value, !CramBlocked(m)); m.ppu->cgb_pal_written = true; } return;
 		case 0xFF70: if (m.ppu && m.ppu->cgb) m.svbk = value & 0x07; return;
 		case 0xFF72: if (m.ppu && m.ppu->cgb) m.ff72 = value; return;
 		case 0xFF73: if (m.ppu && m.ppu->cgb) m.ff73 = value; return;
@@ -1067,6 +1119,7 @@ void MemApuPre(Memory &m)
 	static ACID_CONST int pres1 = AcidKnob("ACID_APUPRE_S1", 0);     // single speed, phase 1
 	const int pre = m.double_speed ? (m.apu_phase ? pre1 : pre0) : (m.apu_phase ? pres1 : 0);
 	if (pre <= 0 || !m.apu || m.apu_credit) return;
+	m.free_run = 0;
 	ApuStep(*m.apu, pre);
 	m.apu_credit = static_cast<uint8_t>(pre);
 }
@@ -1076,6 +1129,7 @@ void MemApuSpeedSlip(Memory &m, bool up)
 	static ACID_CONST int slip_up = AcidKnob("ACID_APUUP", 0);
 	static ACID_CONST int slip_dn = AcidKnob("ACID_APUDN", 0);
 	const int n = up ? slip_up : slip_dn;
+	m.free_run = 0;
 	if (n > 0 && m.apu) ApuStep(*m.apu, n);
 	if (!up) m.apu_phase ^= 1;
 	if (up && m.apu) m.apu_div_lag = m.apu->apu_tick_parity ? 1 : 0;
@@ -1096,6 +1150,7 @@ void MemPrefetch(Memory &m)
 
 static void HdmaTransferBlock(Memory &m)
 {
+	m.free_run = 0;
 	MemPrefetch(m);
 	// A request raised while the block moves is lost.
 	static ACID_CONST int busy = AcidKnob("ACID_HDBUSY", 0);

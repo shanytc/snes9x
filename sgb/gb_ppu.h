@@ -137,6 +137,29 @@ struct StatEv
 	int8_t   m0_cnt = -1;        // dots until the mode-0 point, counted from the pixel counter (-1 idle)
 };
 
+// Everything the length of a mode-3 line depends on when no write lands in
+// it, and what the dot machines measured for that line.
+struct LineKey
+{
+	uint8_t x[GB_OAM_SCAN_LIMIT];   // raw object X, ascending; 0xFF = none
+	uint8_t scx = 0;                // fine scroll
+	uint8_t wx = 0;                 // 0xFF: no window on this line
+	uint8_t flags = 0;              // bit 7 set on every real key
+	uint8_t pad[3] = {0, 0, 0};
+};
+struct LineTiming
+{
+	int16_t d159 = 0;               // dot the timing machine has 159 pixels out
+	int16_t d_tm = 0;               // dot the timing machine ends (mode 0)
+	int16_t d_om = 0;               // dot the output machine ends
+	int16_t win_x = 0;              // window_start_x left behind
+	bool    tm_win = false, om_win = false;   // the window started
+	uint8_t hi_col = 0;             // last tile column fetched, from the scroll / window origin
+	bool    hi_win = false;
+};
+struct LineMemo { LineKey key; LineTiming t; };
+constexpr int GB_LINE_MEMO = 1024;
+
 struct Ppu
 {
 	uint8_t  vram[0x4000];
@@ -422,7 +445,40 @@ struct Ppu
 	uint8_t rev_cgb_c  = 0;
 	uint8_t rev_dmg_08 = 0;
 	uint8_t rev_cgb_d  = 0;           // CPU CGB D
+
+	// ---- Tile lines ---------------------------------------------------
+	// Mode 3 as one piece: while no write touches what the pixels are made
+	// of, only the clocks move and the line is drawn from tiles at its end.
+	// A write in the middle runs the dot machines up to that dot and leaves
+	// the rest of the line to them (PpuBreakLine). All transient.
+	enum : uint8_t { LINE_DOTS_ONLY = 0, LINE_PLAN = 1, LINE_MEASURE = 2 };
+	uint8_t    line_mode = LINE_DOTS_ONLY;
+	int16_t    line_dot = 0;            // dots of this line's mode 3 run so far
+	int32_t    line_wline[2] = {-1, -1};   // window line counters the line started with
+	uint16_t   line_slot = 0;           // memo entry being measured
+	uint8_t    line_hi_col = 0;         // output machine's last tile-data-high column
+	bool       line_hi_win = false;
+	LineKey    line_key;
+	LineTiming line_t;
+	int32_t    quiet = 0;               // dots ahead in which only the clocks move
+	LineMemo   line_memo[GB_LINE_MEMO];
+#ifdef SGB_PPU_VERIFY
+	bool       dots_only = false;       // test twin: every dot through the machines
+#endif
 };
+
+void PpuBreakLineSlow(Ppu &p, Memory &mem);
+// Before anything the pixels are made of changes (VRAM, OAM, palettes).
+inline void PpuBreakLine(Ppu &p, Memory &mem)
+{
+	if (p.line_mode) PpuBreakLineSlow(p, mem);
+}
+// Before a display register changes.
+inline void PpuTouch(Ppu &p, Memory &mem)
+{
+	p.quiet = 0;
+	PpuBreakLine(p, mem);
+}
 
 void PpuReset(Ppu &p);
 
@@ -431,14 +487,25 @@ void PpuReset(Ppu &p);
 bool PpuLcdDraining(const Ppu &p);
 void PpuStep(Ppu &p, Memory &mem, int32_t tcycles);
 
+// n dots in which only the clocks move (n <= p.quiet, PpuStep's tally).
+inline void PpuPassQuiet(Ppu &p, int32_t n)
+{
+	p.quiet      -= n;
+	p.t_cycles   += n;
+	p.dot_time   += n;
+	p.mode_clock += n;
+	p.sev.lc   = static_cast<int16_t>(p.sev.lc + n);
+	p.line_dot = static_cast<int16_t>(p.line_dot + n);
+}
+
 // CPU entered STOP with the LCD on: DMG panels go white, CGB panels go
 // black unless stopped during mode 3 (VRAM stays readable — the frame
 // keeps displaying). Fills the framebuffer accordingly and freezes
 // further pixel emission until PpuOnCpuStopEnd.
-void PpuOnCpuStop(Ppu &p, bool cgb_hw);
+void PpuOnCpuStop(Ppu &p, Memory &mem, bool cgb_hw);
 void PpuLcdcEarly(Ppu &p, Memory &mem, uint8_t value);
 void PpuStatEvWrite(Ppu &p, Memory &mem, uint16_t addr, uint8_t value);   // STAT/LYC write at its cycle start
-void PpuScxTmWrite(Ppu &p, uint8_t value);                                // SCX write at its cycle start
+void PpuScxTmWrite(Ppu &p, Memory &mem, uint8_t value);                                // SCX write at its cycle start
 int  PpuCgbLead(const Ppu &p, bool double_speed);   // dots the pixel clock starts ahead
 void PpuOnCpuStopEnd(Ppu &p);
 

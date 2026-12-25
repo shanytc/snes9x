@@ -1532,21 +1532,25 @@ uint32_t Emulator::CurrentRomBank() const
 
 const uint8_t *Emulator::DebugVRAM() const
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);   // the caller may write through it
 	return impl_->has_rom ? impl_->ppu.vram : nullptr;
 }
 
 const uint8_t *Emulator::DebugOAM() const
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);   // the caller may write through it
 	return impl_->has_rom ? impl_->ppu.oam : nullptr;
 }
 
 const uint8_t *Emulator::DebugCgbBgPal() const
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);   // the caller may write through it
 	return impl_->has_rom ? impl_->ppu.bg_pal : nullptr;
 }
 
 const uint8_t *Emulator::DebugCgbObjPal() const
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);   // the caller may write through it
 	return impl_->has_rom ? impl_->ppu.obj_pal : nullptr;
 }
 
@@ -1576,6 +1580,7 @@ void Emulator::DebugGetPpuRegs(uint8_t out[12]) const
 
 void Emulator::SetLayerEnabled(int layer, bool enabled)
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	switch (layer)
 	{
 		case 0: impl_->ppu.show_bg     = enabled; break;
@@ -1586,6 +1591,7 @@ void Emulator::SetLayerEnabled(int layer, bool enabled)
 
 void Emulator::SetNoSpriteLimit(bool enabled)
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	impl_->ppu.no_sprite_limit = enabled;
 }
 
@@ -1993,9 +1999,15 @@ void Emulator::RunCycles(int32_t tcycles)
 	// The SGB BIOS boots even a CGB-capable cart as a plain DMG game (no
 	// bank-1 attributes, no CGB palettes); rendering it as CGB would read
 	// garbage. Gate the color path off whenever the BIOS is driving.
-	impl_->ppu.cgb = impl_->CgbActive();
-	impl_->ppu.dmg_compat = impl_->ppu.cgb && impl_->dmg_compat_cgb &&
-		(!impl_->mem.boot_rom_enabled || (impl_->mem.key0 & 0x04));
+	{
+		const bool cgb = impl_->CgbActive();
+		const bool compat = cgb && impl_->dmg_compat_cgb &&
+			(!impl_->mem.boot_rom_enabled || (impl_->mem.key0 & 0x04));
+		if (cgb != impl_->ppu.cgb || compat != impl_->ppu.dmg_compat)
+			PpuTouch(impl_->ppu, impl_->mem);
+		impl_->ppu.cgb = cgb;
+		impl_->ppu.dmg_compat = compat;
+	}
 	impl_->ppu.lcd_panel = !impl_->BiosMode() &&
 		(impl_->cgb_mode || impl_->run_mode == RunMode::DMG);
 
@@ -2041,10 +2053,13 @@ void Emulator::RunCycles(int32_t tcycles)
 	int64_t target_t = impl_->run_target + tcycles;
 	impl_->run_target = target_t;
 
+	impl_->mem.free_run = 0;   // the host may have changed anything
 	while (impl_->ppu.t_cycles < target_t)
 	{
 		const bool was_boot = impl_->mem.boot_rom_enabled;
 		impl_->cpu.Step(impl_->mem);
+		if (impl_->cpu.State().halted && impl_->ppu.t_cycles < target_t)
+			impl_->cpu.Sleep(impl_->mem, target_t - impl_->ppu.t_cycles);
 
 		if (was_boot && !impl_->mem.boot_rom_enabled &&
 		    !impl_->boot_handoff_captured)
@@ -2059,6 +2074,7 @@ void Emulator::RunCycles(int32_t tcycles)
 			impl_->boot_handoff_regs     = impl_->cpu.State().r;
 		}
 	}
+	ApuSettle(impl_->apu);
 
 	if (impl_->sgbc && impl_->ppu.cgb)
 	{
@@ -3936,6 +3952,7 @@ size_t Emulator::StateSize() const
 void Emulator::StateSave(uint8_t *buffer) const
 {
 	if (!buffer) return;
+	PpuBreakLine(impl_->ppu, impl_->mem);
 
 	// Compute payload size first.
 	const size_t payload = StateSize() - 12;
@@ -3965,6 +3982,10 @@ bool Emulator::StateLoad(const uint8_t *buffer, size_t size)
 	if (size < 12 + plen)                return false;
 
 	IoCtx c{nullptr, buffer + 12, 0, plen, IoMode::Load, true, version};
+	impl_->ppu.line_mode = Ppu::LINE_DOTS_ONLY;
+	impl_->ppu.quiet     = 0;
+	impl_->apu.lag       = 0;
+	impl_->apu.mix_mask  = -1;
 	VisitState(*impl_, c);
 	impl_->ppu.hist_run = 4;
 	if (!c.ok) return false;

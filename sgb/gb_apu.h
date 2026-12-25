@@ -201,10 +201,30 @@ struct Apu
 	// CPU CGB C / D picked at power-on (Emulator::Reset).
 	uint8_t rev_cgb_c = 0;
 	uint8_t rev_cgb_d = 0;
+	// Machine cycles owed: lag dots in steps of lag_q (4, or 2 in double
+	// speed), run by ApuSettle before anything looks. Transient.
+	int32_t   lag   = 0;
+	int32_t   lag_q = 4;
+	// Channel mask raw_prev_l/r were mixed under; -1 once a write or a DIV
+	// event may have moved a level since.
+	int32_t   mix_mask = -1;
+#ifdef SGB_PPU_VERIFY
+	bool      steps_only = false;   // the reference twin: no batching
+#endif
 };
 
 void ApuReset(Apu &a, bool cgb, bool post_boot = false);
-void ApuStep(Apu &a, int32_t tcycles);
+void ApuStepSlow(Apu &a, int32_t tcycles);
+void ApuSettleSlow(Apu &a);
+inline void ApuSettle(Apu &a)
+{
+	if (a.lag) ApuSettleSlow(a);
+}
+inline void ApuStep(Apu &a, int32_t tcycles)
+{
+	if (tcycles == a.lag_q) a.lag += tcycles;
+	else                    ApuStepSlow(a, tcycles);
+}
 
 uint8_t ApuRead(Apu &a, uint16_t addr, bool cgb);
 // div_counter is the timer's internal 16-bit counter at write time — the

@@ -1205,6 +1205,11 @@ void FetcherDot(Ppu &p, PixelMachine &m)
 		}
 		m.fetch_dot = 0;
 		m.fetch_hi = FetchDataByte(p, m, true);
+		if (m.emits)
+		{
+			p.line_hi_win = m.fetch_is_window;
+			p.line_hi_col = static_cast<uint8_t>((m.fetch_map_addr - (m.fetch_is_window ? 0 : p.scx >> 3)) & 31);
+		}
 		if (m.fetch_is_window)
 			m.fetch_tile_x = static_cast<uint8_t>((m.fetch_tile_x + 1) & 31);
 		m.fetch_stage = 3;
@@ -1785,6 +1790,8 @@ void PpuReset(Ppu &p)
 		static ACID_CONST int boot = AcidKnob("ACID_BOOT", 0);
 		p.mode_clock = -lsw0 + boot;
 	}
+	p.line_mode = Ppu::LINE_DOTS_ONLY;
+	p.quiet     = 0;
 	p.tm = PixelMachine{};
 	p.om = PixelMachine{};
 	p.om.emits = true;
@@ -1845,7 +1852,7 @@ void PpuReset(Ppu &p)
 // Mode-3 exit: strikethrough fill, WX=166 carry, stall math, HBlank.
 // The output machine finished its line: fill any pixels the LCD never
 // received (a WX desync leaves lcd_x short) and publish the scanline.
-static void Mode3OutputExit(Ppu &p, PixelMachine &m)
+static void Mode3FillShort(Ppu &p, PixelMachine &m)
 {
 	if (m.lcd_x < GB_SCREEN_WIDTH && p.ly < GB_SCREEN_HEIGHT)
 	{
@@ -1866,6 +1873,11 @@ static void Mode3OutputExit(Ppu &p, PixelMachine &m)
 		}
 		m.lcd_x = GB_SCREEN_WIDTH;
 	}
+}
+
+static void Mode3OutputExit(Ppu &p, PixelMachine &m)
+{
+	Mode3FillShort(p, m);
 	FinalizeScanline(p);
 }
 
@@ -2106,6 +2118,477 @@ static bool Mode3Dot(Ppu &p, PixelMachine &m, Memory &mem)
 	return false;
 }
 
+// A machine at the start of mode 3: 8 junk pixels in its BG FIFO, which the
+// position counter's prefix drops.
+static void PrimeMachine(PixelMachine &pm, bool emits, int delay, int32_t wline, bool carry)
+{
+	pm = PixelMachine{};
+	pm.emits       = emits;
+	pm.entry_delay = static_cast<uint8_t>(delay);
+	pm.entry_wait  = pm.entry_delay;
+	pm.window_line = wline;
+	pm.bgf_count   = 8;
+	pm.fetch_is_window = carry;
+	pm.fetch_tile_x    = carry ? 1 : 0;
+	pm.win_activated_line = carry;
+	std::memset(pm.objf_owner, 0xFF, sizeof pm.objf_owner);
+}
+
+// ---- Tile lines -----------------------------------------------------------
+// The two dot machines decide how long a line takes and where a write lands
+// in it. With no write in it, its length follows from LineKey alone, so the
+// machines run once per distinct key (LINE_MEASURE) and later lines replay
+// the measured dots and draw whole tiles (LINE_PLAN).
+
+namespace {
+
+// Bitplane byte -> 8 pixels of 0/1, leftmost first in memory; [1] X-flipped.
+struct PlaneTable
+{
+	uint8_t px[2][256][8];
+	PlaneTable()
+	{
+		for (int v = 0; v < 256; ++v)
+			for (int i = 0; i < 8; ++i)
+			{
+				px[0][v][i] = static_cast<uint8_t>((v >> (7 - i)) & 1);
+				px[1][v][i] = static_cast<uint8_t>((v >> i) & 1);
+			}
+	}
+};
+const PlaneTable g_planes;
+
+inline uint64_t Px8(const uint8_t *s) { uint64_t v; std::memcpy(&v, s, 8); return v; }
+inline void Put8(uint8_t *d, uint64_t v) { std::memcpy(d, &v, 8); }
+constexpr uint64_t ALL8 = 0x0101010101010101ull;
+
+inline uint64_t TileRow(uint8_t lo, uint8_t hi, bool flip)
+{
+	return Px8(g_planes.px[flip][lo]) | (Px8(g_planes.px[flip][hi]) << 1);
+}
+
+// A DMG palette register applied to 8 pixels at once.
+inline uint64_t Shade8(uint64_t c, uint8_t pal)
+{
+	const uint64_t s0 = (pal & 3) * ALL8;
+	const uint64_t d1 = (((pal >> 2) ^ pal) & 3) * ALL8;
+	const uint64_t d2 = (((pal >> 4) ^ pal) & 3) * ALL8;
+	const uint64_t d3 = ((pal ^ (pal >> 2) ^ (pal >> 4) ^ (pal >> 6)) & 3) * ALL8;
+	const uint64_t b0 = (c & ALL8) * 0xFF, b1 = ((c >> 1) & ALL8) * 0xFF;
+	return s0 ^ (b0 & d1) ^ (b1 & d2) ^ (b0 & b1 & d3);
+}
+
+struct LineBuf
+{
+	// Tiles overhang the line on both sides.
+	uint8_t color[8 + GB_SCREEN_WIDTH + 16];
+	uint8_t attr[8 + GB_SCREEN_WIDTH + 16];
+	uint8_t layer[8 + GB_SCREEN_WIDTH + 16];
+};
+
+// VRAM offset of a map entry's row data (low plane).
+inline uint32_t MapTileAddr(const Ppu &p, uint32_t map, uint32_t y, uint8_t &attr)
+{
+	const uint8_t tile = p.vram[map];
+	attr = p.cgb ? p.vram[0x2000 + map] : 0;
+	uint32_t fine = y & 7;
+	if (attr & 0x40) fine = 7 - fine;
+	const uint32_t base = (p.lcdc & 0x10) ? tile * 16u
+	                                      : 0x1000u + static_cast<uint32_t>(static_cast<int8_t>(tile) * 16);
+	return ((attr & 0x08) ? 0x2000u : 0u) + base + fine * 2;
+}
+
+// Tiles from screen x (may be < 0, > -8) to the right edge.
+void DrawTiles(const Ppu &p, LineBuf &b, int x, uint32_t map_row, uint32_t col, uint32_t y, uint8_t lay)
+{
+	for (; x < GB_SCREEN_WIDTH; x += 8, col = (col + 1) & 31)
+	{
+		uint8_t attr;
+		const uint32_t map = map_row + col;
+		const uint32_t a = MapTileAddr(p, map, y, attr);
+		const uint8_t square = ((map ^ (map >> 5)) & 1) ? GB_PIXEL_CHECKER : 0;
+		Put8(&b.color[8 + x], TileRow(p.vram[a], p.vram[a + 1], (attr & 0x20) != 0));
+		Put8(&b.attr[8 + x], attr * ALL8);
+		Put8(&b.layer[8 + x], static_cast<uint8_t>(lay | square) * ALL8);
+	}
+}
+
+// The scan's objects as one row of pixels; returns false if none shows.
+bool DrawObjects(const Ppu &p, uint8_t *color, uint8_t *flags)
+{
+	if (!p.sprite_count || (!p.cgb && !(p.lcdc & 0x02))) return false;
+	uint8_t order[40];
+	const int n = p.sprite_count;
+	for (int i = 0; i < n; ++i)
+	{
+		// DMG: leftmost first, then scan order. CGB: scan order.
+		int j = i;
+		if (!p.cgb)
+			for (; j > 0 && p.sprites[order[j - 1]].x > p.sprites[i].x; --j) order[j] = order[j - 1];
+		order[j] = static_cast<uint8_t>(i);
+	}
+	std::memset(color, 0, GB_SCREEN_WIDTH);
+	const bool h16 = (p.lcdc & 0x04) != 0;
+	bool any = false;
+	for (int i = 0; i < n; ++i)
+	{
+		const Ppu::SpriteHit &h = p.sprites[order[i]];
+		if (h.x <= -8 || h.x >= GB_SCREEN_WIDTH) continue;
+		const uint8_t tile = p.oam[h.oam_idx * 4 + 2], fl = p.oam[h.oam_idx * 4 + 3];
+		uint8_t ty = static_cast<uint8_t>((p.ly - h.y) & (h16 ? 15 : 7));
+		if (fl & 0x40) ty ^= h16 ? 15 : 7;
+		uint32_t a = (h16 ? (tile & 0xFE) : tile) * 16u + ty * 2u;
+		if (p.cgb && (fl & 0x08)) a += 0x2000;
+		if (!(p.vram[a] | p.vram[a + 1])) continue;
+		uint8_t px[8];
+		Put8(px, TileRow(p.vram[a], p.vram[a + 1], (fl & 0x20) != 0));
+		for (int k = 0; k < 8; ++k)
+		{
+			const int x = h.x + k;
+			if (x < 0 || x >= GB_SCREEN_WIDTH || !px[k] || color[x]) continue;
+			color[x] = px[k];
+			flags[x] = fl;
+			any = true;
+		}
+	}
+	return any;
+}
+
+// The whole line with the registers as they stand; EmitPixel's rules.
+void DrawTileLine(Ppu &p, const LineTiming &t, int32_t window_line)
+{
+	if (p.ly >= GB_SCREEN_HEIGHT) return;
+	LineBuf b;
+	const uint32_t y = static_cast<uint8_t>(p.ly + p.scy);
+	const int win_x = t.om_win ? static_cast<int>(p.wx) - 7 : GB_SCREEN_WIDTH;
+	if (win_x > 0)
+		DrawTiles(p, b, -(p.scx & 7), ((p.lcdc & 0x08) ? 0x1C00u : 0x1800u) + (y >> 3) * 32,
+		          p.scx >> 3, y, GB_PIXEL_BG);
+	if (t.om_win)
+	{
+		const uint32_t wy = static_cast<uint32_t>(window_line) & 0xFF;
+		DrawTiles(p, b, win_x, ((p.lcdc & 0x40) ? 0x1C00u : 0x1800u) + (wy >> 3) * 32, 0, wy, GB_PIXEL_WINDOW);
+	}
+
+	uint8_t  *const line  = &p.framebuffer[p.ly * GB_SCREEN_WIDTH];
+	uint8_t  *const lay   = &p.layer[p.ly * GB_SCREEN_WIDTH];
+	uint16_t *const cline = &p.color_fb[p.ly * GB_SCREEN_WIDTH];
+	const bool show = !p.present_hold;
+
+	// LCDC.0 off blanks BG and window on the DMG and in compatibility mode.
+	if ((!p.cgb || p.dmg_compat) && !(p.lcdc & 0x01))
+	{
+		std::memset(b.color, 0, sizeof b.color);
+		std::memset(b.attr, 0, sizeof b.attr);
+	}
+	const uint8_t *const bg = b.color + 8;
+	std::memcpy(p.scanline_bg_raw, bg, GB_SCREEN_WIDTH);
+	std::memcpy(p.scanline_raw,    bg, GB_SCREEN_WIDTH);
+
+	const bool hide = !p.show_bg || !p.show_window;   // a host layer toggle is off
+	const auto hidden = [&](int x) {
+		return (b.layer[8 + x] & GB_PIXEL_LAYER) == GB_PIXEL_WINDOW ? !p.show_window : !p.show_bg;
+	};
+	uint16_t lut[32];
+	if (show)
+	{
+		std::memcpy(lay, b.layer + 8, GB_SCREEN_WIDTH);
+		if (!p.cgb)
+		{
+			for (int x = 0; x < GB_SCREEN_WIDTH; x += 8)
+				Put8(&line[x], Shade8(Px8(&bg[x]), p.bgp));
+			if (hide)
+				for (int x = 0; x < GB_SCREEN_WIDTH; ++x)
+					if (hidden(x)) line[x] = ApplyPalette(p.bgp, 0);
+		}
+		else
+		{
+			std::memcpy(line, bg, GB_SCREEN_WIDTH);
+			for (int i = 0; i < 32; ++i)
+				lut[i] = CgbBgColor(p, p.bgp, static_cast<uint8_t>(i >> 2), static_cast<uint8_t>(i & 3));
+			const uint8_t *const at = b.attr + 8;
+			for (int x = 0; x < GB_SCREEN_WIDTH; ++x)
+				cline[x] = lut[((at[x] & 7) << 2) | bg[x]];
+			if (hide)
+				for (int x = 0; x < GB_SCREEN_WIDTH; ++x)
+					if (hidden(x)) cline[x] = lut[0];
+		}
+	}
+
+	uint8_t oc[GB_SCREEN_WIDTH], of[GB_SCREEN_WIDTH];
+	if (!p.show_obj || !(p.lcdc & 0x02) || !DrawObjects(p, oc, of)) return;
+	for (int x = 0; x < GB_SCREEN_WIDTH; x += 8)
+	{
+		if (!Px8(&oc[x])) continue;
+		for (int i = x; i < x + 8; ++i)
+		{
+			if (!oc[i]) continue;
+			const uint8_t c = oc[i], fl = of[i];
+			const bool hid = hide && hidden(i);
+			if (!p.cgb)
+			{
+				if ((fl & 0x80) && !hid && bg[i]) continue;
+				p.scanline_raw[i] = c;
+				if (!show) continue;
+				line[i] = ApplyPalette((fl & 0x10) ? p.obp1 : p.obp0, c);
+				lay[i]  = static_cast<uint8_t>(GB_PIXEL_OBJ | ((fl & 0x10) ? GB_PIXEL_OBJ_PAL1 : 0));
+			}
+			else
+			{
+				if (!hid && (p.lcdc & 0x01) && bg[i] && ((b.attr[8 + i] | fl) & 0x80)) continue;
+				p.scanline_raw[i] = c;
+				if (!show) continue;
+				line[i]  = c;
+				lay[i]   = GB_PIXEL_OBJ;
+				cline[i] = CgbObjColor(p, fl & 0x07, c, fl);
+			}
+		}
+	}
+}
+
+// This line's key; false when it needs the dot machines (state in flight,
+// or one of the cases where they do not draw plain tiles).
+bool LineMakeKey(const Ppu &p, const Memory &mem, LineKey &k)
+{
+	if (p.lcdon_line || p.stop_display || mem.dma_active || p.ly >= GB_SCREEN_HEIGHT) return false;
+	if (p.td_cnt | p.scx_tm_cnt | p.we_up_cnt | p.tsg_count | p.pal_glitch | p.wx_write_cooldown |
+	    p.hist_run | p.tile_sel_glitch | p.obj_defer_left) return false;
+	if (p.td_on || p.lcdc_early_on || p.wx_early_on || p.scx_early_on) return false;
+	if (p.lcdc_shadow != p.lcdc || p.wx_d1 != p.wx || p.wy_d1 != p.wy) return false;
+	if (p.tm.fetch_is_window || p.om.fetch_is_window) return false;   // WX=166 carried over
+	if (p.scx_tm != p.scx) return false;
+
+	const bool wy_ok = p.wy_triggered || (WyFixedPoints(p) && WyLineMatch(p));
+	const bool win = wy_ok && (p.lcdc & 0x20) && p.wx < (p.cgb ? 167 : 166);
+	if (win && p.wx < 7) return false;                  // starts inside the scroll prefix
+	if (!p.cgb && wy_ok)
+	{
+		if (p.wx >= 166) { if (p.wx == 166) return false; }
+		// Window off but armed: a WX match at a tile push slips a pixel in.
+		else if (!win && (p.wx == 0 || ((p.wx + 1 + p.scx) & 7) == 0)) return false;
+	}
+	k.scx = p.scx & 7;
+	k.wx  = win ? p.wx : 0xFF;
+	const bool objs = p.cgb || (p.lcdc & 0x02);
+	k.flags = static_cast<uint8_t>(0x80 | (p.cgb ? 1 : 0) | (p.ds ? 2 : 0));
+	int n = 0;
+	const int cnt = p.sprite_count < GB_OAM_SCAN_LIMIT ? p.sprite_count : GB_OAM_SCAN_LIMIT;
+	for (int i = 0; i < cnt; ++i)
+	{
+		const uint8_t raw = static_cast<uint8_t>(p.sprites[i].x + 8);
+		if (raw >= GB_SCREEN_WIDTH + 8) continue;
+		if (!objs)
+		{
+			if (raw >= GB_SCREEN_WIDTH) return false;   // may leave a deferred fetch behind
+			continue;
+		}
+		int j = n++;
+		for (; j > 0 && k.x[j - 1] > raw; --j) k.x[j] = k.x[j - 1];
+		k.x[j] = raw;
+	}
+	for (; n < GB_OAM_SCAN_LIMIT; ++n) k.x[n] = 0xFF;
+	return true;
+}
+
+inline uint32_t LineSlot(const LineKey &k)
+{
+	uint64_t a, b;
+	std::memcpy(&a, &k, 8);
+	std::memcpy(&b, reinterpret_cast<const uint8_t *>(&k) + 8, 8);
+	const uint64_t h = (a * 0x9E3779B97F4A7C15ull) ^ ((b + (a >> 32)) * 0xC2B2AE3D27D4EB4Full);
+	return static_cast<uint32_t>((h ^ (h >> 29)) * 0x9E3779B97F4A7C15ull >> 54) & (GB_LINE_MEMO - 1);
+}
+
+} // namespace
+
+// Mode 3 is about to start; both machines are primed.
+static void LineBegin(Ppu &p, const Memory &mem)
+{
+	p.line_mode = Ppu::LINE_DOTS_ONLY;
+#ifdef SGB_PPU_VERIFY
+	if (p.dots_only) return;
+#endif
+	if (!LineMakeKey(p, mem, p.line_key)) return;
+	p.line_slot = static_cast<uint16_t>(LineSlot(p.line_key));
+	p.line_dot  = 0;
+	p.line_wline[0] = p.tm.window_line;
+	p.line_wline[1] = p.om.window_line;
+	const LineMemo &e = p.line_memo[p.line_slot];
+	if (std::memcmp(&e.key, &p.line_key, sizeof e.key) == 0)
+	{
+		p.line_t = e.t;
+		p.line_mode = Ppu::LINE_PLAN;
+	}
+	else
+	{
+		p.line_t = LineTiming{};
+		p.line_mode = Ppu::LINE_MEASURE;
+	}
+}
+
+// After a dot of the real machines on a line being measured.
+static void LineMeasureDot(Ppu &p)
+{
+	++p.line_dot;
+	LineTiming &t = p.line_t;
+	if (!t.d159 && p.tm.lcd_x >= 159) t.d159 = p.line_dot;
+	if (!t.d_tm && p.tm.done)         t.d_tm = p.line_dot;
+	if (!p.om.done) return;
+	t.d_om   = p.line_dot;
+	t.tm_win = p.tm.fetch_is_window;
+	t.om_win = p.om.fetch_is_window;
+	t.win_x  = p.window_start_x;
+	t.hi_col = p.line_hi_col;
+	t.hi_win = p.line_hi_win;
+	p.line_mode = Ppu::LINE_DOTS_ONLY;
+	LineMemo &e = p.line_memo[p.line_slot];
+	e.key = p.line_key;
+	e.t   = t;
+}
+
+// The machines from the line's start to its current dot. The registers are
+// still what they were then; the line's interrupts have already been raised.
+static void LineReplay(Ppu &p, Memory &mem)
+{
+	const int64_t now = p.dot_time;
+	const int delay = p.om.entry_delay;
+	PrimeMachine(p.tm, false, 0, p.line_wline[0], false);
+	PrimeMachine(p.om, true, delay, p.line_wline[1], false);
+	for (int i = 1; i <= p.line_dot; ++i)
+	{
+		p.dot_time = now - p.line_dot + i;
+		if (!p.tm.done && Mode3Dot(p, p.tm, mem))
+		{
+			p.tm.done = true;
+			Mode3WxCarry(p, p.tm);
+		}
+		if (!p.om.done && Mode3Dot(p, p.om, mem))
+		{
+			p.om.done = true;
+			Mode3WxCarry(p, p.om);
+			Mode3FillShort(p, p.om);
+		}
+	}
+	p.dot_time      = now;
+	p.draw_x        = p.om.lcd_x;
+	p.window_active = p.om.fetch_is_window || p.om.win_carry;
+}
+
+void PpuBreakLineSlow(Ppu &p, Memory &mem)
+{
+	const uint8_t was = p.line_mode;
+	p.line_mode = Ppu::LINE_DOTS_ONLY;
+	p.quiet     = 0;
+	if (was == Ppu::LINE_PLAN) LineReplay(p, mem);
+}
+
+// A machine as it stands once it has run its line.
+static void LineMachineEnd(Ppu &p, PixelMachine &m, bool win)
+{
+	m.pos   = GB_SCREEN_WIDTH;
+	m.lcd_x = GB_SCREEN_WIDTH;
+	m.done  = true;
+	m.fetch_is_window = win;
+	if (win) ++m.window_line;
+	Mode3WxCarry(p, m);
+}
+
+#ifdef SGB_PPU_VERIFY
+static void LineVerify(const Ppu &p, const Ppu &ref);
+#endif
+
+// The output machine's last dot: the picture and everything the machines
+// leave behind for the next line.
+static void LineCommit(Ppu &p, Memory &mem)
+{
+#ifdef SGB_PPU_VERIFY
+	static thread_local Ppu ref;
+	ref = p;
+	ref.line_mode = Ppu::LINE_DOTS_ONLY;
+	LineReplay(ref, mem);
+#endif
+	(void)mem;
+	const LineTiming &t = p.line_t;
+	p.line_mode = Ppu::LINE_DOTS_ONLY;
+	LineMachineEnd(p, p.om, t.om_win);
+	DrawTileLine(p, t, p.om.window_line);
+	p.draw_x        = GB_SCREEN_WIDTH;
+	p.window_active = t.om_win;
+	if (t.tm_win || t.om_win) p.window_start_x = t.win_x;
+	p.wsnap[0].left = p.wsnap[1].left = 0;
+
+	// The OAM bus keeps the last fetched object's tile byte.
+	if (p.cgb || (p.lcdc & 0x02))
+	{
+		int last = -1;
+		for (int i = 0; i < p.sprite_count && i < GB_OAM_SCAN_LIMIT; ++i)
+			if (p.sprites[i].x < GB_SCREEN_WIDTH && (last < 0 || p.sprites[i].x >= p.sprites[last].x))
+				last = i;
+		if (last >= 0) p.scan_y_bus = p.oam[p.sprites[last].oam_idx * 4 + 2];
+	}
+	// ... and the tile-data bus the last plane byte (LCDC.4 glitch).
+	if (p.cgb)
+	{
+		const uint32_t y = t.hi_win ? static_cast<uint32_t>(p.om.window_line) & 0xFF
+		                            : static_cast<uint8_t>(p.ly + p.scy);
+		const uint32_t map = ((p.lcdc & (t.hi_win ? 0x40 : 0x08)) ? 0x1C00u : 0x1800u) + (y >> 3) * 32 +
+		                     ((t.hi_col + (t.hi_win ? 0 : p.scx >> 3)) & 31);
+		uint8_t attr;
+		p.sel_glitch_data = p.vram[MapTileAddr(p, map, y, attr) + 1];
+	}
+#ifdef SGB_PPU_VERIFY
+	LineVerify(p, ref);
+#endif
+	FinalizeScanline(p);
+}
+
+// One dot of a planned line. Returns true when mode 3 ended on it.
+static bool LinePlanDot(Ppu &p, Memory &mem)
+{
+	const LineTiming &t = p.line_t;
+	++p.line_dot;
+	bool ended = false;
+	if (p.line_dot == t.d159) p.tm.lcd_x = 159;   // the mode-0 interrupt counts from here
+	if (p.line_dot == t.d_tm)
+	{
+		LineMachineEnd(p, p.tm, t.tm_win);
+		ended = Mode3Exit(p, p.tm, mem);
+	}
+	if (p.line_dot == t.d_om) LineCommit(p, mem);
+	return ended;
+}
+
+#ifdef SGB_PPU_VERIFY
+// Every tile line against the dot machines.
+static void LineVerify(const Ppu &p, const Ppu &ref)
+{
+	static long lines = 0, bad = 0;
+	const int o = p.ly * GB_SCREEN_WIDTH;
+	const char *why = nullptr;
+	if (!ref.tm.done || !ref.om.done) why = "length";
+	else if (std::memcmp(p.framebuffer + o, ref.framebuffer + o, GB_SCREEN_WIDTH)) why = "framebuffer";
+	else if (std::memcmp(p.color_fb + o, ref.color_fb + o, GB_SCREEN_WIDTH * 2)) why = "color_fb";
+	else if (std::memcmp(p.layer + o, ref.layer + o, GB_SCREEN_WIDTH)) why = "layer";
+	else if (std::memcmp(p.scanline_raw, ref.scanline_raw, GB_SCREEN_WIDTH)) why = "raw";
+	else if (std::memcmp(p.scanline_bg_raw, ref.scanline_bg_raw, GB_SCREEN_WIDTH)) why = "bg_raw";
+	else if (p.tm.window_line != ref.tm.window_line || p.om.window_line != ref.om.window_line) why = "window_line";
+	else if (p.tm.fetch_is_window != ref.tm.fetch_is_window || p.om.fetch_is_window != ref.om.fetch_is_window) why = "is_window";
+	else if (p.tm.win_carry != ref.tm.win_carry || p.om.win_carry != ref.om.win_carry) why = "carry";
+	else if (p.wc_started[0] != ref.wc_started[0] || p.wc_started[1] != ref.wc_started[1]) why = "wc_started";
+	else if (p.window_active != ref.window_active || p.window_start_x != ref.window_start_x) why = "window_x";
+	else if (p.scan_y_bus != ref.scan_y_bus) why = "oam bus";
+	else if (p.cgb && p.sel_glitch_data != ref.sel_glitch_data) why = "tile bus";
+	else if (p.obj_defer_left != ref.obj_defer_left) why = "defer";
+	++lines;
+	if (why && ++bad <= 20)
+		fprintf(stderr, "LINE %s: ly %d cgb %d lcdc %02X scx %02X scy %02X wx %02X wy %02X objs %d x0 %d d %d/%d/%d\n",
+		        why, p.ly, p.cgb, p.lcdc, p.scx, p.scy, p.wx, p.wy, p.sprite_count,
+		        p.sprite_count ? p.sprites[0].x + 8 : -1, p.line_t.d159, p.line_t.d_tm, p.line_t.d_om);
+	struct Report { ~Report() { fprintf(stderr, "PPU VERIFY: %ld tile lines, %ld bad\n", lines, bad); } };
+	static Report report;
+}
+#endif
+
 // One GB t-cycle's worth of PPU work. Drives mode 2 sprite eval (latched
 // at the mode 2→3 boundary), mode 3 per-pixel render (one pixel per dot,
 // re-sampling registers fresh — fixes mid-LY scroll/palette/LCDC tricks),
@@ -2227,16 +2710,7 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 				const bool carry = pm.win_carry && (!wcy || lc5);
 				const bool late_on = wce_l && !p.cgb && carry && !(p.lcdc & 0x20) && !p.wc_started[mi];
 				const int32_t wline = pm.window_line + ((wcy && carry) ? 1 : 0) + (late_on ? 1 : 0);
-				pm = PixelMachine{};
-				pm.emits       = (mi != 0);
-				pm.entry_delay = static_cast<uint8_t>(mi ? odelay : 0);
-				pm.entry_wait  = pm.entry_delay;
-				pm.window_line = wline;
-				pm.bgf_count   = 8;
-				pm.fetch_is_window = carry;
-				pm.fetch_tile_x    = carry ? 1 : 0;
-				pm.win_activated_line = carry;
-				std::memset(pm.objf_owner, 0xFF, sizeof pm.objf_owner);
+				PrimeMachine(pm, mi != 0, mi ? odelay : 0, wline, carry);
 			}
 			p.draw_x        = 0;
 			p.window_active = p.om.fetch_is_window;
@@ -2250,6 +2724,7 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 			// Arm the window WY-trigger once LY == WY while it's enabled.
 			if (!WyFixedPoints(p) && (p.lcdc & 0x20) && p.ly == p.wy)
 				p.wy_triggered = true;
+			LineBegin(p, mem);
 			transitioned = true;
 		}
 		break;
@@ -2259,6 +2734,11 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 // Both machines advance on every mode-3 dot. The skeleton decides when
 // mode 3 ends; the output machine trails it by entry_delay dots and keeps
 // running into HBlank until it has produced all 160 pixels.
+		if (p.line_mode == Ppu::LINE_PLAN)
+		{
+			transitioned = LinePlanDot(p, mem);
+			break;
+		}
 		if (!p.tm.done && Mode3Dot(p, p.tm, mem))
 		{
 			p.tm.done = true;
@@ -2272,6 +2752,7 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 		}
 		p.draw_x        = p.om.lcd_x;
 		p.window_active = p.om.fetch_is_window || p.om.win_carry;
+		if (p.line_mode) LineMeasureDot(p);
 		break;
 	}
 
@@ -2279,12 +2760,18 @@ inline void ExecPpuDot(Ppu &p, Memory &mem)
 	{
 		// The output machine trails the skeleton, so it finishes its line a
 		// few dots into HBlank.
-		if (!p.om.done && Mode3Dot(p, p.om, mem))
+		if (p.line_mode == Ppu::LINE_PLAN)
+			LinePlanDot(p, mem);
+		else if (!p.om.done)
 		{
-			p.om.done = true;
-			Mode3WxCarry(p, p.om);
-			Mode3OutputExit(p, p.om);
-			p.draw_x = p.om.lcd_x;
+			if (Mode3Dot(p, p.om, mem))
+			{
+				p.om.done = true;
+				Mode3WxCarry(p, p.om);
+				Mode3OutputExit(p, p.om);
+				p.draw_x = p.om.lcd_x;
+			}
+			if (p.line_mode) LineMeasureDot(p);
 		}
 
 		// Mode 0 absorbs the sprite stall so the scanline still totals 456
@@ -2451,8 +2938,9 @@ static void BlankPanel(Ppu &p)
 	std::memset(p.layer, GB_PIXEL_BG, sizeof p.layer);
 }
 
-void PpuOnCpuStop(Ppu &p, bool cgb_hw)
+void PpuOnCpuStop(Ppu &p, Memory &mem, bool cgb_hw)
 {
+	PpuTouch(p, mem);
 	if (!cgb_hw)
 	{
 		// DMG: the oscillator halts and the panel drains to white.
@@ -2478,75 +2966,104 @@ void PpuOnCpuStop(Ppu &p, bool cgb_hw)
 
 void PpuOnCpuStopEnd(Ppu &p)
 {
+	p.quiet = 0;
 	p.stop_display = 0;
 }
 
-// Dots where nothing is due: HBlank once the output machine and the mode-0
-// point are done with the line, VBlank and the OAM scan between their line
-// points. Only the clocks move, so a CPU cycle's worth goes at once. This
-// mirrors ExecPpuDot step for step: every countdown, history and event it
-// services must be idle.
-static bool PpuIdleDots(Ppu &p, int32_t n)
+// Dots ahead in which nothing is due: HBlank once the output machine and the
+// mode-0 point are done with the line, VBlank and the OAM scan between their
+// line points, a planned line up to its end. This mirrors ExecPpuDot step for
+// step: every countdown, history and event it services must be idle.
+static int32_t PpuQuietDots(const Ppu &p)
 {
+#ifdef SGB_PPU_VERIFY
+	if (p.dots_only) return 0;
+#endif
+	if (p.mode == PpuMode::Transfer && p.line_mode != Ppu::LINE_PLAN) return 0;
 	if (p.td_cnt | p.scx_tm_cnt | p.we_up_cnt | p.tsg_count | p.pal_glitch |
 	    p.stat_irq_delay | p.wx_write_cooldown | p.hist_run)
-		return false;
-	if (p.vblank_irq_at != 0) return false;
-	if (p.lcdc_shadow != p.lcdc || p.wx_d1 != p.wx || p.wy_d1 != p.wy) return false;
+		return 0;
+	if (p.vblank_irq_at != 0) return 0;
+	if (p.lcdc_shadow != p.lcdc || p.wx_d1 != p.wx || p.wy_d1 != p.wy) return 0;
 
+	int32_t left = LINE_DOTS;
+	// Stop short of clock t (as counted by now), if it is still ahead.
+	const auto stop = [&left](int32_t now, int32_t t) {
+		if (t > now && t - now - 1 < left) left = t - now - 1;
+	};
 	const int32_t c = p.mode_clock;
-	// whether clock t is one of the dots about to run, (c, c + n]
-	const auto hits = [c, n](int32_t t) { return c < t && t <= c + n; };
-	if (p.mode == PpuMode::HBlank)
+	switch (p.mode)
 	{
-		if (!p.om.done) return false;
-		if (c + n >= MODE0_DOTS - 4 - p.mode3_sprite_stall + p.lcdon_pad) return false;
-	}
-	else if (p.mode == PpuMode::VBlank)
+	case PpuMode::Transfer:
+		if (p.line_dot >= p.line_t.d159) return 0;
+		stop(p.line_dot, p.line_t.d159);
+		break;
+	case PpuMode::HBlank:
 	{
-		if (c + n >= LINE_DOTS) return false;
-		if (hits(LINE_DOTS - kVlyc.at(p)) || hits(Grid(p) ? kF153c.at(p) : 4)) return false;
+		if (!p.om.done) return 0;
+		const int32_t end = MODE0_DOTS - 4 - p.mode3_sprite_stall + p.lcdon_pad;
+		if (c >= end) return 0;
+		stop(c, end);
+		break;
 	}
-	else
+	case PpuMode::VBlank:
+		if (c >= LINE_DOTS) return 0;
+		stop(c, LINE_DOTS);
+		stop(c, LINE_DOTS - kVlyc.at(p));
+		stop(c, Grid(p) ? kF153c.at(p) : 4);
+		break;
+	default:
 	{
 		// OAM scan: short of the STAT flip, off the end of the mode-2 pulse
 		// and off the WY samples.
-		if (c + n >= MODE2_DOTS + (p.lcdon_first ? kScanLcdOn : p.cgb ? kScanXvc : kScanXv)) return false;
-		if ((p.stat & 0x20) && hits(OAM_IRQ_DOTS)) return false;
+		const int32_t end = MODE2_DOTS + (p.lcdon_first ? kScanLcdOn : p.cgb ? kScanXvc : kScanXv);
+		if (c >= end) return 0;
+		stop(c, end);
+		stop(c, OAM_IRQ_DOTS);
 		if (WyFixedPoints(p))
 		{
 			const int w = kWywe.at(p);
-			if (hits(kWy0.at(p)) || hits(kWya.at(p)) || hits(kWya.at(p) + w - 1) || hits(kWyb.at(p)))
-				return false;
+			stop(c, kWy0.at(p));
+			stop(c, kWya.at(p));
+			stop(c, kWya.at(p) + w - 1);
+			stop(c, kWyb.at(p));
 		}
 		else if ((p.lcdc & 0x20) && p.ly == p.wy && !p.wy_triggered)
-			return false;
+			return 0;
+		break;
+	}
 	}
 
-	const bool sev = StatEvOn(p);
-	if (sev)
+	if (StatEvOn(p))
 	{
 		const StatEv &e = p.sev;
-		if (e.lc < 0 || e.oneshot || e.m0_cnt > 0) return false;
-		if (p.mode == PpuMode::HBlank ? !e.m0_passed : hits(kSevLc0.at(p))) return false;
-		const int32_t l = e.lc;
-		const auto at = [l, n](int32_t t) { return l < t && t <= l + n; };
-		if (at(452 + kSevO2.at(p)) || at(454 + kSevO20.at(p)) || at(454 + kSevO1.at(p)) ||
-		    at(454 + kSevOl.at(p)) || at(6 + kSevOl0.at(p)))
-			return false;
+		if (e.lc < 0 || e.oneshot || e.m0_cnt > 0) return 0;
+		if (p.mode == PpuMode::HBlank)
+		{
+			if (!e.m0_passed) return 0;
+		}
+		else if (p.mode != PpuMode::Transfer)
+			stop(c, kSevLc0.at(p));
+		stop(e.lc, 452 + kSevO2.at(p));
+		stop(e.lc, 454 + kSevO20.at(p));
+		stop(e.lc, 454 + kSevO1.at(p));
+		stop(e.lc, 454 + kSevOl.at(p));
+		stop(e.lc, 6 + kSevOl0.at(p));
 	}
-	else if (Grid(p) && IrqViewOn())
-		return false;
-
-	p.dot_time   += n;
-	p.mode_clock += n;
-	if (sev) p.sev.lc = static_cast<int16_t>(p.sev.lc + n);
-	return true;
+	else
+		return 0;
+	return left;
 }
 
 void PpuStep(Ppu &p, Memory &mem, int32_t tcycles)
 {
 	if (tcycles <= 0) return;
+	if (p.quiet >= tcycles)
+	{
+		PpuPassQuiet(p, tcycles);
+		return;
+	}
+	p.quiet = 0;
 	p.t_cycles += tcycles;
 	p.ds = mem.double_speed;
 
@@ -2636,10 +3153,21 @@ void PpuStep(Ppu &p, Memory &mem, int32_t tcycles)
 	// Swallow the dots a CPU-driven LCD enable would have consumed before
 	// its first one (Emulator::Reset decides how many).
 	while (p.boot_skew > 0 && tcycles > 0) { --p.boot_skew; --tcycles; }
-	if (tcycles > 1 && p.mode != PpuMode::Transfer && PpuIdleDots(p, tcycles))
-		return;
-	while (tcycles-- > 0)
+	while (tcycles > 0)
+	{
+		const int32_t span = PpuQuietDots(p);
+		if (span > 0)
+		{
+			const int32_t n = span < tcycles ? span : tcycles;
+			p.quiet     = span;
+			p.t_cycles -= n;            // the whole step is counted already
+			PpuPassQuiet(p, n);
+			tcycles -= n;
+			if (tcycles == 0) return;
+		}
 		ExecPpuDot(p, mem);
+		--tcycles;
+	}
 }
 
 uint8_t PpuReadReg(const Ppu &p, uint16_t addr)
@@ -3016,8 +3544,9 @@ static void StatEvLcdOn(Ppu &p, Memory &mem)
 }
 
 // A STAT or LYC write, seen at the start of its CPU cycle.
-void PpuScxTmWrite(Ppu &p, uint8_t value)
+void PpuScxTmWrite(Ppu &p, Memory &mem, uint8_t value)
 {
+	PpuTouch(p, mem);
 	// ACID_SCXPRE: the timing logic's scroll-discard compare on the dot just
 	// before the write cycle already sees the new value (Gambatte hwtests
 	// scx_m3_extend_ds_*).
@@ -3040,6 +3569,7 @@ void PpuScxTmWrite(Ppu &p, uint8_t value)
 
 void PpuStatEvWrite(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
 {
+	p.quiet = 0;
 	if (!StatEvOn(p)) return;
 	StatEv &e = p.sev;
 	const int cgb = p.cgb ? 1 : 0;
@@ -3186,6 +3716,7 @@ static void DmgObjDisable(Ppu &p, PixelMachine &m, Memory &mem)
 
 void PpuLcdcEarly(Ppu &p, Memory &mem, uint8_t value)
 {
+	PpuTouch(p, mem);
 	if (!p.cgb && (p.lcdc & 0x02) && !(value & 0x02))
 		DmgObjDisable(p, p.tm, mem);
 	if (!p.cgb && (p.lcdc & 0x20) && !(value & 0x20) && PpuRendering(p) && p.tm.win_fresh)
@@ -3203,6 +3734,9 @@ void PpuLcdcEarly(Ppu &p, Memory &mem, uint8_t value)
 
 void PpuWriteReg(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
 {
+	// STAT and LYC are not in the picture.
+	p.quiet = 0;
+	if (addr != 0xFF41 && addr != 0xFF44 && addr != 0xFF45) PpuBreakLine(p, mem);
 	switch (addr)
 	{
 		case 0xFF40:

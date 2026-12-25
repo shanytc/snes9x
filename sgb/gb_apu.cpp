@@ -857,6 +857,8 @@ static bool TrigLookahead(const Apu &a, int mask, const char *)
 
 void ApuDivEvent(Apu &a, bool double_speed)
 {
+	ApuSettle(a);
+	a.mix_mask = -1;
 	if (!a.master_enabled) return;
 	if (a.skip_div_event == 1) { a.skip_div_event = 2; return; }
 	if (a.skip_div_event == 2) a.skip_div_event = 0;
@@ -919,6 +921,8 @@ void ApuDivEvent(Apu &a, bool double_speed)
 
 void ApuDivSecondaryEvent(Apu &a)
 {
+	ApuSettle(a);
+	a.mix_mask = -1;
 	if (!a.master_enabled) return;
 	if (a.is_active[0] && a.ch1.volume_countdown == 0)
 		SetEnvelopeClock(a.ch1.env, (a.ch1.volume_countdown = a.ch1.nrx2 & 7) != 0,
@@ -935,7 +939,7 @@ void ApuDivSecondaryEvent(Apu &a)
 // Core stepping
 // -------------------------------------------------------------------
 
-void ApuStep(Apu &a, int32_t tcycles)
+static void ApuRun(Apu &a, int32_t tcycles)
 {
 	if (a.pending_envelope_tick)
 	{
@@ -1125,6 +1129,7 @@ void ApuStep(Apu &a, int32_t tcycles)
 				++a.raw_changes;
 				a.raw_prev_l = l; a.raw_prev_r = r;
 			}
+			a.mix_mask = g_host_channel_mask;
 			a.sample_accum_l += l * chunk;
 			a.sample_accum_r += r * chunk;
 			if (g_wave_capture)
@@ -1150,12 +1155,143 @@ void ApuStep(Apu &a, int32_t tcycles)
 	}
 }
 
+// Whole machine cycles (q dots each, k of them) from here in which no
+// channel output, sample or sweep step falls: run at once, returns how many.
+// Must leave the state k calls of ApuRun(a, q) would.
+static int32_t ApuRunQuiet(Apu &a, int32_t q, int32_t k)
+{
+#ifdef SGB_PPU_VERIFY
+	if (a.steps_only) return 0;
+#endif
+	if (a.pending_envelope_tick || g_wave_capture) return 0;
+	const int32_t to_sample = (a.sample_timer - 1) / q;
+	if (to_sample < k) k = to_sample;
+	if (k <= 0) return 0;
+
+	const int32_t c = q >> 1;        // 2 MHz ticks per cycle; the odd-dot carry stays
+	if (a.master_enabled)
+	{
+		if (a.ch4.dmg_delayed_start || a.square_sweep_calculate_countdown_reload_timer ||
+		    a.square_sweep_instant_calculation_done || a.channel_1_restart_hold ||
+		    (a.square_sweep_calculate_countdown && ((a.ch1.nrx0 & 7) || a.unshifted_sweep)))
+			return 0;
+		const bool wave = a.is_active[2] || (a.ch3.enable && a.ch3.pulsed);
+		if (a.is_active[0])
+		{
+			if (a.ch1.delay) return 0;
+			const int32_t n = a.ch1.sample_countdown / c;
+			if (n < k) k = n;
+		}
+		if (a.is_active[1])
+		{
+			if (a.ch2.delay) return 0;
+			const int32_t n = a.ch2.sample_countdown / c;
+			if (n < k) k = n;
+		}
+		if (wave)
+		{
+			const int32_t n = a.ch3.sample_countdown / c;
+			if (n < k) k = n;
+		}
+		const bool noise = a.noise_counter_active || a.noise_background_counter_active;
+		int32_t divisor = (a.ch4.nr43 & 0x07) << 2;
+		if (!divisor) divisor = 2;
+		const int32_t left = a.ch4.counter_countdown ? a.ch4.counter_countdown : divisor;
+		if (noise && a.is_active[3])
+		{
+			// Counter steps until the selected bit rises and clocks the LFSR.
+			const uint32_t mask = 1u << (a.ch4.nr43 >> 4);
+			if (mask < 0x4000)
+			{
+				const uint32_t pos = a.ch4.counter & (2 * mask - 1);
+				const int32_t steps = static_cast<int32_t>(pos < mask ? mask - pos : 3 * mask - pos);
+				const int32_t n = (left + (steps - 1) * divisor - 1) / c;
+				if (n < k) k = n;
+			}
+		}
+		if (k <= 0) return 0;
+
+		const int32_t ticks = k * c;
+		a.lf_div ^= static_cast<uint8_t>(ticks & 1);
+		a.ch4.alignment = static_cast<uint8_t>(a.ch4.alignment + ticks);
+		if (a.is_active[0])
+		{
+			a.ch1.sample_countdown = static_cast<uint16_t>(a.ch1.sample_countdown - ticks);
+			a.ch1.just_reloaded = false;
+		}
+		if (a.is_active[1])
+		{
+			a.ch2.sample_countdown = static_cast<uint16_t>(a.ch2.sample_countdown - ticks);
+			a.ch2.just_reloaded = false;
+		}
+		a.ch3.wave_form_just_read = false;
+		if (wave) a.ch3.sample_countdown = static_cast<uint16_t>(a.ch3.sample_countdown - ticks);
+		if (noise)
+		{
+			if (ticks < left)
+			{
+				a.ch4.counter_countdown  = static_cast<uint8_t>(left - ticks);
+				a.ch4.countdown_reloaded = false;
+			}
+			else
+			{
+				const int32_t past = ticks - left, rem = past % divisor;
+				a.ch4.counter = static_cast<uint16_t>((a.ch4.counter + 1 + past / divisor) & 0x3FFF);
+				a.ch4.did_step_counter   = true;
+				a.ch4.counter_countdown  = static_cast<uint8_t>(divisor - rem);
+				a.ch4.countdown_reloaded = rem == 0;
+			}
+		}
+	}
+
+	int32_t l = a.raw_prev_l, r = a.raw_prev_r;
+	if (a.mix_mask != g_host_channel_mask)
+	{
+		Mix(a, l, r);
+		if (l != a.raw_prev_l || r != a.raw_prev_r)
+		{
+			++a.raw_changes;
+			a.raw_prev_l = l; a.raw_prev_r = r;
+		}
+		a.mix_mask = g_host_channel_mask;
+	}
+	const int32_t dots = k * q;
+	a.sample_accum_l   += l * dots;
+	a.sample_accum_r   += r * dots;
+	a.sample_accum_cnt += static_cast<uint32_t>(dots);
+	a.sample_timer     -= dots;
+	return k;
+}
+
+void ApuSettleSlow(Apu &a)
+{
+	const int32_t q = a.lag_q;
+	int32_t k = a.lag / q;
+	a.lag = 0;
+	while (k > 0)
+	{
+		const int32_t n = ApuRunQuiet(a, q, k);
+		k -= n;
+		if (k > 0) { ApuRun(a, q); --k; }
+	}
+}
+
+// A step of another size: a split cycle, or the CPU changed speed.
+void ApuStepSlow(Apu &a, int32_t tcycles)
+{
+	ApuSettle(a);
+	if (tcycles == 2 || tcycles == 4) { a.lag_q = tcycles; a.lag = tcycles; }
+	else ApuRun(a, tcycles);
+}
+
 // ===================================================================
 // Public API
 // ===================================================================
 
 void ApuReset(Apu &a, bool cgb, bool post_boot)
 {
+	a.lag = 0;
+	a.mix_mask = -1;
 	a.ch1 = ApuSquare{};
 	a.ch2 = ApuSquare{};
 	{
@@ -1261,6 +1397,7 @@ void ApuReset(Apu &a, bool cgb, bool post_boot)
 
 uint8_t ApuRead(Apu &a, uint16_t addr, bool cgb)
 {
+	ApuSettle(a);
 	if (addr >= 0xFF30 && addr <= 0xFF3F)
 	{
 		if (a.is_active[2])
@@ -1348,6 +1485,8 @@ void StoreReg(Apu &a, uint16_t addr, uint8_t value)
 void ApuWrite(Apu &a, uint16_t addr, uint8_t value, bool cgb,
               uint16_t div_counter, bool double_speed)
 {
+	ApuSettle(a);
+	a.mix_mask = -1;
 	a.ds = double_speed;
 	// While powered off, register writes are ignored — except NR52, wave
 	// RAM, and (on DMG) the length loads through NRx1.

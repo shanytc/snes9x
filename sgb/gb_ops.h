@@ -104,7 +104,7 @@ inline uint8_t BusRead(CpuState &s, Memory &mem, uint16_t addr)
 inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 {
 	if ((addr == 0xFF41 || addr == 0xFF45) && mem.ppu) PpuStatEvWrite(*mem.ppu, mem, addr, v);
-	if (addr == 0xFF43 && mem.ppu) PpuScxTmWrite(*mem.ppu, v);
+	if (addr == 0xFF43 && mem.ppu) PpuScxTmWrite(*mem.ppu, mem, v);
 	// PPU/timer register writes land mid-machine-cycle on hardware: the new
 	// value takes hold partway through the cycle's 4 dots (mealybug m3_*
 	// write races). Everything else keeps the tick-then-access convention
@@ -231,12 +231,14 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 			const int lead = (mem.double_speed ? tdl_ds : tdl).at(mem.rev_cgb_c);
 			for (int d = 0; d < 4; ++d)
 			{
+				PpuTouch(*mem.ppu, mem);
 				if (lead > 0 && d == phase - lead) { mem.ppu->td_val = v; mem.ppu->td_on = true; }
 				if (d == phase) MemWrite(mem, addr, v);
 				mem.ppu->tile_sel_glitch =
 					static_cast<uint8_t>(d == phase + tsg ? 1 : 0);
 				MemTick(mem, 1, d < phase);
 			}
+			PpuTouch(*mem.ppu, mem);
 			mem.ppu->tile_sel_glitch = 0;
 		}
 		else
@@ -261,6 +263,7 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 			if (early >= 0 && early < phase && early < 4)
 			{
 				if (early > 0) { MemTick(mem, early); done = early; }
+				PpuTouch(*mem.ppu, mem);
 				if (addr == 0xFF40)      PpuLcdcEarly(*mem.ppu, mem, v);
 				else if (addr == 0xFF4B) { mem.ppu->wx_early = v;   mem.ppu->wx_early_on = true; }
 				else                     { mem.ppu->scx_early = v;  mem.ppu->scx_early_on = true; }
@@ -278,6 +281,7 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 				    at >= done && at < 4)
 				{
 					if (at > done) MemTick(mem, at - done, done == 0);
+					PpuTouch(*mem.ppu, mem);
 					mem.ppu->td_val = v;
 					mem.ppu->td_on  = true;
 					MemTick(mem, 4 - at, at == 0);
@@ -292,6 +296,7 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 				mem.late_addr  = addr;
 				mem.late_value = v;
 				mem.late_dots  = static_cast<int8_t>(phase - 4);
+				mem.free_run   = 0;
 			}
 			else
 			{
@@ -303,6 +308,7 @@ inline void BusWrite(CpuState &s, Memory &mem, uint16_t addr, uint8_t v)
 				    at3 >= done && at3 < phase)
 				{
 					if (at3 > done) MemTick(mem, at3 - done, done == 0);
+					PpuTouch(*mem.ppu, mem);
 					mem.ppu->td_val = v;
 					mem.ppu->td_on  = true;
 					MemTick(mem, phase - at3, at3 == 0);

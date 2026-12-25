@@ -20,6 +20,7 @@ namespace SGB {
 // snes9x-specific.
 
 constexpr uint32_t APU_SAMPLE_BUF_SIZE = 16384;
+constexpr uint32_t APU_FF_FADE_MAX = 2048;
 
 // FOSY/FYNO-style envelope clock line (see SameBoy) — the envelope tick
 // is armed by the secondary DIV event and consumed by the primary one;
@@ -208,6 +209,15 @@ struct Apu
 	// Channel mask raw_prev_l/r were mixed under; -1 once a write or a DIV
 	// event may have moved a level since.
 	int32_t   mix_mask = -1;
+	// Fast-forward makes more sound than the host can play: play ~50 ms
+	// slices and fade the end of each into the start of the next. Transient.
+	enum : uint8_t { FF_PLAY = 0, FF_TAIL, FF_SKIP };
+	bool      ff_turbo = false;    // the host is fast-forwarding
+	uint8_t   ff_state = FF_PLAY;
+	bool      ff_fading = false;   // ff_tail is fading into the new slice
+	uint32_t  ff_run = 0;          // samples of this slice so far
+	uint32_t  ff_pos = 0;          // position in the tail / the fade
+	int16_t   ff_tail[APU_FF_FADE_MAX * 2] = {0};
 #ifdef SGB_PPU_VERIFY
 	bool      steps_only = false;   // the reference twin: no batching
 #endif

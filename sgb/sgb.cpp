@@ -2056,6 +2056,7 @@ void Emulator::RunCycles(int32_t tcycles)
 	impl_->run_target = target_t;
 
 	impl_->mem.free_run = 0;   // the host may have changed anything
+	impl_->apu.ff_turbo = Settings.TurboMode != FALSE;
 	while (impl_->ppu.t_cycles < target_t)
 	{
 		const bool was_boot = impl_->mem.boot_rom_enabled;
@@ -3155,6 +3156,9 @@ int32_t Emulator::DrainAudio(int16_t *out, int32_t max_samples)
 void Emulator::ClearAudio()
 {
 	impl_->apu.sample_tail = impl_->apu.sample_head;
+	impl_->apu.ff_state  = Apu::FF_PLAY;
+	impl_->apu.ff_fading = false;
+	impl_->apu.ff_run    = 0;
 	// The fill level just became meaningless — restart the rate controller
 	// from the mode's known operating point rather than letting a wound-up
 	// integrator (e.g. after a fast-forward burst) skew the APU clock

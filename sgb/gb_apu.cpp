@@ -707,7 +707,7 @@ inline float Biquad(float x, float b0, float b1, float b2, float a1, float a2,
 	return y;
 }
 
-void PushSample(Apu &a, int16_t l, int16_t r)
+void RingPush(Apu &a, int16_t l, int16_t r)
 {
 	const uint32_t size = APU_SAMPLE_BUF_SIZE;
 	const uint32_t next = (a.sample_head + 1) % size;
@@ -720,6 +720,62 @@ void PushSample(Apu &a, int16_t l, int16_t r)
 	a.sample_buf[a.sample_head * 2 + 1] = r;
 	a.sample_head = next;
 	a.dbg_ring_pushed++;
+}
+
+// Fast-forward: which samples reach the ring, see Apu::ff_state.
+void PushSampleFF(Apu &a, int16_t l, int16_t r)
+{
+	const uint32_t rate  = static_cast<uint32_t>(a.output_rate);
+	const uint32_t slice = rate / 25;                 // 40 ms, plus the 10 ms fade
+	const uint32_t fade  = rate / 100 < APU_FF_FADE_MAX ? rate / 100 : APU_FF_FADE_MAX;
+	const uint32_t base  = APU_SAMPLE_BUF_SIZE / 8;   // the rate control's setpoint
+	const uint32_t full  = rate / 32 > base ? rate / 32 : base;
+	const uint32_t fill  = (a.sample_head + APU_SAMPLE_BUF_SIZE - a.sample_tail) % APU_SAMPLE_BUF_SIZE;
+
+	if (a.ff_state == Apu::FF_TAIL && !a.ff_turbo)
+	{
+		// Released with the tail half held back: it plays on uncut.
+		for (uint32_t i = 0; i < a.ff_pos; ++i)
+			RingPush(a, a.ff_tail[i * 2], a.ff_tail[i * 2 + 1]);
+		a.ff_state = Apu::FF_PLAY;
+	}
+	if (a.ff_state == Apu::FF_SKIP)
+	{
+		if (a.ff_turbo && fill >= full) { a.dbg_ring_dropped++; return; }
+		a.ff_state  = Apu::FF_PLAY;
+		a.ff_fading = true;
+		a.ff_run = a.ff_pos = 0;
+	}
+	if (a.ff_state == Apu::FF_PLAY && !a.ff_fading && a.ff_turbo && a.ff_run >= slice && fill >= full)
+	{
+		a.ff_state = Apu::FF_TAIL;
+		a.ff_pos   = 0;
+	}
+	if (a.ff_state == Apu::FF_TAIL)
+	{
+		a.ff_tail[a.ff_pos * 2]     = l;
+		a.ff_tail[a.ff_pos * 2 + 1] = r;
+		if (++a.ff_pos >= fade) a.ff_state = Apu::FF_SKIP;
+		return;
+	}
+	if (a.ff_fading)
+	{
+		const float t  = (static_cast<float>(a.ff_pos) + 0.5f) / static_cast<float>(fade) * 1.57079633f;
+		const float in = std::sin(t), out = std::cos(t);
+		const float fl = a.ff_tail[a.ff_pos * 2]     * out + l * in;
+		const float fr = a.ff_tail[a.ff_pos * 2 + 1] * out + r * in;
+		l = static_cast<int16_t>(fl > 32767.f ? 32767.f : fl < -32768.f ? -32768.f : fl);
+		r = static_cast<int16_t>(fr > 32767.f ? 32767.f : fr < -32768.f ? -32768.f : fr);
+		if (++a.ff_pos >= fade) a.ff_fading = false;
+	}
+	++a.ff_run;
+	RingPush(a, l, r);
+}
+
+inline void PushSample(Apu &a, int16_t l, int16_t r)
+{
+	if (a.ff_turbo || a.ff_state != Apu::FF_PLAY || a.ff_fading) PushSampleFF(a, l, r);
+	else { a.ff_run = 0; RingPush(a, l, r); }
 }
 
 void FlushSample(Apu &a)

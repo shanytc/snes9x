@@ -153,6 +153,8 @@ struct LineTiming
 	int16_t d_tm = 0;               // dot the timing machine ends (mode 0)
 	int16_t d_om = 0;               // dot the output machine ends
 	int16_t win_x = 0;              // window_start_x left behind
+	int16_t d_px  = 0;              // dot the first pixel is out
+	int16_t d_mem = 0;              // dot of the last VRAM read that shows
 	bool    tm_win = false, om_win = false;   // the window started
 	uint8_t hi_col = 0;             // last tile column fetched, from the scroll / window origin
 	bool    hi_win = false;
@@ -458,6 +460,11 @@ struct Ppu
 	uint16_t   line_slot = 0;           // memo entry being measured
 	uint8_t    line_hi_col = 0;         // output machine's last tile-data-high column
 	bool       line_hi_win = false;
+	int16_t    line_mem_dot = 0;        // d_mem so far
+	// VRAM bytes written over once a planned line had fetched its last tile
+	// (HBlank DMA): the line is still drawn from the old ones.
+	struct { uint16_t at; uint8_t v; } line_undo[48];
+	uint8_t    line_undo_n = 0;
 	LineKey    line_key;
 	LineTiming line_t;
 	int32_t    quiet = 0;               // dots ahead in which only the clocks move
@@ -472,6 +479,19 @@ void PpuBreakLineSlow(Ppu &p, Memory &mem);
 inline void PpuBreakLine(Ppu &p, Memory &mem)
 {
 	if (p.line_mode) PpuBreakLineSlow(p, mem);
+}
+// Before a VRAM byte changes.
+void PpuVramTouchSlow(Ppu &p, Memory &mem, uint32_t at);
+inline void PpuVramTouch(Ppu &p, Memory &mem, uint32_t at)
+{
+	if (p.line_mode) PpuVramTouchSlow(p, mem, at);
+}
+// Before a palette changes: too early for the first pixel, the line stands.
+inline void PpuPaletteTouch(Ppu &p, Memory &mem)
+{
+	if (p.line_mode == Ppu::LINE_MEASURE) return;
+	if (p.line_mode && p.line_dot + 4 < p.line_t.d_px) { p.draw_x = 0; return; }
+	PpuBreakLine(p, mem);
 }
 // Before a display register changes.
 inline void PpuTouch(Ppu &p, Memory &mem)

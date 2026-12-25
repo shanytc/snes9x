@@ -1385,6 +1385,7 @@ size_t Emulator::GetSRAMSize() const
 const uint8_t *Emulator::GBLayerMask() const
 {
 	if (!impl_->has_rom) return nullptr;
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	return impl_->ppu.layer;
 }
 
@@ -1515,6 +1516,7 @@ bool Emulator::IsCgbRender() const
 
 const uint16_t *Emulator::CgbColorFB() const
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	return impl_->has_rom ? impl_->ppu.color_fb : nullptr;
 }
 
@@ -2128,7 +2130,11 @@ void Emulator::RunCycles(int32_t tcycles)
 	}
 }
 
-const FrameBuffer &Emulator::GetFrameBuffer() const { return impl_->fb; }
+const FrameBuffer &Emulator::GetFrameBuffer() const
+{
+	PpuBreakLine(impl_->ppu, impl_->mem);   // a line read halfway shows its pixels so far
+	return impl_->fb;
+}
 
 uint32_t Emulator::BorderTransferCount() const { return impl_->border_transfers; }
 
@@ -2689,6 +2695,7 @@ static inline uint16_t LerpPixel(uint16_t a, uint16_t b, uint16_t t)
 
 void Emulator::BlitScreen(uint16_t *dest, uint32_t pitch_pixels)
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	if (!impl_->has_rom || !dest) return;
 
 	// Stage border into our heap-resident 256 × 224 buffer. Border
@@ -2768,6 +2775,7 @@ void Emulator::BlitScreen(uint16_t *dest, uint32_t pitch_pixels)
 
 void Emulator::BlitScreenGB(uint16_t *dest, uint32_t pitch_pixels)
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	if (!impl_->has_rom || !dest) return;
 
 	const uint8_t *src_fb = impl_->ppu.framebuffer;

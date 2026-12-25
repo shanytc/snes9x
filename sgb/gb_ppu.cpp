@@ -67,6 +67,7 @@
 
 #include <cstring>
 #include <string>
+#include <utility>
 #include <initializer_list>
 
 // Per-dot helpers that must stay inside their one hot caller.
@@ -1207,6 +1208,7 @@ void FetcherDot(Ppu &p, PixelMachine &m)
 		m.fetch_hi = FetchDataByte(p, m, true);
 		if (m.emits)
 		{
+			p.line_mem_dot = static_cast<int16_t>(p.line_dot + 1);
 			p.line_hi_win = m.fetch_is_window;
 			p.line_hi_col = static_cast<uint8_t>((m.fetch_map_addr - (m.fetch_is_window ? 0 : p.scx >> 3)) & 31);
 		}
@@ -1373,6 +1375,7 @@ void ObjMachineDot(Ppu &p, PixelMachine &m, Memory &mem)
 	default:
 		m.obj_hi = p.vram[static_cast<uint16_t>(ObjLineAddr(p, m, h.y) + 1)];
 		p.obj_done_dot[m.emits ? 1 : 0] = p.dot_time;
+		if (m.emits) p.line_mem_dot = static_cast<int16_t>(p.line_dot + 1);
 		m.during_obj = false;
 		m.obj_fetch_state = 0;
 		m.obj_overlay = true;
@@ -2411,6 +2414,8 @@ static void LineBegin(Ppu &p, const Memory &mem)
 	if (!LineMakeKey(p, mem, p.line_key)) return;
 	p.line_slot = static_cast<uint16_t>(LineSlot(p.line_key));
 	p.line_dot  = 0;
+	p.line_mem_dot = 0;
+	p.line_undo_n  = 0;
 	p.line_wline[0] = p.tm.window_line;
 	p.line_wline[1] = p.om.window_line;
 	const LineMemo &e = p.line_memo[p.line_slot];
@@ -2431,6 +2436,7 @@ static void LineMeasureDot(Ppu &p)
 {
 	++p.line_dot;
 	LineTiming &t = p.line_t;
+	if (!t.d_px && p.om.lcd_x > 0)    t.d_px = p.line_dot;
 	if (!t.d159 && p.tm.lcd_x >= 159) t.d159 = p.line_dot;
 	if (!t.d_tm && p.tm.done)         t.d_tm = p.line_dot;
 	if (!p.om.done) return;
@@ -2438,6 +2444,7 @@ static void LineMeasureDot(Ppu &p)
 	t.tm_win = p.tm.fetch_is_window;
 	t.om_win = p.om.fetch_is_window;
 	t.win_x  = p.window_start_x;
+	t.d_mem  = p.line_mem_dot;
 	t.hi_col = p.line_hi_col;
 	t.hi_win = p.line_hi_win;
 	p.line_mode = Ppu::LINE_DOTS_ONLY;
@@ -2474,12 +2481,40 @@ static void LineReplay(Ppu &p, Memory &mem)
 	p.window_active = p.om.fetch_is_window || p.om.win_carry;
 }
 
+// VRAM as the line fetched it, for the time of a replay or the drawing.
+static void LineVramSwap(Ppu &p, bool old)
+{
+	const int n = p.line_undo_n;
+	for (int i = 0; i < n; ++i)
+	{
+		auto &u = p.line_undo[old ? n - 1 - i : i];
+		std::swap(p.vram[u.at], u.v);
+	}
+}
+
+void PpuVramTouchSlow(Ppu &p, Memory &mem, uint32_t at)
+{
+	if (p.line_mode == Ppu::LINE_MEASURE) return;   // the dots do not depend on it
+	if (p.line_dot >= p.line_t.d_mem && p.line_undo_n < sizeof p.line_undo / sizeof p.line_undo[0])
+	{
+		auto &u = p.line_undo[p.line_undo_n++];
+		u.at = static_cast<uint16_t>(at);
+		u.v  = p.vram[at];
+		return;
+	}
+	PpuBreakLineSlow(p, mem);
+}
+
 void PpuBreakLineSlow(Ppu &p, Memory &mem)
 {
 	const uint8_t was = p.line_mode;
 	p.line_mode = Ppu::LINE_DOTS_ONLY;
 	p.quiet     = 0;
-	if (was == Ppu::LINE_PLAN) LineReplay(p, mem);
+	if (was != Ppu::LINE_PLAN) return;
+	LineVramSwap(p, true);
+	LineReplay(p, mem);
+	LineVramSwap(p, false);
+	p.line_undo_n = 0;
 }
 
 // A machine as it stands once it has run its line.
@@ -2501,6 +2536,7 @@ static void LineVerify(const Ppu &p, const Ppu &ref);
 // leave behind for the next line.
 static void LineCommit(Ppu &p, Memory &mem)
 {
+	LineVramSwap(p, true);
 #ifdef SGB_PPU_VERIFY
 	static thread_local Ppu ref;
 	ref = p;
@@ -2539,6 +2575,8 @@ static void LineCommit(Ppu &p, Memory &mem)
 #ifdef SGB_PPU_VERIFY
 	LineVerify(p, ref);
 #endif
+	LineVramSwap(p, false);
+	p.line_undo_n = 0;
 	FinalizeScanline(p);
 }
 
@@ -3546,7 +3584,8 @@ static void StatEvLcdOn(Ppu &p, Memory &mem)
 // A STAT or LYC write, seen at the start of its CPU cycle.
 void PpuScxTmWrite(Ppu &p, Memory &mem, uint8_t value)
 {
-	PpuTouch(p, mem);
+	p.quiet = 0;
+	if (value != p.scx || value != p.scx_tm || p.scx_tm_cnt) PpuBreakLine(p, mem);
 	// ACID_SCXPRE: the timing logic's scroll-discard compare on the dot just
 	// before the write cycle already sees the new value (Gambatte hwtests
 	// scx_m3_extend_ds_*).
@@ -3736,7 +3775,11 @@ void PpuWriteReg(Ppu &p, Memory &mem, uint16_t addr, uint8_t value)
 {
 	// STAT and LYC are not in the picture.
 	p.quiet = 0;
-	if (addr != 0xFF41 && addr != 0xFF44 && addr != 0xFF45) PpuBreakLine(p, mem);
+	if (addr >= 0xFF47 && addr <= 0xFF49) PpuPaletteTouch(p, mem);
+	else if (addr != 0xFF41 && addr != 0xFF44 && addr != 0xFF45 &&
+	         !(addr == 0xFF42 && value == p.scy) &&
+	         !(addr == 0xFF43 && value == p.scx && value == p.scx_tm))
+		PpuBreakLine(p, mem);
 	switch (addr)
 	{
 		case 0xFF40:

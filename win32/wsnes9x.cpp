@@ -518,9 +518,25 @@ struct SSoundRates
     {48000, ID_SOUND_48000HZ}
 };
 
-static uint32 FrameTimings[] = {
-	4000, 4000, 8333, 11667, 16667, 20000, 33333, 66667, 133333, 300000, 500000, 1000000, 1000000
+// Speed +/- steps, in percent of the console's normal speed.
+static const uint32 SpeedSteps[] = {
+	2, 3, 6, 13, 25, 50, 83, 100, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000
 };
+
+// Frame time of the next faster or slower step; the current one at either end.
+static uint32 NextSpeedStep(bool faster)
+{
+	const uint32 normal = Settings.PAL ? Settings.FrameTimePAL : Settings.FrameTimeNTSC;
+	const int count = _countof(SpeedSteps);
+	for (int i = 0; i < count; ++i)
+	{
+		const uint32 percent = SpeedSteps[faster ? i : count - 1 - i];
+		const uint32 time = (normal * 100 + percent / 2) / percent;
+		if (faster ? time < Settings.FrameTime : time > Settings.FrameTime)
+			return time;
+	}
+	return Settings.FrameTime;
+}
 
 // Languages supported by Snes9x: Windows
 // 0 - English [Default]
@@ -1964,20 +1980,18 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 		if(HKmatch(SpeedDown))
 		{
 			// Increase emulated frame time
-			int i;
-			for(i=1; FrameTimings[i]<Settings.FrameTime; ++i)
-				;
+			const uint32 slower = NextSpeedStep(false);
 #ifdef RETROACHIEVEMENTS_SUPPORT
 			// Hardcore allows running faster than 100%, never slower.
 			if (RA_IsHardcoreModeActive() &&
-				FrameTimings[i+1] > (Settings.PAL ? Settings.FrameTimePAL : Settings.FrameTimeNTSC))
+				slower > (Settings.PAL ? Settings.FrameTimePAL : Settings.FrameTimeNTSC))
 			{
 				S9xSetInfoString("Slow motion is not allowed in Hardcore mode");
 			}
 			else
 #endif
 			{
-				Settings.FrameTime = FrameTimings[i+1];
+				Settings.FrameTime = slower;
 				ResetFrameTimer ();
 				sprintf (InfoString, "Speed: %.0f%% (%.1f ms/frame)", ((Settings.PAL?Settings.FrameTimePAL:Settings.FrameTimeNTSC) * 100.0f) / (float)Settings.FrameTime, Settings.FrameTime*0.001f);
 				S9xSetInfoString (InfoString);
@@ -1987,10 +2001,7 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam)
 		if(HKmatch(SpeedUp))
 		{
 			// Decrease emulated frame time
-			int i;
-			for(i=1; FrameTimings[i]<Settings.FrameTime; ++i)
-				;
-			Settings.FrameTime = FrameTimings[i-1];
+			Settings.FrameTime = NextSpeedStep(true);
 
 			ResetFrameTimer ();
 			sprintf (InfoString, "Speed: %.0f%% (%.1f ms/frame)", ((Settings.PAL?Settings.FrameTimePAL:Settings.FrameTimeNTSC) * 100.0f) / (float)Settings.FrameTime, Settings.FrameTime*0.001f);

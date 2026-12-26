@@ -102,6 +102,7 @@ void Cpu::Step(Memory &mem)
 	// stopped CPU doesn't service regular interrupts either.
 	if (state_.stopped)
 	{
+		mem.free_run = 0;   // an undefined opcode locks up mid-run
 		if (mem.if_ & IRQ_JOYPAD)
 		{
 			state_.stopped = false;

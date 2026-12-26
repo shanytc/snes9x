@@ -786,7 +786,12 @@ void CXAudio2::ProcessSound()
 	if(!initDone)
 		return;
 
-    if(Settings.SoundSync && !Settings.TurboMode && !Settings.Mute)
+    // A sped-up GB trims its own surplus: queue what fits, as in fast-forward.
+    // Waiting for room for its whole ring would run the device dry first.
+    const bool gb_trims = S9xSGBSpedUp() &&
+        (Settings.SuperGameBoy || (Settings.SGB_BIOSModeActive && S9xSGBBIOSGBIsReleased()));
+
+    if(Settings.SoundSync && !Settings.TurboMode && !Settings.Mute && !gb_trims)
     {
         // no sound sync when speed is not set to 100%
         const bool sgb_bios_mix = Settings.SGB_BIOSModeActive && S9xSGBBIOSGBIsReleased();

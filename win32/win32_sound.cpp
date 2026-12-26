@@ -181,20 +181,21 @@ called by the sound core to process generated samples
 */
 void S9xSoundCallback(void *data)
 {
-	// Fast-forward release in GB/SGB modes: turbo banks the GB ring and the
-	// SPC resampler full and winds up their rate controllers, which then
-	// play back sped-up ("screechy") while they re-converge. Drop the
-	// backlog and reset the controllers so playback resumes at normal
-	// speed immediately.
-	static bool wasTurbo = false;
-	if (wasTurbo && !Settings.TurboMode &&
+	// Back from fast-forward or a raised speed in GB/SGB modes: those bank
+	// the GB ring and the SPC resampler full and wind up their rate
+	// controllers, which then play back sped-up ("screechy") while they
+	// re-converge. Drop the backlog and reset the controllers so playback
+	// resumes at normal speed immediately.
+	static bool wasFast = false;
+	const bool fast = S9xSGBSpedUp();
+	if (wasFast && !fast &&
 	    (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive))
 	{
 		S9xSGBClearSamples();
 		S9xClearSamples();
 		S9xSpcResetDrc();
 	}
-	wasTurbo = Settings.TurboMode != FALSE;
+	wasFast = fast;
 
 	// only try to change volume if we actually need to switch it
 	double current_volume = ((Settings.TurboMode || Settings.Rewinding) ? GUI.VolumeTurbo : GUI.VolumeRegular) / 100.;

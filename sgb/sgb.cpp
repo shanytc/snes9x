@@ -2056,7 +2056,7 @@ void Emulator::RunCycles(int32_t tcycles)
 	impl_->run_target = target_t;
 
 	impl_->mem.free_run = 0;   // the host may have changed anything
-	impl_->apu.ff_turbo = Settings.TurboMode != FALSE;
+	impl_->apu.ff_turbo = S9xSGBSpedUp();
 	while (impl_->ppu.t_cycles < target_t)
 	{
 		const bool was_boot = impl_->mem.boot_rom_enabled;
@@ -4452,6 +4452,12 @@ int32_t S9xSGBDrainSamples(int16_t *dest, int32_t count_int16s)
 void S9xSGBClearSamples(void)
 {
 	SGB::Instance().ClearAudio();
+}
+
+bool S9xSGBSpedUp(void)
+{
+	return Settings.TurboMode ||
+	       Settings.FrameTime < (Settings.PAL ? Settings.FrameTimePAL : Settings.FrameTimeNTSC);
 }
 
 // GB host-ring I/O meters (stereo frames), for the viewer's rate line.

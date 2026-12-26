@@ -209,10 +209,10 @@ struct Apu
 	// Channel mask raw_prev_l/r were mixed under; -1 once a write or a DIV
 	// event may have moved a level since.
 	int32_t   mix_mask = -1;
-	// Fast-forward makes more sound than the host can play: play ~50 ms
+	// Above 100% speed there is more sound than the host can play: play ~50 ms
 	// slices and fade the end of each into the start of the next. Transient.
 	enum : uint8_t { FF_PLAY = 0, FF_TAIL, FF_SKIP };
-	bool      ff_turbo = false;    // the host is fast-forwarding
+	bool      ff_turbo = false;    // the host runs faster than normal
 	uint8_t   ff_state = FF_PLAY;
 	bool      ff_fading = false;   // ff_tail is fading into the new slice
 	uint32_t  ff_run = 0;          // samples of this slice so far

@@ -610,6 +610,8 @@ void S9xSGBOverlayForcedBackdrop(uint16_t *dest, uint32_t pitch_pixels);
 int32_t S9xSGBGetSampleCount(void);
 int32_t S9xSGBDrainSamples(int16_t *dest, int32_t count_int16s);
 void    S9xSGBClearSamples(void);
+// The host runs faster than normal: fast-forward, or a speed above 100%.
+bool    S9xSGBSpedUp(void);
 // Host-ring I/O meters in stereo frames (PushSample / ApuDrain sides).
 void    S9xSGBGetAudioRingStats(uint32_t *pushed, uint32_t *dropped, uint32_t *drained);
 // Cumulative emulated SNES / GB cycles fed through the BIOS-mode slaving.

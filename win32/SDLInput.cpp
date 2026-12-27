@@ -38,19 +38,41 @@ static bool IsSlotInUse(int slot)
     return false;
 }
 
-// A slot is reserved if its saved GUID belongs to a different (maybe unplugged) device.
-static bool IsSlotReservedForOther(int slot, const char *guidStr)
+// The pad's serial as lowercase letters and digits (drivers punctuate it differently), or
+// empty if it has none. Of SDL's Windows drivers only HIDAPI reports one.
+static std::string GetPadSerial(SDL_Joystick *joystick)
 {
-    return slot < 8 && GUI.JoypadGUID[slot][0] != '\0' &&
-           _stricmp(GUI.JoypadGUID[slot], guidStr) != 0;
+    std::string serial;
+    const char *raw = SDL_GetJoystickSerial(joystick);
+    for (; raw && *raw && serial.size() < 63; raw++)
+        if (SDL_isalnum((unsigned char)*raw))
+            serial += (char)SDL_tolower((unsigned char)*raw);
+    if (serial.size() < 4 || serial.find_first_not_of('0') == std::string::npos)
+        serial.clear(); // a placeholder
+    return serial;
 }
 
-static int FindFirstFreeSlot(const char *guidStr)
+// True if the serials prove the slot's saved pad is another one. Lengths must match: one pad
+// can report its serial in different formats over USB and Bluetooth.
+static bool IsSlotOfOtherSerial(int slot, const std::string &serial)
+{
+    return slot < 8 && !serial.empty() && strlen(GUI.JoypadSerial[slot]) == serial.size() &&
+           serial != GUI.JoypadSerial[slot];
+}
+
+// A slot is reserved if its saved GUID or serial belongs to a different (maybe unplugged) device.
+static bool IsSlotReservedForOther(int slot, const char *guidStr, const std::string &serial)
+{
+    return slot < 8 && GUI.JoypadGUID[slot][0] != '\0' &&
+           (_stricmp(GUI.JoypadGUID[slot], guidStr) != 0 || IsSlotOfOtherSerial(slot, serial));
+}
+
+static int FindFirstFreeSlot(const char *guidStr, const std::string &serial)
 {
     // prefer unreserved slots so a new device can't hijack a saved controller's
     // slot (and its bindings/hotkeys) just by enumerating first
     for (int i = 0; i < 16; i++)
-        if (!IsSlotInUse(i) && !IsSlotReservedForOther(i, guidStr))
+        if (!IsSlotInUse(i) && !IsSlotReservedForOther(i, guidStr, serial))
             return i;
     for (int i = 0; i < 16; i++)
         if (!IsSlotInUse(i))
@@ -60,7 +82,7 @@ static int FindFirstFreeSlot(const char *guidStr)
 
 // Find a slot whose saved GUID matches this device's GUID.
 // Returns -1 if no match found.
-static int FindSlotByGUID(const char *guidStr)
+static int FindSlotByGUID(const char *guidStr, const std::string &serial)
 {
     if (!guidStr || guidStr[0] == '\0')
         return -1;
@@ -69,7 +91,7 @@ static int FindSlotByGUID(const char *guidStr)
     {
         if (GUI.JoypadGUID[i][0] != '\0' &&
             _stricmp(GUI.JoypadGUID[i], guidStr) == 0 &&
-            !IsSlotInUse(i))
+            !IsSlotInUse(i) && !IsSlotOfOtherSerial(i, serial))
         {
             return i;
         }
@@ -129,26 +151,79 @@ static bool IsGUIDConnected(SDL_GUID guid)
     return found;
 }
 
+// Find the slot saved with this serial (and vendor), a bound one first.
+static int FindSlotBySerial(SDL_GUID guid, const std::string &serial)
+{
+    if (serial.empty())
+        return -1;
+
+    Uint16 vendor = 0;
+    SDL_GetJoystickGUIDInfo(guid, &vendor, nullptr, nullptr, nullptr);
+    int found = -1;
+    for (int i = 0; i < 8; i++)
+    {
+        if (serial != GUI.JoypadSerial[i] || IsSlotInUse(i))
+            continue;
+        Uint16 savedVendor = 0;
+        SDL_GetJoystickGUIDInfo(SDL_StringToGUID(GUI.JoypadGUID[i]), &savedVendor, nullptr, nullptr, nullptr);
+        if (savedVendor != vendor)
+            continue;
+        if (SlotHasBindings(i))
+            return i;
+        if (found < 0)
+            found = i;
+    }
+    return found;
+}
+
+// Xbox pads change their product ID with the connection. Returns the model (its USB ID), or 0.
+static Uint16 XboxModel(Uint16 vendor, Uint16 product)
+{
+    if (vendor != 0x045e)
+        return 0;
+    switch (product)
+    {
+    case 0x02ea: case 0x02e0: case 0x02fd: case 0x0b20: return 0x02ea; // One S
+    case 0x0b00: case 0x0b05: case 0x0b22:              return 0x0b00; // Elite 2
+    case 0x0b0a: case 0x0b0c: case 0x0b21:              return 0x0b0a; // Adaptive
+    case 0x0b12: case 0x0b13:                           return 0x0b12; // Series X|S
+    case 0x02ff:                                        return 0x02ff; // any of them, by cable
+    }
+    return 0;
+}
+
+static bool IsSameXboxModel(Uint16 vendor, Uint16 a, Uint16 b)
+{
+    const Uint16 ma = XboxModel(vendor, a), mb = XboxModel(vendor, b);
+    return ma && mb && (ma == mb || ma == 0x02ff || mb == 0x02ff);
+}
+
 // The GUID also holds the driver, the bus and the XInput number, so one pad can come back
-// with a new one. Find a bound slot whose absent owner has the same vendor and product.
-static int FindSlotBySameModel(SDL_GUID guid)
+// with a new one. Find a bound slot whose absent owner is the same model: the same product
+// first, then an Xbox pad's other connection.
+static int FindSlotBySameModel(SDL_GUID guid, const std::string &serial)
 {
     Uint16 vendor = 0, product = 0;
     SDL_GetJoystickGUIDInfo(guid, &vendor, &product, nullptr, nullptr);
     if (!vendor)
         return -1;
 
+    int otherConnection = -1;
     for (int i = 0; i < 8; i++)
     {
-        if (!GUI.JoypadGUID[i][0] || IsSlotInUse(i) || !SlotHasBindings(i))
+        if (!GUI.JoypadGUID[i][0] || IsSlotInUse(i) || IsSlotOfOtherSerial(i, serial) || !SlotHasBindings(i))
             continue;
         const SDL_GUID saved = SDL_StringToGUID(GUI.JoypadGUID[i]);
         Uint16 savedVendor = 0, savedProduct = 0;
         SDL_GetJoystickGUIDInfo(saved, &savedVendor, &savedProduct, nullptr, nullptr);
-        if (savedVendor == vendor && savedProduct == product && !IsGUIDConnected(saved))
+        if (savedVendor != vendor || IsGUIDConnected(saved))
+            continue;
+        if (savedProduct == product)
             return i;
+        if (otherConnection < 0 && IsSameXboxModel(vendor, savedProduct, product))
+            otherConnection = i;
     }
-    return -1;
+    return otherConnection;
 }
 
 static void CloseDevice(SDL_JoystickID instance_id);
@@ -207,24 +282,28 @@ static void OpenDevice(int device_index)
     char guidStr[64] = {};
     SDL_GUIDToString(guid, guidStr, sizeof(guidStr));
 
-    // Try to match against saved GUIDs first (stable slot assignment)
-    dev.slot = FindSlotByGUID(guidStr);
+    // Try the saved serials, then the saved GUIDs (stable slot assignment)
+    const std::string serial = GetPadSerial(dev.joystick);
+    dev.slot = FindSlotBySerial(guid, serial);
+    if (dev.slot < 0)
+        dev.slot = FindSlotByGUID(guidStr, serial);
 
     // No match, or only a slot nothing is bound to: try the slot this pad had under another GUID
     if (dev.slot < 0 || !SlotHasBindings(dev.slot))
     {
-        const int bound = FindSlotBySameModel(guid);
+        const int bound = FindSlotBySameModel(guid, serial);
         if (bound >= 0)
         {
             if (dev.slot >= 0)
-                GUI.JoypadGUID[dev.slot][0] = 0; // the pad moves; leave no second claim behind
+                GUI.JoypadGUID[dev.slot][0] = GUI.JoypadSerial[dev.slot][0] = 0; // the pad moves; leave no second claim behind
             dev.slot = bound;
         }
     }
 
-    // Fall back to first free slot if no GUID match
-    if (dev.slot < 0)
-        dev.slot = FindFirstFreeSlot(guidStr);
+    // Fall back to first free slot if nothing matched
+    const bool matched = dev.slot >= 0;
+    if (!matched)
+        dev.slot = FindFirstFreeSlot(guidStr, serial);
 
     if (dev.slot < 0)
     {
@@ -235,9 +314,14 @@ static void OpenDevice(int device_index)
         return;
     }
 
-    // Save this device's GUID to the slot for future sessions
+    // Save this device's GUID and serial to the slot for future sessions. A matched pad that
+    // reports no serial on this connection keeps the one it had.
     if (dev.slot < 8)
+    {
         strncpy(GUI.JoypadGUID[dev.slot], guidStr, 63);
+        if (!matched || !serial.empty())
+            strncpy(GUI.JoypadSerial[dev.slot], serial.c_str(), 63);
+    }
 
     Joystick[dev.slot].Attached = true;
     s_devices[dev.instance_id] = dev;

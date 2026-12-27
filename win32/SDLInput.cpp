@@ -87,8 +87,87 @@ static SDLDeviceInfo *FindDeviceBySlot(int slot)
     return nullptr;
 }
 
+static bool SlotHasBindings(int slot)
+{
+    auto uses = [slot](WORD key) { return (key & 0x8000) && ((key >> 8) & 0xF) == slot; };
+
+    for (int pad = 0; pad < NUM_JOYPAD_BINDS; pad++)
+    {
+        const WORD *main = &Joypad[pad].Left;   // Left..R are consecutive WORDs
+        for (int i = 0; i < 16; i++)
+            if (uses(main[i]))
+                return true;
+        const WORD *extra = &JoypadExtra[pad].Left[0];
+        for (size_t i = 0; i < sizeof(SJoypadExtraBinds) / sizeof(WORD); i++)
+            if (uses(extra[i]))
+                return true;
+    }
+
+    const SCustomKey *keys = (const SCustomKey *)&CustomKeys;
+    for (size_t i = 0; i < sizeof(CustomKeys) / sizeof(SCustomKey); i++)
+        if (uses(keys[i].key))
+            return true;
+    keys = (const SCustomKey *)&CustomKeysExtra;
+    for (size_t i = 0; i < sizeof(CustomKeysExtra) / sizeof(SCustomKey); i++)
+        if (uses(keys[i].key))
+            return true;
+    return false;
+}
+
+// True if a device with this GUID is plugged in, opened or not.
+static bool IsGUIDConnected(SDL_GUID guid)
+{
+    bool found = false;
+    int count = 0;
+    SDL_JoystickID *ids = SDL_GetJoysticks(&count);
+    for (int i = 0; ids && i < count && !found; i++)
+    {
+        const SDL_GUID other = SDL_GetJoystickGUIDForID(ids[i]);
+        found = memcmp(&other, &guid, sizeof(guid)) == 0;
+    }
+    SDL_free(ids);
+    return found;
+}
+
+// The GUID also holds the driver, the bus and the XInput number, so one pad can come back
+// with a new one. Find a bound slot whose absent owner has the same vendor and product.
+static int FindSlotBySameModel(SDL_GUID guid)
+{
+    Uint16 vendor = 0, product = 0;
+    SDL_GetJoystickGUIDInfo(guid, &vendor, &product, nullptr, nullptr);
+    if (!vendor)
+        return -1;
+
+    for (int i = 0; i < 8; i++)
+    {
+        if (!GUI.JoypadGUID[i][0] || IsSlotInUse(i) || !SlotHasBindings(i))
+            continue;
+        const SDL_GUID saved = SDL_StringToGUID(GUI.JoypadGUID[i]);
+        Uint16 savedVendor = 0, savedProduct = 0;
+        SDL_GetJoystickGUIDInfo(saved, &savedVendor, &savedProduct, nullptr, nullptr);
+        if (savedVendor == vendor && savedProduct == product && !IsGUIDConnected(saved))
+            return i;
+    }
+    return -1;
+}
+
+static void CloseDevice(SDL_JoystickID instance_id);
+
+// A quick reconnect can report the new device before the old one's removal; free its slot now.
+static void CloseDisconnectedDevices()
+{
+    std::vector<SDL_JoystickID> gone;
+    for (auto &pair : s_devices)
+        if (!SDL_JoystickConnected(pair.second.joystick))
+            gone.push_back(pair.first);
+    for (SDL_JoystickID id : gone)
+        CloseDevice(id);
+}
+
 static void OpenDevice(int device_index)
 {
+    CloseDisconnectedDevices();
+
     SDLDeviceInfo dev;
 
     dev.is_gamepad = SDL_IsGamepad(device_index);
@@ -130,6 +209,18 @@ static void OpenDevice(int device_index)
 
     // Try to match against saved GUIDs first (stable slot assignment)
     dev.slot = FindSlotByGUID(guidStr);
+
+    // No match, or only a slot nothing is bound to: try the slot this pad had under another GUID
+    if (dev.slot < 0 || !SlotHasBindings(dev.slot))
+    {
+        const int bound = FindSlotBySameModel(guid);
+        if (bound >= 0)
+        {
+            if (dev.slot >= 0)
+                GUI.JoypadGUID[dev.slot][0] = 0; // the pad moves; leave no second claim behind
+            dev.slot = bound;
+        }
+    }
 
     // Fall back to first free slot if no GUID match
     if (dev.slot < 0)

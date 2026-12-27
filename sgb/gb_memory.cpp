@@ -1045,6 +1045,7 @@ static void WriteIO(Memory &m, uint16_t addr, uint8_t value)
 		if (m.apu)
 		{
 			const bool was_on = m.apu->master_enabled;
+			ApuSettle(*m.apu);   // owed cycles may hold a delayed CH4 start: it needs its own trig_dist
 			m.apu->trig_dist = m.timer ? TimerApuStepDist(*m.timer, m) : 0xFFFF;
 			ApuWrite(*m.apu, addr, value, m.ppu && m.ppu->cgb,
 		                    m.timer ? m.timer->div_counter : 0, m.double_speed);

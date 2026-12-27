@@ -696,6 +696,21 @@
        <string>3D Display: Reset View</string>
       </property>
      </row>
+     <row>
+      <property name="text">
+       <string>Speed +</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Speed -</string>
+      </property>
+     </row>
+     <row>
+      <property name="text">
+       <string>Reset speed</string>
+      </property>
+     </row>
      <column>
       <property name="text">
        <string>Binding #1</string>

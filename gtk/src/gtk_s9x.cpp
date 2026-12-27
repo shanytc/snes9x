@@ -4,6 +4,7 @@
    For further information, consult the LICENSE file in the root directory.
 \*****************************************************************************/
 
+#include <climits>
 #include <csignal>
 #include <cctype>
 #include <cstring>
@@ -53,6 +54,7 @@
 #include "acidsgb.h"
 #include "sgb/acid.h"
 #include "sgb/sgb.h"
+#include "common/emu_speed.hpp"
 
 static void check_pointer_timer();
 static void install_quit_signal_handlers();
@@ -676,13 +678,15 @@ void S9xSyncSpeed()
         return;
     }
 
-    if (Settings.TurboMode)
+    if (S9xSpeedPaced())
     {
-        // Capped: draw about one frame per normal-speed frame period, as win32.
-        const int ff = fast_forward_speed();
-        int every = Settings.TurboSkipFrames;
-        if (ff && every > (ff + 99) / 100)
-            every = (ff + 99) / 100;
+        // In percent; 0 is an uncapped fast-forward.
+        const bool turbo = Settings.TurboMode;
+        const int speed = turbo ? fast_forward_speed() : S9xSpeedPercent();
+        // Draw about one frame per normal-speed frame period, as win32.
+        int every = turbo ? (int)Settings.TurboSkipFrames : INT_MAX;
+        if (speed && every > (speed + 99) / 100)
+            every = (speed + 99) / 100;
 
         IPPU.FrameSkip++;
         if ((IPPU.FrameSkip >= every) && !Settings.HighSpeedSeek)
@@ -697,15 +701,15 @@ void S9xSyncSpeed()
             IPPU.RenderThisFrame = false;
         }
 
-        if (!ff)
+        if (!speed)
         {
             frame_clock = now;
             return;
         }
 
-        // Sound sync is off while fast-forwarding, so a capped one paces here,
-        // against 100% speed rather than the speed hotkeys' rate.
-        const gint64 frame_time = (gint64) (Settings.PAL ? Settings.FrameTimePAL : Settings.FrameTimeNTSC) * 100 / ff;
+        // The display and sound sync step aside at these speeds, so pace here. A
+        // capped fast-forward goes by 100% speed, not the speed hotkeys' rate.
+        const gint64 frame_time = turbo ? (gint64) S9xNormalFrameTime() * 100 / speed : Settings.FrameTime;
         if (now - frame_clock > 500000)
             frame_clock = now;   // after a stall (a pause, a dialog), not a burst of catch-up frames
         while (now - frame_clock < frame_time)

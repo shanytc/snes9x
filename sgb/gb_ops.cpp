@@ -87,6 +87,7 @@ void Dispatch(CpuState &s, Memory &mem, uint8_t op)
 			static ACID_CONST int sg_dn = AcidKnob("ACID_DMASG_DN", 2);
 			mem.dma_hold  = true;
 			mem.dma_grace = static_cast<uint8_t>(up ? sg_up : sg_dn);
+			mem.free_run  = 0;
 			for (int i = 0; i < (up ? pre_up : pre_dn); ++i)
 				TickM(s, mem);
 			mem.double_speed = !mem.double_speed;
@@ -113,14 +114,16 @@ void Dispatch(CpuState &s, Memory &mem, uint8_t op)
 			mem.dma_hold = false;
 			static ACID_CONST int dsk = AcidKnob("ACID_DMASKIP", 1);
 			mem.dma_skip = dsk != 0;
+			mem.free_run = 0;
 			MemHdmaUnhalt(mem, true);
 		}
 		else
 		{
 			if (mem.timer) TimerResetDiv(*mem.timer, mem);   // STOP resets DIV
 			s.stopped = true;
+			mem.free_run = 0;
 			if (mem.ppu && (mem.ppu->lcdc & 0x80))
-				PpuOnCpuStop(*mem.ppu, mem.cgb_hw);
+				PpuOnCpuStop(*mem.ppu, mem, mem.cgb_hw);
 		}
 		break;
 	case 0x11: s.r.de = Fetch16(s, mem); break;                                                // LD DE,nn
@@ -260,6 +263,7 @@ void Dispatch(CpuState &s, Memory &mem, uint8_t op)
 				if (mem.ppu) mem.halt_dot = mem.ppu->dot_time;
 				static ACID_CONST int hg = AcidKnob("ACID_DMAHG", 2);
 				mem.dma_grace = static_cast<uint8_t>(hg);
+				mem.free_run  = 0;
 				MemHdmaHalt(mem);
 				// The DMG spends one more cycle going to sleep.
 				static ACID_CONST int haltx_d = AcidKnob("ACID_HALTX_D", 0);

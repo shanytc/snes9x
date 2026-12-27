@@ -211,7 +211,8 @@ void S9xVulkanDisplayDriver::update(uint16_t *buffer, int width, int height, int
 
     if (retval)
     {
-        if (Settings.SkipFrames == THROTTLE_TIMER || Settings.SkipFrames == THROTTLE_TIMER_FRAMESKIP)
+        if ((Settings.SkipFrames == THROTTLE_TIMER || Settings.SkipFrames == THROTTLE_TIMER_FRAMESKIP) &&
+            !S9xSpeedPaced())
         {
             throttle.set_frame_rate(Settings.PAL ? PAL_PROGRESSIVE_FRAME_RATE : NTSC_PROGRESSIVE_FRAME_RATE);
             throttle.wait_for_frame_and_rebase_time();

@@ -27,6 +27,7 @@
 #include "display.h"
 #include "gfx.h"
 #include "sgb/sgb.h"
+#include "common/emu_speed.hpp"
 
 #ifdef RETROACHIEVEMENTS_SUPPORT
 #include "retroachievements.h"
@@ -72,6 +73,7 @@ const BindingLink b_links[] =
         { "b_hardware_reset",      "Reset"             },
         { "b_soft_reset",          "SoftReset"         },
         { "b_quit",                "GTK_quit"          },
+        { "b_reset_speed",         "GTK_reset_speed"   },
         { "b_bg_layer_0",          "ToggleBG0"         },
         { "b_bg_layer_1",          "ToggleBG1"         },
         { "b_bg_layer_2",          "ToggleBG2"         },
@@ -213,12 +215,12 @@ const int b_breaks[] =
 {
         12, /* End of main buttons */
         24, /* End of turbo/sticky buttons */
-        35, /* End of base emulator buttons */
-        47, /* End of Graphic options */
-        89, /* End of save/load states */
-        98, /* End of sound buttons */
-        114, /* End of miscellaneous buttons */
-        122, /* End of Game Boy tilt */
+        36, /* End of base emulator buttons */
+        48, /* End of Graphic options */
+        90, /* End of save/load states */
+        99, /* End of sound buttons */
+        115, /* End of miscellaneous buttons */
+        123, /* End of Game Boy tilt */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT - 3, /* End of arcade front panels */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS - TOOL_HOTKEY_COUNT, /* End of barcodes */
         NUM_JOYPAD_LINKS + NUM_EMU_LINKS, /* End of tools */
@@ -837,6 +839,12 @@ void S9xHandlePortCommand(s9xcommand_t cmd, int16 data1, int16 data2)
         }
         else if (cmd.port[0] == PORT_3D_RESET)
             S9xReset3DView();
+        else if (cmd.port[0] == PORT_SPEED_UP)
+            S9xStepSpeed(1);
+        else if (cmd.port[0] == PORT_SPEED_DOWN)
+            S9xStepSpeed(-1);
+        else if (cmd.port[0] == PORT_SPEED_RESET)
+            S9xStepSpeed(0);
         else if (cmd.port[0] >= PORT_GB_TILT0 && cmd.port[0] <= PORT_GB_TILT_MODE)
             tilt_key(cmd.port[0] - PORT_GB_TILT0, true);
         else if (cmd.port[0] == PORT_REWIND)
@@ -1140,6 +1148,20 @@ s9xcommand_t S9xGetPortCommandT(const char *name)
     else if (!strcasecmp(name, "ToggleBackdrop"))
     {
         cmd.port[0] = PORT_BACKDROP;
+    }
+    // Speed + and Speed -, in win32's steps rather than the core's 1 ms ones.
+    // The config keys stay the same: less time per frame is faster.
+    else if (!strcasecmp(name, "DecFrameTime"))
+    {
+        cmd.port[0] = PORT_SPEED_UP;
+    }
+    else if (!strcasecmp(name, "IncFrameTime"))
+    {
+        cmd.port[0] = PORT_SPEED_DOWN;
+    }
+    else if (!strcasecmp(name, "GTK_reset_speed"))
+    {
+        cmd.port[0] = PORT_SPEED_RESET;
     }
     else if (tilt_hotkey(name) >= 0)
     {

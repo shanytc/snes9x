@@ -28,6 +28,7 @@ namespace fs = std::filesystem;
 #include "common/recording/avi_recorder.hpp"
 #include "common/video/gb_camera_v4l2.hpp"
 #include "common/video/std_chrono_throttle.hpp"
+#include "common/emu_speed.hpp"
 #include "acidsgb.h"
 
 #ifdef KAILLERA_SUPPORT
@@ -153,17 +154,19 @@ void Snes9xController::updateSettings(EmuConfig *config)
 
     Settings.InterpolationMethod = config->sound_filter;
 
+    // The Speed +/- hotkeys' choice holds when a setting changes.
+    const int speed = S9xSpeedPercent();
     if (config->fixed_frame_rate == 0.0)
     {
         Settings.FrameTimeNTSC = 16639;
         Settings.FrameTimePAL = 20000;
-        Settings.FrameTime = Settings.FrameTimeNTSC;
     }
     else
     {
-        Settings.FrameTimeNTSC = Settings.FrameTimePAL = Settings.FrameTime =
+        Settings.FrameTimeNTSC = Settings.FrameTimePAL =
             1000000 / config->fixed_frame_rate;
     }
+    Settings.FrameTime = (S9xNormalFrameTime() * 100 + speed / 2) / speed;
 
     Settings.TurboSkipFrames = config->fast_forward_skip_frames;
     fast_forward_speed = config->fast_forward_speed;
@@ -937,6 +940,19 @@ int Snes9xController::fastForwardSpeed() const
     return gb ? fast_forward_speed_gb : fast_forward_speed;
 }
 
+// Waits out the rest of this frame at `rate` frames a second. A late one (a slow
+// present) is made up on the next, unless it is over half a second behind.
+static void PaceFrame(double rate)
+{
+    static Throttle pace;
+    pace.set_frame_rate(rate);
+    const double late = pace.get_late_frames();
+    if (late >= 1.0 && late < rate / 2)
+        pace.advance();
+    else
+        pace.wait_for_frame_and_rebase_time();
+}
+
 void S9xSyncSpeed()
 {
     if (S9xAcidSgbChild)
@@ -947,44 +963,42 @@ void S9xSyncSpeed()
     const uint32 frames = IPPU.TotalEmulatedFrames - last_frame;
     last_frame = IPPU.TotalEmulatedFrames;
 
-    if (Settings.TurboMode)
+    if (!S9xSpeedPaced())
     {
-        uint32 skip = Settings.TurboSkipFrames;
-        // Capped: draw about one frame per normal-speed frame period, as win32 does.
-        const int ff = Snes9xController::get()->fastForwardSpeed();
-        if (ff)
-        {
-            const uint32 per_shown = (ff + 99) / 100 - 1;
-            if (skip > per_shown)
-                skip = per_shown;
-        }
-
-        IPPU.FrameSkip++;
-        if ((IPPU.FrameSkip > skip) && !Settings.HighSpeedSeek)
-        {
-            IPPU.FrameSkip = 0;
-            IPPU.SkippedFrames = 0;
-            IPPU.RenderThisFrame = true;
-        }
-        else
-        {
-            IPPU.SkippedFrames++;
-            IPPU.RenderThisFrame = false;
-        }
-
-        // Sound sync steps aside while fast-forwarding, so a capped one paces
-        // here, against 100% speed (not the frame rate setting).
-        if (ff && !Settings.NetPlay && !Settings.NetPlayServer)
-        {
-            static Throttle ff_throttle;
-            const double rate = Settings.PAL ? 50.0 : 60.098813;
-            ff_throttle.set_frame_rate(rate * ff / 100.0 / (frames ? frames : 1));
-            ff_throttle.wait_for_frame_and_rebase_time();
-        }
+        IPPU.RenderThisFrame = true;
         return;
     }
 
-    IPPU.RenderThisFrame = true;
+    // In percent; 0 is an uncapped fast-forward.
+    const bool turbo = Settings.TurboMode;
+    const int speed = turbo ? Snes9xController::get()->fastForwardSpeed() : S9xSpeedPercent();
+
+    // Draw about one frame per normal-speed frame period, as win32 does.
+    uint32 skip = turbo ? Settings.TurboSkipFrames : UINT32_MAX;
+    if (speed)
+        skip = std::min<uint32>(skip, (speed + 99) / 100 - 1);
+
+    IPPU.FrameSkip++;
+    if ((IPPU.FrameSkip > skip) && !Settings.HighSpeedSeek)
+    {
+        IPPU.FrameSkip = 0;
+        IPPU.SkippedFrames = 0;
+        IPPU.RenderThisFrame = true;
+    }
+    else
+    {
+        IPPU.SkippedFrames++;
+        IPPU.RenderThisFrame = false;
+    }
+
+    // The display and sound sync step aside at these speeds, so pace here. A
+    // capped fast-forward goes by 100% speed, not the frame rate setting.
+    if (speed && !Settings.NetPlay && !Settings.NetPlayServer)
+    {
+        const double rate = Settings.PAL ? 50.0 : 60.098813;
+        PaceFrame(turbo ? rate * speed / 100.0 / (frames ? frames : 1)
+                        : 1000000.0 / Settings.FrameTime);
+    }
 }
 
 void S9xParsePortConfig(ConfigFile&, int)

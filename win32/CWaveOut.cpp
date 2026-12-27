@@ -9,6 +9,7 @@
 #include <mmdeviceapi.h> // needs to be before snes9x.h, otherwise conflicts with SetFlags macro
 #include <Functiondiscoverykeys_devpkey.h>
 #include "../snes9x.h"
+#include "../sgb/sgb.h"
 #include "../apu/apu.h"
 #include "wsnes9x.h"
 #include <map>
@@ -493,7 +494,11 @@ void CWaveOut::ProcessSound()
     if (!initDone)
         return;
 
-    if(Settings.SoundSync && !Settings.TurboMode && !Settings.Mute)
+    // A sped-up GB trims its own surplus: queue what fits, as in fast-forward.
+    const bool gb_trims = S9xSGBSpedUp() &&
+        (Settings.SuperGameBoy || (Settings.SGB_BIOSModeActive && S9xSGBBIOSGBIsReleased()));
+
+    if(Settings.SoundSync && !Settings.TurboMode && !Settings.Mute && !gb_trims)
     {
         // no sound sync when speed is not set to 100%
         if ((freeBytes >> 1) < availableSamples)

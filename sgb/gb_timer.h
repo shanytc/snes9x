@@ -32,6 +32,8 @@ struct Timer
 
 void TimerReset(Timer &t);
 void TimerStep(Timer &t, Memory &mem, int32_t tcycles);
+// T-cycles from here with no reload, TIMA tick or DIV-APU edge.
+int32_t TimerQuiet(const Timer &t, const Memory &mem);
 uint8_t TimerRead(const Timer &t, uint16_t addr);
 void    TimerWrite(Timer &t, Memory &mem, uint16_t addr, uint8_t value);
 

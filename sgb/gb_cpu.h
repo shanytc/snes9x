@@ -72,6 +72,7 @@ class Cpu
 public:
 	void Reset();
 	void Step(Memory &mem);           // execute one instruction, may be multi-cycle
+	void Sleep(Memory &mem, int64_t max_dots);   // halted: skip ahead to where something can happen
 	int  ServiceInterrupts(Memory &mem); // returns T-cycles consumed (0 or 20)
 
 	CpuState &State() { return state_; }

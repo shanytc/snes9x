@@ -2,6 +2,7 @@
 #include <QWidget>
 #include <QImage>
 #include "common/video/std_chrono_throttle.hpp"
+#include "common/emu_speed.hpp"
 
 class EmuApplication;
 class EmuConfig;
@@ -94,4 +95,5 @@ class EmuCanvas : public QWidget
     EmuApplication &app;
     EmuConfig &config;
     Throttle throttle_object;
+    S9xPresentLimiter present_limiter;
 };

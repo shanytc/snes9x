@@ -162,6 +162,10 @@ static const char *shortcut_names[] =
     "View3D",
     "View3DOSD",
     "View3DReset",
+    // Emulation speed, named as win32's [Keys] entries.
+    "SpeedUp",
+    "SpeedDown",
+    "ResetSpeed",
 };
 
 static const char *default_controller_keys[] =
@@ -296,7 +300,10 @@ static const char *default_controller_keys[] =
     "", //    Show Input
     "", //    3D Display: Enable
     "", //    3D Display: Toggle Backgrounds OSD
-    ""  //    3D Display: Reset View
+    "", //    3D Display: Reset View
+    "", //    Speed +
+    "", //    Speed -
+    ""  //    Reset speed
 };
 
 static_assert(std::size(shortcut_names) == EmuConfig::num_shortcuts &&

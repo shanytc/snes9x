@@ -61,6 +61,9 @@ void EmuCanvas::output(uint8_t *buffer, int width, int height, QImage::Format fo
     output_data.full_window = app.core && app.core->presenting_3d;
     output_data.ready = true;
 
+    if (present_limiter.drop())
+        return;
+
     if (get_late_frames() >= 1.0)
     {
         throttle_object.advance();
@@ -70,11 +73,12 @@ void EmuCanvas::output(uint8_t *buffer, int width, int height, QImage::Format fo
     }
 
     draw();
+    present_limiter.shown();
 }
 
 double EmuCanvas::get_late_frames()
 {
-    if (config.speed_sync_method != EmuConfig::eTimerWithFrameskip)
+    if (config.speed_sync_method != EmuConfig::eTimerWithFrameskip || S9xSpeedPaced())
         return 0.0;
 
     throttle_object.set_frame_rate(config.fixed_frame_rate == 0.0 ? output_data.frame_rate : config.fixed_frame_rate);
@@ -86,6 +90,8 @@ void EmuCanvas::throttle()
 {
     if (config.speed_sync_method != EmuConfig::eTimer && config.speed_sync_method != EmuConfig::eTimerWithFrameskip)
         return;
+    if (S9xSpeedPaced())
+        return; // S9xSyncSpeed does it
 
     throttle_object.set_frame_rate(config.fixed_frame_rate == 0.0 ? output_data.frame_rate : config.fixed_frame_rate);
     throttle_object.wait_for_frame_and_rebase_time();

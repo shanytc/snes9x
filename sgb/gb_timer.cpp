@@ -204,6 +204,24 @@ static uint16_t ApuDivLag(const Memory &mem)
 	                             (advp ? mem.apu_div_lag * (mem.double_speed ? 4 : advs) : 0));
 }
 
+int32_t TimerQuiet(const Timer &t, const Memory &mem)
+{
+	if (t.tima_overflow_pending || t.reload_just > 0) return 0;
+	uint32_t n = 0xFFFF;
+	if (t.tac & 0x04)
+	{
+		const uint32_t m = (2u << TIMA_BIT[t.tac & 0x03]) - 1;
+		n = m - (t.div_counter & m);
+	}
+	if (mem.apu)
+	{
+		const uint32_t m = (1u << (mem.double_speed ? 13 : 12)) - 1;
+		const uint32_t e = m - (static_cast<uint16_t>(t.div_counter - ApuDivLag(mem)) & m);
+		if (e < n) n = e;
+	}
+	return static_cast<int32_t>(n);
+}
+
 uint16_t TimerApuStepDist(const Timer &t, const Memory &mem)
 {
 	const uint8_t  abit = mem.double_speed ? 13 : 12;
@@ -218,6 +236,7 @@ void TimerResetDiv(Timer &t, Memory &mem, int tima_lead, bool speed_switch)
 {
 	const uint16_t old = t.div_counter;
 	t.div_counter = 0;
+	mem.free_run  = 0;
 	// tima_lead: the speed switch sees TIMA's tap a few cycles further on.
 	// ACID_STDG: at a speed switch a fast clock (TAC 5-7) first moves the
 	// TIMA phase 4 on (a tick if that wraps); the reset then ticks from

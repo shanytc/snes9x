@@ -79,11 +79,13 @@ void Cpu::Step(Memory &mem)
 				// OAM DMA is still stopped for the wake-up cycle.
 				static ACID_CONST int hw = AcidKnob("ACID_DMAHW", 1);
 				mem.dma_hold = hw != 0;
+				mem.free_run = 0;
 				TickM(state_, mem);
 				mem.dma_hold = false;
 			}
 			static ACID_CONST int dsk = AcidKnob("ACID_DMASKIP", 1);
 			mem.dma_skip = dsk != 0;
+			mem.free_run = 0;
 			MemHdmaUnhalt(mem);
 			if (mem.dma_stall > 0)
 				return;
@@ -100,6 +102,7 @@ void Cpu::Step(Memory &mem)
 	// stopped CPU doesn't service regular interrupts either.
 	if (state_.stopped)
 	{
+		mem.free_run = 0;   // an undefined opcode locks up mid-run
 		if (mem.if_ & IRQ_JOYPAD)
 		{
 			state_.stopped = false;
@@ -150,6 +153,12 @@ void Cpu::Step(Memory &mem)
 			state_.ime = true;
 		state_.ime_pending = false;
 	}
+}
+
+void Cpu::Sleep(Memory &mem, int64_t max_dots)
+{
+	if (mem.ie & mem.if_ & IRQ_ALL) return;
+	state_.t_cycles += MemSleep(mem, max_dots);
 }
 
 int Cpu::ServiceInterrupts(Memory &mem)

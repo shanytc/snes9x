@@ -437,7 +437,7 @@ struct EmuConfig
     // Game Boy tilt keys, the BIOS Manager, the coin-op front panels, the
     // Super Disc's Insert/Eject, the barcode readers and the Tools menu's
     // windows last.
-    static const int num_shortcuts = 128;
+    static const int num_shortcuts = 131;
 
     /* Save states are organized in banks of slots, as on win32. The state
      * file extension is the flat index, bank * save_slots_per_bank + slot. */

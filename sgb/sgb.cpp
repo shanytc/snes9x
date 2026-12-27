@@ -1385,6 +1385,7 @@ size_t Emulator::GetSRAMSize() const
 const uint8_t *Emulator::GBLayerMask() const
 {
 	if (!impl_->has_rom) return nullptr;
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	return impl_->ppu.layer;
 }
 
@@ -1515,6 +1516,7 @@ bool Emulator::IsCgbRender() const
 
 const uint16_t *Emulator::CgbColorFB() const
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	return impl_->has_rom ? impl_->ppu.color_fb : nullptr;
 }
 
@@ -1532,21 +1534,25 @@ uint32_t Emulator::CurrentRomBank() const
 
 const uint8_t *Emulator::DebugVRAM() const
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);   // the caller may write through it
 	return impl_->has_rom ? impl_->ppu.vram : nullptr;
 }
 
 const uint8_t *Emulator::DebugOAM() const
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);   // the caller may write through it
 	return impl_->has_rom ? impl_->ppu.oam : nullptr;
 }
 
 const uint8_t *Emulator::DebugCgbBgPal() const
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);   // the caller may write through it
 	return impl_->has_rom ? impl_->ppu.bg_pal : nullptr;
 }
 
 const uint8_t *Emulator::DebugCgbObjPal() const
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);   // the caller may write through it
 	return impl_->has_rom ? impl_->ppu.obj_pal : nullptr;
 }
 
@@ -1576,6 +1582,7 @@ void Emulator::DebugGetPpuRegs(uint8_t out[12]) const
 
 void Emulator::SetLayerEnabled(int layer, bool enabled)
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	switch (layer)
 	{
 		case 0: impl_->ppu.show_bg     = enabled; break;
@@ -1586,6 +1593,7 @@ void Emulator::SetLayerEnabled(int layer, bool enabled)
 
 void Emulator::SetNoSpriteLimit(bool enabled)
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	impl_->ppu.no_sprite_limit = enabled;
 }
 
@@ -1993,9 +2001,15 @@ void Emulator::RunCycles(int32_t tcycles)
 	// The SGB BIOS boots even a CGB-capable cart as a plain DMG game (no
 	// bank-1 attributes, no CGB palettes); rendering it as CGB would read
 	// garbage. Gate the color path off whenever the BIOS is driving.
-	impl_->ppu.cgb = impl_->CgbActive();
-	impl_->ppu.dmg_compat = impl_->ppu.cgb && impl_->dmg_compat_cgb &&
-		(!impl_->mem.boot_rom_enabled || (impl_->mem.key0 & 0x04));
+	{
+		const bool cgb = impl_->CgbActive();
+		const bool compat = cgb && impl_->dmg_compat_cgb &&
+			(!impl_->mem.boot_rom_enabled || (impl_->mem.key0 & 0x04));
+		if (cgb != impl_->ppu.cgb || compat != impl_->ppu.dmg_compat)
+			PpuTouch(impl_->ppu, impl_->mem);
+		impl_->ppu.cgb = cgb;
+		impl_->ppu.dmg_compat = compat;
+	}
 	impl_->ppu.lcd_panel = !impl_->BiosMode() &&
 		(impl_->cgb_mode || impl_->run_mode == RunMode::DMG);
 
@@ -2041,10 +2055,14 @@ void Emulator::RunCycles(int32_t tcycles)
 	int64_t target_t = impl_->run_target + tcycles;
 	impl_->run_target = target_t;
 
+	impl_->mem.free_run = 0;   // the host may have changed anything
+	impl_->apu.ff_turbo = S9xSGBSpedUp();
 	while (impl_->ppu.t_cycles < target_t)
 	{
 		const bool was_boot = impl_->mem.boot_rom_enabled;
 		impl_->cpu.Step(impl_->mem);
+		if (impl_->cpu.State().halted && impl_->ppu.t_cycles < target_t)
+			impl_->cpu.Sleep(impl_->mem, target_t - impl_->ppu.t_cycles);
 
 		if (was_boot && !impl_->mem.boot_rom_enabled &&
 		    !impl_->boot_handoff_captured)
@@ -2059,6 +2077,7 @@ void Emulator::RunCycles(int32_t tcycles)
 			impl_->boot_handoff_regs     = impl_->cpu.State().r;
 		}
 	}
+	ApuSettle(impl_->apu);
 
 	if (impl_->sgbc && impl_->ppu.cgb)
 	{
@@ -2112,7 +2131,11 @@ void Emulator::RunCycles(int32_t tcycles)
 	}
 }
 
-const FrameBuffer &Emulator::GetFrameBuffer() const { return impl_->fb; }
+const FrameBuffer &Emulator::GetFrameBuffer() const
+{
+	PpuBreakLine(impl_->ppu, impl_->mem);   // a line read halfway shows its pixels so far
+	return impl_->fb;
+}
 
 uint32_t Emulator::BorderTransferCount() const { return impl_->border_transfers; }
 
@@ -2673,6 +2696,7 @@ static inline uint16_t LerpPixel(uint16_t a, uint16_t b, uint16_t t)
 
 void Emulator::BlitScreen(uint16_t *dest, uint32_t pitch_pixels)
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	if (!impl_->has_rom || !dest) return;
 
 	// Stage border into our heap-resident 256 × 224 buffer. Border
@@ -2752,6 +2776,7 @@ void Emulator::BlitScreen(uint16_t *dest, uint32_t pitch_pixels)
 
 void Emulator::BlitScreenGB(uint16_t *dest, uint32_t pitch_pixels)
 {
+	PpuBreakLine(impl_->ppu, impl_->mem);
 	if (!impl_->has_rom || !dest) return;
 
 	const uint8_t *src_fb = impl_->ppu.framebuffer;
@@ -3131,6 +3156,9 @@ int32_t Emulator::DrainAudio(int16_t *out, int32_t max_samples)
 void Emulator::ClearAudio()
 {
 	impl_->apu.sample_tail = impl_->apu.sample_head;
+	impl_->apu.ff_state  = Apu::FF_PLAY;
+	impl_->apu.ff_fading = false;
+	impl_->apu.ff_run    = 0;
 	// The fill level just became meaningless — restart the rate controller
 	// from the mode's known operating point rather than letting a wound-up
 	// integrator (e.g. after a fast-forward burst) skew the APU clock
@@ -3936,6 +3964,7 @@ size_t Emulator::StateSize() const
 void Emulator::StateSave(uint8_t *buffer) const
 {
 	if (!buffer) return;
+	PpuBreakLine(impl_->ppu, impl_->mem);
 
 	// Compute payload size first.
 	const size_t payload = StateSize() - 12;
@@ -3965,6 +3994,10 @@ bool Emulator::StateLoad(const uint8_t *buffer, size_t size)
 	if (size < 12 + plen)                return false;
 
 	IoCtx c{nullptr, buffer + 12, 0, plen, IoMode::Load, true, version};
+	impl_->ppu.line_mode = Ppu::LINE_DOTS_ONLY;
+	impl_->ppu.quiet     = 0;
+	impl_->apu.lag       = 0;
+	impl_->apu.mix_mask  = -1;
 	VisitState(*impl_, c);
 	impl_->ppu.hist_run = 4;
 	if (!c.ok) return false;
@@ -4419,6 +4452,12 @@ int32_t S9xSGBDrainSamples(int16_t *dest, int32_t count_int16s)
 void S9xSGBClearSamples(void)
 {
 	SGB::Instance().ClearAudio();
+}
+
+bool S9xSGBSpedUp(void)
+{
+	return Settings.TurboMode ||
+	       Settings.FrameTime < (Settings.PAL ? Settings.FrameTimePAL : Settings.FrameTimeNTSC);
 }
 
 // GB host-ring I/O meters (stereo frames), for the viewer's rate line.

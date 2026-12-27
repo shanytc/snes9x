@@ -11,6 +11,7 @@
 #include "gtk_sound.h"
 #include "common/audio/s9x_sound_driver.hpp"
 #include "snes9x.h"
+#include "common/emu_speed.hpp"
 #include "apu/apu.h"
 #include "sgb/sgb.h"
 #include "common/audio/audio_waveform.hpp"
@@ -194,7 +195,7 @@ void S9xSamplesAvailable(void *userdata)
 
         // Pace on the audio buffer. Forced in BIOS mode (like win32) so the emu
         // can't outrun the device and flood/drop the GB ring into crackle.
-        if ((Settings.SoundSync || sgb_bios) && !Settings.TurboMode && !Settings.Mute)
+        if ((Settings.SoundSync || sgb_bios) && !S9xSpeedPaced() && !Settings.Mute)
         {
             for (int i = 0; i < 200; i++) // Wait for a max of 10ms
             {

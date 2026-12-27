@@ -8,6 +8,7 @@
 #include "gtk_s9x.h"
 #include "snes9x.h"
 #include "common/video/std_chrono_throttle.hpp"
+#include "common/emu_speed.hpp"
 
 class S9xDisplayDriver
 {
@@ -23,7 +24,7 @@ class S9xDisplayDriver
     virtual bool can_throttle() { return false; };
     virtual double get_late_frames()
     {
-        if (!can_throttle() || Settings.SkipFrames != THROTTLE_TIMER_FRAMESKIP)
+        if (!can_throttle() || Settings.SkipFrames != THROTTLE_TIMER_FRAMESKIP || S9xSpeedPaced())
             return 0.0;
         throttle.set_frame_rate(Settings.PAL ? PAL_PROGRESSIVE_FRAME_RATE : NTSC_PROGRESSIVE_FRAME_RATE);
         return throttle.get_late_frames();

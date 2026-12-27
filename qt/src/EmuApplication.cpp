@@ -142,7 +142,7 @@ static void trackBufferLevel(int percent, QWidget *parent)
 
 void EmuApplication::writeSamples(int16_t *data, int samples)
 {
-    if (config->speed_sync_method == EmuConfig::eSoundSync && !core->isAbnormalSpeed())
+    if (config->speed_sync_method == EmuConfig::eSoundSync && !core->isAbnormalSpeed() && !S9xSpeedPaced())
     {
         int iterations = 0;
         while (sound_driver->space_free() < samples && iterations < 500)
@@ -691,6 +691,12 @@ void EmuApplication::handleBinding(const std::string &name, bool pressed)
                     S9xApplyCommand(S9xGetCommandT(command.c_str()), 1, 0);
                 });
                 redrawIfPaused();
+            }
+
+            else if (name == "SpeedUp" || name == "SpeedDown" || name == "ResetSpeed")
+            {
+                const int direction = name == "SpeedUp" ? 1 : name == "SpeedDown" ? -1 : 0;
+                emu_thread->runOnThread([direction] { S9xStepSpeed(direction); });
             }
 
             else if (name == "IncreaseSlot" || name == "DecreaseSlot" ||

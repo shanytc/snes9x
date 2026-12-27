@@ -894,6 +894,10 @@ void S9xQueryDrivers()
 // A finished frame to the driver, through the software filter in effect (active_filter).
 static void present_frame(uint16_t *view, int width, int height, int pitch)
 {
+    static S9xPresentLimiter limiter;
+    if (!NetPlay.Paused && limiter.drop())
+        return;
+
     if (active_filter > 0)
     {
         int scaled_width = width;
@@ -908,10 +912,12 @@ static void present_frame(uint16_t *view, int width, int height, int pitch)
 
         S9xFilter((uint8_t *)view, pitch * 2, &scaled_image[0], scaled_width * 2, width, height);
         driver->update((uint16_t *)&scaled_image[0], width, height, scaled_width);
+        limiter.shown();
         return;
     }
 
     driver->update(view, width, height, pitch);
+    limiter.shown();
 }
 
 bool8 S9xDeinitUpdate(int width, int height)

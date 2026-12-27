@@ -271,6 +271,7 @@ struct sGUI {
 	bool UseDirectInput;
 	bool JapaneseController;
 	char JoypadGUID[8][64]; // SDL device GUID per joypad slot (hex string)
+	char JoypadSerial[8][64]; // serial number per joypad slot, empty when the pad reports none
 	bool MovieClearSRAM;
 	bool MovieStartFromReset;
 	bool MovieReadOnly;

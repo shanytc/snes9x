@@ -1306,6 +1306,9 @@ void WinRegisterConfigItems()
 #define ADDGUID(n) AddAStringC("Joypad" #n ":DeviceGUID", GUI.JoypadGUID[n-1], 64, "", "SDL device GUID for controller identity persistence")
 	ADDGUID(1); ADDGUID(2); ADDGUID(3); ADDGUID(4); ADDGUID(5); ADDGUID(6); ADDGUID(7); ADDGUID(8);
 #undef ADDGUID
+#define ADDSERIAL(n) AddAStringC("Joypad" #n ":DeviceSerial", GUI.JoypadSerial[n-1], 64, "", "controller serial number, tells identical controllers apart (empty if it reports none)")
+	ADDSERIAL(1); ADDSERIAL(2); ADDSERIAL(3); ADDSERIAL(4); ADDSERIAL(5); ADDSERIAL(6); ADDSERIAL(7); ADDSERIAL(8);
+#undef ADDSERIAL
 	// Sunsoft Pachinko (Joypad[PACHINKO_PAD]: Up = Stronger, Left = Weaker, Down = Stop)
 #define ADDP(x,n) AddVKey("Pachinko:" #n, Joypad[PACHINKO_PAD].x, Joypad[PACHINKO_PAD].x); \
 	AddVKey("Pachinko:" #n ":Extra1", JoypadExtra[PACHINKO_PAD].x[0], JoypadExtra[PACHINKO_PAD].x[0]); \

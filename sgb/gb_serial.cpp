@@ -2406,6 +2406,12 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 	if (s.ext_gap_timer < kExtShiftTime) s.ext_gap_timer = kExtShiftTime;
 }
 
+bool SerialIdle(const Serial &s)
+{
+	return !s.active && !s.irq_due && s.burst <= 0 && !SerialLinkIsEnabled() && !SerialSplitActive() &&
+	       !PrinterJustLeft() && !ScannerConnected(s);
+}
+
 void SerialStep(Serial &s, Memory &mem, int32_t tcycles)
 {
 	if (tcycles <= 0) return;

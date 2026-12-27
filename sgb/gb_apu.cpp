@@ -1477,8 +1477,11 @@ static int32_t ApuRunQuiet(Apu &a, int32_t q, int32_t k)
 	if (a.steps_only) return 0;
 #endif
 	if (a.pending_envelope_tick || g_wave_capture) return 0;
-	const int32_t to_sample = (a.sample_timer - 1) / q;
-	if (to_sample < k) k = to_sample;
+	if (!a.discard_output)
+	{
+		const int32_t to_sample = (a.sample_timer - 1) / q;
+		if (to_sample < k) k = to_sample;
+	}
 	if (k <= 0) return 0;
 
 	const int32_t c = q >> 1;        // 2 MHz ticks per cycle; the odd-dot carry stays
@@ -1557,6 +1560,11 @@ static int32_t ApuRunQuiet(Apu &a, int32_t q, int32_t k)
 		}
 	}
 
+	if (a.discard_output)   // as ApuRun: no mixer, no sample clock
+	{
+		a.mix_mask = -1;
+		return k;
+	}
 	int32_t l = a.raw_prev_l, r = a.raw_prev_r;
 	if (a.mix_mask != g_host_channel_mask)
 	{
@@ -2393,6 +2401,7 @@ void ApuSetClockHz(Apu &a, int32_t hz)
 
 void ApuSpeakerStart(Apu &a, uint8_t tone)
 {
+	ApuSettle(a);
 	const uint8_t t = static_cast<uint8_t>((tone & 0x0F) + 1);
 	if (a.speaker.tone == t) return;   // the same tone plays on
 	a.speaker = ApuCartSpeaker();
@@ -2401,6 +2410,7 @@ void ApuSpeakerStart(Apu &a, uint8_t tone)
 
 void ApuSpeakerStartTama(Apu &a, uint8_t pattern, const uint8_t prog[24])
 {
+	ApuSettle(a);
 	if (pattern < 1 || pattern > 4) return;
 	a.speaker = ApuCartSpeaker();
 	a.speaker.pattern = pattern;
@@ -2409,6 +2419,7 @@ void ApuSpeakerStartTama(Apu &a, uint8_t pattern, const uint8_t prog[24])
 
 void ApuSpeakerStartMelody(Apu &a, const uint8_t nib[0x88])
 {
+	ApuSettle(a);
 	uint8_t score[sizeof a.speaker.score];
 	for (size_t i = 0; i < sizeof score; ++i)
 		score[i] = static_cast<uint8_t>((nib[i * 2] << 4) | (nib[i * 2 + 1] & 0x0F));
@@ -2431,6 +2442,7 @@ void ApuSpeakerStartMelody(Apu &a, const uint8_t nib[0x88])
 
 void ApuSpeakerStop(Apu &a)
 {
+	ApuSettle(a);
 	a.speaker = ApuCartSpeaker();
 }
 

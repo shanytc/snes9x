@@ -110,6 +110,22 @@ void SerialAfterStateLoad(Serial &s, Memory &mem);
 // Bill T-cycles in the CPU clock domain, next to TimerStep, so double
 // speed doubles the shift clock the way hardware does.
 void SerialStep(Serial &s, Memory &mem, int32_t tcycles);
+// True while SerialStep would only count time: no cable session, device,
+// transfer or interrupt in hand. Whatever ends that writes an I/O register
+// or happens between RunCycles calls, and both zero Memory::free_run.
+bool SerialIdle(const Serial &s);
+// SerialStep for an idle port, any number of cycles at once.
+inline void SerialPassIdle(Serial &s, int32_t tcycles, bool double_speed)
+{
+	if (double_speed)
+	{
+		s.ds_remainder += tcycles;
+		s.real_cycles  += s.ds_remainder >> 1;
+		s.ds_remainder &= 1;
+	}
+	else
+		s.real_cycles += tcycles;
+}
 
 // SC writes are what start a transfer. SB writes are plain stores, logged
 // while a split-cable transfer is armed or in flight.

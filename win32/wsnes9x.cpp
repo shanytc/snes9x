@@ -24420,6 +24420,13 @@ INT_PTR CALLBACK DlgInputConfig(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
 		}
 		#undef STORE_MULTIBIND
 
+		// Binding a button turns its pad on, as Auto-assign does: 3 and up start disabled.
+		if(icp->numKeys > 0 && !JoypadIsTurboRow(index) && index != PACHINKO_PAD && !Joypad[index].Enabled)
+		{
+			Joypad[index].Enabled = true;
+			SendDlgItemMessage(hDlg,IDC_JPTOGGLE,BM_SETCHECK,(WPARAM)BST_CHECKED,0);
+		}
+
 		set_buttoninfo(index,hDlg);
 
 		// In single mode, auto-advance to the next button field

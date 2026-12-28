@@ -606,11 +606,11 @@ namespace TileImpl {
 
 				// Widescreen: x below indexes the widened picture, but the
 				// matrix is defined in the SNES's own columns, so the walk
-				// starts that many columns earlier. Horizontal flip still
-				// mirrors about the hardware's column 255.
+				// starts that many columns earlier. Horizontal flip mirrors
+				// about the hardware's column 255, not about the clip span.
 				if (PPU.Mode7HFlip)
 				{
-					startx = (int) Right - 1 - IPPU.WideExtent;
+					startx = 255 - ((int) Left - IPPU.WideExtent);
 					aa = -l->MatrixA;
 					cc = -l->MatrixC;
 				}
@@ -749,7 +749,7 @@ namespace TileImpl {
 				// See DrawTileNormal above.
 				if (PPU.Mode7HFlip)
 				{
-					startx = MRight - 1 - IPPU.WideExtent;
+					startx = 255 - (MLeft - IPPU.WideExtent);
 					aa = -l->MatrixA;
 					cc = -l->MatrixC;
 				}
@@ -911,7 +911,7 @@ namespace TileImpl {
 				// See DrawTileNormal above.
 				if (PPU.Mode7HFlip)
 				{
-					startx = (int) Right - 1 - IPPU.WideExtent;
+					startx = 255 - ((int) Left - IPPU.WideExtent);
 					aa = -l->MatrixA;
 					cc = -l->MatrixC;
 				}

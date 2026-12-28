@@ -18055,12 +18055,20 @@ static void WinSizeWindowForRing (int players)
 
 	const int tileW = GUI.AspectWidth > 0 ? GUI.AspectWidth : SNES_WIDTH;
 	const int tileH = Settings.ShowOverscan ? SNES_HEIGHT_EXTENDED : SNES_HEIGHT;
-	RECT m = GetWindowMargins (GUI.hWnd, tileW * grid.factor);
-	const int w = tileW * grid.factor + m.left + m.right;
-	const int h = tileH * grid.factor + m.top + m.bottom;
 
-	GBLinkPreRingW = (int)(wr.right - wr.left);
-	GBLinkPreRingH = (int)(wr.bottom - wr.top);
+	// A table growing again keeps the size from before its first layout.
+	if (GBLinkPreRingW <= 0)
+	{
+		GBLinkPreRingW = (int)(wr.right - wr.left);
+		GBLinkPreRingH = (int)(wr.bottom - wr.top);
+	}
+
+	// The grid only ever shrinks the user's own window, never enlarges it.
+	RECT m = GetWindowMargins (GUI.hWnd, tileW);
+	const int cw = min (tileW * grid.factor, GBLinkPreRingW - (int)(m.left + m.right));
+	m = GetWindowMargins (GUI.hWnd, cw);
+	const int w = cw + m.left + m.right;
+	const int h = min (tileH * grid.factor + (int)(m.top + m.bottom), GBLinkPreRingH);
 
 	// The seats fan out from this tile, so place the grid, not the window.
 	const int anchor = GBLinkLauncherIndex - 1;
@@ -18149,6 +18157,7 @@ static volatile LONG GBSeatTable  = 0;
 #define GBSEAT_TM_OPEN  (WM_APP + 10)
 #define GBSEAT_TM_CLOSE (WM_APP + 11)
 #define GBSEAT_TM_RETITLE (WM_APP + 12)
+#define GBSEAT_TM_ARRANGE (WM_APP + 13)   // back to its tile, at the grid's size
 // Each seat's Game Boy is on the live cable: set by the master thread, read by the titles.
 static volatile LONG GBSeatOnCable[SGB_MAX_LINK_PLAYERS - 1];
 
@@ -18472,14 +18481,9 @@ static void GBSeatWindowTitle (int k, TCHAR *title, int cap)
 	title[cap - 1] = TEXT('\0');
 }
 
-// Created on the render thread so their messages are serviced there, and
-// unowned: an owned window across threads couples the two input queues,
-// which is the coupling this thread exists to avoid.
-// Seat k's window, in its place on the grid; false when it cannot be made.
-static bool GBSeatWindowOpen (int k)
+// Seat k's tile on the grid, pulled back onto the desktop.
+static void GBSeatWindowTile (int k, int *left, int *top)
 {
-	if (k < 0 || k >= SGB_MAX_LINK_PLAYERS - 1 || GBSeatWnd[k]) return GBSeatWnd[k] != NULL;
-
 	const int vx = GetSystemMetrics (SM_XVIRTUALSCREEN);
 	const int vy = GetSystemMetrics (SM_YVIRTUALSCREEN);
 	const int vr = vx + GetSystemMetrics (SM_CXVIRTUALSCREEN);
@@ -18498,19 +18502,44 @@ static bool GBSeatWindowOpen (int k)
 	if (y + sh > vb) y = vb - sh;
 	if (x < vx) x = vx;
 	if (y < vy) y = vy;
+	*left = x;
+	*top  = y;
+}
+
+// Created on the render thread so their messages are serviced there, and
+// unowned: an owned window across threads couples the two input queues,
+// which is the coupling this thread exists to avoid.
+// Seat k's window, in its place on the grid; false when it cannot be made.
+static bool GBSeatWindowOpen (int k)
+{
+	if (k < 0 || k >= SGB_MAX_LINK_PLAYERS - 1 || GBSeatWnd[k]) return GBSeatWnd[k] != NULL;
+
+	int x, y;
+	GBSeatWindowTile (k, &x, &y);
 
 	TCHAR title[128];
 	GBSeatWindowTitle (k, title, 128);
 
 	HWND hWnd = CreateWindowEx (GBSEAT_EXSTYLE, GBSEAT_WNDCLASS, title,
 	                            GBSEAT_STYLE,
-	                            x, y, sw, sh, NULL, NULL, g_hInst, NULL);
+	                            x, y, GBSeatGeom.sw, GBSeatGeom.sh, NULL, NULL, g_hInst, NULL);
 	if (!hWnd) return false;
 	SetWindowLongPtr (hWnd, GWLP_USERDATA, (LONG_PTR)k);
 	ShowWindow (hWnd, SW_SHOWNOACTIVATE);
 	GBSeatWnd[k] = hWnd;
 	InterlockedExchange (&GBSeatAlive[k], 1);
 	return true;
+}
+
+// Seat k's open window moves to its tile when the table is laid out again.
+static void GBSeatWindowArrange (int k)
+{
+	if (k < 0 || k >= SGB_MAX_LINK_PLAYERS - 1 || !GBSeatWnd[k]) return;
+	if (IsIconic (GBSeatWnd[k])) ShowWindow (GBSeatWnd[k], SW_SHOWNOACTIVATE);
+	int x, y;
+	GBSeatWindowTile (k, &x, &y);
+	SetWindowPos (GBSeatWnd[k], NULL, x, y, GBSeatGeom.sw, GBSeatGeom.sh,
+	              SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 // Every seat's window at the session's start.
@@ -18578,6 +18607,7 @@ static DWORD WINAPI GBSeatThreadProc (LPVOID)
 			// The master seating a player or taking one away.
 			if (!msg.hwnd && msg.message == GBSEAT_TM_OPEN)  { GBSeatWindowOpen ((int)msg.wParam); continue; }
 			if (!msg.hwnd && msg.message == GBSEAT_TM_CLOSE) { GBSeatWindowShut ((int)msg.wParam); continue; }
+			if (!msg.hwnd && msg.message == GBSEAT_TM_ARRANGE) { GBSeatWindowArrange ((int)msg.wParam); continue; }
 			if (!msg.hwnd && msg.message == GBSEAT_TM_RETITLE)
 			{
 				const int k = (int)msg.wParam;
@@ -19185,9 +19215,52 @@ static void WinGBTableLeave (const int *players, int count)
 	GBTableAnnounce (msg, GBLinkResetOnUnlink);
 }
 
+// The seat windows' grid, taken from the master's window as it stands.
+static bool GBSeatGridFromMaster (int players)
+{
+	RECT host, hostClient;
+	if (!GetWindowRect (GUI.hWnd, &host)) return false;
+	if (!GetClientRect (GUI.hWnd, &hostClient)) return false;
+	const int w = (int)(host.right - host.left);
+	const int h = (int)(host.bottom - host.top);
+	if (w <= 0 || h <= 0 || hostClient.right <= 0 || hostClient.bottom <= 0) return false;
+
+	// A seat sized to the master's window would be taller inside it by the
+	// height of the menu the master has and it does not, and the blit would
+	// stretch to fill that. Size it to the master's client area instead.
+	RECT seat = { 0, 0, hostClient.right, hostClient.bottom };
+	AdjustWindowRectEx (&seat, GBSEAT_STYLE, FALSE, GBSEAT_EXSTYLE);
+
+	GBSeatGeom.cols = GBLinkRingLayout (players).cols;
+	GBSeatGeom.x    = (int)host.left;
+	GBSeatGeom.y    = (int)host.top;
+	GBSeatGeom.w    = w;
+	GBSeatGeom.h    = h;
+	GBSeatGeom.sw   = (int)(seat.right - seat.left);
+	GBSeatGeom.sh   = (int)(seat.bottom - seat.top);
+	return true;
+}
+
+// A table growing to five places or more is laid out as if it had started at
+// that size: the master and every open window shrink to the grid.
+static void GBSeatWindowsRelayout (int places)
+{
+	if (!S9xSGBViewerHostActive () || GBLinkRingLayout (places).factor <= 0) return;
+	if (GUI.FullScreen || GUI.EmulatedFullscreen || IsZoomed (GUI.hWnd)) return;
+
+	WinSizeWindowForRing (places);
+	if (!GBSeatGridFromMaster (places)) return;
+	for (int p = 2; p <= places; p++) GBSeatWindowPost (GBSEAT_TM_ARRANGE, p);
+}
+
 // Players sit down in their own places; everyone else plays on.
 static void WinGBTableSeat (const int *players, int count)
 {
+	// Before anyone joins, so the new windows open on the new grid.
+	int places = S9xSGBSplitPlayers ();
+	for (int i = 0; i < count; i++) places = max (places, players[i]);
+	if (count > 0) GBSeatWindowsRelayout (places);
+
 	int joined = 0, last = 0;
 	for (int i = 0; i < count; i++)
 		if (!S9xSGBSplitSeatPresent (players[i]))
@@ -19492,30 +19565,12 @@ static void GBSeatWindowsCreate (int players, unsigned places)
 	GBSeatWindowsDestroy ();   // a restarted session never leaks its old set
 	GBSeatPlaces = places;
 
-	RECT host, hostClient;
-	if (!GetWindowRect (GUI.hWnd, &host)) return;
-	if (!GetClientRect (GUI.hWnd, &hostClient)) return;
-	const int w = (int)(host.right - host.left);
-	const int h = (int)(host.bottom - host.top);
-	if (w <= 0 || h <= 0 || hostClient.right <= 0 || hostClient.bottom <= 0) return;
-
-	// A seat sized to the master's window would be taller inside it by the
-	// height of the menu the master has and it does not, and the blit would
-	// stretch to fill that. Size it to the master's client area instead.
-	RECT seat = { 0, 0, hostClient.right, hostClient.bottom };
-	AdjustWindowRectEx (&seat, GBSEAT_STYLE, FALSE, GBSEAT_EXSTYLE);
+	if (!GBSeatGridFromMaster (players)) return;
 
 	int count = players - 1;
 	if (count > SGB_MAX_LINK_PLAYERS - 1) count = SGB_MAX_LINK_PLAYERS - 1;
 	if (count <= 0) return;
 
-	GBSeatGeom.cols = GBLinkRingLayout (players).cols;
-	GBSeatGeom.x    = (int)host.left;
-	GBSeatGeom.y    = (int)host.top;
-	GBSeatGeom.w    = w;
-	GBSeatGeom.h    = h;
-	GBSeatGeom.sw   = (int)(seat.right - seat.left);
-	GBSeatGeom.sh   = (int)(seat.bottom - seat.top);
 	GBSeatCount     = count;
 	InterlockedIncrement (&GBSeatTable);   // closes from an earlier table are not this one's
 

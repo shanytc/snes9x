@@ -233,6 +233,10 @@ namespace SGB {
 			// host arms, $E6 comes one check late: the host is through, the caller starts over and both wait forever. Check once more.
 			{ 0x06A0, "POCKET JOCKEY", "host's answer waited for one more frame", 1,
 			  { { 0x0033A6, 2, { 0xFE, 0x07 }, { 0xFE, 0x08 } } } },   // cp 8
+			// Sakura Taisen GB's infrared trade opens with a 256-dot flash, but the waiting side reads the pad between looks, one
+			// every 334 dots, and needs the light still on a timer tick later: about half the tries miss it. Make it 448 dots.
+			{ 0x4965, "SAKURA GB", "infrared trade's opening flash long enough to be seen", 1,
+			  { { 0x0419F6, 2, { 0x16, 0x05 }, { 0x16, 0x08 } } } },   // 10:$59F6 ld d,8
 		};
 
 		bool TitleMatches(const uint8_t *rom, const char *title)

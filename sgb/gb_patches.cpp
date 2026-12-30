@@ -261,6 +261,14 @@ namespace SGB {
 				{ 0x00366B, 3, { 0x19, 0xF0, 0x01 }, { 0x28, 0x03, 0x2D } },   // jr z,+3 / dec l
 				{ 0x00366E, 3, { 0x77, 0x21, 0x03 }, { 0x77, 0x2C, 0x2C } },   // ld (hl),a / inc l, then hl = $C203 + the count
 				{ 0x003671, 2, { 0xC2, 0x19 }, { 0x2C, 0x2C } } } },
+			// Pocket Family GB 2 opens each infrared packet with $AA then listens 3 s for the answer: when the other console was not
+			// listening yet both sit that out, several times a trade. Ask again after 6 ms, through a stub in bank 7's free space.
+			{ 0x1CDA, "FAMILYGB2", "a missed infrared hello is sent again at once", 5,
+			  { { 0x01EE78, 2, { 0x10, 0x6E }, { 0x70, 0x7E } },   // 07:6E77, the wait after $AA
+				{ 0x01EE8A, 2, { 0x10, 0x6E }, { 0x70, 0x7E } },   // 07:6E89, the wait after $C3
+				{ 0x01FE70, 3, { 0xFF, 0xFF, 0xFF }, { 0xD5, 0x11, 0x01 } },   // the receive routine with DE = 1, not $0200
+				{ 0x01FE73, 3, { 0xFF, 0xFF, 0xFF }, { 0x00, 0xC3, 0x14 } },
+				{ 0x01FE76, 1, { 0xFF }, { 0x6E } } } },
 		};
 
 		bool TitleMatches(const uint8_t *rom, const char *title)

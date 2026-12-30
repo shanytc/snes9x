@@ -29,7 +29,8 @@ constexpr double kDotsPerUs = 4.194304;
 // slower. Doraemon Memories counts each burst's lit polls: its windows (AEHA leader
 // >= 296, NEC leader < 946, Sony '1' >= 76) hold with the sensor lit ~70% of a burst.
 constexpr int64_t kRiseDots = 24;
-constexpr int64_t kFallDots = 64;
+constexpr int64_t kFallDots = 64;    // a game that needs another has it in kGameRows
+constexpr int64_t kFallSolid = 128;  // outlasts every maker's dark gap: a burst reads as steady light
 
 enum class Proto : uint8_t { Nec, NecX2, Pioneer, Sony12, Kaseikyo, Jvc, Mitsubishi, Sharp, Rc5 };
 
@@ -136,7 +137,7 @@ bool          g_rc5_toggle = false;
 uint32_t      g_phase = 0x2545F491;
 constexpr int64_t kFrameDots = 70224;
 
-void Build(const Vendor &v, int f, Press &p)
+void Build(const Vendor &v, int f, int64_t fall, Press &p)
 {
 	Builder a, r;
 	p.min_frames = 1;
@@ -225,7 +226,7 @@ void Build(const Vendor &v, int f, Press &p)
 	p.first.Set(a);
 	p.repeat.Set(r);
 	p.period = kDotsPerUs * 1e6 / CarrierHz(v.proto);
-	p.lit    = p.period / 3 + static_cast<double>(kFallDots - kRiseDots);   // a 1/3 duty carrier
+	p.lit    = p.period / 3 + static_cast<double>(fall - kRiseDots);   // a 1/3 duty carrier
 }
 
 // ---- the TV: the console's LED, demodulated and decoded ----
@@ -418,21 +419,28 @@ const char *TvRemoteKeyName(int key)
 
 namespace {
 
-// Auto: the maker whose remote does the most in a game, by the cart's game code; Sony elsewhere,
-// which every game tested reads.
-struct AutoRow { const char *code; int vendor; };
-const AutoRow kAutoRows[] =
+// Per game, by the cart's game code: the maker Auto picks (the one whose remote does the most)
+// and how long the sensor holds each pulse. Elsewhere Sony, which every game tested reads.
+struct GameRow { const char *code; int vendor; int64_t fall; };
+const GameRow kGameRows[] =
 {
-	{ "BDMJ", 0 },   // Doraemon Memories: acts on 11 of Sony's keys, the most of any maker
-	{ "A8BE", 0 },   // Bomberman Max Blue: Sony's 1 to 8 reach all eight hidden areas
+	{ "BDMJ", 0, kFallDots },    // Doraemon Memories: acts on 11 of Sony's keys, the most of any maker
+	{ "A8BE", 0, kFallDots },    // Bomberman Max Blue: Sony's 1 to 8 reach all eight hidden areas
+	{ "BKZJ", 0, kFallSolid },   // Phantom Zona: misreads a burst that flickers
 };
+const GameRow kOtherGames = { "", 0, kFallDots };
+
+const GameRow &GameRowOf(const Memory &m)
+{
+	if (m.cart && m.cart->rom.size() >= 0x150)
+		for (const GameRow &r : kGameRows)
+			if (std::memcmp(&m.cart->rom[0x13F], r.code, 4) == 0) return r;
+	return kOtherGames;
+}
 
 int AutoVendor(const Memory &m)
 {
-	if (!m.cart || m.cart->rom.size() < 0x150) return -1;
-	for (const AutoRow &r : kAutoRows)
-		if (std::memcmp(&m.cart->rom[0x13F], r.code, 4) == 0) return r.vendor;
-	return 0;
+	return m.cart && m.cart->rom.size() >= 0x150 ? GameRowOf(m).vendor : -1;
 }
 
 } // anonymous
@@ -473,7 +481,7 @@ void TvRemoteKey(int key, bool down)
 	p.pressed = now;
 	p.t0 = now + static_cast<int64_t>((g_phase >> 8) % kFrameDots);
 	if (kVendors[vendor].proto == Proto::Rc5) g_rc5_toggle = !g_rc5_toggle;
-	Build(kVendors[vendor], kVendors[vendor].key[key], p);
+	Build(kVendors[vendor], kVendors[vendor].key[key], GameRowOf(*g_face).fall, p);
 }
 
 bool TvRemoteSeen(const Memory &m)

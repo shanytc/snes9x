@@ -261,6 +261,10 @@ namespace SGB {
 				{ 0x00366B, 3, { 0x19, 0xF0, 0x01 }, { 0x28, 0x03, 0x2D } },   // jr z,+3 / dec l
 				{ 0x00366E, 3, { 0x77, 0x21, 0x03 }, { 0x77, 0x2C, 0x2C } },   // ld (hl),a / inc l, then hl = $C203 + the count
 				{ 0x003671, 2, { 0xC2, 0x19 }, { 0x2C, 0x2C } } } },
+			// Pokemon Card GB's listener gives up after 4 timer ticks without a byte, but the starter pauses 4-6 ticks after its first one:
+			// by how the frames line up, START ends in a communication error every time. Wait 8 ticks.
+			{ 0xD526, "POKEMON CARD GB\200", "the cable duel connects however the consoles line up", 1,
+			  { { 0x000C93, 3, { 0xFE, 0x04, 0xD8 }, { 0xFE, 0x08, 0xD8 } } } },   // cp 8 / ret c
 			// Pocket Family GB 2 opens each infrared packet with $AA then listens 3 s for the answer: when the other console was not
 			// listening yet both sit that out, several times a trade. Ask again after 6 ms, through a stub in bank 7's free space.
 			{ 0x1CDA, "FAMILYGB2", "a missed infrared hello is sent again at once", 5,

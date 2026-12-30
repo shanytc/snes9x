@@ -34,10 +34,10 @@ constexpr int64_t kIrFadeDots = 12583;
 constexpr int64_t kPortRiseDots = 24;
 constexpr int64_t kPortFallDots = 40;
 
-// A cart's receiver answers ~1 us after the light changes. Hudson's handshake
-// needs it: read instantly, a reply's first pulse can land just before the
-// leader listens, and cycle-exact cores then miss it on every retry.
-constexpr int64_t kCartSensorDots = 4;
+// A cart's receiver works the same way with no fade. Hudson's handshake needs the rise (a reply's first pulse can land
+// just before the leader listens), Pokemon Card GB the fall (it looks again as its 41-cycle pulse is already ending).
+constexpr int64_t kCartRiseDots = 4;
+constexpr int64_t kCartFallDots = 20;
 
 // The split loop runs the paired cores a few dots apart, so a sensor reading
 // the partner's live LED would see it early or late by up to an instruction.
@@ -76,22 +76,9 @@ void Record(Led &l, int64_t t, bool on)
 	if (l.n < kEdges) ++l.n;
 }
 
-// The level at t, and since when it has been on; `live` if the log is too short.
-bool LevelAt(const Led &l, int64_t t, bool live, int64_t *since)
-{
-	for (int k = 0, i = l.head; k < l.n; ++k, i = (i + kEdges - 1) % kEdges)
-		if (l.t[i] <= t)
-		{
-			if (since) *since = l.t[i];
-			return l.on[i];
-		}
-	if (since) *since = t;
-	return live;
-}
-
-// What the port's sensor reports at t, through its rise and fall delays and
-// the fade of a steady light; `live` if the log is too short.
-bool PortSeen(const Led &l, int64_t t, bool live)
+// What a sensor reports at t, through its rise and fall delays and the fade of
+// a steady light; `live` if the log is too short.
+bool SensorSees(const Led &l, int64_t t, bool live, int64_t rise, int64_t fall, int64_t fade)
 {
 	int64_t next = INT64_MAX;   // the edge after the one looked at
 	for (int k = 0, i = l.head; k < l.n; ++k, i = (i + kEdges - 1) % kEdges)
@@ -99,14 +86,24 @@ bool PortSeen(const Led &l, int64_t t, bool live)
 		const int64_t edge = l.t[i];
 		if (l.on[i])
 		{
-			const int64_t seen = edge + kPortRiseDots;
-			if (next != INT64_MAX && next + kPortFallDots <= t) return false;
-			if (seen <= t && (next == INT64_MAX || t < next + kPortFallDots))
-				return t - seen < kIrFadeDots;
+			const int64_t seen = edge + rise;
+			if (next != INT64_MAX && next + fall <= t) return false;
+			if (seen <= t && (next == INT64_MAX || t < next + fall))
+				return t - seen < fade;
 		}
 		next = edge;
 	}
 	return l.n ? false : live;
+}
+
+bool PortSeen(const Led &l, int64_t t, bool live)
+{
+	return SensorSees(l, t, live, kPortRiseDots, kPortFallDots, kIrFadeDots);
+}
+
+bool CartSeen(const Led &l, int64_t t, bool live)
+{
+	return SensorSees(l, t, live, kCartRiseDots, kCartFallDots, INT64_MAX);
 }
 
 } // anonymous
@@ -215,7 +212,7 @@ uint8_t IrReadCart(const Memory &m)
 	const int s = SeatOf(m);
 	// The facing cart's LED, or a TV remote aimed at this cart's window (Robopon).
 	const bool lit = (s >= 0 && g_cart_on &&
-	                  LevelAt(g_seat[1 - s].cart, Now(s, m) - kCartSensorDots, g_ir[1 - s]->cart_ir & 0x01, nullptr)) ||
+	                  CartSeen(g_seat[1 - s].cart, Now(s, m), g_ir[1 - s]->cart_ir & 0x01)) ||
 	                 TvRemoteSeen(m);
 	return static_cast<uint8_t>(base | (lit ? 0x01 : 0x00));
 }

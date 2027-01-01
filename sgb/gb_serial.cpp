@@ -586,6 +586,19 @@ inline int32_t FirstBitDelay(const Memory &mem, int32_t period)
 	return phase ? period - phase : period;
 }
 
+// Writing SC also restarts the divide-by-two behind that clock, so a byte takes
+// 16 half bits from the write (TimerStep's serial_half). Nintama Rantarou GB's
+// print job needs the real length.
+inline int32_t FirstBitDelayHalf(const Memory &mem, int32_t period)
+{
+	if (!mem.timer) return period;
+	static ACID_CONST int tmc_c = AcidKnob("ACID_TMC", 0);
+	static ACID_CONST int tmc_d = AcidKnob("ACID_TMC_D", 0);
+	const int32_t lead = (mem.cgb_hw ? tmc_c : tmc_d) ? 0 : 4;
+	const int32_t half = period / 2;
+	return half - ((mem.timer->div_counter + lead) & (half - 1)) + half;
+}
+
 inline uint32_t Timestamp(const Serial &s)
 {
 	// 2 MiHz clocks, low 31 bits — the high bit is always 0 per the protocol.
@@ -2335,7 +2348,7 @@ void SerialWriteSC(Serial &s, Memory &mem, uint8_t value)
 			s.active     = true;
 			s.bits_left  = 8;
 			s.bit_period = BitPeriod(s, mem, value);
-			s.bit_timer  = FirstBitDelay(mem, s.bit_period);
+			s.bit_timer  = PrinterConnected() ? FirstBitDelayHalf(mem, s.bit_period) : FirstBitDelay(mem, s.bit_period);
 			s.peer_data  = MobileHere(s)       ? MobileExchange(mem.serial_data)
 			             : PrinterConnected()  ? PrinterExchange(mem.serial_data)
 			             : BardigunConnected() ? BardigunExchange()

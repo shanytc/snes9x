@@ -50,7 +50,8 @@ constexpr int kFeedRows   = 18;                  // a 2.64 mm line feed in 0.14-
 constexpr int kMaxPaper   = 32768;               // rows kept: more than a roll holds
 
 constexpr int32_t kSecond  = 4194304;
-constexpr int32_t kTimeout = kSecond / 10;       // idle this long, the printer starts over
+constexpr int32_t kTimeout = kSecond / 1000 * 128;   // idle this long, the printer starts over: 123-133 ms in its ROM
+constexpr int32_t kUnasked = kSecond / 2;        // printing this long unasked, an instant print is over
 constexpr int32_t kJamAfter = 4610000 * 5 / 2;   // two and a half bands
 constexpr int32_t kFaultHold = kSecond;          // idle this long, a fault is forgotten until the next print
 constexpr int32_t kLeftFor = kSecond * 2;        // the port stays empty this long after unplugging
@@ -559,8 +560,11 @@ void PrinterClock(int32_t cycles)
 	if (st.left > 0)
 	{
 		st.left -= cycles;
-		if (st.left <= 0) Finished(st);
-		else              CheckFault(st);
+		st.idle += cycles;
+		// Aqualife and Purikura Pocket 3 print and never ask how it went.
+		const bool unasked = g_instant && g_fault == kFaultNone && st.idle >= kUnasked;
+		if (st.left <= 0 || unasked) Finished(st);
+		else                         CheckFault(st);
 		return;
 	}
 	if (st.fault && g_fault == kFaultNone) StartOver(st);   // fixed, and switched off and on for it

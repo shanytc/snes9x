@@ -2404,6 +2404,7 @@ static bool DoOpenRomDialog(TCHAR filename [_MAX_PATH], bool noCustomDlg = false
 					}
 					ext = ext->next;
 				}
+				lstrcat(lpfilterptr, TEXT(";*.bin"));	// a console's BIOS; not in Valid.Ext, which also registers file types
 				lpfilterptr += lstrlen(lpfilterptr);
 			}
 			else
@@ -4302,7 +4303,7 @@ LRESULT CALLBACK WinProc(
 				}
 				Settings.GBBootPolicy = policy;
 				WinSaveConfigFile();
-				if (Settings.GBRomPath[0] && ReloadLoadedGame())
+				if (Settings.GBRomPath[0] && !S9xNoCartActive() && ReloadLoadedGame())
 					ReInitSound();
 			}
 			break;
@@ -7439,7 +7440,9 @@ static void CheckMenuStates ()
 	}
 
 	{
-		const bool gb_loaded = (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive);
+		// Without a cartridge the BIOS opened is the console: no model to choose.
+		const bool gb_loaded = (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive) &&
+		                       !S9xNoCartActive();
 
 		static HMENU s_bios_hmenu  = NULL;
 		static HMENU s_bios_parent = NULL;

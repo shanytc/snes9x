@@ -448,6 +448,14 @@ bool RocketBootLogoByte(const Cart &c, uint16_t addr, uint8_t &out)
 	return true;
 }
 
+// An empty slot floats high, so a cart of nothing but $FF is no cartridge.
+static bool IsEmptySlot(const std::vector<uint8_t> &rom)
+{
+	for (uint8_t b : rom)
+		if (b != 0xFF) return false;
+	return true;
+}
+
 bool CartLoad(Cart &c, const uint8_t *data, size_t size, const char *path)
 {
 	// Minimum viable ROM must at least cover the header + one full bank.
@@ -519,7 +527,15 @@ bool CartLoad(Cart &c, const uint8_t *data, size_t size, const char *path)
 		new_gb_hk = crc == 0x14355371u ||   // Koudai Guaishou - Dongzuo Pian (Taiwan) (En)
 		            crc == 0xB0237467u;     // Guaishou Go! Go! II (Taiwan)
 	}
-	if (new_gb_hk && DecodeCartType(h.cart_type, c.mbc.type, c.has_battery, c.has_rtc, c.has_rumble))
+	if (IsEmptySlot(c.rom))
+	{
+		// $0147 reads $FF there, which would make it a HuC1 with a battery.
+		c.mbc.type    = MbcType::None;
+		c.has_battery = false;
+		c.has_rtc     = false;
+		c.has_rumble  = false;
+	}
+	else if (new_gb_hk && DecodeCartType(h.cart_type, c.mbc.type, c.has_battery, c.has_rtc, c.has_rumble))
 	{
 		c.mbc.type = MbcType::NewGbHk;
 	}

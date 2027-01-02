@@ -255,7 +255,7 @@ void EmuMainWindow::setGBBootPolicy(int policy)
 {
     // Same gates the menu shows: nothing to switch with no Game Boy content
     // loaded, and nothing to switch to when the console has no BIOS installed.
-    if (!Settings.GBRomPath[0])
+    if (!Settings.GBRomPath[0] || S9xNoCartActive())
         return;
     if (!S9xGBBootPolicyAvailable(policy, Settings.GBRomPath))
         return;
@@ -313,7 +313,8 @@ void EmuMainWindow::refreshBiosMenu()
     if (!bios_menu_action)
         return;
 
-    const bool gb_loaded = (Settings.GBRomPath[0] != '\0');
+    // Without a cartridge the BIOS opened is the console: no model to choose.
+    const bool gb_loaded = (Settings.GBRomPath[0] != '\0') && !S9xNoCartActive();
     bios_menu_action->setVisible(gb_loaded);
     if (!gb_loaded)
         return;

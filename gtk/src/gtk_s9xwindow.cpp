@@ -3187,7 +3187,8 @@ void Snes9xWindow::configure_widgets()
                       Settings.NetPlay &&
                       Settings.NetPlayServer);
 
-    const bool gb_loaded = (Settings.GBRomPath[0] != '\0');
+    // Without a cartridge the BIOS opened is the console: no model to choose.
+    const bool gb_loaded = (Settings.GBRomPath[0] != '\0') && !S9xNoCartActive();
     show_widget("bios_item", gb_loaded);
     show_widget("bios_separator", gb_loaded);
     if (gb_loaded)
@@ -3676,7 +3677,7 @@ void Snes9xWindow::set_gb_boot_policy(int policy)
 {
     // Same gates the menu shows: nothing to switch with no Game Boy content
     // loaded, and nothing to switch to when the console has no BIOS installed.
-    if (!Settings.GBRomPath[0] || Settings.GBBootPolicy == (uint8_t) policy)
+    if (!Settings.GBRomPath[0] || S9xNoCartActive() || Settings.GBBootPolicy == (uint8_t) policy)
         return;
     if (!S9xGBBootPolicyAvailable(policy, Settings.GBRomPath))
         return;

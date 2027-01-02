@@ -123,6 +123,8 @@ struct CMemory
 	// SGB subsystem. Returns 1 = handled (loaded as GB/SGB), 0 = not a GB
 	// ROM, -1 = GB ROM but the load failed.
 	int		LoadGBFromBytes (const uint8 *rom, uint32 size, const char *filename);
+	// Power a console (an S9xGBBootPolicy) on with an empty slot; `filename` is its BIOS.
+	bool8	LoadNoCart (int policy, const char *filename);
     bool8	LoadROMInt (int32);
     bool8   LoadMultiCartMem (const uint8 *, uint32, const uint8 *, uint32, const uint8 *, uint32);
 	bool8	LoadMultiCart (const char *, const char *);
@@ -338,6 +340,9 @@ enum S9xGBPolicyBlock
 S9xGBPolicyBlock S9xGBBootPolicyBlocked(int policy, const char *gb_rom_path);
 
 bool8 S9xGBBootPolicyAvailable(int policy, const char *gb_rom_path);
+
+// The running session is a console BIOS opened by itself: no cartridge in the slot.
+bool8 S9xNoCartActive(void);
 
 // The Game Boy (cgb=false) or Game Boy Color boot ROM File -> Load Game stages
 // for a cart on that console: the BIOS Manager's, when assigned and enabled.

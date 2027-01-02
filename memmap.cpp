@@ -1398,6 +1398,84 @@ bool8 S9xGBBootPolicyAvailable (int policy, const char *gb_rom_path)
 	return (S9xGBBootPolicyBlocked(policy, gb_rom_path) == S9X_GBPOLICY_OK);
 }
 
+// Opening a console's own BIOS powers it on with an empty slot. The file stands
+// in for the cart's path, so a reload comes back through the same check.
+static std::string s_no_cart_path;
+static int         s_no_cart_policy = -1;
+
+static int S9xNoCartPolicy (const char *filename)
+{
+	return (filename && *filename && s_no_cart_path == filename) ? s_no_cart_policy : -1;
+}
+
+bool8 S9xNoCartActive (void)
+{
+	return (S9xNoCartPolicy(Settings.GBRomPath) >= 0);
+}
+
+static bool8 NoCartAvailable (int policy)
+{
+	std::string path;
+	switch (policy)
+	{
+		case S9X_GBBOOT_GB:   return (FindGB_BootROM(false, NULL, path, NULL));
+		case S9X_GBBOOT_GBC:  return (FindGB_BootROM(true,  NULL, path, NULL));
+		case S9X_GBBOOT_SGB:  return (S9xSGBBIOSAvailable(1, NULL));
+		case S9X_GBBOOT_SGB2: return (S9xSGBBIOSAvailable(2, NULL));
+		default:              return (FALSE);
+	}
+}
+
+// S9xReadBiosImage filter: is the file's main image a console BIOS? An archive
+// loads its largest member, so a BIOS packed beside a game does not count.
+struct ConsoleBiosProbe { uint32 largest; bool is_bios, is_boot; };
+
+static bool AcceptConsoleBios (const uint8 *data, uint32 size, uint32 full_size, void *ctx)
+{
+	ConsoleBiosProbe *p = (ConsoleBiosProbe *) ctx;
+	if (full_size <= p->largest) return (false);
+	bool dmg = false, cgb = true;
+	p->largest = full_size;
+	p->is_boot = AcceptGBBootROM(data, size, full_size, &dmg) || AcceptGBBootROM(data, size, full_size, &cgb);
+	p->is_bios = p->is_boot || S9xIsSGBBIOSImage(data, size, NULL);
+	return (p->is_bios);
+}
+
+static bool AcceptSameImage (const uint8 *data, uint32 size, uint32 full_size, void *ctx)
+{
+	(void) full_size;
+	const std::vector<uint8> &want = *(const std::vector<uint8> *) ctx;
+	return size == want.size() && !memcmp(data, want.data(), size);
+}
+
+// Whether opening `filename` asks for an empty slot: it is a BIOS the BIOS
+// Manager holds (`policy` says whose), or a boot ROM it does not (-1), which
+// is no game either. An unassigned SGB BIOS still loads as the SNES cart it is.
+static bool IsNoCartRequest (const char *filename, int &policy)
+{
+	static const struct { int slot, policy; } slots[] = {
+		{ S9X_BIOS_GB,        S9X_GBBOOT_GB   },
+		{ S9X_BIOS_GBC,       S9X_GBBOOT_GBC  },
+		{ S9X_BIOS_SGB1,      S9X_GBBOOT_SGB  },
+		{ S9X_BIOS_SGB2,      S9X_GBBOOT_SGB2 },
+		{ S9X_BIOS_SGB1_BOOT, S9X_GBBOOT_SGB  },
+		{ S9X_BIOS_SGB2_BOOT, S9X_GBBOOT_SGB2 },
+	};
+	ConsoleBiosProbe   probe = {};
+	std::vector<uint8> img, same;
+
+	policy = -1;
+	S9xReadBiosImage(filename, img, 0x8000, AcceptConsoleBios, &probe);
+	if (!probe.is_bios) return (false);
+	for (const auto &s : slots)
+		if (S9xReadBiosImage(S9xResolveBiosPath(s.slot).c_str(), same, 0x8000, AcceptSameImage, &img))
+		{
+			policy = s.policy;
+			return (true);
+		}
+	return (probe.is_boot);
+}
+
 int S9xGBBootPolicyGroup (int policy)
 {
 	switch (policy)
@@ -1876,7 +1954,7 @@ static bool s_sgbc_bios_patched = false;
 
 static void EmitSGBLoadBanner(const char *gb_path, uint8 bios_mode)
 {
-    const std::string name = GBGameNameFromPath(gb_path);
+    const std::string name = S9xNoCartPolicy(gb_path) >= 0 ? "No Cartridge" : GBGameNameFromPath(gb_path);
     const char *region = Settings.PAL ? "PAL" : "NTSC";
     const bool sgbc = (bios_mode == 2) && S9xSGBSgbcActive();
     char msg[1024];
@@ -2047,6 +2125,24 @@ static S9xGBConsole PickGBConsole (uint8 cgb_flag, uint8 sgb_flag, uint8 old_lic
     return console;
 }
 
+// An empty slot has no header to pick by, so the console is the one asked for
+// and the saved Game Boy Model is neither read nor changed.
+static S9xGBConsole NoCartConsole (int policy, std::string &out_bios_path, uint8 &out_bios_mode)
+{
+    out_bios_path.clear();
+    out_bios_mode          = (policy == S9X_GBBOOT_SGB) ? 1 : (policy == S9X_GBBOOT_SGB2) ? 2 : 0;
+    s_gb_cart_sgb_enhanced = FALSE;
+    s_sgbc_declined        = FALSE;
+    s_sgb_no_bios_policy   = 0;
+    if (out_bios_mode && !FindSGB_BIOS(out_bios_mode, NULL, out_bios_path))
+        out_bios_mode = 0;
+
+    S9xSGBSetSgbc(false);
+    S9xSGBSetCgbOverride(policy == S9X_GBBOOT_GBC ? 1 : 0);
+    return policy == S9X_GBBOOT_GBC ? S9X_GBCON_GBC
+         : policy == S9X_GBBOOT_GB  ? S9X_GBCON_GB : S9X_GBCON_SGB;
+}
+
 static uint8 StageGBBootROM (bool gbCgb, const char *filename)
 {
     s_sgb_user_boot = false;   // no SGB BIOS on this path
@@ -2055,7 +2151,8 @@ static uint8 StageGBBootROM (bool gbCgb, const char *filename)
 
     std::string boot_path;
     std::vector<uint8> boot;
-    if (!Settings.GB_BIOSEnabled ||
+    // With no cartridge the boot ROM is all there is to run, switched off or not.
+    if ((!Settings.GB_BIOSEnabled && S9xNoCartPolicy(filename) < 0) ||
         !FindGB_BootROM(gbCgb, filename, boot_path, &boot) ||
         !S9xSGBLoadBootROMBytes(boot.data(), boot.size()))
     {
@@ -2139,7 +2236,9 @@ static void RetireSNESSessions (void)
 
 int CMemory::LoadGBFromBytes (const uint8 *rom, uint32 size, const char *filename)
 {
-    if (!S9xRomBytesAreGb(rom, static_cast<int32>(size)))
+    // The SGB BIOS of an empty slot comes through here too, under the same name.
+    const int no_cart = S9xIsSGBBIOSImage(rom, size, NULL) ? -1 : S9xNoCartPolicy(filename);
+    if (no_cart < 0 && !S9xRomBytesAreGb(rom, static_cast<int32>(size)))
         return 0;
     // The Barcode Battler II is a SNES device: a Game Boy game unplugs it
     // (under the SGB BIOS, port 2 is the second player's pad).
@@ -2156,7 +2255,9 @@ int CMemory::LoadGBFromBytes (const uint8 *rom, uint32 size, const char *filenam
     std::string bios_path;
     uint8 bios_mode = 0;
     bool8 force_cgb = FALSE;
-    const S9xGBConsole console = PickGBConsole(GbBytesCgbFlag(rom, (size_t)size),
+    const S9xGBConsole console = no_cart >= 0
+                               ? NoCartConsole(no_cart, bios_path, bios_mode)
+                               : PickGBConsole(GbBytesCgbFlag(rom, (size_t)size),
                                                GbBytesSgbFlag(rom, (size_t)size),
                                                GbBytesLicensee(rom, (size_t)size),
                                                filename, bios_path, bios_mode, force_cgb);
@@ -2170,6 +2271,12 @@ int CMemory::LoadGBFromBytes (const uint8 *rom, uint32 size, const char *filenam
         S9xLuaNotifyRomLoaded();
 #endif
         return 1;
+    }
+
+    if (no_cart >= 0 && console == S9X_GBCON_SGB)
+    {
+        Settings.GBRomPath[0] = '\0';
+        return -1;   // a Game Boy's own boot is not what was asked for
     }
 
     // BIOS-less fallback — the legacy path that runs our GB core directly in
@@ -2224,10 +2331,41 @@ int CMemory::LoadGBFromBytes (const uint8 *rom, uint32 size, const char *filenam
     return 1;
 }
 
+bool8 CMemory::LoadNoCart (int policy, const char *filename)
+{
+    S9xSetBiosNotice(NULL);
+    s_bios_paths_at_load = S9xBiosPathsFingerprint();
+    S9xResetSaveTimer(FALSE);
+
+    // The BIOS is the whole show: without it there is nothing to fall back to.
+    if (!NoCartAvailable(policy))
+    {
+        if (Settings.SuperGameBoy || Settings.SGB_BIOSModeActive)
+            S9xSGBDeinit();
+        Settings.SuperGameBoy       = FALSE;
+        Settings.SGB_BIOSModeActive = FALSE;
+        Settings.GB_BIOSActive      = FALSE;
+        Settings.GBRomPath[0]       = '\0';
+        S9xMessage(S9X_ERROR, S9X_ROM_INFO, policy < 0 ? "This BIOS is not assigned in the BIOS Manager."
+                                                       : "No BIOS assigned for this console in the BIOS Manager.");
+        return FALSE;
+    }
+
+    s_no_cart_path   = filename;
+    s_no_cart_policy = policy;
+    const std::vector<uint8> slot(0x8000, 0xFF);
+    return LoadGBFromBytes(slot.data(), (uint32) slot.size(), filename) > 0;
+}
+
 bool8 CMemory::LoadROM (const char *filename)
 {
     if(!filename || !*filename)
         return FALSE;
+
+    int no_cart;
+    if (IsNoCartRequest(filename, no_cart))
+        return LoadNoCart(no_cart, filename);
+    s_no_cart_path.clear();
 
     S9xSetBiosNotice(NULL);   // a fresh load owns the missing-BIOS state
     s_bios_paths_at_load = S9xBiosPathsFingerprint();
@@ -2430,16 +2568,17 @@ static bool8 LoadSGBBIOSBytes (const char *bios_path, std::vector<uint8> &out_bi
 
 // Super Game Boy Color is the SGB2 policy with the Color core kept on: the
 // resolver only lands on an SGB console here when that BIOS was found.
-static bool SgbcSessionRequested (void)
+static bool SgbcSessionRequested (const char *gb_path)
 {
-    return S9xNormalizeGBBootPolicy(Settings.GBBootPolicy) == S9X_GBBOOT_SGBC;
+    return S9xNoCartPolicy(gb_path) < 0 &&
+           S9xNormalizeGBBootPolicy(Settings.GBBootPolicy) == S9X_GBBOOT_SGBC;
 }
 
 bool8 CMemory::LoadROMWithSGBBIOS (const char *gb_path, const char *bios_path)
 {
     if (!gb_path || !bios_path) return FALSE;
 
-    const bool sgbc = SgbcSessionRequested();
+    const bool sgbc = SgbcSessionRequested(gb_path);
     std::vector<uint8> bios;
     uint8 mode = 1;
     if (!LoadSGBBIOSBytes(bios_path, bios, mode, sgbc)) return FALSE;
@@ -2509,7 +2648,7 @@ bool8 CMemory::LoadROMWithSGBBIOSBytes (const uint8 *gb_bytes, uint32 gb_size,
 {
     if (!gb_bytes || !gb_size || !bios_path) return FALSE;
 
-    const bool sgbc = SgbcSessionRequested();
+    const bool sgbc = SgbcSessionRequested(gb_path);
     std::vector<uint8> bios;
     uint8 mode = 1;
     if (!LoadSGBBIOSBytes(bios_path, bios, mode, sgbc)) return FALSE;
@@ -3731,6 +3870,9 @@ bool8 CMemory::LoadSRAM (const char *filename)
 
 bool8 CMemory::SaveSRAM (const char *filename)
 {
+	if (S9xNoCartActive())
+		return (TRUE);	// no cartridge, no battery
+
 	std::string	sd_srm;
 	filename = SuperDiscSRAMName(filename, sd_srm);
 

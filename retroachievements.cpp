@@ -674,6 +674,9 @@ void RA_OnLoadROM()
 
     ra_clear_indicators(true);
 
+    if (S9xNoCartActive())
+        return;   // an empty slot is no game
+
     // Game Boy / Game Boy Color routed through SGB. Memory.ROM here either
     // holds the SGB BIOS (authentic-BIOS mode) or the leftover SNES ROM
     // bytes — neither hashes to anything in the RA database. Hash the GB

@@ -736,6 +736,7 @@
 #define ID_EMULATION_GB_REV_CGB_A       40350
 #define ID_EMULATION_GB_REV_CGB_B       40351
 #define ID_EMULATION_GB_REV_CGB_D       40352
+#define ID_SOUND_CART_SPEAKER           40353
 #define IDD_GB_RTC                      203
 #define IDD_HEX_EDITOR                  204
 #define IDD_TOOL_WINDOW_MANAGER         205
@@ -1075,9 +1076,11 @@
 #define IDC_HOTKEY16                    2015
 #define IDC_HOTKEY17                    2016
 #define IDC_HOTKEY18                    2017
+#define IDC_HOTKEY19                    2018
 #define IDC_LABEL_HK16                  3222
 #define IDC_LABEL_HK17                  3223
 #define IDC_LABEL_HK18                  3248
+#define IDC_LABEL_HK19                  3838
 #define IDC_SELSLOT_0                   3224
 #define IDC_SELSLOT_1                   3225
 #define IDC_SELSLOT_2                   3226
@@ -1111,6 +1114,10 @@
 #define IDC_EDIT_VOLUME_GB              3254
 #define IDC_STATIC_GB_LABEL             3255
 #define IDC_STATIC_GB_PCT               3256
+#define IDC_SLIDER_VOLUME_CART          3731
+#define IDC_EDIT_VOLUME_CART            3732
+#define IDC_STATIC_CART_LABEL           3733
+#define IDC_STATIC_CART_PCT             3734
 #define IDC_GROUP_GAIN                  3340
 #define IDC_SLIDER_GAIN_REGULAR         3341
 #define IDC_EDIT_GAIN_REGULAR           3342
@@ -1149,6 +1156,80 @@
 #define ID_SOUND_AUDIOWAVEFORM          40198
 #define ID_INPUT_ENABLERUMBLE           40211
 #define ID_INPUT_SWAPRUMBLEMOTORS       44580
+#define ID_INPUT_IRPET_OFF              44613
+#define ID_INPUT_IRPET_AUTO             44614
+#define ID_INPUT_IRPET_DEVICE0          44615	// + the pet, up to 44616
+#define ID_INPUT_IRPET_SEND             44617
+#define ID_INPUT_IRPET_WATTS0           44618	// + the tier, up to 44628
+#define ID_INPUT_IRPET_POINTS0          44629	// + the amount, up to 44637
+#define ID_INPUT_IRPET_STEPS0           44638	// + the total, up to 44642
+#define ID_EMULATION_GB_LINK            40242
+#define ID_EMULATION_RUNAHEAD_POPUP     40244
+#define ID_FILE_LOAD_SRAM_DATA          40243
+#define ID_EMULATION_GB_LINK_SAME       40240
+#define ID_EMULATION_GB_LINK_DIFF       40241
+#define ID_EMULATION_GB_LINK_SAME_POPUP 40245
+#define ID_EMULATION_GB_LINK_SAME_3     40246
+#define ID_EMULATION_GB_LINK_SAME_4     40247
+#define ID_EMULATION_GB_LINK_CONNECT    40224
+#define ID_EMULATION_GB_LINK_DISCONNECT 40225
+#define ID_EMULATION_GB_LINK_SPLIT      40226
+// Big-table sessions (Faceball's ring, the take-turns games): one item per
+// seat count, a contiguous range so the handler computes players from the id.
+#define ID_EMULATION_GB_LINK_SAME_5     44643
+#define ID_EMULATION_GB_LINK_SAME_18    44656
+#define ID_EMULATION_GB_LINK_SAME_RING_POPUP 40238
+#define ID_EMULATION_GB_LINK_UNLINK     40239
+#define ID_EMULATION_GB_LINK_IR         40248
+#define ID_EMULATION_GB_LINK_IR_SEP     40249
+#define ID_EMULATION_GB_LINK_KISS       40332
+#define ID_EMULATION_GB_KISSLINK        40333
+#define ID_EMULATION_GB_KISSLINK_FILE   40334
+#define ID_EMULATION_GB_KISSLINK_MAP    40335
+#define ID_EMULATION_GB_KISSLINK_RECV   40336
+#define ID_EMULATION_GB_KISSLINK_CANCEL 40337
+#define ID_EMULATION_GB_MOBILE          44466
+#define ID_EMULATION_GB_MOBILE_CONNECT  44467
+#define ID_EMULATION_GB_MOBILE_FOLDER   44468
+#define ID_EMULATION_GB_PRINTER         44842
+#define IDD_GBPRINTER                   207
+#define IDC_GBPRINTER_PAPER             3823
+#define IDC_GBPRINTER_STATUS            3824
+#define IDC_GBPRINTER_HURRY             3825
+#define IDC_GBPRINTER_TEAR              3826
+#define IDC_GBPRINTER_ZOOM              3827
+#define IDC_GBPRINTER_PROGRESS          3828
+#define IDC_GBPRINTER_INFO              3829
+#define IDC_GBPRINTER_COPY              3830
+#define IDC_GBPRINTER_SAVE              3831
+#define IDC_GBPRINTER_PDF               3832
+#define IDC_GBPRINTER_PRINT             3833
+#define IDC_GBPRINTER_SENDTO            3834
+#define IDC_GBPRINTER_INK               3835
+#define IDC_GBPRINTER_FAULT             3836
+#define IDC_GBPRINTER_INSTANT           3837
+#define ID_EMULATION_GB_LINK_RESET_ON_LINK   40330
+#define ID_EMULATION_GB_LINK_RESET_ON_UNLINK 40331
+#define ID_EMULATION_GB_LINK_POWERON         44458
+#define ID_EMULATION_GB_LINK_POWERON_SEAT    44459
+#define ID_EMULATION_GB_LINK_POWERON_MASTER  44460
+#define ID_EMULATION_GB_LINK_POWERON_SAME    44461
+#define ID_EMULATION_GB_LINK_POWERON_LEAD0   44462
+/* A player window's Game Boy Model: base + (player - 2) * 5 + model, players 2..18 */
+#define ID_EMULATION_GB_LINK_SEATMODEL0 44757
+#define ID_EMULATION_GB_LINK_SEATMODEL_LAST 44841
+/* A seat window's Unlink / Relink and Unlink All Except Me: base + player (2..18) */
+#define ID_EMULATION_GB_SEAT_LINK0      44491
+#define ID_EMULATION_GB_SEAT_ONLY0      44657
+#define ID_EMULATION_GB_SEAT_RELINK_ALL 40377
+/* A seat window's Save State / Load State, that player alone: base + player (2..18), slot in lParam */
+#define ID_EMULATION_GB_SEAT_SAVE0      44677
+#define ID_EMULATION_GB_SEAT_LOAD0      44697
+/* Its Bank / Slot items: save slots 0-99, then load slots 0-99 (40410-40609) */
+#define ID_EMULATION_GB_SEAT_SLOT0      40410
+/* A seat window's Reset and Apply Cheats: base + player (2..18) */
+#define ID_EMULATION_GB_SEAT_RESET0     44717
+#define ID_EMULATION_GB_SEAT_CHEATS0    44737
 
 /* Nintendo Super System front panel (Emulation menu) */
 #define ID_EMULATION_NSS                44400
@@ -1185,7 +1266,8 @@
 #define ID_SFCBOX_POWER_OFF             44450
 
 
-#define IDD_BARCODE_BATTLER             201
+/* Input > Barcodes: the Barcode Battler II, Barcode Boy and Bardigun reader */
+#define IDD_BARCODES                    201
 #define IDC_BARCODE_EDIT                3704
 #define IDC_BARCODE_RANDOM              3705
 #define IDC_BARCODE_IMAGE               3706
@@ -1195,6 +1277,8 @@
 #define IDC_BARCODE_PREVIEW             3710
 #define IDC_BARCODE_SEARCH              3711
 #define IDC_BARCODE_CARDS               3712
+#define IDC_BARCODE_INTRO               3713
+#define IDC_BARCODE_NOTE                3714
 #define IDC_BARCODE_CONNECT_NOTE        3729
 #define ID_INPUT_BARCODE_CONNECT        44454
 #define ID_INPUT_BARCODE_SCAN           44455
@@ -1211,15 +1295,18 @@
 #define ID_TOOLS_OPEN_LAST              44559
 #define ID_TOOLS_TAB_FIRST              44560
 #define ID_TOOLS_TAB_LAST               44579
+#define ID_INPUT_TVREMOTE_OFF           44469
+#define ID_INPUT_TVREMOTE_VENDOR0       44470	// + the maker, up to 44489
+#define ID_INPUT_TVREMOTE_AUTO          44490
 #define IDC_STATIC                      -1
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        207
-#define _APS_NEXT_COMMAND_VALUE         44613
-#define _APS_NEXT_CONTROL_VALUE         3823
+#define _APS_NEXT_RESOURCE_VALUE        208
+#define _APS_NEXT_COMMAND_VALUE         44843
+#define _APS_NEXT_CONTROL_VALUE         3839
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

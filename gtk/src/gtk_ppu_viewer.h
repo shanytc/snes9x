@@ -258,3 +258,5 @@ const char *S9xViewerTipText(int tip);
  * "tiles_NNN.png" there. Call S9xRememberExportDir with each file that was saved. */
 void S9xNumberExportDialog(Gtk::FileChooserDialog &dialog, const char *default_name);
 void S9xRememberExportDir(const std::string &filename);
+/* The first free "tiles_NNN.png" in the screenshots folder; empty without one. */
+std::string S9xNumberedScreenshotPath(const char *default_name);

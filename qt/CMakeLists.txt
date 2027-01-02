@@ -57,9 +57,21 @@ set(SNES9X_CORE_SOURCES
     ../sgb/gb_ops_cb.cpp
     ../sgb/gb_memory.cpp
     ../sgb/gb_mbc.cpp
+    ../sgb/gb_patches.cpp
     ../sgb/gb_ppu.cpp
     ../sgb/gb_apu.cpp
     ../sgb/gb_timer.cpp
+    ../sgb/gb_serial.cpp
+    ../sgb/gb_infrared.cpp
+    ../sgb/gb_barcodeboy.cpp
+    ../sgb/gb_bardigun.cpp
+    ../sgb/gb_mobile.cpp
+    ../sgb/gb_printer.cpp
+    ../sgb/gb_kisslink.cpp
+    ../sgb/gb_tvremote.cpp
+    ../sgb/gb_irpet.cpp
+    ../sgb/gb_link.cpp
+    ../sgb/gb_viewer.cpp
     ../sgb/gb_joypad.cpp
     ../sgb/gb_cart.cpp
     ../msu1.cpp
@@ -121,6 +133,7 @@ set(SNES9X_CORE_SOURCES
     ../cpuexec.cpp
     ../voicekun.cpp
     ../barcodebattler.cpp
+    ../barcodereaders.cpp
     ../cartprot.cpp
     ../rp2040.cpp
     ../rp2040cart.cpp
@@ -171,6 +184,12 @@ if(${CMAKE_SYSTEM_NAME} STREQUAL "Windows")
 endif()
 find_package(Qt6 REQUIRED COMPONENTS Widgets Gui)
 list(APPEND LIBS Qt6::Widgets Qt6::Gui)
+# The Game Boy Printer window prints through it; without it, PNG and PDF only.
+find_package(Qt6 QUIET OPTIONAL_COMPONENTS PrintSupport)
+if(TARGET Qt6::PrintSupport)
+    list(APPEND LIBS Qt6::PrintSupport)
+    list(APPEND DEFINES HAVE_QT_PRINTSUPPORT)
+endif()
 # main.cpp reads the platform theme's palette back on Qt 6.2/6.3 (the
 # QTBUG-98762 workaround), and QPlatformTheme is QPA API: private headers,
 # which Ubuntu 22.04's qt6-base-private-dev provides.
@@ -198,7 +217,7 @@ endif()
 pkg_check_modules(ZLIB REQUIRED IMPORTED_TARGET zlib)
 pkg_check_modules(PNG REQUIRED IMPORTED_TARGET libpng)
 
-# Optional: decodes the JPEG XL photos of Barcode Battler cards.
+# Optional: decodes the JPEG XL photos of the barcode readers' cards.
 pkg_check_modules(JXL IMPORTED_TARGET libjxl)
 if(JXL_FOUND)
     list(APPEND LIBS PkgConfig::JXL)
@@ -361,8 +380,12 @@ list(APPEND QT_GUI_SOURCES
     src/StatePreviewDialog.hpp
     src/ColorCorrectionDialog.cpp
     src/ColorCorrectionDialog.hpp
-    src/BarcodeBattlerDialog.cpp
-    src/BarcodeBattlerDialog.hpp
+    src/GBPrinterWindow.cpp
+    src/GBPrinterWindow.hpp
+    ../common/video/gb_printout.cpp
+    ../common/video/gb_printout.hpp
+    src/BarcodeDialog.cpp
+    src/BarcodeDialog.hpp
     ../common/desktop/barcode_card_photos.cpp
     ../common/desktop/barcode_card_photos.hpp
     src/MovieDialogs.cpp
@@ -529,6 +552,8 @@ list(APPEND LIBS
 
 if(${CMAKE_SYSTEM_NAME} STREQUAL "Windows")
     list(APPEND DEFINES "VK_USE_PLATFORM_WIN32_KHR")
+    # sgb/gb_link.cpp (Game Boy link cable) needs winsock.
+    list(APPEND LIBS ws2_32)
 elseif(NOT APPLE)
     list(APPEND DEFINES
         "VK_USE_PLATFORM_XLIB_KHR"
